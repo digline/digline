@@ -1512,6 +1512,40 @@ what `F1` means when precision has already gone to `error`.
 they are the same mistake seen from two sides. And if an aggregate counts a matrix, every
 case must have a `label`.
 
+### A pass rate, without marks: every case `positive`, and `Accuracy`
+
+**digline ships no aggregate that counts without a label.** All four count a confusion
+matrix, and a case with no `label` is refused when the suite is built, by name. So a pass
+rate of one check, the share of cases it passed, is asked for today by labelling every case
+`positive` and declaring `Accuracy` over that check:
+
+```python
+Suite(
+    ...,
+    assertions=[Contains(needle="MATCH", name="agrees_with_mark")],
+    run_assertions=[Accuracy(over="agrees_with_mark", threshold="3/4", tolerance=0.0)],
+    cases=[Case(id="art-01", label="positive"), ...],
+)
+```
+
+With no `negative` case there is no true negative and no false positive, so `Accuracy` is
+`TP / (TP + FN)`: the cases the check passed over the cases it passed or failed.
+**Its denominator is the cases counted, not the cases in the suite.** A case the check
+could not judge (`error`) and a suspended case are left out of both sides and named
+beside the figure. One run of five such cases, three passing, one failing, one an error,
+and a sixth suspended:
+
+```text
+accuracy 0.750000 = 3/4 (4 counted, 1 suspended, 1 could not be judged)
+```
+
+`Recall` gives the same number over the same cases. `Precision` does not: with no
+negative case it is `1.0` whenever one case passed. A canary, a calibration case and a
+reviewed answer need no label and are counted in no aggregate. The `label` here says nothing
+about the case; it is what the matrix needs to count. A check of your own that counts
+without one is [a custom aggregate](#a-custom-aggregate) whose `requires_label` is
+`False`.
+
 ### Per class: `by_group`
 
 An aggregate over the whole run is an average, and an average carries a class that is
