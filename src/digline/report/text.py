@@ -125,6 +125,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nothing got worse compared with the reference.",
         "fact.worse.one": "1 check got worse compared with the reference.",
         "fact.worse.many": "{count} checks got worse compared with the reference.",
+        "fact.tolerance_fraction": (
+            "{check}: tolerance {written} over {counted} counted cases. Written "
+            "as a fraction of {cases} cases, it allows {allows} of these "
+            "{counted}, not {count}."
+        ),
         "fact.improved.one": "1 check improved.",
         "fact.improved.many": "{count} checks improved.",
         "fact.commits": (
@@ -2359,6 +2364,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nulla è peggiorato rispetto al riferimento.",
         "fact.worse.one": "1 controllo è peggiorato rispetto al riferimento.",
         "fact.worse.many": "{count} controlli sono peggiorati rispetto al riferimento.",
+        "fact.tolerance_fraction": (
+            "{check}: tolleranza {written} su {counted} casi contati. Scritta "
+            "come frazione di {cases} casi, ne ammette {allows} di questi "
+            "{counted}, non {count}."
+        ),
         "fact.improved.one": "1 controllo è migliorato.",
         "fact.improved.many": "{count} controlli sono migliorati.",
         "fact.commits": (

@@ -133,7 +133,11 @@ from digline.report import (
 )
 from digline.report import diff as diff_report
 from digline.report.pages import VIEW_PORT
-from digline.report.render import commits_fact, nothing_judged_text
+from digline.report.render import (
+    commits_fact,
+    nothing_judged_text,
+    tolerance_fraction_lines,
+)
 from digline.run import (
     CostCeilingReached,
     ReplayError,
@@ -879,6 +883,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
     head = headline(
         comparison, run, baseline, locale=args.locale, declared=suite.declared()
     )
+    # A tolerance written as a fraction of cases, read over another count:
+    # said on standard error beside the other warnings, whatever the format,
+    # because it qualifies the one number a gate reads. (P-1734)
+    for line in tolerance_fraction_lines(suite.run_assertions, run, args.locale):
+        say(f"digline: {line}", err=True)
 
     if args.json:
         payload = compare_json(

@@ -84,6 +84,16 @@ notes under them are this file, verbatim.
   whole system, and the target's configuration is not one of the things
   it holds the run against.
 
+- **A tolerance written as a fraction of cases is said when the count
+  moves.** `tolerance="2/21"` on an aggregate reads as two cases of
+  twenty-one, and it is a share: over 27 counted cases it allows 2.57. Where
+  the run counts another number than the fraction's denominator, `compare`
+  says so on standard error: *accuracy: tolerance 2/21 over 27 counted
+  cases. Written as a fraction of 21 cases, it allows 2.57 of these 27, not
+  2.* It moves no exit code. The aggregate keeps the fraction as written, in
+  `tolerance_written`, outside its identity and the configuration hash.
+  Found on a Java application with a judged suite.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

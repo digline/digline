@@ -73,7 +73,7 @@ from digline.core import (
     unreconciled,
     within,
 )
-from digline.core.compare import WIDTH_FIELD
+from digline.core.compare import WIDTH_FIELD, denominator
 from digline.core.reviewed import Against
 from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
@@ -118,6 +118,7 @@ __all__ = [
     "unjudged_sentence",
     "cases_changed_fact",
     "commits_fact",
+    "tolerance_fraction_lines",
     "short_commit",
     "excluded_fact",
     "accepted_fact",
@@ -919,6 +920,50 @@ def _unpaired_state(verdict: Verdict, locale: Locale) -> str:
         f"fact.unpaired.state.{verdict.status}",
         score=fmt_score(verdict.score.score),
     )
+
+
+def tolerance_fraction_lines(
+    aggregates: Sequence[object], run: Run, locale: Locale
+) -> tuple[str, ...]:
+    """A line for each aggregate whose tolerance was written as a fraction
+    `k/n` and whose verdict in `run` counted a number of cases other than
+    `n`: *precision: tolerance 2/21 over 27 counted cases*, and what it then
+    allows. A tolerance of `2/21` was meant as two cases of twenty-one, and
+    over twenty-seven it is a little more than two and a half. Nothing where
+    the count is the denominator, the tolerance was written as a number, or
+    the run holds no such verdict.
+
+    `aggregates` is the suite's, as declared and expanded: the fraction as
+    written is on the assertion, never in a document."""
+    by_name = {verdict.score.name: verdict for verdict in run.aggregate}
+    lines: list[str] = []
+    for aggregate in aggregates:
+        written = getattr(aggregate, "tolerance_written", None)
+        name = getattr(aggregate, "name", None)
+        if not isinstance(written, str) or not isinstance(name, str):
+            continue
+        verdict = by_name.get(name)
+        counted = None if verdict is None else denominator(verdict)
+        head, _slash, tail = written.partition("/")
+        if counted is None or not (head.isdigit() and tail.isdigit()):
+            continue
+        k, n = int(head), int(tail)
+        if n == 0 or counted.considered == n:
+            continue
+        allows = f"{k * counted.considered / n:.2f}".rstrip("0").rstrip(".")
+        lines.append(
+            phrase(
+                locale,
+                "fact.tolerance_fraction",
+                check=name,
+                written=written,
+                counted=counted.considered,
+                cases=n,
+                allows=allows,
+                count=k,
+            )
+        )
+    return tuple(lines)
 
 
 def short_commit(commit: str) -> str:

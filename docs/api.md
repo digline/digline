@@ -1572,7 +1572,11 @@ three samples as `0.67` is.
 
 For an aggregate's tolerance the form counts as an expression, not as a check — the
 denominator is the number of counted cases, which the suite knows and the assertion does
-not: `tolerance="1/21"` says "one case" where `0.047619` says nothing.
+not: `tolerance="1/21"` says "one case" where `0.047619` says nothing. It says one
+case only while the aggregate counts 21. Where a run counts another number, `compare`
+says so on standard error, *accuracy: tolerance 2/21 over 27 counted cases. Written
+as a fraction of 21 cases, it allows 2.57 of these 27, not 2.*, and moves nothing:
+rewrite the fraction for the count, or leave it if the share is what you meant.
 
 ## The tolerance is measured, not chosen
 
