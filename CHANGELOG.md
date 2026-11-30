@@ -279,7 +279,7 @@ digline-anthropic, below, are released each on its own tag after this one.
   print it**, *"The suite's checks are unchanged from the reference."*, where
   0.6.1's page quoted 1.2.0's.
 
-## digline-anthropic — unreleased
+## digline-anthropic 0.10.2 — 2026-11-30
 
 - **Claude Sonnet 5.5's cache reads are priced at $0.10 per million tokens**,
   0.05x its input rate, where this list had $0.20. Read on 2026-11-19 from
