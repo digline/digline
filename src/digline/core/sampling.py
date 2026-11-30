@@ -490,10 +490,17 @@ def on_the_line(verdict: Verdict) -> bool:
     admitting that a verdict rests on the draw. (ADR 0018 §8)
 
     An unsampled check is never on the line: with one sample there is no
-    interval, and silence is what *not known* sounds like.
+    interval, and silence is what *not known* sounds like. Nor is a band of
+    width zero: every sample scored the same, so the same check asked again
+    says the same thing, and a band that is one point on the threshold covers
+    nothing a draw could move. Three samples of 1 against a threshold of 1
+    read as on the line before this, on a Java application with a judged
+    suite.
     """
     score = verdict.score
     if score.sample_min is None or score.sample_max is None:
+        return False
+    if score.sample_min == score.sample_max:
         return False
     return within(score.sample_min, verdict.threshold) and meets(
         score.sample_max, verdict.threshold

@@ -144,7 +144,6 @@ The judge contradicted a person on 1 reviewed answer, and the case fails: said-n
 9 checks ran.
 8 of 9 cases judged, 1 could not be.
 No case is suspended.
-2 checks measured a band that covers their own threshold, so which side they landed on is a property of the samples that were drawn.
 
 How the judge agrees with the person
 llm_rubric, held in: blind, 1 of 2 agree (1 passed a no, 0 failed a yes); after review, 1 of 2 agree (1 passed a no, 0 failed a yes).

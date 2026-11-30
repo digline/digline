@@ -19,6 +19,11 @@ notes under them are this file, verbatim.
   no sample count, and the sentence says the figure is not scaled to this
   run's samples. Found on a Java application with a judged suite.
 
+- **A band of width zero no longer covers its own threshold.** A check
+  whose samples all scored the same, on the threshold, read as *on the
+  line*, decided by the draw: three samples of 1 against a threshold of 1.
+  No draw could have said otherwise, so it is not counted there.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25
