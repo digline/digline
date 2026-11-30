@@ -6,14 +6,22 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.4.0 — unreleased
+## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25
 and its `--json` output to `OUTPUT_VERSION` 6 (ADR 0067), and a schema that
-has moved belongs to no release until one carries it. Beside them, a judge set
-up as a table in a `suite.toml` (ADR 0068), and the repairs below. No public
-name is removed or renamed. Written when the number moved; the cut writes the
-rest of this opening.
+has moved belongs to no release until one carries it. What moves them is the
+judge calibrated against a person, ADR 0067 whole, in the five parts below:
+the person's verdict given blind and revised after, a held-out set, the
+judge read against the person check by check, a round on the reviewed
+answers alone, stability with a contradiction accepted by name, and
+`at_least`. Beside them, a judge set up as a table in a `suite.toml` (ADR
+0068), and the repairs below. No public name is removed or renamed. Run
+`digline migrate` on a store written by 1.3. The first comparison of a
+judged suite after the upgrade says the judge changed, once: the judge now
+writes its reason before its score, and its instruction's digest moved with
+the words. This tag publishes digline alone. pytest-digline and
+digline-anthropic, below, are released each on its own tag after this one.
 
 - **Schema 25: a reviewed answer awaiting a verdict, about the whole answer,
   revised, held out** (ADR 0067 §1, §2, §4, the first of its five pull
@@ -248,6 +256,17 @@ rest of this opening.
 - **The docs say that a run judges every case of its suite.** The cases of
   an experiment to keep apart go in a suite of their own
   (`docs/declarative.md`, `docs/record.md`; ADR 0010 §5).
+
+### Seen working in a browser — both walkthroughs, run
+
+- **The walkthroughs for `digline view --allow-promote` and `digline view
+  --allow-record` ran on 2026-11-30, before the tag, by Alessandro**, in
+  Google Chrome 158.0.8127.88 on macOS (arm64), one browser engine, on
+  `main` at `375abc30`, which this release's pull request branches from and
+  whose `src/` it does not change. `--allow-promote`'s steps 0 to 6, and
+  `--allow-record`'s 1 to 12 with the review's two presses, the blind
+  verdict and the revision after it (ADR 0067 §1 (b), §2, §4), a form a
+  person meets first in a browser.
 
 ## pytest-digline — unreleased
 
