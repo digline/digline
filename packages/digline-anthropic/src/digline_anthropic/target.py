@@ -22,6 +22,7 @@ from digline.targets import Completion, Pricing, ProviderTarget, sent
 from digline_anthropic.client import (
     build_client,
     completion_of,
+    create_message,
     geo_multiplier,
     priced_where_served,
     refuse_temperature,
@@ -122,7 +123,9 @@ class AnthropicTarget(ProviderTarget):
         if system is not None:
             request["system"] = system
 
-        raw = self._client().messages.create(**request)
+        raw = create_message(
+            self._client(), request, owner="AnthropicTarget", prefill=self.prefill
+        )
         # Handed over last, so a reply refused for another reason leaves
         # nothing behind, and only for a reply that will be priced: an
         # unpriced one calls no `cost`, and a factor it left would be taken

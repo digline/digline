@@ -101,6 +101,23 @@ notes under them are this file, verbatim.
   compared*: the floor is the suite's `min_agreement`, one value over every
   sampled check, and no run document records it, so it is never one side.
 
+## digline-anthropic — unreleased
+
+- **The judges send no prefill to a model that refuses one.** They put `{`
+  in the model's mouth by default, and every current model but Claude Haiku
+  4.5 answers that with a 400, *does not support assistant message
+  prefill*: every judging call failed, on a hand-written multi-turn agent in
+  Python judged with a current model. The default is now the brace where
+  the model takes a prefill and none where it does not, by a table beside
+  the prices, `NO_PREFILL`. The table was read from Anthropic's API
+  reference on 2026-11-30, and no request has checked it. A prefill passed
+  by hand is sent as asked. The judges' recorded configuration does not
+  name the prefill, so a comparison does not report the judge as changed.
+- **That 400 is said as its remedy.** Where a target or a judge was built
+  with a prefill and the model refuses it, the call raises
+  `PrefillRefusedError`, naming the model and the class: *build it with
+  prefill=None*. Every other error passes as it came.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

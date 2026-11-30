@@ -17,9 +17,9 @@ from digline_anthropic import AnthropicTarget
 target = AnthropicTarget(
     prompt_file=Path(__file__).parent / "prompts/answer.md",
     system_file=Path(__file__).parent / "prompts/system.md",
-    model="claude-sonnet-5",
+    model="claude-haiku-4-5",
     max_tokens=1024,
-    prefill="{",  # put JSON in the model's mouth
+    prefill="{",  # put JSON in the model's mouth, on a model that takes it
 )
 ```
 
@@ -77,9 +77,16 @@ suite takes the plugin's defaults and cannot be given another `max_tokens`, so a
 TOML suite that judges with such a model moves its judge into a `suite.py`
 (`docs/declarative.md`, *The judge, by coordinates*).
 
-Both put `{` in the model's mouth and prepend it before parsing, and both read a
-reply the model wrapped in a fence or a sentence. What judging cost is counted
-on the judge and never reset:
+Both put `{` in the model's mouth and prepend it before parsing, on a model
+that takes a prefill, and both read a reply the model wrapped in a fence or a
+sentence. **Most current models refuse a prefill**, with a 400 that says *does
+not support assistant message prefill*: Claude Haiku 4.5 is the one model in the
+price list that takes one, as Anthropic's API reference read on 2026-11-30 says
+it and no request of ours has checked. On the others the judges send none, by a table kept
+beside the prices, `digline_anthropic.pricing.NO_PREFILL`; a model that refuses
+and is not in it still fails, and so does a `prefill` passed by hand to one that
+refuses, with the 400 said as the remedy: *build it with prefill=None*. What
+judging cost is counted on the judge and never reset:
 
 ```python
 from digline_anthropic import AnthropicJudge

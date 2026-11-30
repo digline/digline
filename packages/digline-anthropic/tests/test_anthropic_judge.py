@@ -197,7 +197,7 @@ def test_a_us_only_judging_call_is_spent_at_1_1x(client: FakeClient) -> None:
     """The judge prices in the core too, so it is held separately: `spent_usd`
     is what a `CostBudget` on judging reads. (#392)"""
     client.messages.reply = FakeReply(
-        content=[FakeBlock('"score": 1, "reason": "fine"}')],
+        content=[FakeBlock('{"score": 1, "reason": "fine"}')],
         usage=FakeUsage(inference_geo="us"),
     )
     judge = AnthropicJudge(model="claude-sonnet-5", client=client)
@@ -205,7 +205,7 @@ def test_a_us_only_judging_call_is_spent_at_1_1x(client: FakeClient) -> None:
     # One million input tokens on Sonnet 5, $2, at 1.1x.
     assert judge.spent_usd == pytest.approx(2.20)
     client.messages.reply = FakeReply(
-        content=[FakeBlock('"score": 1, "reason": "fine"}')],
+        content=[FakeBlock('{"score": 1, "reason": "fine"}')],
         usage=FakeUsage(inference_geo="global"),
     )
     judge("p")
@@ -220,7 +220,7 @@ def test_the_judges_price_list_does_not_keep_the_last_calls_geography(
     from digline.targets import Usage
 
     client.messages.reply = FakeReply(
-        content=[FakeBlock('"score": 1, "reason": "fine"}')],
+        content=[FakeBlock('{"score": 1, "reason": "fine"}')],
         usage=FakeUsage(inference_geo="us"),
     )
     judge = AnthropicJudge(model="claude-sonnet-5", client=client)

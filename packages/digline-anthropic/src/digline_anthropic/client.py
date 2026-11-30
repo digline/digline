@@ -11,6 +11,7 @@ run with no SDK installed and no network at all.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -29,6 +30,7 @@ __all__ = [
     "GEO_MULTIPLIERS",
     "completion_of",
     "build_client",
+    "create_message",
     "geo_multiplier",
     "priced_where_served",
     "refuse_temperature",
@@ -223,6 +225,50 @@ def build_client() -> Any:
     import anthropic
 
     return anthropic.Anthropic()
+
+
+#: What the API says when a model refuses an assistant prefill, read off the
+#: 400's message.
+PREFILL_REFUSED = "does not support assistant message prefill"
+
+
+class PrefillRefusedError(ValueError):
+    """A model refused the assistant prefill this target or judge sent.
+
+    A `ValueError`, as the configuration error it is: the request was built
+    with a prefill the model does not take, and nothing about the call will
+    change on a retry."""
+
+
+def _refused_prefill(error: BaseException) -> bool:
+    """Whether `error` is the SDK's 400 for a refused prefill. Read through
+    `sys.modules`, so a call through a client built without the SDK never
+    imports it: an error the SDK did not raise is not its 400."""
+    sdk = sys.modules.get("anthropic")
+    return (
+        sdk is not None
+        and isinstance(error, sdk.BadRequestError)
+        and PREFILL_REFUSED in str(error)
+    )
+
+
+def create_message(
+    client: Any, request: dict[str, Any], *, owner: str, prefill: str | None
+) -> Any:
+    """`client.messages.create(**request)`, with the 400 a model gives for an
+    assistant prefill it does not take said in the terms of the constructor
+    that sent it: which class, which model, and `prefill=None`. Every other
+    error passes as it came."""
+    try:
+        return client.messages.create(**request)
+    except Exception as error:
+        if prefill is None or not _refused_prefill(error):
+            raise
+        raise PrefillRefusedError(
+            f"{request.get('model')} does not take an assistant prefill, and "
+            f"this {owner} was built with prefill={prefill!r}: build it with "
+            "prefill=None"
+        ) from error
 
 
 def text_of(reply: Any) -> str:

@@ -70,7 +70,7 @@ def test_every_python_block_runs(workspace: Path) -> None:
 
 def test_the_target_block_builds_what_it_says(workspace: Path) -> None:
     target = run(blocks()[0], workspace)["target"]
-    assert target.model == "claude-sonnet-5"
+    assert target.model == "claude-haiku-4-5"
     assert target.prefill == "{"
     # Both files are under test, so both are in the run.
     assert len(target.artifacts()) == 2
