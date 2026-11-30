@@ -106,6 +106,31 @@ the checks again. (#420)
 thresholds, tolerances — and not of the test data. It is what `promote`
 compares.
 
+### A parameter reaches a suite through the environment
+
+**No command passes an argument to a suite.** `--suite` names the file and,
+after a colon, the attribute that holds the `Suite`. `--target`, on the commands
+that take it, names another attribute as the target. `--tenant` and `--env`
+verify the suite's own and never override them. `digline run --meta KEY=VALUE`
+is written into `Run.metadata` and never reaches the suite. So a value that
+changes what a suite does, which model it calls or which endpoint it asks, is
+read by `suite.py` from the environment:
+
+```python
+import os
+
+LIVE = os.environ.get("DIGLINE_LIVE") == "1"
+URL = os.environ.get("SUPPORT_URL", "http://localhost:8080/evaluate")
+```
+
+`examples/langgraph/suite.py` reads `DIGLINE_LIVE` this way to put a real model
+in the place of a scripted one, and `examples/langchain4j/suite.py` reads
+`SUPPORT_URL`. digline itself reads no variable of the suite's and records
+none. What a run keeps of one is only what it changed: `config_hash` moves if it
+changed a check, a threshold or a tolerance, and the target's configuration
+moves if the target reports what the value changed. Two runs under two values
+that changed neither carry nothing that tells them apart.
+
 ### `Suite.artifacts`: the files that are the thing under test
 
 The files that make the system are what is being evaluated — a prompt, or an

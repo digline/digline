@@ -778,6 +778,13 @@ in a `suite.toml`**, as an `http` target whose `tool_calls_path` or
 `tool_called_with`, `subsequence`, `before` and `never` read them, and
 `max_steps` errors on every case, because an HTTP target reports no steps.
 
+**A suite that takes a parameter is a `suite.py` too.** No command passes an
+argument to a suite, and a `suite.toml` has no way to write a value that comes
+from an environment variable: what it runs is what the file says. The key a
+provider needs is the exception, and it is read by the provider's own SDK, never
+by the file. A suite that has to change with a variable reads it in Python
+([`api.md`](api.md#a-parameter-reaches-a-suite-through-the-environment)).
+
 **`disclosure` deserves its own line.** It is not settable from a data file at
 all, and that is a security property rather than a limitation: what a
 `Disclosure` widens is what leaves the end company's perimeter, and a data file
