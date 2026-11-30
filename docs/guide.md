@@ -743,8 +743,9 @@ recorded at 0.667 where three runs out of three say 1.000 becomes a red line
 nobody can explain a fortnight later.
 
 So: take the median score *per case*, then keep the run closest to that profile.
-With `--key` it prints the key and nothing else, so a shell can hand it straight
-to `digline promote`.
+Only runs of one commit are compared, and a re-judged run is not a run of its
+own. With `--key` it prints the key and nothing else, so a shell can hand it
+straight to `digline promote`; what it skips goes to standard error.
 """
 
 import statistics
@@ -755,15 +756,39 @@ from digline.store import FileResultStore
 
 suite, _module = load_suite("support.py")
 store = FileResultStore(".")
+runs = {}
+for ref in store.scan_runs(suite.tenant, suite.name).runs:
+    run = store.read_run(ref)
+    if run.config_hash != suite.config_hash():
+        continue
+    # A re-judged run asked the target nothing: its answers are another run's,
+    # read again. Counting it counts those answers twice, and `digline promote`
+    # refuses it anyway.
+    if run.rejudged_from is not None:
+        print(
+            f"skipping {ref.key}: re-judged from {run.rejudged_from}", file=sys.stderr
+        )
+        continue
+    runs[ref.key] = run
+if not runs:
+    sys.exit("no measured run under the current rules: there is no median to take")
+
+# A median across two versions of the code is a median of two systems. The
+# runs are listed oldest first, so the last one is the newest, and its commit
+# is the code this median is about.
+commit = list(runs.values())[-1].git_commit
+for key, run in runs.items():
+    if run.git_commit != commit:
+        print(f"skipping {key}: commit {run.git_commit}, not {commit}", file=sys.stderr)
 profiles = {
-    ref.key: {
+    key: {
         case.case_id: verdict.score.score
         for case in run.results
         for verdict in case.verdicts
         if verdict.score.name == "llm_rubric" and verdict.score.score is not None
     }
-    for ref in store.scan_runs(suite.tenant, suite.name).runs
-    if (run := store.read_run(ref)).config_hash == suite.config_hash()
+    for key, run in runs.items()
+    if run.git_commit == commit
 }
 
 # A run where one case could not be judged has one fewer case in its profile,
@@ -777,7 +802,10 @@ partial = {
     if len(scores) < len(widest)
 }
 for key, missing in partial.items():
-    print(f"skipping {key}: {len(missing)} case(s) not judged ({missing[0]}, ...)")
+    print(
+        f"skipping {key}: {len(missing)} case(s) not judged ({missing[0]}, ...)",
+        file=sys.stderr,
+    )
 profiles = {k: v for k, v in profiles.items() if k not in partial}
 if not profiles:
     sys.exit("no run judged every case: there is no median to take")
@@ -821,6 +849,16 @@ The bottom run is `0.240` away from typical. It was as green as the others and
 it is the one you must not keep. Note also the third line: the run promoted in
 chapter 5 — perfectly good, chosen because it happened to be there — is `0.160`
 off. Choosing the median cost one command.
+
+The script reads only the runs it may compare. A run measured under other rules
+has another `config_hash`, and `digline promote` refuses it. A re-judged run,
+one that declares `rejudged_from`, asked the target nothing: its answers are
+another run's, so counting it counts them twice, and `digline promote` refuses
+it too. And every run kept is of one commit, the newest run's `git_commit`,
+because a median across two versions of the code is a median of two systems.
+In the listing above no run records a commit, the `-` in the `COMMIT` column,
+because these runs were made outside a git repository; they share that, and all
+five stay in.
 
 ### Where a median across runs misleads
 
