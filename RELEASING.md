@@ -2577,6 +2577,40 @@ tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
 
+- **digline-anthropic-v0.10.2 — a named tag after the core, one package.**
+  #1058 merged at 11:27:11Z as `4dd8292f`, after `main` was merged into it
+  with one conflict, in *Owed to the next version*: each side had deleted a
+  different row, and the resolution kept neither. `tools/tag_names.py
+  "digline-anthropic 0.10.2"` ran on that merge commit, which was
+  `origin/main`, at 11:27:41Z: one package, named, exit 0. The tag object is
+  `3e4de84b`, pushed at 11:27:52Z. `publish` (`46409565525`) read `success`
+  at 12:20:02Z. The image job was red on the pull request, waiting for a
+  version the index did not serve, as on #1022 and #1023.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 11:30:12Z and started at 12:18:14Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`.
+  - **The index**: uploads at 12:18:36Z and 12:18:38Z; the wait saw
+    `digline-anthropic==0.10.2` after 0s, and its JSON answered 200 after
+    50s. Read from outside at 12:20:11Z: 200, and `9.9.9`, 404;
+    `requires_dist` reads `anthropic>=0.40`, `digline<2,>=1.1.1`.
+  - **The examples**: the three locks that name it move to 0.10.2 in the
+    pull request that writes this entry. The image reaches it with the next
+    `v*` tag.
+
+- **pytest-digline-v0.6.2 — a named tag after the core, one package.** #1057
+  merged at 11:01:06Z as `c3a13f20`, after `main` was merged into it.
+  `tools/tag_names.py "pytest-digline 0.6.2"` ran on that merge commit, which
+  was `origin/main`, at 11:01:17Z: one package, named, exit 0. The tag object
+  is `3942cd4c`, pushed at 11:01:31Z. `publish` (`46405416223`) read
+  `success`; its `PyPI` job ended at 11:12:24Z.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 11:04:10Z and started at 11:11:00Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`.
+  - **The index**: uploads at 11:11:16Z and 11:11:17Z; the wait saw
+    `pytest-digline==0.6.2` after 0s, and its JSON answered 200 after 50s.
+    Read from outside at 11:15:18Z: 200, and `9.9.9`, 404; `requires_dist`
+    reads `digline<2,>=1.1.1`, `pytest>=8.0`. No example locks it.
+
 - **v1.4.0 — a minor for schema 25 and `OUTPUT_VERSION` 6, the core alone
   on its tag, and two plugins after it, each on a tag of its own.** #1047
   merged at 10:19:43Z as `b6ab249e`, on the head `6c93055f`. The tag object

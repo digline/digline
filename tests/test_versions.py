@@ -983,6 +983,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "evidence, not a claim",
         "0.10.1": "a patch example in 'Choosing the version': the release that "
         "added `visible` to digline.report and removed nothing. History",
+        "0.10.2": (
+            "not a digline version: digline-anthropic's version, published on "
+            "its own tag after v1.4.0, in that tag's paragraph of the Status "
+            "block: history"
+        ),
         "0.13.2": "'the two-step form this file carried until 0.13.2' — the "
         "release on which the site check was found passing having built "
         "nothing, and replaced by make preview. History",
@@ -1003,7 +1008,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "0.6.2": (
             "digline-mcp's version shipped on v0.33.0's tag without a tag of its "
             "own, named among the releases that went out without the check of "
-            "the core against the served plugins: history"
+            "the core against the served plugins: history; and pytest-digline's "
+            "version on its own tag after v1.4.0, in that tag's paragraph of the "
+            "Status block: history"
         ),
         "0.3.1": (
             "pytest-digline's version shipped on v0.33.0's tag without a tag of "
