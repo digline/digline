@@ -101,6 +101,17 @@ notes under them are this file, verbatim.
   compared*: the floor is the suite's `min_agreement`, one value over every
   sampled check, and no run document records it, so it is never one side.
 
+- **A suite that grew no longer reads its aggregates as a movement.** An
+  aggregate counted over more cases than the reference, because cases were
+  added, was compared as a rise or a fall: a reference of 26 cases against a
+  run of 38 read *2 checks got worse* and exited 1, on a hand-written agent
+  with a suite of its own. Two scores over different case sets are not a
+  movement (ADR 0012 §3, amended), so they are now *not compared*: *Measured
+  over 38 cases here and 26 in the reference, so 1.000000 and 0.842105 are
+  not a movement of one another.* They count in no outcome and move no exit
+  code, until a reference that holds the new cases is promoted. A flip from
+  `pass` to `fail` is still a regression.
+
 ## digline-anthropic — unreleased
 
 - **The judges send no prefill to a model that refuses one.** They put `{`
