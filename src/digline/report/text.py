@@ -1318,6 +1318,19 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "of its answers are to cases an earlier setup answered too. Read them "
             "side by side before the suite runs again."
         ),
+        "view.where.no_reference.title": "No reference yet",
+        "view.where.no_reference.say": (
+            "Suite {suite} has {count} run(s), the newest exits 0, and no "
+            "reference was promoted, so nothing later is held to anything. Read "
+            "the runs, pick the one at the median, and promote it with digline "
+            "promote --run KEY --replacing none."
+        ),
+        "view.where.cases.added": (
+            "Declared by the suite and not in the newest run: {cases}."
+        ),
+        "view.where.cases.removed": (
+            "In the newest run and no longer declared by the suite: {cases}."
+        ),
         "view.where.nothing_to_do.title": "Nothing to do",
         "view.where.nothing_to_do.say": (
             "{count} case(s), the newest run exits 0, and the last import read "
@@ -3448,6 +3461,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "più recente, e {count} delle sue risposte sono a casi a cui ha "
             "risposto anche un setup precedente. Leggile fianco a fianco prima "
             "che la suite giri di nuovo."
+        ),
+        "view.where.no_reference.title": "Ancora nessun riferimento",
+        "view.where.no_reference.say": (
+            "La suite {suite} ha {count} esecuzione/i, la più recente esce 0, e "
+            "nessun riferimento è stato promosso, quindi niente di successivo è "
+            "confrontato con qualcosa. Leggi le esecuzioni, scegli quella alla "
+            "mediana e promuovila con digline promote --run CHIAVE --replacing "
+            "none."
+        ),
+        "view.where.cases.added": (
+            "Dichiarati dalla suite e assenti dall'esecuzione più recente: {cases}."
+        ),
+        "view.where.cases.removed": (
+            "Nell'esecuzione più recente e non più dichiarati dalla suite: {cases}."
         ),
         "view.where.nothing_to_do.title": "Niente da fare",
         "view.where.nothing_to_do.say": (

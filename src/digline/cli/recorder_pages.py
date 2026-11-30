@@ -83,6 +83,7 @@ from digline.wire.where import (
     WHERE_DOCS,
     Where,
     docs_url,
+    where_cases,
     where_command,
 )
 
@@ -1096,6 +1097,7 @@ def where_page(
         else f"view.where.{found.state}.say"
     )
     body = [f"<h1>{escape(heading)}</h1>\n", _p(phrase(locale, said, **values))]
+    body += [_p(sentence) for sentence in where_cases(found, locale)]
     if found.state == "nothing_recorded":
         body.append(_languages(found.tenant, suite, locale))
     if found.state == "no_suite_yet" and found.shapes:

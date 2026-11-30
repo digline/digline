@@ -2209,7 +2209,24 @@ _BASE: Mapping[str, Mapping[str, _Key]] = _derive(_BASE_AT_5, (*_ADDED_UNDER_5, 
 #: changing an entry's types is a change a consumer can see, and the rule for
 #: that is a bump. Empty until a release has written 6
 #: (`test_a_bump_since_the_last_release_leaves_added_empty`).
-_ADDED: tuple[_AddedKey, ...] = ()
+_ADDED: tuple[_AddedKey, ...] = (
+    # Which cases moved, and which way, in the two states about the cases:
+    # absent in every other state. Added for a suite whose `where` said a
+    # count of cases changed and named none, on a hand-written multi-turn
+    # agent in Python.
+    _AddedKey(
+        "where",
+        "cases_added",
+        _k(_arr("string"), optional=True),
+        "the cases a where state names, 2026-11-30",
+    ),
+    _AddedKey(
+        "where",
+        "cases_removed",
+        _k(_arr("string"), optional=True),
+        "the cases a where state names, 2026-11-30",
+    ),
+)
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,
 #: so the two parts above are the only places a key is written.

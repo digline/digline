@@ -157,11 +157,12 @@ no longer loads is said on the page, as the command would say it.
 | *N recordings in S, no suite yet* | the suite has recordings and no capture declaration | the recordings counted by the shape of their output, and [an agent's proposal](proposing-a-suite.md) or [the capture declaration](declarative.md#capture); where `digline suggest` wrote a proposal nobody adopted, its path and the Proposal view |
 | *N since the last import* | recordings after the last import, or never imported | the Recordings view |
 | *The suite has never run* | no run | `digline run`, shown and never run |
-| *The newest run was made with other cases* | the newest run holds a case the suite no longer declares, or lacks one the suite added that no answer under a new setup accounts for | `digline run`, shown and never run; for a case the suite dropped, `digline promote --exclude` ([When a case leaves the suite after the run](guide.md#when-a-case-leaves-the-suite-after-the-run)) |
+| *The newest run was made with other cases* | the newest run holds a case the suite no longer declares, or lacks one the suite added that no answer under a new setup accounts for | `digline run`, shown and never run; for a case the suite dropped, `digline promote --exclude` ([When a case leaves the suite after the run](guide.md#when-a-case-leaves-the-suite-after-the-run)). The cases are named, each with its direction: declared and not in the run, or in the run and no longer declared |
 | *The judge disagrees with a person on N* | the newest run has a contradicted reviewed answer or a calibration case outside its band | [Calibrating a judge](calibration.md), `digline explain` |
 | *Green without a red* | the newest run exits 0 and no run ever failed a check | a counterexample, as [an agent's proposal](proposing-a-suite.md) adds one |
-| *N answers from a new setup* | the setup in force first answered after the newest run, on cases an earlier setup answered too | the Across setups view |
-| *Nothing to do* | the newest run exits 0 | none: the counts, and the last import |
+| *N answers from a new setup* | the setup in force first answered after the newest run, on cases an earlier setup answered too | the Across setups view; a case the suite gained or dropped is named, as in the state above |
+| *No reference yet* | the suite has runs, the newest exits 0, and no reference was promoted | read the runs, pick the one at the median ([Promote the median](guide.md#6-promote-the-median-not-the-first-green-run)), and promote it; `digline list`, shown and never run |
+| *Nothing to do* | the newest run exits 0, and a reference stands | none: the counts, and the last import |
 | *The newest run exits N* | the newest run exits 1 or 2 for a reason none of the above names | `digline explain` |
 
 It is `digline.host.where`, which reads the store, writes nothing and renders
@@ -187,7 +188,8 @@ The page that says more: https://digline.dev/product/record/
 too, and the suite's tenant is checked against it. `--json` is the same
 reading for a program: the state, its count, the shapes of `no_suite_yet`
 and, in that state alone, `proposal`, the path of a proposal nobody adopted
-relative to the root or `null`,
+relative to the root or `null`; in the two states about the cases,
+`cases_added` and `cases_removed`, the cases by id;
 the newest run's key and exit code where the state read one, the last import,
 `idle_checks`, the suite's checks that no case is asked, by name, in every
 state (a list, empty where every check has a case or no suite was given;

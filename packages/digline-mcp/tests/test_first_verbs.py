@@ -42,6 +42,7 @@ from tests.test_where import (
     TENANT,
     asked,
     elect,
+    promote,
     record,
     run,
     write_suite,
@@ -358,11 +359,16 @@ def _new_setup(root: Path) -> None:
     elect(root, good=[answer_id(asked("refund?"), "in fourteen days")])
 
 
-def _nothing_to_do(root: Path) -> None:
+def _no_reference(root: Path) -> None:
     write_suite(root, scores={"nine to five": 0.0})
     record(root, *EARLY)
     elect(root, good=[REFUND_ID], bad=[HOURS_ID])
     run(root)
+
+
+def _nothing_to_do(root: Path) -> None:
+    _no_reference(root)
+    promote(root)
 
 
 def _last_run_red(root: Path) -> None:
@@ -384,6 +390,7 @@ STATES: dict[str, Callable[[Path], None]] = {
     "judge_disagrees": _judge_disagrees,
     "green_without_red": _green_without_red,
     "new_setup": _new_setup,
+    "no_reference": _no_reference,
     "nothing_to_do": _nothing_to_do,
     "last_run_red": _last_run_red,
 }

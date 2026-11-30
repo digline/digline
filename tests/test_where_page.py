@@ -51,7 +51,14 @@ SAMPLES: dict[State, Where] = {
     "to_import": Where("to_import", "acme", count=2, suite="triage"),
     "never_run": Where("never_run", "acme", count=6, suite="triage"),
     "cases_changed": Where(
-        "cases_changed", "acme", count=2, suite="triage", run_key="k", exit_code=1
+        "cases_changed",
+        "acme",
+        count=2,
+        suite="triage",
+        run_key="k",
+        exit_code=1,
+        added=("new-case",),
+        removed=("old-case",),
     ),
     "judge_disagrees": Where(
         "judge_disagrees", "acme", count=1, suite="triage", run_key="k", exit_code=1
@@ -61,6 +68,9 @@ SAMPLES: dict[State, Where] = {
     ),
     "new_setup": Where(
         "new_setup", "acme", count=5, suite="triage", run_key="k", exit_code=0
+    ),
+    "no_reference": Where(
+        "no_reference", "acme", count=3, suite="triage", run_key="k", exit_code=0
     ),
     "nothing_to_do": Where(
         "nothing_to_do",
@@ -88,6 +98,7 @@ HEADINGS: dict[State, str] = {
     "judge_disagrees": "The judge disagrees with a person on 1",
     "green_without_red": "Green without a red",
     "new_setup": "5 answer(s) from a new setup",
+    "no_reference": "No reference yet",
     "nothing_to_do": "Nothing to do",
     "last_run_red": "The newest run exits 2",
 }
@@ -106,6 +117,7 @@ COMMANDS: dict[State, str | None] = {
     "judge_disagrees": "digline explain --suite suites/suite.py --run latest",
     "green_without_red": None,
     "new_setup": "digline record compare --tenant acme --suite suites/suite.py",
+    "no_reference": "digline list --suite suites/suite.py",
     "nothing_to_do": None,
     "last_run_red": "digline explain --suite suites/suite.py --run latest",
 }
@@ -260,6 +272,14 @@ def test_to_import_and_new_setup_open_the_view_that_does_it() -> None:
 
 def test_nothing_to_do_says_the_last_import() -> None:
     assert "up to 2026-11-03T08:02:00+00:00" in page("nothing_to_do")
+
+
+def test_cases_changed_names_each_case_and_its_direction() -> None:
+    shown = page("cases_changed")
+    assert "Declared by the suite and not in the newest run: new-case." in shown
+    assert "In the newest run and no longer declared by the suite: old-case." in shown
+    # The control: a state with no case moved names none.
+    assert "Declared by the suite" not in page("judge_disagrees")
 
 
 @pytest.mark.parametrize("state", STATES)

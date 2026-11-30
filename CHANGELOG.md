@@ -54,6 +54,18 @@ notes under them are this file, verbatim.
   on a hand-written multi-turn agent in Python, whose every sampled reason
   read as a mean.
 
+- **`where` has a state for a suite with runs and no reference, *No
+  reference yet*.** It read *Nothing to do* on a suite whose runs were held
+  to nothing. The next step is to read the runs, pick the one at the
+  median and promote it, and the command shown is `digline list`. *Nothing
+  to do* now needs a reference. Thirteen states, where there were twelve.
+- **`where` names the cases that moved, and which way**, in *The newest run
+  was made with other cases* and *N answers from a new setup*: those the
+  suite declares and the newest run lacks, and those the run holds and the
+  suite no longer declares. It gave a count. `--json`, and the MCP server's
+  `where`, carry them as `cases_added` and `cases_removed` in those two
+  states, an addition under `OUTPUT_VERSION` 6.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25
