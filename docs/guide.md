@@ -339,8 +339,10 @@ alone does not say.
 
 **What it will cost, and a ceiling on what it does.** Beside that line, `run`
 says what the run is likely to cost, read from the suite's newest stored run:
-*estimated from run `<key>`: 0.2400 USD, its 0.2400 USD over 3 cases scaled to
-3; an estimate, not a ceiling*. It is an estimate and says so: before the first
+*estimated from run `<key>`: 0.2400 USD, its 0.2400 USD over 3 cases × 2
+samples scaled to 3 × 2; an estimate, not a ceiling*. The figure is scaled on
+cases times samples, so a run that asks for more samples than the stored one
+is estimated higher. It is an estimate and says so: before the first
 call nothing can say what a run will cost at most, because the judge reads an
 answer that does not exist yet. With no stored run there is no figure, and the
 line says that instead. To stop a run that costs more than you meant to spend,

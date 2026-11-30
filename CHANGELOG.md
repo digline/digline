@@ -6,6 +6,19 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+- **The estimate before a run is scaled on cases times samples.** It read
+  the newest stored run per case and scaled it to the cases this run calls,
+  so a suite measured at one sample a case and run at three printed the
+  same figure, a third of what the run went on to spend. The samples a
+  case asked for are read off that run's bill, its target calls over its
+  cases, and the sentence names both products where either side sampled:
+  *its 0.2400 USD over 3 cases × 2 samples scaled to 3 × 6*. A bill whose
+  calls do not divide by its cases, or a run that called no target, says
+  no sample count, and the sentence says the figure is not scaled to this
+  run's samples. Found on a Java application with a judged suite.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

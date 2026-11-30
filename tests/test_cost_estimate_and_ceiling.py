@@ -107,11 +107,36 @@ def test_the_second_run_is_estimated_from_the_first(root: Path) -> None:
     assert second.returncode == 0, second.stderr
     assert (
         f"digline: estimated from run {key}: 0.2400 USD, its 0.2400 USD over 3 "
-        "cases scaled to 3; an estimate, not a ceiling\n"
+        "cases × 2 samples scaled to 3 × 2; an estimate, not a ceiling\n"
     ) in second.stderr
     # The plan beside it: 3 × 2 calls to the target, 6 judgements a case.
     assert "3 cases × 2 samples = 6 calls to the target" in second.stderr
     assert "6 judgements a case" in second.stderr
+
+
+def test_the_estimate_scales_on_the_samples_this_run_asks_for(root: Path) -> None:
+    """Measured at 2 samples a case, run at 6: three times the bill, and the
+    sentence says both products. Before, it read "3 cases scaled to 3" and
+    the figure of the run at 2. Proposed by a judged suite on a Java
+    application, whose estimate over 26 cases at 1 sample was printed unchanged
+    for a run at 3."""
+    first = cli(root, "run", "--suite", "suite.py")
+    assert first.returncode == 0, first.stderr
+    key = first.stdout.strip()
+    suite = root / "suite.py"
+    suite.write_text(
+        suite.read_text(encoding="utf-8").replace(
+            'samples=2, min_agreement="2/2"', 'samples=6, min_agreement="6/6"'
+        ),
+        encoding="utf-8",
+    )
+    second = cli(root, "run", "--suite", "suite.py")
+    assert second.returncode == 0, second.stderr
+    assert (
+        f"digline: estimated from run {key}: 0.7200 USD, its 0.2400 USD over 3 "
+        "cases × 2 samples scaled to 3 × 6; an estimate, not a ceiling; that run "
+        "was made under another configuration\n"
+    ) in second.stderr
 
 
 def test_the_ceiling_stops_the_run_where_it_crossed(root: Path) -> None:
@@ -182,3 +207,25 @@ def test_the_refusal_carries_the_facts_it_says() -> None:
     assert (stopped.done, stopped.declared) == (2, 3)
     assert "after 2 of 3 cases: 0.1600 USD" in str(stopped)
     assert isinstance(stopped, RefusedError)
+
+
+def test_a_bill_that_does_not_divide_is_not_read_as_samples() -> None:
+    """Seven target calls over three cases is no sample count: the figure is
+    not scaled on samples, and the sentence says why. (ADR 0028 §1)"""
+    from digline.host.estimate import Estimate
+
+    sentence = Estimate(
+        key="k",
+        usd=0.3,
+        spent_usd=0.3,
+        measured_cases=3,
+        planned_cases=3,
+        measured_samples=None,
+        planned_samples=3,
+    ).sentence()
+    assert sentence == (
+        "estimated from run k: 0.3000 USD, its 0.3000 USD over 3 cases scaled "
+        "to 3; an estimate, not a ceiling; that run's bill does not say how "
+        "many samples a case asked for, so the figure is not scaled to this "
+        "run's 3"
+    )
