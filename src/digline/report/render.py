@@ -73,7 +73,7 @@ from digline.core import (
     unreconciled,
     within,
 )
-from digline.core.compare import WIDTH_FIELD, denominator
+from digline.core.compare import WIDTH_FIELD, asked_samples, denominator
 from digline.core.reviewed import Against
 from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
@@ -506,7 +506,8 @@ def rule_lines(comparison: Comparison, *, locale: Locale) -> Sequence[str]:
     (ADR 0028 §4)
     """
     ordered = sorted(comparison.suite_deltas, key=lambda d: (not d.loosened, d.rule))
-    parts = [_rule_change(delta, locale) for delta in ordered]
+    sampled = _sampled_checks(comparison)
+    parts = [_rule_change(delta, locale, sampled=sampled) for delta in ordered]
     if not parts:
         return ()
     return (f"{phrase(locale, 'rules.terminal')} · {', '.join(parts)}",)
@@ -531,7 +532,22 @@ def _unknown_key(key: str, delta: SuiteDelta) -> str:
     return f"{key}.width" if delta.field == WIDTH_FIELD else key
 
 
-def _rule_change(delta: SuiteDelta, locale: Locale) -> str:
+def _sampled_checks(comparison: Comparison) -> str:
+    """The checks the agreement floor holds, by name, joined: those sampled
+    more than once on either side. The floor is the suite's `min_agreement`,
+    one value over all of them, and no document records it."""
+    names = sorted(
+        {
+            delta.assertion
+            for delta in comparison.deltas
+            for verdict in (delta.current, delta.baseline)
+            if verdict is not None and (asked_samples(verdict) or 1) > 1
+        }
+    )
+    return ", ".join(names)
+
+
+def _rule_change(delta: SuiteDelta, locale: Locale, *, sampled: str = "") -> str:
     """One rule in the terminal's grammar, with the direction in a suffix.
 
     The bare `0.60 → 0.50` of the configuration line is not enough here and that
@@ -543,6 +559,11 @@ def _rule_change(delta: SuiteDelta, locale: Locale) -> str:
         # Its own sentence: this row is not a rule that moved, it is the one
         # member of `config_hash` no document records. "not recorded on both
         # sides" would read as a rule half the runs forgot. (ADR 0028 §5)
+        # Named: the checks it holds, and where it is not recorded, which is
+        # both sides, since no document records it. A reader who met *the
+        # agreement floor* alone asked which check, and on which run.
+        if sampled:
+            return phrase(locale, "rules.unnameable.named", checks=sampled)
         return phrase(locale, "rules.unnameable")
     if delta.outcome == "unknown" and delta.field:
         # Before the `field` branch, which would print an unknown value in the

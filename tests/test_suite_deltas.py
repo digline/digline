@@ -370,6 +370,35 @@ def test_the_agreement_floor_is_named_as_unknown_where_a_side_sampled() -> None:
     assert [(d.outcome, d.before, d.after) for d in floor] == [("unknown", None, None)]
 
 
+def test_the_terminal_names_the_floor_s_checks_and_where_it_is_not_recorded() -> None:
+    """*The agreement floor* alone left the reader asking which check, and on
+    which run. It is the suite's `min_agreement`, over every sampled check,
+    and no document records it: neither side."""
+    now = run(
+        verdicts=(
+            verdict("rubric", samples=3, threshold=0.4),
+            verdict("tone", samples=3),
+            verdict("contains"),
+        ),
+        config_hash="b",
+    )
+    before = run(
+        verdicts=(
+            verdict("rubric", samples=3, threshold=0.5),
+            verdict("tone", samples=3),
+            verdict("contains"),
+        )
+    )
+    [line] = rule_lines(compare(now, before), locale="en")
+    assert (
+        "the agreement floor of rubric, tone is recorded in neither this run nor "
+        "the reference, so it cannot be compared"
+    ) in line
+    assert "contains" not in line.split("agreement floor", 1)[1]
+    [riga] = rule_lines(compare(now, before), locale="it")
+    assert "la soglia di accordo di rubric, tone non è registrata né" in riga
+
+
 def test_the_agreement_floor_is_silent_on_a_suite_that_never_sampled() -> None:
     now = run(verdicts=(verdict("contains", threshold=0.4),), config_hash="hash-b")
     before = run(verdicts=(verdict("contains", threshold=0.5),))

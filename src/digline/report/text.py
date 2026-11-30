@@ -658,6 +658,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "rules.unnameable": (
             "the agreement floor is not recorded, so it cannot be compared"
         ),
+        "rules.unnameable.named": (
+            "the agreement floor of {checks} is recorded in neither this run nor "
+            "the reference, so it cannot be compared"
+        ),
         "rules.cell.unnameable": "not recorded in a run, so it cannot be compared",
         "config.terminal.target": "system",
         "config.terminal.judge": "judge",
@@ -2806,6 +2810,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "rules.unnameable": (
             "la soglia di accordo non è registrata, quindi non è confrontabile"
+        ),
+        "rules.unnameable.named": (
+            "la soglia di accordo di {checks} non è registrata né in questa "
+            "esecuzione né nel riferimento, quindi non è confrontabile"
         ),
         "rules.cell.unnameable": (
             "non registrata in un'esecuzione, quindi non confrontabile"

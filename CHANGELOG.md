@@ -94,6 +94,13 @@ notes under them are this file, verbatim.
   `tolerance_written`, outside its identity and the configuration hash.
   Found on a Java application with a judged suite.
 
+- **`compare`'s line about the agreement floor names the checks and the
+  sides.** *the agreement floor is not recorded* left a reader asking which
+  check, and on which run. It now reads *the agreement floor of rubric,
+  tone is recorded in neither this run nor the reference, so it cannot be
+  compared*: the floor is the suite's `min_agreement`, one value over every
+  sampled check, and no run document records it, so it is never one side.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25
