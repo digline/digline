@@ -507,6 +507,10 @@ RECORDED: dict[str, dict[str, str]] = {
             "moved to for digline 1.3.0, in v1.3.0's paragraph of the Status "
             "block: history"
         ),
+        "1.14.0": (
+            "not a digline version: digline-action's tag v1.14.0, cut for "
+            "digline 1.4.0, in v1.4.0's paragraph of the Status block: history"
+        ),
         "1.1.1": (
             "the release before 1.2.0, told as history: its paragraph in the "
             "Status block and the named tags of its plugins, the floors and "
@@ -1284,9 +1288,6 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_examples.py, which is where a third-party version belongs",
     },
     "examples/langchain4j/README.md": {
-        "1.3.0": "the floor the example's pin names, `digline>=1.3.0,<2`, which "
-        "the cut moves with the locks: a floor, not a claim of the current "
-        "release",
         "0.21.0": "the release `expect_config` arrived in, named where the "
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
