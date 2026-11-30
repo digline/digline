@@ -212,7 +212,7 @@ reading: among the three, only the report's section shows it.
 
 ### The judge first, the person blind, a revision after
 
-*Arrives with digline 1.4.* A rubric tuned until the judge agrees with the
+A rubric tuned until the judge agrees with the
 person, on the answers it is then measured on, agrees by construction. The
 order that keeps the judge's verdict apart from the person's
 ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.md) §1, §2, §4):

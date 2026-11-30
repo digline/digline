@@ -2121,7 +2121,7 @@ nobody's name beside it are refused as `ExclusionRefusedError`. Both refusals
 are in `REFUSALS`. On the command line that is `--exclude CASE --by NAME`
 ([ADR 0065](adr/0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md)).
 
-*Arrives with digline 1.4.* `promote` also takes `accepting_contradictions`,
+`promote` also takes `accepting_contradictions`,
 the reviewed answers whose contradiction of the person this promotion
 accepts, with `excluded_by` as the person who accepts, mandatory here too.
 Empty by default. A case is accepted only where its verdict is unstable, read
@@ -2871,7 +2871,7 @@ arguments, a **`Verdict`** has three fields more:
   class**: `FromAutoevals` is digline's class and `foreign`, because the keys
   it records are the scorer's. A projection reads it
   ([below](#the-projection)), and nothing compares on it (ADR 0034 §17.3).
-- `check_type`: *Arrives with digline 1.4.* The type its check was declared
+- `check_type`: The type its check was declared
   with, the word a `suite.toml` builds it from (`"llm_rubric"`,
   `"contains"`, …, `CHECK_TYPES`), or `None` for *not recorded*: a verdict
   written before schema 25, built by hand, or from a check digline has no

@@ -735,7 +735,7 @@ signature.
 
 ### Choosing first, judging blind, revising after
 
-*Arrives with digline 1.4.* The order above, a yes or a no and then a run,
+The order above, a yes or a no and then a run,
 lets the judge's verdict come after yours, so a second or a fourth run until
 the two agree looks like the first. The other order fixes the judge's verdict
 before yours exists ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.md)
@@ -787,9 +787,9 @@ before yours exists ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.
    time, and `held_out` leaves the case: from the next run its verdicts
    count in the held-in figures and no longer in the held-out count. It
    takes no verdict and no `--case`, and an answer already held in is
-   refused, with nothing written. *Arrives with digline 1.4.*
+   refused, with nothing written.
 
-**About the whole answer.** *Arrives with digline 1.4.* `--whole` writes the
+**About the whole answer.** `--whole` writes the
 verdict about the whole answer rather than about the source's check: every
 judged check of the suite runs on it, a yes expects each to pass, and a no
 names the checks that failed, `--failing CHECK`, once per check, every other

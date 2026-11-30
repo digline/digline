@@ -462,7 +462,7 @@ counts the answers and carries none of them, and no tool writes one
 ([ADR 0023](adr/0023-capture.md) §4, §9).
 ([ADR 0066](adr/0066-the-state-of-a-suite-and-a-review-one-answer-at-a-time.md) §2, §3)
 
-**Blind, with the rule, and a second press.** *Arrives with digline 1.4.*
+**Blind, with the rule, and a second press.**
 ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.md) §1 (b), §2, §4)
 
 - **The page is blind.** It reads the recordings and the cases file, and

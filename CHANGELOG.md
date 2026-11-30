@@ -17,7 +17,7 @@ rest of this opening.
 
 - **Schema 25: a reviewed answer awaiting a verdict, about the whole answer,
   revised, held out** (ADR 0067 §1, §2, §4, the first of its five pull
-  requests). *Arrives with digline 1.4.*
+  requests).
   - `digline record import --choose ID` writes an answer **awaiting the
     person's verdict**, with no `good`: a run judges it, the target is not
     called, and its verdict is in no gate and no aggregate. The run says how
@@ -65,7 +65,7 @@ rest of this opening.
   `awaiting` and `awaiting_unjudged`, and `explain` two tally facts of the same
   names. Every other key reads as it did under 5.
 - **The judge read against the person, check by check** (ADR 0067 §1 (c),
-  (e), §2, §5, its second pull request). *Arrives with digline 1.4.*
+  (e), §2, §5, its second pull request).
   - `explain` and the run's report read the reviewed answers' verdicts
     against the person's, per judged check, blind and after review, with
     the answers revised between the two and those that could not be judged.
@@ -90,7 +90,7 @@ rest of this opening.
     `Suite.criteria` and `Suite.composites()`; `rule_words` in
     `digline.report`.
 - **A new round on the reviewed answers alone, and two rubrics compared**
-  (ADR 0067 §1 (d), its third pull request). *Arrives with digline 1.4.*
+  (ADR 0067 §1 (d), its third pull request).
   - `digline rejudge --reviewed --run KEY` judges the run's reviewed answers
     again, and nothing else, under the suite as declared now. No target is
     called and no recorded answer is needed: a reviewed answer carries its
@@ -120,7 +120,7 @@ rest of this opening.
     `rejudge_reviewed`, `reviewed_round` and `reviewed_left_out` in
     `digline.run`; `rubric_lines` in `digline.report`.
 - **Stability, and a contradiction accepted by name** (ADR 0067 §3, §6,
-  §1 (e), its fourth pull request). *Arrives with digline 1.4.*
+  §1 (e), its fourth pull request).
   - A reviewed answer's verdict is **unstable** where the judge could not
     hold it: its samples were not all on one side of the threshold, or one
     could not judge; its judgements under `--judge-samples` fall on the two
