@@ -1016,7 +1016,7 @@ not. The cases are for the person who then goes looking.
 import sys
 
 from digline.host import load_suite
-from digline.core import compare
+from digline.core import Verdict, compare
 from digline.store import FileResultStore
 
 suite, _module = load_suite("triage.py")
@@ -1026,21 +1026,34 @@ baseline = store.read_baseline(suite.tenant, suite.name)
 assert baseline is not None, "promote a run first"
 
 result = compare(latest, baseline)
-by_scope = {"run": [], "case": []}
-for delta in result.deltas:
-    if delta.outcome == "regressed":
-        by_scope[delta.scope].append(delta)
+regressed = [delta for delta in result.deltas if delta.outcome == "regressed"]
+gate = [delta for delta in regressed if delta.scope == "run"]
 
-for delta in by_scope["run"]:
-    print(f"gate: {delta.assertion} {delta.before:.3f} -> {delta.after:.3f}")
-print(
-    f"{len(by_scope['run'])} run-level regressions, {len(by_scope['case'])} case-level"
-)
-sys.exit(1 if by_scope["run"] else 0)
+
+def score(verdict: Verdict | None) -> str:
+    """A side of the comparison: absent, or present with no score, is `-`."""
+    if verdict is None or verdict.score.score is None:
+        return "-"
+    return f"{verdict.score.score:.3f}"
+
+
+# One line for every regression, whichever its scope, so the line a run-level
+# one prints is the line the case-level ones print below. A verdict about the
+# run belongs to no case, and its `case_id` is empty.
+for delta in regressed:
+    where = delta.case_id or "whole run"
+    print(
+        f"{delta.scope:<4}  {where} · {delta.assertion} · "
+        f"{score(delta.baseline)} -> {score(delta.current)}"
+    )
+print(f"{len(gate)} run-level regressions, {len(regressed) - len(gate)} case-level")
+sys.exit(1 if gate else 0)
 ```
 
 ```console
 $ python gate.py
+case  duplicate-ticket · agrees_with_mark · 1.000 -> 0.000
+case  service-outage · agrees_with_mark · 1.000 -> 0.000
 0 run-level regressions, 2 case-level
 ```
 
