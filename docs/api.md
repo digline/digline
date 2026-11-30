@@ -1821,16 +1821,43 @@ unread**:
 
   Nothing fails without it; the line is there so the exclusion is never silent.
 
-**The known hole: `FromAutoevals`.** It declares `wrapper` and wraps a scorer,
-not an assertion, so there is nothing to read through. An autoevals scorer that
-calls a model is therefore **neither judged nor announced**: the shape reading
-cannot see it at all, and nothing on your terminal says so. Closing it needs the
-adapter to declare what its scorer is, which is a decision of its own and has not
-been taken.
+**`FromAutoevals` is answered on the instance.** It declares `wrapper` and wraps a
+scorer, not an assertion, so there is no `KIND` to read through. Its `judged` field
+says whether the scorer asks a model: `True` makes it judged, `False` says it does
+not, and the default, `None`, is read as not judged and named by the line above on
+every run. That line's advice, to declare `KIND` on the class, does not fit this
+one: the answer is the field. The field is outside `identity`, so answering it moves no baseline.
+*Until 2026-09-19 the adapter had no such field, and this paragraph said it was
+neither judged nor announced; the field has been there since that day.*
 
 It is a `ClassVar`, not a field, so it never enters `identity` or
 `config_hash`: declaring it, or changing it, leaves every stored baseline paired
 and promotable. `MaxWords` above works without it, and is announced.
+
+**A check that is partly judged and partly deterministic declares `judged`.**
+`deterministic` promises that the same response always gets the same verdict, and a
+check that asks a model on any path cannot keep that promise, whatever its other half
+computes. What the declaration decides, read through `Repeated`:
+
+| | `KIND = "judged"` | any other `KIND` |
+|---|---|---|
+| the verdict in the run | written with `"judged": true`, read by `explain`'s shape reading | not written as judged |
+| a calibration case, a reviewed answer, a capture source, `criteria` | may name it | refuse it by name, when the suite is built |
+| a reviewed answer about the whole answer | runs it | does not run it, except the trajectory checks (`ToolsCalled`, `ToolCalledWith` and the four on the steps), which every reviewed answer that carries steps runs |
+| `at_least` | may be declared on it | refused |
+| `rejudge --judge-samples` | calls it that many times per answer, deterministic half included | calls it once |
+
+Which judge the check holds is recorded either way: the run finds judges in a
+check's fields, not by its `KIND`. **`Repeated` around a mixed check** declares
+`wrapper` and is read as what it wraps, so it is judged exactly when the check inside
+declares `judged`; nothing is declared on the `Repeated`. Where whether a model is
+asked depends on how the check is built rather than on its class, it can do what
+`FromAutoevals` does: declare `KIND = "wrapper"` and carry a `judged: bool` on the
+instance, which the same reading reads, and add `"judged"` to the class's
+`IDENTITY_EXCLUDED`, beside the fields `AssertionBase` already leaves out, so that
+answering it moves no identity. Where the two halves can be told apart, two
+checks, one `judged` and one `deterministic`, say more than one mixed one: each has
+its own verdict, and a reviewed answer can name the half it is about.
 
 ### A custom aggregate
 
