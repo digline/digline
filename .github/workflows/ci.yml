@@ -955,6 +955,57 @@ jobs:
           uv run --no-project --with packaging==26.3 \
             python .github/plugins_against_core.py check
 
+  plugins-beside-each-other:
+    name: Each package this pull request builds, beside the others PyPI serves
+    # The resolution `publish.yml`'s `testpypi` job makes, on a pull request,
+    # so that a plugin's new version that cannot be installed beside the
+    # others is red before its tag and not after the upload (RELEASING.md,
+    # P-1697). digline-anthropic-v0.10.0 is why: TestPyPI took 0.10.0, and the
+    # install there refused it, because digline-bedrock 0.8.1 required
+    # `digline-anthropic<0.10`. The workspace lock takes every package from
+    # the workspace, and the job above moves the core alone, so nothing on a
+    # pull request had asked.
+    #
+    # Every workspace package at the version the tree declares, in one clean
+    # environment: from PyPI where PyPI serves that version, as the index's
+    # copy is what that job installs, and from the wheel this job builds where
+    # it does not. A plugin whose served version caps the core below this one
+    # is left out and named, as there (#717). Then `uv pip check`. Read, not
+    # required, for the reason the job above gives: it reads PyPI.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+      - run: uv build --all-packages
+      - id: classified
+        name: Which plugins their own cap excludes from this core
+        # The assignment, and not a substitution inside `echo`, is what makes
+        # a failed classification fail the step, as in `publish.yml`.
+        run: |
+          excluded="$(uv run --no-project --with packaging==26.3 \
+            python .github/plugins_against_core.py excluded)"
+          echo "classified: $excluded"
+          echo "excluded=$excluded" >> "$GITHUB_OUTPUT"
+      - name: Which versions PyPI does not serve yet
+        env:
+          INDEX: https://pypi.org
+          OUT: /tmp/unserved
+          SUMMARY_TITLE: Built here, because PyPI does not serve them
+        run: python .github/select_unpublished.py
+      - name: Every package at its version, beside the others, then uv pip check
+        env:
+          CLASSIFIED: ${{ steps.classified.outputs.excluded }}
+        run: |
+          python .github/dist_manifest.py /tmp/manifest --classification "$CLASSIFIED"
+          echo "Installed together:"; cat /tmp/manifest/pins.txt
+          uv venv --python 3.12 /tmp/beside
+          uv pip install --python /tmp/beside/bin/python \
+            --find-links /tmp/unserved -r /tmp/manifest/pins.txt
+          uv pip check --python /tmp/beside/bin/python
+
   examples-from-pypi:
     name: The examples, against the published package
     runs-on: ubuntu-latest
