@@ -362,8 +362,9 @@ def next_line(
     )
     monkeypatch.chdir(root)
     assert cli_main.main(["run", "--suite", "suite.py"]) == EXIT_OK
-    (line,) = [x for x in capsys.readouterr().err.splitlines() if x.startswith(NEXT)]
-    return line
+    # The last `next` line: where a `report` line reads the run first, the
+    # one after it is the command that acts on it.
+    return [x for x in capsys.readouterr().err.splitlines() if x.startswith(NEXT)][-1]
 
 
 def test_a_contradicted_run_is_told_to_explain_and_why(

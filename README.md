@@ -53,6 +53,7 @@ digline: no cost estimate: this suite has no stored run to read one from, and no
 digline: target: 1 call · counts: none · cost: not known
 2026-11-30T08-10-54-767411-00-00-f849e1e676ebb535
 digline: recorded .digline/acme/runs/hello/2026-11-30T08-10-54-767411-00-00-f849e1e676ebb535.json
+digline: next: digline report --suite suite.py --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite suite.py --run latest --replacing none  # keeps this run as the reference
 
 $ digline promote --suite suite.py --run latest --replacing none
@@ -187,6 +188,7 @@ digline: target: 2 calls · counts: none · cost: 0.008990 USD
 digline: judge: not recorded
 2026-11-30T08-10-55-594203-00-00-e7421ec503ccefe8
 digline: recorded .digline/northwind/runs/support/2026-11-30T08-10-55-594203-00-00-e7421ec503ccefe8.json
+digline: next: digline report --suite suite.py --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite suite.py --run latest --replacing none  # keeps this run as the reference
 
 $ digline promote --suite suite.py --run latest --replacing none

@@ -6,6 +6,10 @@ output:
     digline: recorded <the path of the document this run wrote>
     digline: next: <command>  # <what it does>
 
+With no reference and a run `promote` will take, two `next` lines: `report`
+first, to read the run, and then `promote`, because a reference is what
+every later run is held to and nothing else had shown this one to anybody.
+
 The `# …` is a shell comment on purpose: the line without its prefix can be
 pasted whole and it runs.
 
@@ -13,7 +17,7 @@ Seven states, and a fixed count of each line in each:
 
 | state                                           | recorded | next    |
 |-------------------------------------------------|----------|---------|
-| 1. no reference                                 | 1        | promote |
+| 1. no reference                                 | 1        | report, promote |
 | 1b. no reference, a run `promote` would refuse  | 1        | explain |
 | 2. a reference present                          | 1        | compare |
 | 3. a reference accepted on its schema, by flag  | 1        | migrate |
@@ -53,6 +57,7 @@ from digline.core.run import SCHEMA_VERSION
 RECORDED = "digline: recorded "
 NEXT = "digline: next: "
 PROMOTE_SAYS = "  # keeps this run as the reference"
+REPORT_SAYS = "  # read it before you promote"
 COMPARE_SAYS = "  # says whether anything got worse"
 MIGRATE_SAYS = "  # brings the store to this digline's schema"
 
@@ -109,8 +114,10 @@ def test_no_reference_says_recorded_and_next_promote(tmp_path: Path) -> None:
     (recorded,) = lines(ran.stderr, RECORDED)
     assert recorded_path(tmp_path, recorded).is_file()
     assert lines(ran.stderr, NEXT) == [
+        "digline: next: digline report --suite suite.py --run latest --locale en "
+        f"--out report.html{REPORT_SAYS}",
         "digline: next: digline promote --suite suite.py --run latest "
-        f"--replacing none{PROMOTE_SAYS}"
+        f"--replacing none{PROMOTE_SAYS}",
     ]
 
 
@@ -277,11 +284,15 @@ def test_next_repeats_the_options_that_move_where_it_looks(tmp_path: Path) -> No
     )
     assert ran.returncode == EXIT_OK, ran.stderr
     assert lines(ran.stderr, NEXT) == [
+        "digline: next: digline report --suite suite.py --run latest --locale en "
+        f"--out report.html --root store --tenant acme --env dev{REPORT_SAYS}",
         "digline: next: digline promote --suite suite.py --run latest "
         "--replacing none --root store --tenant acme --env dev "
-        f"--target suite.py:target{PROMOTE_SAYS}"
+        f"--target suite.py:target{PROMOTE_SAYS}",
     ]
-    promote_line = lines(ran.stderr, NEXT)[0]
+    report_line, promote_line = lines(ran.stderr, NEXT)
+    pasted(tmp_path, report_line)
+    assert (tmp_path / "report.html").is_file()
     pasted(tmp_path, promote_line)
     again = cli(tmp_path, "run", "--suite", "suite.py", *given)
     assert lines(again.stderr, NEXT) == [
@@ -309,7 +320,9 @@ def pasted(root: Path, line: str) -> subprocess.CompletedProcess[str]:
 def test_each_next_line_pasted_whole_runs(tmp_path: Path) -> None:
     root = repo(tmp_path)
     first = cli(root, "run", "--suite", "suite.py")
-    (promote_line,) = lines(first.stderr, NEXT)
+    report_line, promote_line = lines(first.stderr, NEXT)
+    pasted(root, report_line)
+    assert (root / "report.html").is_file()
     pasted(root, promote_line)
     second = cli(root, "run", "--suite", "suite.py")
     (compare_line,) = lines(second.stderr, NEXT)
@@ -321,9 +334,9 @@ def test_a_suite_path_with_a_space_is_quoted_so_it_pastes(tmp_path: Path) -> Non
     root = repo(tmp_path, name="my suite.py")
     ran = cli(root, "run", "--suite", "my suite.py")
     assert ran.returncode == EXIT_OK, ran.stderr
-    (line,) = lines(ran.stderr, NEXT)
-    assert "--suite 'my suite.py'" in line
-    pasted(root, line)
+    for line in lines(ran.stderr, NEXT):
+        assert "--suite 'my suite.py'" in line
+        pasted(root, line)
 
 
 def test_a_reference_compare_would_refuse_still_names_compare(tmp_path: Path) -> None:
@@ -397,8 +410,9 @@ def run_judged(root: Path, raising: str) -> str:
     repo(root, JUDGED % RAISING[raising])
     ran = cli(root, "run", "--suite", "suite.py")
     assert ran.returncode == EXIT_OK, ran.stderr
-    (line,) = lines(ran.stderr, NEXT)
-    return line
+    # The last `next` line: the command that acts on the run, after the
+    # `report` that reads it where one is named first.
+    return lines(ran.stderr, NEXT)[-1]
 
 
 def test_a_run_promote_would_refuse_is_not_told_to_promote(tmp_path: Path) -> None:

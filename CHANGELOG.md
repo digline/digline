@@ -24,6 +24,19 @@ notes under them are this file, verbatim.
   line*, decided by the draw: three samples of 1 against a threshold of 1.
   No draw could have said otherwise, so it is not counted there.
 
+- **After a run with no reference, `next` names `report` before
+  `promote`.** A promotion keeps the run as what every later run is held to,
+  and the one line printed was the promotion: the first reference of a
+  hand-written multi-turn agent in Python was promoted before anybody had
+  read it. Now two lines, in the order to type them:
+
+  ```text
+  digline: next: digline report --suite suite.py --run latest --locale en --out report.html  # read it before you promote
+  digline: next: digline promote --suite suite.py --run latest --replacing none  # keeps this run as the reference
+  ```
+
+  A run `promote` would refuse is still followed by `explain` alone.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25
