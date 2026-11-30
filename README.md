@@ -374,6 +374,18 @@ without the MCP server or the hook, taken from `main` rather than a release.
 | `digline where` | where the project is, read from `.digline/`: the first of thirteen states that holds, from *nothing recorded yet* to *the newest run exits N*, the counts that put it there, the command for the next step and the page that says more. `--json` for a program; the MCP server's `where` returns the same. It reads, writes nothing and runs nothing — [`docs/view.md`](docs/view.md#where-you-are) |
 | `digline delete` | remove a run, its journal legs and its replays across the tenant, by a key written out (`latest` is refused). Refused for the run under the current baseline: promote another first. It removes from `.digline/<tenant>/runs/` and nowhere else — not the baseline, not the register, not git history, backups or reports — so it is not an erasure — [`docs/delete.md`](docs/delete.md) |
 
+**`--root`, on every command, is the root.** It names the directory that holds
+`.digline/`, and it defaults to `.`, the working directory. The store sits under
+`<root>/.digline/<tenant>/`: runs, baselines, the register, recordings.
+`digline run` and `digline rejudge` ask git at the root
+which commit the run records; a root outside a git repository is not refused,
+and its runs record no commit. The root is also the perimeter of what a run
+reads into its record. A file a suite declares as an artifact, in any suite
+format, that resolves outside the root is refused before it is read: nothing is
+recorded and the command exits 64. A `suite.toml` is held to the root for every
+file it names, its cases included. A `.py` suite can open any file itself, but
+digline will not record one from outside the root.
+
 The same comparison reaches an agent through [`digline-mcp`](docs/mcp.md) —
 thirteen tools that read and measure, and no `promote` to call — and Claude Code
 through [the plugin](plugins/digline/README.md), which ships that server with
