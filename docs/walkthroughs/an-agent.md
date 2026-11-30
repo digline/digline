@@ -363,6 +363,7 @@ person did. A person made the run the reference:
 ```console
 $ digline promote --suite eval/suite.toml --run latest --replacing none
 tenant 'acme' · support baseline set to 2026-11-09T07-33-58-931049-00-00-7aa9217a99f7b370
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 **A turn that refunds without looking.** A later ticket:

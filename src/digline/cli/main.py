@@ -112,6 +112,7 @@ from digline.host import (
 from digline.host.estimate import estimate
 from digline.host.gate import STALE_SECONDS
 from digline.host.importing import status_setups_said
+from digline.host.promotion import COMPARED
 from digline.report import (
     against_line,
     artifact_lines,
@@ -1145,6 +1146,8 @@ def cmd_promote(args: argparse.Namespace) -> int:
     # copied between customers promoted over another's reference with exit 0
     # while it named nobody (friction 64).
     say(f"tenant {promoted.tenant!r} · {promoted.suite} baseline set to {key}")
+    # What it held the run against, and what it did not read again.
+    say(COMPARED)
     # A check that met its agreement with a sample that never voted: said here,
     # where the reference is signed, and nowhere it would refuse. (#656)
     for note in promotion_notes(promoted):

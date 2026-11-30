@@ -32,6 +32,7 @@ from digline.cli import (
     main,
 )
 from digline.core.run import SCHEMA_VERSION
+from digline.host.promotion import COMPARED
 from digline.report import Headline
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -166,7 +167,9 @@ def test_every_command_that_acts_on_a_perimeter_names_it(repo: Path) -> None:
         repo, "promote", "--replacing", "none", "--suite", "suite_qa.py", "--run", key
     )
     assert promoted.returncode == EXIT_OK, promoted.stderr
-    assert promoted.stdout == f"tenant 'acme-bank' · qa baseline set to {key}\n"
+    assert promoted.stdout == (
+        f"tenant 'acme-bank' · qa baseline set to {key}\n{COMPARED}\n"
+    )
 
     compared = cli(repo, "compare", "--suite", "suite_qa.py", "--run", key)
     assert compared.stdout.splitlines()[1] == (
@@ -175,6 +178,24 @@ def test_every_command_that_acts_on_a_perimeter_names_it(repo: Path) -> None:
 
     listed = cli(repo, "list", "--suite", "suite_qa.py")
     assert listed.stdout.splitlines()[0] == "tenant 'acme-bank' · qa"
+
+
+def test_promote_says_what_it_compared_and_what_it_did_not_read(
+    repo: Path,
+) -> None:
+    """The run's checks and judge against the suite's in force, by their
+    configuration hash; the target's configuration is the run's own record.
+    Said under the line that names the reference, on standard output."""
+    key = run_key(repo)
+    promoted = cli(
+        repo, "promote", "--replacing", "none", "--suite", "suite_qa.py", "--run", key
+    )
+    assert promoted.returncode == EXIT_OK, promoted.stderr
+    assert promoted.stdout.splitlines()[1] == (
+        "compared: the run's checks and judge with the suite's in force, by "
+        "their configuration hash, and they match; the target's configuration "
+        "is the one the run recorded, not read again"
+    )
 
 
 def test_compare_exits_worse_when_the_suite_regresses(repo: Path) -> None:

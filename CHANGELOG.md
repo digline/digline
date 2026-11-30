@@ -77,6 +77,13 @@ notes under them are this file, verbatim.
   in argument order, as every pair in a diff is. Twelve characters of each
   commit, with its dirty mark. Nothing where either run recorded no commit.
 
+- **`promote` says what it compared.** Under *baseline set to*, one line:
+  *compared: the run's checks and judge with the suite's in force, by their
+  configuration hash, and they match; the target's configuration is the
+  one the run recorded, not read again*. A promotion read as a check of the
+  whole system, and the target's configuration is not one of the things
+  it holds the run against.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

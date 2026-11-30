@@ -58,6 +58,7 @@ digline: next: digline promote --suite suite.py --run latest --replacing none  #
 
 $ digline promote --suite suite.py --run latest --replacing none
 tenant 'acme' · hello baseline set to 2026-11-30T08-10-54-767411-00-00-f849e1e676ebb535
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 
 $ digline run --suite suite.py
 digline: tenant 'acme' · 1 case × 1 sample = 1 call to the target
@@ -193,6 +194,7 @@ digline: next: digline promote --suite suite.py --run latest --replacing none  #
 
 $ digline promote --suite suite.py --run latest --replacing none
 tenant 'northwind' · support baseline set to 2026-11-30T08-10-55-594203-00-00-e7421ec503ccefe8
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 Now make it worse — delete `— Northwind Support` from the second answer —
