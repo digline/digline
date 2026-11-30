@@ -2580,6 +2580,65 @@ tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
 
+- **v1.4.0 — a minor for schema 25 and `OUTPUT_VERSION` 6, the core alone
+  on its tag, and two plugins after it, each on a tag of its own.** #1047
+  merged at 10:19:43Z as `b6ab249e`, on the head `6c93055f`. The tag object
+  is `8beae0c2`, its tagger date 10:20:18Z, and `publish` (`46399067638`)
+  started at 10:20:27Z, attempt 1. This session did not run
+  `tools/tag_names.py` before the tag: read on `b6ab249e` at 10:31:47Z, after
+  the upload, it says *nothing to publish*, exit 1, which is what it says of
+  a tree whose every version the index serves. `publish` read `success`,
+  every job green, the GitHub Release and the MCP registry's job among them;
+  the last job ended at 10:26:48Z.
+  - **The gate.** This session did not read the run's `approvals` record,
+    and did not see the `PyPI` job waiting: `TestPyPI, then install from it`
+    ended at 10:23:24Z, and the `PyPI` job started at 10:24:49Z.
+  - **Counts**: 12 `PASSED`, a wheel and an sdist for each of six packages;
+    2 `publish`, 10 `skip`, on TestPyPI and on PyPI's selection before the
+    gate alike; `imported 6`; the quickstart's run, 3 calls.
+  - **The index**: uploads at 10:25:07Z and 10:25:10Z; the wait saw
+    `digline==1.4.0` after 10s, and `/pypi/digline/1.4.0/json` answered 200
+    at the fifth read, after 40s. Read from outside at 10:27:00Z: 200, and
+    `1.4.99`, 404.
+  - **`docker-publish` (`46399067645`, step 2)** read `success` at
+    10:32:30Z. Its install read `served` for the four pins and installed
+    digline 1.4.0, digline-anthropic 0.10.1, digline-bedrock 0.9.1 and
+    digline-openai 0.8.0, the plugins the Dockerfile pinned at the tag; the
+    plugins released after it reach an image with the next `v*` tag. The
+    wait for digline 1.4.0 served it at once. The amd64 leg was `CACHED`,
+    install included, so it proves nothing; arm64 ran. `1.4.0`, `1.4` and
+    `latest` read one digest at 10:32:50Z,
+    `sha256:f51f1568de649a53ee3b14087eb61c071b58deb24da06e0cadcdfa155fe0273b`,
+    and `1.3.0` its own, `sha256:6995fb99…`, as the control.
+  - **The capture (step 6)**: the capture ran, and the pair was present for
+    digline. In the image's build `wait` and `pip` both read serial
+    44368739. In `publish`'s wait, the first read, at 10:25:13Z, saw serial
+    43721762 and an index that did not list 1.4.0, and the second, at
+    10:25:23Z, saw 44368739 and 1.4.0. It agreed once served, and the race
+    was the wait's.
+  - **The examples (steps 3 and 5)**: the seven locks moved to digline 1.4.0
+    with `--upgrade-package digline`, written by uv 0.13.7 with `revision =
+    5` kept; the three that name digline-anthropic were locked with
+    `--upgrade-package digline-anthropic` too and stay on 0.10.1, the
+    version PyPI served, until 0.10.2 is out. The schema moved, so the
+    eleven floors rose to `digline>=1.4.0,<2` with the locks. Ten reports
+    were rendered against 1.4.0, each run from a clean tree in a chain from
+    `b409e579`, each naming a commit `HEAD` reaches and none `-dirty`;
+    `prompt-first` is held by judgement, as a live measurement. The dispatch
+    of `ci.yml` waits for this pull request's merge.
+  - **The action (step 7)**: digline-action #33 moves the default to 1.4.0,
+    with its fixtures migrated to schema 25 by the 1.4.0 image.
+  - **What changed under each plugin's `src/` since the tag that published
+    its version**, read with `git diff --stat <tag> b6ab249e` at 10:31:47Z,
+    after the tag:
+    - digline-anthropic, since `digline-anthropic-v0.10.1`: `pricing.py`;
+      its 0.10.2.
+    - digline-bedrock, since `digline-bedrock-v0.9.1`: nothing.
+    - digline-mcp, since `digline-mcp-v0.10.0`: nothing.
+    - digline-openai, since `digline-openai-v0.8.0`: nothing.
+    - pytest-digline, since `pytest-digline-v0.6.1`: `plugin.py`; its
+      0.6.2.
+
 - **digline-mcp-v0.10.0 — a named tag after the core, one package, and its
   registry entry.** #1025 merged at 11:24:45Z as `335f6b5e`, the floor raised
   to `digline>=1.3.0,<2` once PyPI served 1.3.0; `tools/tag_names.py
