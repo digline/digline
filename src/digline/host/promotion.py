@@ -38,12 +38,26 @@ from digline.store import (
 )
 
 __all__ = [
+    "COMPARED",
     "pricing_for",
     "promote",
     "promote_priced",
     "promotion_notes",
     "promotion_refusal",
 ]
+
+
+#: What a promotion held the run against, said under the line that names it.
+#: The configuration hash is the suite's checks and its judge, as the suite
+#: declares them now, and a run made under other ones is refused; the target's
+#: configuration is not read again, it is the one the run recorded. A person
+#: who read only *baseline set to* took the promotion for a check of the whole
+#: system, on a hand-written multi-turn agent in Python. (P-1734)
+COMPARED = (
+    "compared: the run's checks and judge with the suite's in force, by their "
+    "configuration hash, and they match; the target's configuration is the "
+    "one the run recorded, not read again"
+)
 
 
 def promotion_refusal(

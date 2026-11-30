@@ -53,10 +53,12 @@ digline: no cost estimate: this suite has no stored run to read one from, and no
 digline: target: 1 call · counts: none · cost: not known
 2026-11-30T08-10-54-767411-00-00-f849e1e676ebb535
 digline: recorded .digline/acme/runs/hello/2026-11-30T08-10-54-767411-00-00-f849e1e676ebb535.json
+digline: next: digline report --suite suite.py --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite suite.py --run latest --replacing none  # keeps this run as the reference
 
 $ digline promote --suite suite.py --run latest --replacing none
 tenant 'acme' · hello baseline set to 2026-11-30T08-10-54-767411-00-00-f849e1e676ebb535
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 
 $ digline run --suite suite.py
 digline: tenant 'acme' · 1 case × 1 sample = 1 call to the target
@@ -187,10 +189,12 @@ digline: target: 2 calls · counts: none · cost: 0.008990 USD
 digline: judge: not recorded
 2026-11-30T08-10-55-594203-00-00-e7421ec503ccefe8
 digline: recorded .digline/northwind/runs/support/2026-11-30T08-10-55-594203-00-00-e7421ec503ccefe8.json
+digline: next: digline report --suite suite.py --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite suite.py --run latest --replacing none  # keeps this run as the reference
 
 $ digline promote --suite suite.py --run latest --replacing none
 tenant 'northwind' · support baseline set to 2026-11-30T08-10-55-594203-00-00-e7421ec503ccefe8
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 Now make it worse — delete `— Northwind Support` from the second answer —
@@ -367,8 +371,20 @@ without the MCP server or the hook, taken from `main` rather than a release.
 | `digline migrate` | bring stored runs forward across schema versions — [`docs/migrate.md`](docs/migrate.md) |
 | `digline record` | switch the recorder on or off for a tenant (`record on`, `record off`), or read what it has kept (`record status`, `--json`): whether it records, with which sample and ceiling, how many recordings each suite has, and whether it stopped at the ceiling. `record import` lists a suite's recorded answers, grouped by the shape of the output (`--json`: the counts and shapes, no recorded word), and writes only the ones a person names, `--good ID` or `--bad ID` with `--by NAME`, as reviewed answers into the file its capture source declares; it commits nothing. `record compare` shows a suite's recorded answers by case and by setup, two setups side by side with `--setup A B`, and judges nothing and writes nothing. The switch is `.digline/<tenant>/recorder.toml`, ignored by git; the recorder itself is `digline.recorder.wrap`, around the application's own client — [`docs/record.md`](docs/record.md) |
 | `digline suggest` | propose a first suite from what the recordings hold, into `suite.proposed.toml` beside the suite: the checks every recording holds, limits from the runs or placeholders that fail until written, a counterexample and a calibration skeleton. It chooses no case, marks nothing, and no command reads the file; the commit is yours — [`docs/suggest.md`](docs/suggest.md) |
-| `digline where` | where the project is, read from `.digline/`: the first of eleven states that holds, from *nothing recorded yet* to *the newest run exits N*, the counts that put it there, the command for the next step and the page that says more. `--json` for a program; the MCP server's `where` returns the same. It reads, writes nothing and runs nothing — [`docs/view.md`](docs/view.md#where-you-are) |
+| `digline where` | where the project is, read from `.digline/`: the first of thirteen states that holds, from *nothing recorded yet* to *the newest run exits N*, the counts that put it there, the command for the next step and the page that says more. `--json` for a program; the MCP server's `where` returns the same. It reads, writes nothing and runs nothing — [`docs/view.md`](docs/view.md#where-you-are) |
 | `digline delete` | remove a run, its journal legs and its replays across the tenant, by a key written out (`latest` is refused). Refused for the run under the current baseline: promote another first. It removes from `.digline/<tenant>/runs/` and nowhere else — not the baseline, not the register, not git history, backups or reports — so it is not an erasure — [`docs/delete.md`](docs/delete.md) |
+
+**`--root`, on every command, is the root.** It names the directory that holds
+`.digline/`, and it defaults to `.`, the working directory. The store sits under
+`<root>/.digline/<tenant>/`: runs, baselines, the register, recordings.
+`digline run` and `digline rejudge` ask git at the root
+which commit the run records; a root outside a git repository is not refused,
+and its runs record no commit. The root is also the perimeter of what a run
+reads into its record. A file a suite declares as an artifact, in any suite
+format, that resolves outside the root is refused before it is read: nothing is
+recorded and the command exits 64. A `suite.toml` is held to the root for every
+file it names, its cases included. A `.py` suite can open any file itself, but
+digline will not record one from outside the root.
 
 The same comparison reaches an agent through [`digline-mcp`](docs/mcp.md) —
 thirteen tools that read and measure, and no `promote` to call — and Claude Code

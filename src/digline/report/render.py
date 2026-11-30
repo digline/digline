@@ -73,8 +73,9 @@ from digline.core import (
     unreconciled,
     within,
 )
-from digline.core.compare import WIDTH_FIELD
+from digline.core.compare import WIDTH_FIELD, asked_samples, denominator
 from digline.core.reviewed import Against
+from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
 from digline.report.sheet import SHEET
 from digline.report.text import Locale, phrase, strings
@@ -116,6 +117,9 @@ __all__ = [
     "unjudged_cases",
     "unjudged_sentence",
     "cases_changed_fact",
+    "commits_fact",
+    "tolerance_fraction_lines",
+    "short_commit",
     "excluded_fact",
     "accepted_fact",
     "misnamed_fact",
@@ -502,7 +506,8 @@ def rule_lines(comparison: Comparison, *, locale: Locale) -> Sequence[str]:
     (ADR 0028 §4)
     """
     ordered = sorted(comparison.suite_deltas, key=lambda d: (not d.loosened, d.rule))
-    parts = [_rule_change(delta, locale) for delta in ordered]
+    sampled = _sampled_checks(comparison)
+    parts = [_rule_change(delta, locale, sampled=sampled) for delta in ordered]
     if not parts:
         return ()
     return (f"{phrase(locale, 'rules.terminal')} · {', '.join(parts)}",)
@@ -527,7 +532,22 @@ def _unknown_key(key: str, delta: SuiteDelta) -> str:
     return f"{key}.width" if delta.field == WIDTH_FIELD else key
 
 
-def _rule_change(delta: SuiteDelta, locale: Locale) -> str:
+def _sampled_checks(comparison: Comparison) -> str:
+    """The checks the agreement floor holds, by name, joined: those sampled
+    more than once on either side. The floor is the suite's `min_agreement`,
+    one value over all of them, and no document records it."""
+    names = sorted(
+        {
+            delta.assertion
+            for delta in comparison.deltas
+            for verdict in (delta.current, delta.baseline)
+            if verdict is not None and (asked_samples(verdict) or 1) > 1
+        }
+    )
+    return ", ".join(names)
+
+
+def _rule_change(delta: SuiteDelta, locale: Locale, *, sampled: str = "") -> str:
     """One rule in the terminal's grammar, with the direction in a suffix.
 
     The bare `0.60 → 0.50` of the configuration line is not enough here and that
@@ -539,6 +559,11 @@ def _rule_change(delta: SuiteDelta, locale: Locale) -> str:
         # Its own sentence: this row is not a rule that moved, it is the one
         # member of `config_hash` no document records. "not recorded on both
         # sides" would read as a rule half the runs forgot. (ADR 0028 §5)
+        # Named: the checks it holds, and where it is not recorded, which is
+        # both sides, since no document records it. A reader who met *the
+        # agreement floor* alone asked which check, and on which run.
+        if sampled:
+            return phrase(locale, "rules.unnameable.named", checks=sampled)
         return phrase(locale, "rules.unnameable")
     if delta.outcome == "unknown" and delta.field:
         # Before the `field` branch, which would print an unknown value in the
@@ -918,6 +943,83 @@ def _unpaired_state(verdict: Verdict, locale: Locale) -> str:
     )
 
 
+def tolerance_fraction_lines(
+    aggregates: Sequence[object], run: Run, locale: Locale
+) -> tuple[str, ...]:
+    """A line for each aggregate whose tolerance was written as a fraction
+    `k/n` and whose verdict in `run` counted a number of cases other than
+    `n`: *precision: tolerance 2/21 over 27 counted cases*, and what it then
+    allows. A tolerance of `2/21` was meant as two cases of twenty-one, and
+    over twenty-seven it is a little more than two and a half. Nothing where
+    the count is the denominator, the tolerance was written as a number, or
+    the run holds no such verdict.
+
+    `aggregates` is the suite's, as declared and expanded: the fraction as
+    written is on the assertion, never in a document."""
+    by_name = {verdict.score.name: verdict for verdict in run.aggregate}
+    lines: list[str] = []
+    for aggregate in aggregates:
+        written = getattr(aggregate, "tolerance_written", None)
+        name = getattr(aggregate, "name", None)
+        if not isinstance(written, str) or not isinstance(name, str):
+            continue
+        verdict = by_name.get(name)
+        counted = None if verdict is None else denominator(verdict)
+        head, _slash, tail = written.partition("/")
+        if counted is None or not (head.isdigit() and tail.isdigit()):
+            continue
+        k, n = int(head), int(tail)
+        if n == 0 or counted.considered == n:
+            continue
+        allows = f"{k * counted.considered / n:.2f}".rstrip("0").rstrip(".")
+        lines.append(
+            phrase(
+                locale,
+                "fact.tolerance_fraction",
+                check=name,
+                written=written,
+                counted=counted.considered,
+                cases=n,
+                allows=allows,
+                count=k,
+            )
+        )
+    return tuple(lines)
+
+
+def short_commit(commit: str) -> str:
+    """A recorded commit as a reader compares it: twelve characters of the
+    hash, and the dirty mark where the tree had one."""
+    dirty = commit.endswith(DIRTY_SUFFIX)
+    bare = commit.removesuffix(DIRTY_SUFFIX)
+    return bare[:12] + (DIRTY_SUFFIX if dirty else "")
+
+
+def commits_fact(
+    reference: str | None, run: str | None, locale: Locale, *, key: str = "fact"
+) -> str:
+    """The clause that says two runs were made at different commits, the
+    reference's first, or nothing. Nothing too where either side recorded no
+    commit: a commit not recorded is not a different one. `key` is `diff` for
+    `digline diff`, which has no reference and says the two in argument order.
+    """
+    if reference is None or run is None or reference == run:
+        return ""
+    if key == "diff":
+        return phrase(
+            locale,
+            "diff.commits",
+            left=short_commit(reference),
+            right=short_commit(run),
+        )
+    return phrase(
+        locale,
+        "fact.commits",
+        reference=short_commit(reference),
+        run=short_commit(run),
+    )
+
+
 def headline(
     comparison: Comparison,
     run: Run,
@@ -976,6 +1078,19 @@ def headline(
         worse_text = phrase(locale, "fact.worse.one")
     else:
         worse_text = phrase(locale, "fact.worse.many", count=regressed)
+    # And what got better, beside it: a headline that counted only the
+    # regressions read the same over a run that improved five checks and one
+    # that moved none. Silent at zero, like the clauses below.
+    improved = counts["improved"]
+    improved_text = (
+        phrase(
+            locale,
+            f"fact.improved.{'one' if improved == 1 else 'many'}",
+            count=improved,
+        )
+        if improved
+        else ""
+    )
 
     # Read off the causes like every flag that is one, so the clause, the count
     # and the code cannot disagree about whether a check went unpaired.
@@ -1172,6 +1287,7 @@ def headline(
     rejudged_text = (
         phrase(locale, "fact.rejudged") if run.rejudged_from is not None else ""
     )
+    commits_text = commits_fact(baseline.git_commit, run.git_commit, locale)
 
     # Silent at zero, like every other clause here. "0 checks are on the line"
     # reads as a slot the renderer had to fill, and a suite at `samples=1`
@@ -1292,6 +1408,7 @@ def headline(
                 # ADR 0049 exists to stop. (§1, §3)
                 nothing_text,
                 worse_text,
+                improved_text,
                 # Straight after the count it qualifies, on
                 # `fact.denominator_moved`'s precedent and for its reason:
                 # "Nothing got worse." is about the checks that were compared,
@@ -1321,6 +1438,9 @@ def headline(
                 misnamed_text,
                 unjudged_text,
                 suspended_text,
+                # Beside the configuration, because it is the other thing
+                # about the system that moved between the two: the code.
+                commits_text,
                 config_text,
                 # Beside the rules that moved, because it says what else about
                 # the suite moved: its cases. Never *the suite changed*: the
@@ -3021,6 +3141,36 @@ def _aggregates(
     return f'<section class="aggregates"><h2>{title}</h2>{table}{note}</section>'
 
 
+def _cost(run: Run, locale: Locale) -> str:
+    """What the run spent, the target's line and the judge's, in USD, or
+    *unknown* where the run does not know it.
+
+    In the header, beside the code version, because what a run cost is read
+    before deciding what to do with it, and the report said nothing of it: the
+    bill was printed by `run` on a terminal and nowhere a person reading the
+    document would meet it. A line is *unknown* where the run recorded no bill,
+    or where not every call on it was priced: a partial sum would read as the
+    cost, and it is less. (ADR 0025 §2)
+    """
+    usage = run.usage
+
+    def line(totals: CallTotals | None) -> str:
+        if totals is None or totals.every_cost_known is not True:
+            return phrase(locale, "header.cost.unknown")
+        # At the bill's precision, six places, with the trailing zeros
+        # dropped: `0.01 USD`, not `0.010000 USD`. A decimal point and never a
+        # comma, in every locale, as every figure in the report.
+        usd = f"{totals.spent_usd:.6f}".rstrip("0").rstrip(".")
+        return phrase(locale, "header.cost.usd", usd=usd)
+
+    return phrase(
+        locale,
+        "header.cost.value",
+        target=line(None if usage is None else usage.target),
+        judge=line(None if usage is None else usage.judge),
+    )
+
+
 def _meta(comparison: Comparison, run: Run, baseline: Run, locale: Locale) -> str:
     """The header declares which two environments are being held against each
     other: comparing staging with a production reference is legitimate, and a
@@ -3042,6 +3192,7 @@ def _meta(comparison: Comparison, run: Run, baseline: Run, locale: Locale) -> st
         if commit.endswith(DIRTY_SUFFIX):
             commit += phrase(locale, "header.dirty")
         pairs.append(("header.commit", commit))
+    pairs.append(("header.cost", _cost(run, locale)))
     if baseline.promoted_at:
         # Beside the reference's own line, because it is a fact about *that*
         # document: when somebody read the run and signed it off, which is not
@@ -3562,6 +3713,7 @@ def _run_meta(run: Run, locale: Locale) -> str:
         if commit.endswith(DIRTY_SUFFIX):
             commit += phrase(locale, "header.dirty")
         pairs.append(("header.commit", commit))
+    pairs.append(("header.cost", _cost(run, locale)))
     if run.rejudged_from is not None:
         pairs.append(("header.rejudged", run.rejudged_from))
     if run.redacted:

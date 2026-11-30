@@ -106,6 +106,67 @@ the checks again. (#420)
 thresholds, tolerances — and not of the test data. It is what `promote`
 compares.
 
+### A parameter reaches a suite through the environment
+
+**No command passes an argument to a suite.** `--suite` names the file and,
+after a colon, the attribute that holds the `Suite`. `--target`, on the commands
+that take it, names another attribute as the target. `--tenant` and `--env`
+verify the suite's own and never override them. `digline run --meta KEY=VALUE`
+is written into `Run.metadata` and never reaches the suite. So a value that
+changes what a suite does, which model it calls or which endpoint it asks, is
+read by `suite.py` from the environment:
+
+```python
+import os
+
+LIVE = os.environ.get("DIGLINE_LIVE") == "1"
+URL = os.environ.get("SUPPORT_URL", "http://localhost:8080/evaluate")
+```
+
+`examples/langgraph/suite.py` reads `DIGLINE_LIVE` this way to put a real model
+in the place of a scripted one, and `examples/langchain4j/suite.py` reads
+`SUPPORT_URL`. digline itself reads no variable of the suite's and records
+none. What a run keeps of one is only what it changed: `config_hash` moves if it
+changed a check, a threshold or a tolerance, and the target's configuration
+moves if the target reports what the value changed. Two runs under two values
+that changed neither carry nothing that tells them apart.
+
+### `suite.py` runs whenever a command reads the suite
+
+A `suite.py` is a module, and **every command that takes `--suite` executes it**,
+whether or not it calls the target: `run`, `rejudge`, `compare`, `diff`, `list`,
+`promote`, `delete`, `register`, `migrate`, `explain`, `log`, `report` and `view`,
+and `where`, `suggest` and `record` (`import`, `revise`, `compare`, `status`)
+where `--suite` names a suite for them to read. It is executed from its source each time, never from
+cached bytecode, once per command; `view` executes it again whenever a file in
+its directory changes. So whatever the module does at its top level, it does on
+`digline list` too: a client opened, an index loaded, a service started.
+`examples/langchain4j/suite.py` starts its stub there, on purpose, when
+`SUPPORT_URL` is not set, so that the example runs on its own.
+
+A target that is expensive to build is built at its first call instead, and
+only the commands that call it pay for it. `functools.cache` runs a function
+once and hands back the same object on every later call:
+
+```python
+from functools import cache
+
+from digline.run import Case, Response
+
+from support import Agent  # your application
+
+
+@cache
+def agent() -> Agent:
+    return Agent.from_settings()  # the expensive part
+
+
+def target(case: Case) -> Response:
+    return Response(output=agent().answer(str(case.vars["question"])))
+```
+
+Loading the suite only checks that `target` is callable, and calls nothing.
+
 ### `Suite.artifacts`: the files that are the thing under test
 
 The files that make the system are what is being evaluated — a prompt, or an
@@ -156,7 +217,7 @@ changed file above the score deltas, and `digline compare` prints the tally
 **The flag is necessary and no longer sufficient**
 ([ADR 0042](adr/0042-the-two-boundaries-of-an-artifact.md)), and the two cases
 are refused at different moments. A declared file **outside the perimeter**, the
-repository the run belongs to, is refused when the run is made:
+[root](https://github.com/digline/digline#commands), is refused when the run is made:
 `read_artifacts` raises before it reads the file, nothing is recorded, and the
 command exits 64. A declared file **under `.digline` or `.git`** is read and
 recorded like any other, and refused by the command that would let it cross:
@@ -514,6 +575,39 @@ this way, and `steps` beside them for the four checks below. A declarative HTTP
 target derives the names from `tool_calls_path` alone
 ([`declarative.md`](declarative.md)).
 
+**The trajectory turn by turn is `metadata["steps"]`.** `Response` has no
+`steps` field: the per-turn trajectory of an agent is a key of
+`Response.metadata`, as the calls are. `response.steps` is the recording
+format's name for the same list ([`recording-format.md`](recording-format.md)),
+not an attribute of this class. One `model` step per call to the model, in
+order, each followed by a `tool` step for every call it asked for, with the
+call's keys inline and the index counting from 0 across the whole list. An agent
+that looked the order up on its first turn and answered on its second:
+
+```python
+def target(case: Case) -> Response:
+    calls = [{"tool": "lookup_order", "arguments": {"id": "A-17"}}]
+    steps = [
+        {"index": 0, "actor": "model", "finish": "tool_use"},
+        {"index": 1, "actor": "tool", **calls[0]},
+        {"index": 2, "actor": "model", "finish": "stop"},
+    ]
+    return Response(
+        output="Your order ships tomorrow.",
+        metadata={
+            "tools": [call["tool"] for call in calls],
+            "tool_calls": calls,
+            "steps": steps,
+        },
+    )
+```
+
+`MaxSteps(limit=2, count="model")` passes on it, with two model steps, and
+`limit=1` fails. Where `tool_calls` is reported beside the steps, the tool
+steps name the same calls in the same order. Otherwise the checks on the steps
+error on the case, and in a suite that records answers the run itself is
+refused, because the answer cannot be recorded.
+
 ### Four checks on the steps
 
 An agent that handles a refund should look the order up before it refunds it,
@@ -571,6 +665,31 @@ In a TOML suite they are `subsequence`, `before`, `never` and `max_steps`.
 boundary**: everything entering the core enters as `EvaluatorInputs`.
 `default_mapper` does the obvious thing; if you write your own, it stays the
 only road in.
+
+`EvaluatorInputs` is a frozen dataclass in `digline.core`, and what every check
+reads. What `default_mapper` puts in each field:
+
+| Field | Type | Default | Filled by `default_mapper` from |
+|---|---|---|---|
+| `output` | `Output` | mandatory | `Response.output` |
+| `input` | `str \| None` | `None` | `Response.input`, the rendered prompt |
+| `expected` | `Output \| None` | `None` | `Case.expected` |
+| `context` | `Sequence[str]` | `()` | `Case.context` |
+| `cost_usd` | `float \| None` | `None` | `Response.cost_usd` |
+| `latency_ms` | `float \| None` | `None` | `Response.latency_ms` |
+| `metadata` | `Mapping[str, object]` | `{}` | `{"case": Case.metadata, "response": Response.metadata}`, two keys so that neither overwrites the other |
+| `unpriced` | `str \| None` | `None` | `Response.unpriced`, why a cost is `None` though the counts were read |
+
+`Response.usage` has no field here: a check reads the counts a target also
+copies into `Response.metadata`, as `ProviderTarget` does under
+`input_tokens`, `output_tokens`, `cache_read_tokens` and `cache_write_tokens`,
+and finds them under `metadata["response"]`. Nothing in `metadata` reaches a
+`Score`.
+
+Where no target is called, the driver builds the `Response` the mapper
+receives from the case: a calibration case's `output` and `input` alone, and a
+reviewed answer's `output` and `input`, with its steps under `steps`,
+`tool_calls` and `tools` where it carries steps.
 
 ## Targets
 
@@ -1487,6 +1606,40 @@ what `F1` means when precision has already gone to `error`.
 they are the same mistake seen from two sides. And if an aggregate counts a matrix, every
 case must have a `label`.
 
+### A pass rate, without marks: every case `positive`, and `Accuracy`
+
+**digline ships no aggregate that counts without a label.** All four count a confusion
+matrix, and a case with no `label` is refused when the suite is built, by name. So a pass
+rate of one check, the share of cases it passed, is asked for today by labelling every case
+`positive` and declaring `Accuracy` over that check:
+
+```python
+Suite(
+    ...,
+    assertions=[Contains(needle="MATCH", name="agrees_with_mark")],
+    run_assertions=[Accuracy(over="agrees_with_mark", threshold="3/4", tolerance=0.0)],
+    cases=[Case(id="art-01", label="positive"), ...],
+)
+```
+
+With no `negative` case there is no true negative and no false positive, so `Accuracy` is
+`TP / (TP + FN)`: the cases the check passed over the cases it passed or failed.
+**Its denominator is the cases counted, not the cases in the suite.** A case the check
+could not judge (`error`) and a suspended case are left out of both sides and named
+beside the figure. One run of five such cases, three passing, one failing, one an error,
+and a sixth suspended:
+
+```text
+accuracy 0.750000 = 3/4 (4 counted, 1 suspended, 1 could not be judged)
+```
+
+`Recall` gives the same number over the same cases. `Precision` does not: with no
+negative case it is `1.0` whenever one case passed. A canary, a calibration case and a
+reviewed answer need no label and are counted in no aggregate. The `label` here says nothing
+about the case; it is what the matrix needs to count. A check of your own that counts
+without one is [a custom aggregate](#a-custom-aggregate) whose `requires_label` is
+`False`.
+
 ### Per class: `by_group`
 
 An aggregate over the whole run is an average, and an average carries a class that is
@@ -1528,6 +1681,25 @@ accurate report of it. It changes no exit code, exactly as it did before.
 does not meet the bar; the comparison says it has not moved. The report prints that
 sentence under the figures rather than leaving a reader to conclude it is a defect. The
 `classifier` example ships exactly this, on purpose — see its README.
+
+**Two bars on one figure are two aggregates with two names.** A strict bar and a loose
+one over the same check fit in one suite when each has its own `name`:
+
+```python
+run_assertions = [
+    Accuracy(over="agrees_with_mark", threshold=0.5, tolerance=0.0, name="loose"),
+    Accuracy(over="agrees_with_mark", threshold=0.9, tolerance=0.0, name="strict"),
+]
+```
+
+`name` is part of an aggregate's identity and the threshold is not, so these are two
+verdicts with two identities and two baselines, and with `by_group=True` on both each
+expands under its own name, `loose[group=…]` and `strict[group=…]`. Left on the default
+name, the two arrive as two `accuracy` verdicts of one identity, which `compare()` can
+pair only by their order. Both bars are gates, like every aggregate, and nothing on an
+aggregate makes one of them a reading only: a bar you want to watch without gating on goes
+in **a suite of its own**, as the cases of an experiment do
+([`declarative.md`](declarative.md#by_group-splits-an-aggregate-by-class)).
 
 Empty denominator → **`error`**, not `1.0`: if the system kept nothing, precision is
 undefined, and `1.0` would be the most dangerous possible answer.
@@ -1572,7 +1744,11 @@ three samples as `0.67` is.
 
 For an aggregate's tolerance the form counts as an expression, not as a check — the
 denominator is the number of counted cases, which the suite knows and the assertion does
-not: `tolerance="1/21"` says "one case" where `0.047619` says nothing.
+not: `tolerance="1/21"` says "one case" where `0.047619` says nothing. It says one
+case only while the aggregate counts 21. Where a run counts another number, `compare`
+says so on standard error, *accuracy: tolerance 2/21 over 27 counted cases. Written
+as a fraction of 21 cases, it allows 2.57 of these 27, not 2.*, and moves nothing:
+rewrite the fraction for the count, or leave it if the share is what you meant.
 
 ## The tolerance is measured, not chosen
 
@@ -1739,16 +1915,43 @@ unread**:
 
   Nothing fails without it; the line is there so the exclusion is never silent.
 
-**The known hole: `FromAutoevals`.** It declares `wrapper` and wraps a scorer,
-not an assertion, so there is nothing to read through. An autoevals scorer that
-calls a model is therefore **neither judged nor announced**: the shape reading
-cannot see it at all, and nothing on your terminal says so. Closing it needs the
-adapter to declare what its scorer is, which is a decision of its own and has not
-been taken.
+**`FromAutoevals` is answered on the instance.** It declares `wrapper` and wraps a
+scorer, not an assertion, so there is no `KIND` to read through. Its `judged` field
+says whether the scorer asks a model: `True` makes it judged, `False` says it does
+not, and the default, `None`, is read as not judged and named by the line above on
+every run. That line's advice, to declare `KIND` on the class, does not fit this
+one: the answer is the field. The field is outside `identity`, so answering it moves no baseline.
+*Until 2026-09-19 the adapter had no such field, and this paragraph said it was
+neither judged nor announced; the field has been there since that day.*
 
 It is a `ClassVar`, not a field, so it never enters `identity` or
 `config_hash`: declaring it, or changing it, leaves every stored baseline paired
 and promotable. `MaxWords` above works without it, and is announced.
+
+**A check that is partly judged and partly deterministic declares `judged`.**
+`deterministic` promises that the same response always gets the same verdict, and a
+check that asks a model on any path cannot keep that promise, whatever its other half
+computes. What the declaration decides, read through `Repeated`:
+
+| | `KIND = "judged"` | any other `KIND` |
+|---|---|---|
+| the verdict in the run | written with `"judged": true`, read by `explain`'s shape reading | not written as judged |
+| a calibration case, a reviewed answer, a capture source, `criteria` | may name it | refuse it by name, when the suite is built |
+| a reviewed answer about the whole answer | runs it | does not run it, except the trajectory checks (`ToolsCalled`, `ToolCalledWith` and the four on the steps), which every reviewed answer that carries steps runs |
+| `at_least` | may be declared on it | refused |
+| `rejudge --judge-samples` | calls it that many times per answer, deterministic half included | calls it once |
+
+Which judge the check holds is recorded either way: the run finds judges in a
+check's fields, not by its `KIND`. **`Repeated` around a mixed check** declares
+`wrapper` and is read as what it wraps, so it is judged exactly when the check inside
+declares `judged`; nothing is declared on the `Repeated`. Where whether a model is
+asked depends on how the check is built rather than on its class, it can do what
+`FromAutoevals` does: declare `KIND = "wrapper"` and carry a `judged: bool` on the
+instance, which the same reading reads, and add `"judged"` to the class's
+`IDENTITY_EXCLUDED`, beside the fields `AssertionBase` already leaves out, so that
+answering it moves no identity. Where the two halves can be told apart, two
+checks, one `judged` and one `deterministic`, say more than one mixed one: each has
+its own verdict, and a reviewed answer can name the half it is about.
 
 ### A custom aggregate
 

@@ -12,17 +12,18 @@ reply. What is here is `_complete` and a constructor.
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 from digline.targets import ClaimCountJudge, Completion, JudgeBase, Pricing, ScoreJudge
 from digline_anthropic.client import (
     build_client,
     completion_of,
+    create_message,
     geo_multiplier,
     priced_where_served,
     refuse_temperature,
 )
-from digline_anthropic.pricing import ANTHROPIC_PRICING
+from digline_anthropic.pricing import ANTHROPIC_PRICING, accepts_prefill
 
 __all__ = ["AnthropicClaimJudge", "AnthropicJudge"]
 
@@ -39,6 +40,11 @@ DEFAULT_MAX_TOKENS = 1024
 #: reply shape we control ourselves. The reply *is* the prefill plus the
 #: completion, so it is prepended before parsing (friction 27).
 JSON_PREFILL = "{"
+
+#: The default `prefill`: the opening brace where the model takes a prefill,
+#: and none where it refuses one (`pricing.NO_PREFILL`). A sentinel rather than
+#: `JSON_PREFILL`, so a brace passed by hand is sent as asked.
+_BY_MODEL = object()
 
 
 class _AnthropicJudge(JudgeBase):
@@ -61,7 +67,7 @@ class _AnthropicJudge(JudgeBase):
         *,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         temperature: float | None = None,
-        prefill: str | None = JSON_PREFILL,
+        prefill: str | None | object = _BY_MODEL,
         pricing: Pricing = ANTHROPIC_PRICING,
         client: Any = None,
     ) -> None:
@@ -69,7 +75,13 @@ class _AnthropicJudge(JudgeBase):
         # `refuse_temperature`.
         refuse_temperature(type(self).__name__, temperature)
         super().__init__(model, max_tokens=max_tokens, pricing=pricing)
-        self.prefill = prefill
+        #: The brace by default, and nothing on a model that refuses a prefill:
+        #: there the request was a 400 on every call. (P-1734)
+        self.prefill: str | None = (
+            (JSON_PREFILL if accepts_prefill(model) else None)
+            if prefill is _BY_MODEL
+            else cast(str | None, prefill)
+        )
         self._injected = client
         #: Where the call in flight was served, as a price multiplier: set by
         #: `_complete`, taken once by the price list. See `priced_where_served`.
@@ -102,7 +114,9 @@ class _AnthropicJudge(JudgeBase):
             "messages": messages,
         }
 
-        raw = self._client().messages.create(**request)
+        raw = create_message(
+            self._client(), request, owner=type(self).__name__, prefill=self.prefill
+        )
         # As in `AnthropicTarget._complete`: read first, handed over last,
         # and only for a reply that will be priced. (ADR 0004 §8.8)
         geo = geo_multiplier(raw)

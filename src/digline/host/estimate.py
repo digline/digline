@@ -6,7 +6,10 @@ yet; a token count is bounded by bytes only within one tokenizer; and a target
 that is an agent makes a number of calls per case nobody knows in advance. So
 the figure is what the newest run of this suite measured, per case, times the
 cases this run will call, and it says which run it was read from. Without a
-stored run there is no figure, and the sentence says so. The ceiling that
+stored run there is no figure, and the sentence says so. The figure is
+scaled on cases times samples, both sides: a run measured at one sample and a
+run about to ask for three are three times apart, and a sentence that said
+"26 cases scaled to 26" there would claim the bill does not move. The ceiling that
 holds is `--max-cost`, read against what the run measures as it goes, and it
 is never compared with this. (ADR 0064 §1)
 """
@@ -37,6 +40,12 @@ class Estimate:
     measured_cases: int = 0
     #: The cases this run will call, the figure is scaled to.
     planned_cases: int = 0
+    #: The samples a case that run asked of the target, read off its bill as
+    #: its target calls over its cases; `None` where the bill cannot say, a
+    #: replay that called no target or a count that does not divide.
+    measured_samples: int | None = 1
+    #: The samples a case this run will ask for.
+    planned_samples: int = 1
     #: Whether that run was made under the configuration this one runs under.
     same_config: bool = True
     #: `False` where that run did not price every call, `None` where it did
@@ -50,12 +59,27 @@ class Estimate:
                 f"no cost estimate: {self.why}, and nothing before the first "
                 "call can say what a run will cost"
             )
+        cases = f"{self.measured_cases} case{'' if self.measured_cases == 1 else 's'}"
+        if self.measured_samples is None or (
+            self.measured_samples == self.planned_samples == 1
+        ):
+            # Neither side sampled, or that run's samples unknown: the line
+            # says the cases alone, as it always did.
+            over, scaled = cases, f"{self.planned_cases}"
+        else:
+            samples = self.measured_samples
+            over = f"{cases} × {samples} sample{'' if samples == 1 else 's'}"
+            scaled = f"{self.planned_cases} × {self.planned_samples}"
         text = (
             f"estimated from run {self.key}: {self.usd:.4f} USD, its "
-            f"{self.spent_usd:.4f} USD over {self.measured_cases} "
-            f"case{'' if self.measured_cases == 1 else 's'} scaled to "
-            f"{self.planned_cases}; an estimate, not a ceiling"
+            f"{self.spent_usd:.4f} USD over {over} scaled to {scaled}; an "
+            "estimate, not a ceiling"
         )
+        if self.measured_samples is None and self.planned_samples != 1:
+            text += (
+                "; that run's bill does not say how many samples a case asked "
+                f"for, so the figure is not scaled to this run's {self.planned_samples}"
+            )
         if not self.same_config:
             text += "; that run was made under another configuration"
         if self.every_cost_known is False:
@@ -87,12 +111,21 @@ def estimate(
     known = [line.every_cost_known for line in lines if line.calls]
     every_cost_known = False if False in known else None if None in known else True
     planned = plan.cases + plan.calibration + plan.reviewed
+    # Every sample is one call to the target, so the bill's target calls over
+    # the cases it ran is how many samples a case asked for. Read only where
+    # it divides: a count that does not is not a sample count, and a value
+    # that was not established is not guessed. (ADR 0028 §1)
+    calls = newest.usage.target.calls
+    samples = calls // measured if calls and calls % measured == 0 else None
+    per_case = spent / measured / (samples or 1)
     return Estimate(
         key=key,
-        usd=spent / measured * planned,
+        usd=per_case * planned * (plan.samples if samples else 1),
         spent_usd=spent,
         measured_cases=measured,
         planned_cases=planned,
+        measured_samples=samples,
+        planned_samples=plan.samples,
         same_config=newest.config_hash == config_hash,
         every_cost_known=every_cost_known,
     )

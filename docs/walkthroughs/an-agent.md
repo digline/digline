@@ -3,6 +3,16 @@
 This page records an agent's turns with the tools it calls, turns the
 recordings into a suite, and ends with a gate on the agent's steps.
 
+What the suite here does, and what it does not: it gates the agent's new
+answers, the recorded turns a person has reviewed and imported, which every
+`digline run` judges again with the suite's checks; it never runs the agent
+itself, and each run below says `0 calls to the target`. To run the agent
+again on a case, the suite needs a target, a function that calls the agent
+and returns a `Response`, in a `suite.py`: [the target](../api.md#the-target)
+documents it, and [what a function target reports of its
+steps](../api.md#the-trajectory-a-function-target-reports) is how the checks
+on the steps read a turn it runs.
+
 ## Who this is for
 
 An agent in Python that answers a customer's ticket in a loop: it asks the
@@ -363,6 +373,7 @@ person did. A person made the run the reference:
 ```console
 $ digline promote --suite eval/suite.toml --run latest --replacing none
 tenant 'acme' · support baseline set to 2026-11-09T07-33-58-931049-00-00-7aa9217a99f7b370
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 **A turn that refunds without looking.** A later ticket:

@@ -364,6 +364,73 @@ def test_the_header_names_the_customer_and_the_suite() -> None:
     assert "acme-bank" in document and "qa" in document
 
 
+def test_the_headline_counts_what_improved_too() -> None:
+    """Two regressions read the same over a run that improved two checks and
+    one that moved none, until the headline counted both."""
+    baseline = a_run(
+        verdict("a", 0.91), verdict("b", 0.2), when=CREATED_BASE, environment="prod"
+    )
+    run = a_run(verdict("a", 0.91), verdict("b", 0.9), when=CREATED_RUN)
+    head = headline(compare(run, baseline), run, baseline, locale="en", declared=None)
+    assert "1 check improved." in head.sentence
+    assert "Nothing got worse compared with the reference. 1 check improved." in (
+        head.sentence
+    )
+    italian = headline(
+        compare(run, baseline), run, baseline, locale="it", declared=None
+    )
+    assert "1 controllo è migliorato." in italian.sentence
+    # The control: nothing improved, and nothing is said of it.
+    comparison, run, baseline = a_comparison()
+    same = headline(comparison, run, baseline, locale="en", declared=None)
+    assert "improved" not in same.sentence
+
+
+def test_the_header_says_what_the_run_cost_target_and_judge() -> None:
+    """In the header, where it is read before the rest: a person deciding
+    what to do with a run had the bill only on the terminal of whoever ran
+    it."""
+    from digline.core.run import CallTotals, RunUsage
+
+    comparison, run, baseline = a_comparison()
+    billed = replace(
+        run,
+        usage=RunUsage(
+            target=CallTotals(calls=3, spent_usd=0.01357, every_cost_known=True),
+            judge=CallTotals(calls=6, spent_usd=0.002, every_cost_known=True),
+        ),
+    )
+    document = render_html(comparison, billed, baseline, locale="en", declared=None)
+    assert (
+        "<dt>Cost of this run</dt><dd>target 0.01357 USD · judge 0.002 USD</dd>"
+    ) in document
+    alone = render_run_html(billed, locale="it")
+    assert (
+        "<dt>Costo di questa esecuzione</dt>"
+        "<dd>target 0.01357 USD · giudice 0.002 USD</dd>"
+    ) in alone
+
+
+def test_a_cost_the_run_does_not_know_reads_unknown() -> None:
+    """No bill recorded, or a line with a call nobody priced: *unknown*, never
+    a partial sum that reads as the cost."""
+    from digline.core.run import CallTotals, RunUsage
+
+    comparison, run, baseline = a_comparison()
+    assert run.usage is None
+    document = render_html(comparison, run, baseline, locale="en", declared=None)
+    assert "<dd>target unknown · judge unknown</dd>" in document
+    partly = replace(
+        run,
+        usage=RunUsage(
+            target=CallTotals(calls=2, spent_usd=0.5, every_cost_known=False),
+            judge=CallTotals(calls=0, spent_usd=0.0, every_cost_known=True),
+        ),
+    )
+    document = render_run_html(partly, locale="en")
+    assert "<dd>target unknown · judge 0 USD</dd>" in document
+
+
 # --------------------------------------------------------------------------- #
 # Escaping
 # --------------------------------------------------------------------------- #

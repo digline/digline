@@ -486,7 +486,7 @@ reading them costs
 
 ```text
 The held-out answers, shown on request: read before the rubric is frozen, these answers are no longer held out.
-aside-no, tone, held out: passed where the person said no. The judge said: mean of 3 samples (1.000000, 1.000000, 1.000000)
+aside-no, tone, held out: passed where the person said no. The judge said: passes everything
 ```
 
 These lines come from `tests/test_stability.py`, which runs a suite end to

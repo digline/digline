@@ -27,7 +27,43 @@ from __future__ import annotations
 
 from digline.targets import ModelPrice, Pricing
 
-__all__ = ["ANTHROPIC_PRICING", "PRICES_READ_ON"]
+__all__ = ["ANTHROPIC_PRICING", "NO_PREFILL", "PRICES_READ_ON", "accepts_prefill"]
+
+#: The models that refuse an assistant prefill, with a 400 that says *does not
+#: support assistant message prefill*: every model in the price list below but
+#: Claude Haiku 4.5, and the other current models beside them. **Not read from
+#: platform.claude.com**: read on 2026-11-30 from the Claude API reference that
+#: Claude Code bundles as its `claude-api` skill, whose model table is cached
+#: 2026-11-03, and checked against no request. A model that refuses and is not
+#: here still fails, with the sentence `client.prefill_refused` writes; one
+#: here that accepts loses the judge's opening brace, which the judge's
+#: lenient parsing does not need. Kept beside the prices because it is the
+#: same kind of fact: about a model, on a day.
+NO_PREFILL: frozenset[str] = frozenset(
+    {
+        "claude-fable-5-2",
+        "claude-fable-5-1",
+        "claude-fable-5",
+        "claude-mythos-5-2",
+        "claude-mythos-5-1",
+        "claude-opus-5-5",
+        "claude-opus-5",
+        "claude-opus-4-8",
+        "claude-opus-4-7",
+        "claude-opus-4-6",
+        "claude-sonnet-5-5",
+        "claude-sonnet-5",
+        "claude-sonnet-4-6",
+        "claude-haiku-5-5",
+    }
+)
+
+
+def accepts_prefill(model: str) -> bool:
+    """Whether `model` takes an assistant prefill, as far as `NO_PREFILL`
+    says: `False` for a model in it, `True` for any other."""
+    return model not in NO_PREFILL
+
 
 #: When the figures below were copied. Kept as data so a test can read it.
 PRICES_READ_ON = "2026-10-02"

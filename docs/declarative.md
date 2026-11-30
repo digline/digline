@@ -289,6 +289,12 @@ Did you mean `by_group`?
 Nor a narrower form: every case is asked every entry of the list, so write a
 check only where every case of the suite holds it.
 
+**Two bars on one figure, a strict one and a loose one, are two entries with
+two `name`s.** Without them both entries are called `precision` and share an
+identity, and a comparison can pair them only by their order. Both are gates;
+a bar you want to watch without gating on goes in a suite of its own, below
+([`api.md`](api.md#per-class-by_group)).
+
 **A run judges every case of its suite, and never a group of them.** There is
 no way to run one group, as there is none to gate on one
 ([ADR 0010](adr/0010-per-group-aggregates.md) §5). So the cases of an
@@ -328,7 +334,8 @@ run report prints beside each case's mean how many single judgements it rests
 on and how many passed (*6 judgements, 4 in favour*).
 
 Those judgements are paid for. `digline run` says before the first call what
-the suite's newest stored run cost per case, scaled to this one, and
+the suite's newest stored run cost per case and sample, scaled to this
+run's cases times its samples, and
 `digline run --suite suite.toml --max-cost 0.50` stops the run between two
 cases once what it has measured is above 0.50 USD, exit 2, with the `--resume`
 command that finishes it. The ceiling is the command line's, not the file's:
@@ -770,6 +777,13 @@ in a `suite.toml`**, as an `http` target whose `tool_calls_path` or
 ([above](#the-trajectory-tools_path-and-tool_calls_path)): `tools_called`,
 `tool_called_with`, `subsequence`, `before` and `never` read them, and
 `max_steps` errors on every case, because an HTTP target reports no steps.
+
+**A suite that takes a parameter is a `suite.py` too.** No command passes an
+argument to a suite, and a `suite.toml` has no way to write a value that comes
+from an environment variable: what it runs is what the file says. The key a
+provider needs is the exception, and it is read by the provider's own SDK, never
+by the file. A suite that has to change with a variable reads it in Python
+([`api.md`](api.md#a-parameter-reaches-a-suite-through-the-environment)).
 
 **`disclosure` deserves its own line.** It is not settable from a data file at
 all, and that is a security property rather than a limitation: what a

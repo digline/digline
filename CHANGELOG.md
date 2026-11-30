@@ -6,6 +6,118 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+- **The estimate before a run is scaled on cases times samples.** It read
+  the newest stored run per case and scaled it to the cases this run calls,
+  so a suite measured at one sample a case and run at three printed the
+  same figure, a third of what the run went on to spend. The samples a
+  case asked for are read off that run's bill, its target calls over its
+  cases, and the sentence names both products where either side sampled:
+  *its 0.2400 USD over 3 cases × 2 samples scaled to 3 × 6*. A bill whose
+  calls do not divide by its cases, or a run that called no target, says
+  no sample count, and the sentence says the figure is not scaled to this
+  run's samples. Found on a Java application with a judged suite.
+
+- **A band of width zero no longer covers its own threshold.** A check
+  whose samples all scored the same, on the threshold, read as *on the
+  line*, decided by the draw: three samples of 1 against a threshold of 1.
+  No draw could have said otherwise, so it is not counted there.
+
+- **After a run with no reference, `next` names `report` before
+  `promote`.** A promotion keeps the run as what every later run is held to,
+  and the one line printed was the promotion: the first reference of a
+  hand-written multi-turn agent in Python was promoted before anybody had
+  read it. Now two lines, in the order to type them:
+
+  ```text
+  digline: next: digline report --suite suite.py --run latest --locale en --out report.html  # read it before you promote
+  digline: next: digline promote --suite suite.py --run latest --replacing none  # keeps this run as the reference
+  ```
+
+  A run `promote` would refuse is still followed by `explain` alone.
+
+- **The report says what the run cost, in its header.** A row beside the
+  code version, the target's line and the judge's in USD: *Cost of this run:
+  target 0.01357 USD · judge 0.002 USD*. The bill was printed by `run` on
+  the terminal of whoever ran it and nowhere a reader of the report would
+  meet it. A line reads *unknown* where the run recorded no bill, or where a
+  call on it was not priced, because a partial sum would read as the cost.
+
+- **A sampled verdict whose samples all said the same says that.** Where
+  every sample judged and gave one reason, the verdict's reason is that
+  reason, not *mean of 3 samples (1.000000, 1.000000, 1.000000)* with the
+  reason after it or nowhere. The mean stays on the score and the samples
+  beside it. Samples that said different things, or one that could not
+  judge, keep the sentence they had. A comparison is unaffected: a reason
+  is no part of a check's identity or of what `compare` decides on. Found
+  on a hand-written multi-turn agent in Python, whose every sampled reason
+  read as a mean.
+
+- **`where` has a state for a suite with runs and no reference, *No
+  reference yet*.** It read *Nothing to do* on a suite whose runs were held
+  to nothing. The next step is to read the runs, pick the one at the
+  median and promote it, and the command shown is `digline list`. *Nothing
+  to do* now needs a reference. Thirteen states, where there were twelve.
+- **`where` names the cases that moved, and which way**, in *The newest run
+  was made with other cases* and *N answers from a new setup*: those the
+  suite declares and the newest run lacks, and those the run holds and the
+  suite no longer declares. It gave a count. `--json`, and the MCP server's
+  `where`, carry them as `cases_added` and `cases_removed` in those two
+  states, an addition under `OUTPUT_VERSION` 6.
+
+- **`compare` says what improved, beside what got worse.** The headline
+  counts the checks that improved, *2 checks improved.*, after the
+  regressions, and in Italian too; silent at zero. Two regressions read the
+  same over a run that improved two checks and one that moved none. The
+  report and `--json`'s `sentence` carry the same headline.
+- **Two runs made at different commits say so.** `compare`'s headline:
+  *The two runs were made at different commits (a1b2c3d4e5f6 → 0f9e8d7c6b5a).*,
+  the reference's first; `diff`'s header: *… (a1b2c3d4e5f6 vs 0f9e8d7c6b5a)*,
+  in argument order, as every pair in a diff is. Twelve characters of each
+  commit, with its dirty mark. Nothing where either run recorded no commit.
+
+- **`promote` says what it compared.** Under *baseline set to*, one line:
+  *compared: the run's checks and judge with the suite's in force, by their
+  configuration hash, and they match; the target's configuration is the
+  one the run recorded, not read again*. A promotion read as a check of the
+  whole system, and the target's configuration is not one of the things
+  it holds the run against.
+
+- **A tolerance written as a fraction of cases is said when the count
+  moves.** `tolerance="2/21"` on an aggregate reads as two cases of
+  twenty-one, and it is a share: over 27 counted cases it allows 2.57. Where
+  the run counts another number than the fraction's denominator, `compare`
+  says so on standard error: *accuracy: tolerance 2/21 over 27 counted
+  cases. Written as a fraction of 21 cases, it allows 2.57 of these 27, not
+  2.* It moves no exit code. The aggregate keeps the fraction as written, in
+  `tolerance_written`, outside its identity and the configuration hash.
+  Found on a Java application with a judged suite.
+
+- **`compare`'s line about the agreement floor names the checks and the
+  sides.** *the agreement floor is not recorded* left a reader asking which
+  check, and on which run. It now reads *the agreement floor of rubric,
+  tone is recorded in neither this run nor the reference, so it cannot be
+  compared*: the floor is the suite's `min_agreement`, one value over every
+  sampled check, and no run document records it, so it is never one side.
+
+## digline-anthropic — unreleased
+
+- **The judges send no prefill to a model that refuses one.** They put `{`
+  in the model's mouth by default, and every current model but Claude Haiku
+  4.5 answers that with a 400, *does not support assistant message
+  prefill*: every judging call failed, on a hand-written multi-turn agent in
+  Python judged with a current model. The default is now the brace where
+  the model takes a prefill and none where it does not, by a table beside
+  the prices, `NO_PREFILL`. The table was read from Anthropic's API
+  reference on 2026-11-30, and no request has checked it. A prefill passed
+  by hand is sent as asked. The judges' recorded configuration does not
+  name the prefill, so a comparison does not report the judge as changed.
+- **That 400 is said as its remedy.** Where a target or a judge was built
+  with a prefill and the model refuses it, the call raises
+  `PrefillRefusedError`, naming the model and the class: *build it with
+  prefill=None*. Every other error passes as it came.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

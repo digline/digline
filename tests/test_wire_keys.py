@@ -975,6 +975,24 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         ),
     )
     yield (
+        "where_json cases",
+        "where",
+        where_json(
+            Where(
+                "cases_changed",
+                "acme",
+                count=2,
+                suite="qa",
+                run_key="k",
+                exit_code=0,
+                added=("new",),
+                removed=("old",),
+            ),
+            suite_arg="suite.py",
+            root=[],
+        ),
+    )
+    yield (
         "where_json run",
         "where",
         where_json(

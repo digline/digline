@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, fields, is_dataclass, replace
+from fractions import Fraction
 from typing import Any, ClassVar, Literal, Protocol, cast
 
 from digline.core.assertions import (
@@ -278,7 +279,7 @@ class RunAssertionBase:
     #: when the flag is set, because the expanded instances add entries of
     #: their own. (ADR 0010 §4)
     IDENTITY_EXCLUDED: ClassVar[frozenset[str]] = frozenset(
-        {"threshold", "tolerance", "by_group", "group"}
+        {"threshold", "tolerance", "by_group", "group", "tolerance_written"}
     )
 
     @property
@@ -295,7 +296,18 @@ class RunAssertionBase:
     def _normalize(self) -> None:
         """Called by every subclass: the stored value is always a float, so the
         fraction is a way of writing it and never a second representation to
-        carry around."""
+        carry around.
+
+        **But the tolerance's fraction is kept as written**, in
+        `tolerance_written`, where the class declares that field: `"2/21"`
+        reads as *two of twenty-one cases*, and it is that only while the
+        aggregate counts twenty-one. `compare` reads it back to say so where
+        the count moved. Outside the identity and the configuration hash: it
+        is how the number was written, not a second number."""
+        if any(f.name == "tolerance_written" for f in fields(cast(Any, self))):
+            object.__setattr__(
+                self, "tolerance_written", written_fraction(self.tolerance)
+            )
         object.__setattr__(
             self, "threshold", as_ratio(self.threshold, field="threshold")
         )
@@ -415,6 +427,9 @@ class Precision(RunAssertionBase):
     KIND: ClassVar[CheckKind] = "aggregate"
     by_group: bool = False
     group: str | None = field(init=False, default=None)
+    #: The tolerance as a fraction `"k/n"`, where it was written as one;
+    #: `None` otherwise. (`RunAssertionBase._normalize`)
+    tolerance_written: str | None = field(init=False, default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._normalize()
@@ -441,6 +456,9 @@ class Recall(RunAssertionBase):
     KIND: ClassVar[CheckKind] = "aggregate"
     by_group: bool = False
     group: str | None = field(init=False, default=None)
+    #: The tolerance as a fraction `"k/n"`, where it was written as one;
+    #: `None` otherwise. (`RunAssertionBase._normalize`)
+    tolerance_written: str | None = field(init=False, default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._normalize()
@@ -467,6 +485,9 @@ class Accuracy(RunAssertionBase):
     KIND: ClassVar[CheckKind] = "aggregate"
     by_group: bool = False
     group: str | None = field(init=False, default=None)
+    #: The tolerance as a fraction `"k/n"`, where it was written as one;
+    #: `None` otherwise. (`RunAssertionBase._normalize`)
+    tolerance_written: str | None = field(init=False, default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._normalize()
@@ -505,6 +526,9 @@ class F1(RunAssertionBase):
     KIND: ClassVar[CheckKind] = "aggregate"
     by_group: bool = False
     group: str | None = field(init=False, default=None)
+    #: The tolerance as a fraction `"k/n"`, where it was written as one;
+    #: `None` otherwise. (`RunAssertionBase._normalize`)
+    tolerance_written: str | None = field(init=False, default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._normalize()
@@ -563,6 +587,18 @@ def split_grouped_name(name: str) -> tuple[str, str | None]:
     return prefix, rest[:-1]
 
 
+def written_fraction(value: Ratio) -> str | None:
+    """`"k/n"` where `value` was written as a fraction, a string with a slash
+    or a `Fraction`, and `None` where it was written as a number. As written:
+    `"4/42"` stays `4/42`, which `Fraction` would reduce to `2/21`."""
+    if isinstance(value, str) and "/" in value:
+        head, _slash, tail = (part.strip() for part in value.partition("/"))
+        return f"{head}/{tail}"
+    if isinstance(value, Fraction):
+        return f"{value.numerator}/{value.denominator}"
+    return None
+
+
 def expand_by_group(
     assertions: Sequence[RunAssertion], groups: Sequence[str]
 ) -> tuple[RunAssertion, ...]:
@@ -603,6 +639,11 @@ def expand_by_group(
             # will not take it, which is the whole of §5's refusal. Same
             # `object.__setattr__` on a frozen dataclass that `_normalize` uses.
             object.__setattr__(scoped, "group", group)
+            # And the fraction as written, which `replace` re-normalized away
+            # from the float it was handed.
+            written = getattr(assertion, "tolerance_written", None)
+            if written is not None:
+                object.__setattr__(scoped, "tolerance_written", written)
             out.append(cast(RunAssertion, scoped))
     return tuple(out)
 

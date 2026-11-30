@@ -424,6 +424,7 @@ every case is a reviewed answer, which is asked its judged check alone.
 ```console
 $ digline promote --suite suite.toml --run latest --replacing none
 tenant 'acme' · category baseline set to 2026-11-07T14-18-35-151704-00-00-5540731bb0925c86
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 A second `run`, then `compare`, answered *"Nothing got worse compared with

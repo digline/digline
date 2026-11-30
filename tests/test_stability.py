@@ -538,5 +538,5 @@ def test_explain_show_held_out_names_what_it_otherwise_counts(tmp_path: Path) ->
     )
     assert (
         "aside-no, tone, held out: passed where the person said no. The judge said: "
-        "mean of 3 samples" in shown.stdout
+        "passes everything" in shown.stdout
     ), shown.stdout + shown.stderr

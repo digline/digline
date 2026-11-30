@@ -58,6 +58,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.environment": "This run",
         "header.baseline_environment": "Reference",
         "header.commit": "Code version",
+        "header.cost": "Cost of this run",
+        "header.cost.value": "target {target} · judge {judge}",
+        "header.cost.usd": "{usd} USD",
+        "header.cost.unknown": "unknown",
         "header.dirty": (
             " — uncommitted changes were present, so this run cannot be "
             "reproduced from the repository"
@@ -121,6 +125,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nothing got worse compared with the reference.",
         "fact.worse.one": "1 check got worse compared with the reference.",
         "fact.worse.many": "{count} checks got worse compared with the reference.",
+        "fact.tolerance_fraction": (
+            "{check}: tolerance {written} over {counted} counted cases. Written "
+            "as a fraction of {cases} cases, it allows {allows} of these "
+            "{counted}, not {count}."
+        ),
+        "fact.improved.one": "1 check improved.",
+        "fact.improved.many": "{count} checks improved.",
+        "fact.commits": (
+            "The two runs were made at different commits ({reference} → {run})."
+        ),
         # Straight after the `worse` clauses, on `fact.denominator_moved`'s
         # precedent: these checks were not compared, so the count above is not
         # about them. Each pair names both sides with their scores, because
@@ -644,6 +658,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "rules.unnameable": (
             "the agreement floor is not recorded, so it cannot be compared"
         ),
+        "rules.unnameable.named": (
+            "the agreement floor of {checks} is recorded in neither this run nor "
+            "the reference, so it cannot be compared"
+        ),
         "rules.cell.unnameable": "not recorded in a run, so it cannot be compared",
         "config.terminal.target": "system",
         "config.terminal.judge": "judge",
@@ -1085,6 +1103,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "systems differ is not known."
         ),
         "diff.judge.same": "Both runs were graded by {judges}.",
+        "diff.commits": (
+            "The two runs were made at different commits ({left} vs {right})."
+        ),
         "diff.change.pair": "{field} {left} vs {right}",
         "diff.artifacts.same": "The files under test are the same in both runs.",
         "diff.artifacts.one": "1 file under test differs between the two runs.",
@@ -1313,6 +1334,19 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "The setup in force first answered after the newest run, and {count} "
             "of its answers are to cases an earlier setup answered too. Read them "
             "side by side before the suite runs again."
+        ),
+        "view.where.no_reference.title": "No reference yet",
+        "view.where.no_reference.say": (
+            "Suite {suite} has {count} run(s), the newest exits 0, and no "
+            "reference was promoted, so nothing later is held to anything. Read "
+            "the runs, pick the one at the median, and promote it with digline "
+            "promote --run KEY --replacing none."
+        ),
+        "view.where.cases.added": (
+            "Declared by the suite and not in the newest run: {cases}."
+        ),
+        "view.where.cases.removed": (
+            "In the newest run and no longer declared by the suite: {cases}."
         ),
         "view.where.nothing_to_do.title": "Nothing to do",
         "view.where.nothing_to_do.say": (
@@ -2286,6 +2320,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.environment": "Questa esecuzione",
         "header.baseline_environment": "Riferimento",
         "header.commit": "Versione del codice",
+        "header.cost": "Costo di questa esecuzione",
+        "header.cost.value": "target {target} · giudice {judge}",
+        "header.cost.usd": "{usd} USD",
+        "header.cost.unknown": "non noto",
         "header.dirty": (
             " — erano presenti modifiche non committate, quindi questa "
             "esecuzione non è riproducibile dal repository"
@@ -2330,6 +2368,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nulla è peggiorato rispetto al riferimento.",
         "fact.worse.one": "1 controllo è peggiorato rispetto al riferimento.",
         "fact.worse.many": "{count} controlli sono peggiorati rispetto al riferimento.",
+        "fact.tolerance_fraction": (
+            "{check}: tolleranza {written} su {counted} casi contati. Scritta "
+            "come frazione di {cases} casi, ne ammette {allows} di questi "
+            "{counted}, non {count}."
+        ),
+        "fact.improved.one": "1 controllo è migliorato.",
+        "fact.improved.many": "{count} controlli sono migliorati.",
+        "fact.commits": (
+            "Le due esecuzioni sono state fatte a commit diversi ({reference} → {run})."
+        ),
         "fact.unpaired.one": (
             "1 controllo non è stato confrontato, perché il riferimento e questa "
             "esecuzione hanno un controllo diverso sotto il suo nome: {pairs}. "
@@ -2763,6 +2811,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "rules.unnameable": (
             "la soglia di accordo non è registrata, quindi non è confrontabile"
         ),
+        "rules.unnameable.named": (
+            "la soglia di accordo di {checks} non è registrata né in questa "
+            "esecuzione né nel riferimento, quindi non è confrontabile"
+        ),
         "rules.cell.unnameable": (
             "non registrata in un'esecuzione, quindi non confrontabile"
         ),
@@ -3190,6 +3242,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "non si sa se i sistemi siano diversi."
         ),
         "diff.judge.same": "Entrambe le esecuzioni sono state giudicate da {judges}.",
+        "diff.commits": (
+            "Le due esecuzioni sono state fatte a commit diversi ({left} vs {right})."
+        ),
         "diff.change.pair": "{field} {left} contro {right}",
         "diff.artifacts.same": (
             "I file in prova sono gli stessi nelle due esecuzioni."
@@ -3440,6 +3495,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "più recente, e {count} delle sue risposte sono a casi a cui ha "
             "risposto anche un setup precedente. Leggile fianco a fianco prima "
             "che la suite giri di nuovo."
+        ),
+        "view.where.no_reference.title": "Ancora nessun riferimento",
+        "view.where.no_reference.say": (
+            "La suite {suite} ha {count} esecuzione/i, la più recente esce 0, e "
+            "nessun riferimento è stato promosso, quindi niente di successivo è "
+            "confrontato con qualcosa. Leggi le esecuzioni, scegli quella alla "
+            "mediana e promuovila con digline promote --run CHIAVE --replacing "
+            "none."
+        ),
+        "view.where.cases.added": (
+            "Dichiarati dalla suite e assenti dall'esecuzione più recente: {cases}."
+        ),
+        "view.where.cases.removed": (
+            "Nell'esecuzione più recente e non più dichiarati dalla suite: {cases}."
         ),
         "view.where.nothing_to_do.title": "Niente da fare",
         "view.where.nothing_to_do.say": (

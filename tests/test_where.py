@@ -135,6 +135,20 @@ def run(root: Path, *, exits: int = EXIT_OK) -> None:
     assert done.returncode == exits, done.stderr
 
 
+def promote(root: Path) -> None:
+    done = cli(
+        root,
+        "promote",
+        "--suite",
+        "suites/suite.py",
+        "--run",
+        "latest",
+        "--replacing",
+        "none",
+    )
+    assert done.returncode == EXIT_OK, done.stderr
+
+
 #: Two answers to one question, under the first setup, before any run.
 EARLY = (
     ("refund?", "in 14 days", SETUP_1, "2026-11-03T08:01:00+00:00"),
@@ -150,10 +164,12 @@ def root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_states_are_twelve_in_order() -> None:
-    """Twelve since ADR 0065 §2 added `cases_changed`; it read eleven."""
+def test_the_states_are_thirteen_in_order() -> None:
+    """Thirteen since `no_reference`; twelve since ADR 0065 §2 added
+    `cases_changed`, which read eleven."""
     assert STATES[0] == "nothing_recorded" and STATES[-1] == "last_run_red"
-    assert len(STATES) == len(set(STATES)) == 12
+    assert STATES.index("no_reference") == STATES.index("nothing_to_do") - 1
+    assert len(STATES) == len(set(STATES)) == 13
 
 
 # 1 ------------------------------------------------------------------------ #
@@ -305,6 +321,7 @@ def test_one_failed_check_in_an_older_run_is_past_green_without_red(
     run(root)
     write_suite(root)
     run(root)
+    promote(root)
     assert read(root).state == "nothing_to_do"
 
 
@@ -338,10 +355,45 @@ def test_a_new_setup_before_the_newest_run_is_past_it(root: Path) -> None:
     )
     elect(root, good=[answer_id(asked("refund?"), "in fourteen days")])
     run(root)
+    promote(root)
     assert read(root).state == "nothing_to_do"
 
 
 # 10 ----------------------------------------------------------------------- #
+
+
+def test_no_reference_yet(root: Path) -> None:
+    """Runs, the newest green, and nothing promoted: `nothing_to_do` would
+    read as done on a suite that gates nothing. The step is to read the runs
+    and promote one; the command lists them."""
+    write_suite(root, scores={"nine to five": 0.0})
+    record(root, *EARLY)
+    elect(root, good=[REFUND_ID], bad=[HOURS_ID])
+    run(root)
+    run(root)
+    found = read(root)
+    assert (found.state, found.count, found.exit_code) == ("no_reference", 2, 0)
+    # The control: the same store with a reference promoted is past it.
+    promote(root)
+    assert read(root).state == "nothing_to_do"
+
+
+def test_cases_changed_names_the_cases_and_which_way(root: Path) -> None:
+    """A case renamed after the run is one added and one dropped, and the
+    state names both, not only a count of two."""
+    run(root, exits=EXIT_OK)
+    path = root / "suites" / "suite.py"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("id='by-hand'", "id='by-hand-2'"),
+        encoding="utf-8",
+    )
+    found = read(root)
+    assert found.state == "cases_changed"
+    assert (found.added, found.removed, found.count) == (
+        ("by-hand-2",),
+        ("by-hand",),
+        2,
+    )
 
 
 def test_nothing_to_do(root: Path) -> None:
@@ -349,6 +401,7 @@ def test_nothing_to_do(root: Path) -> None:
     record(root, *EARLY)
     elect(root, good=[REFUND_ID], bad=[HOURS_ID])
     run(root)
+    promote(root)
     found = read(root)
     assert found.state == "nothing_to_do"
     assert found.count == 3  # the case by hand and the two reviewed

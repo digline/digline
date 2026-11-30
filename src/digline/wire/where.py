@@ -29,6 +29,7 @@ __all__ = [
     "State",
     "Where",
     "docs_url",
+    "where_cases",
     "where_command",
     "where_json",
     "where_said",
@@ -45,6 +46,7 @@ State = Literal[
     "judge_disagrees",
     "green_without_red",
     "new_setup",
+    "no_reference",
     "nothing_to_do",
     "last_run_red",
 ]
@@ -61,6 +63,7 @@ STATES: tuple[State, ...] = (
     "judge_disagrees",
     "green_without_red",
     "new_setup",
+    "no_reference",
     "nothing_to_do",
     "last_run_red",
 )
@@ -99,6 +102,12 @@ class Where:
     #: in any of them. Empty where every check has a case, or no suite was
     #: given.
     idle_checks: tuple[str, ...] = ()
+    #: In `cases_changed` and `new_setup`: the cases the suite declares and
+    #: the newest run lacks (`added`), and those the run holds and the suite
+    #: no longer declares (`removed`), by id, sorted. A count said which way
+    #: nothing moved; these say which cases, and in which direction.
+    added: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
 
 
 #: Where the documentation is read, on the site that publishes `docs/`.
@@ -118,6 +127,7 @@ WHERE_DOCS: dict[State, tuple[tuple[str, str], ...]] = {
     "judge_disagrees": (("calibration.md", ""), ("explain.md", "")),
     "green_without_red": (("proposing-a-suite.md", ""),),
     "new_setup": (("record.md", "comparing-setups-digline-record-compare"),),
+    "no_reference": (("guide.md", "6-promote-the-median-not-the-first-green-run"),),
     "nothing_to_do": (("view.md", ""),),
     "last_run_red": (("explain.md", ""),),
 }
@@ -145,6 +155,7 @@ def where_command(
         "cases_changed": ["run", *suite],
         "judge_disagrees": ["explain", *suite, "--run", "latest"],
         "new_setup": ["record", "compare", *tenant, *suite],
+        "no_reference": ["list", *suite],
         "last_run_red": ["explain", *suite, "--run", "latest"],
     }
     if found.state not in words:
@@ -170,10 +181,27 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
         if found.state == "nothing_recorded" and not suite_named
         else f"view.where.{found.state}.say"
     )
-    said = phrase(locale, key, **values)
+    said = " ".join([phrase(locale, key, **values), *where_cases(found, locale)])
     if found.state == "no_suite_yet" and found.proposal is not None:
         said += " " + phrase(
             locale, "view.where.no_suite_yet.proposal", proposal=found.proposal
+        )
+    return said
+
+
+def where_cases(found: Where, locale: Locale) -> list[str]:
+    """Which cases moved, and which way, one sentence a direction, where the
+    state is about the cases: a count alone left the reader to diff two lists
+    by hand. Empty where none moved. `where_said` and the view's page both
+    say these, so the two cannot drift."""
+    said: list[str] = []
+    if found.added:
+        said.append(
+            phrase(locale, "view.where.cases.added", cases=", ".join(found.added))
+        )
+    if found.removed:
+        said.append(
+            phrase(locale, "view.where.cases.removed", cases=", ".join(found.removed))
         )
     return said
 
@@ -217,6 +245,16 @@ def where_json(
             # 2026-11-09)
             **({"proposal": found.proposal} if found.state == "no_suite_yet" else {}),
             "idle_checks": list(found.idle_checks),
+            # Additive, and in the two states that read them: which cases the
+            # newest run lacks and which it holds that the suite dropped.
+            **(
+                {
+                    "cases_added": list(found.added),
+                    "cases_removed": list(found.removed),
+                }
+                if found.state in ("cases_changed", "new_setup")
+                else {}
+            ),
             "next": {
                 "say": where_said(
                     found, suite_named=suite_arg is not None, locale="en"

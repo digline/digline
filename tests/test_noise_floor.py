@@ -122,6 +122,14 @@ def test_a_band_that_clears_the_threshold_is_not() -> None:
     assert on_the_line(_folded([0.8, 0.9, 0.85])) is False
 
 
+def test_a_band_of_width_zero_on_the_threshold_is_not_on_the_line() -> None:
+    """Every sample scored 1 against a threshold of 1: the band is one point,
+    and no draw could have said otherwise, so it covers nothing."""
+    assert on_the_line(_folded([1.0, 1.0, 1.0], threshold=1.0)) is False
+    # The control: the same threshold, one sample below it, is on the line.
+    assert on_the_line(_folded([1.0, 0.0, 1.0], threshold=1.0)) is True
+
+
 def test_an_unsampled_check_is_never_on_the_line() -> None:
     """With one sample there is no interval, and an absence is not a finding —
     the same silence ADR 0006 §5 keeps about a noise floor nobody measured."""

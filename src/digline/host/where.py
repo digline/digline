@@ -43,9 +43,17 @@ The states, in the order they are asked, and the predicate each one is:
    *answers no reviewed answer was made under*: every recording after the
    last import holds the page at `to_import`, and an import that names one
    records the setup in force, so that state could never be reached.
-11. `nothing_to_do`: the newest run exits 0.
-12. `last_run_red`: the newest run exits 1 or 2 for a reason none of the
+11. `no_reference`: the suite has runs, the newest exits 0, and no
+    reference was promoted: nothing later is held to anything. The next step
+    is to read the runs, pick the one at the median, and promote it. Before
+    `nothing_to_do`, which read as done on a suite that gates nothing.
+12. `nothing_to_do`: the newest run exits 0, and a reference stands.
+13. `last_run_red`: the newest run exits 1 or 2 for a reason none of the
     states above names: `digline explain` reads it.
+
+`cases_changed` and `new_setup` also name the cases, by id and direction:
+those the suite declares and the newest run lacks, and those the run holds
+and the suite no longer declares.
 
 Never a verdict beyond the state: the numbers are counts the store holds, and
 which state holds is the whole of the reading.
@@ -254,6 +262,8 @@ def _state(
             suite=suite.name,
             run_key=key,
             exit_code=code,
+            added=tuple(sorted(moved.added)),
+            removed=tuple(sorted(moved.removed)),
         )
     disagreements = len(contradicted(newest)) + len(scale_lost(newest))
     if disagreements:
@@ -282,6 +292,18 @@ def _state(
             "new_setup",
             tenant,
             count=changed,
+            suite=suite.name,
+            run_key=key,
+            exit_code=code,
+            added=tuple(sorted(moved.added)),
+            removed=tuple(sorted(moved.removed)),
+        )
+
+    if code == 0 and not store.baseline_path(tenant, suite.name).is_file():
+        return Where(
+            "no_reference",
+            tenant,
+            count=len(runs),
             suite=suite.name,
             run_key=key,
             exit_code=code,

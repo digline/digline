@@ -405,12 +405,35 @@ def test_a_measurement_every_sample_agrees_on_is_kept_as_is() -> None:
     assert combined.score.metadata["model"] == "claude"
 
 
+def said(score: float, reason: str) -> Verdict:
+    """A judged sample with its own reason: `verdict` gives every judged
+    sample the same one, which the fold now says alone."""
+    return replace(verdict(score), reason=reason)
+
+
 def test_the_combined_score_is_the_mean() -> None:
     combined = combine_samples(
-        [verdict(0.90), verdict(0.80), verdict(0.70)], min_agreement=0.6
+        [said(0.90, "a"), said(0.80, "b"), said(0.70, "c")], min_agreement=0.6
     )
     assert combined.score.score == pytest.approx(0.8)
     assert "mean of 3 samples" in combined.reason
+
+
+def test_samples_that_all_said_the_same_say_it_and_no_mean() -> None:
+    """Three samples that each said one thing said that thing: the mean is on
+    the score and its samples, and the reason is what a reader of the case
+    needs. Found on a hand-written multi-turn agent in Python."""
+    combined = combine_samples(
+        [verdict(0.9), verdict(0.8), verdict(0.9)], min_agreement=0.5
+    )
+    assert combined.reason == "judged"
+    assert combined.score.samples == (0.9, 0.8, 0.9)
+    # An errored sample is not the same thing said: the mean comes back.
+    errored = combine_samples(
+        [verdict(0.9), verdict(None, reason="judged"), verdict(0.9)],
+        min_agreement=0.5,
+    )
+    assert errored.reason.startswith("mean of 3 samples"), errored.reason
 
 
 # --------------------------------------------------------------------------- #
@@ -569,7 +592,7 @@ def test_a_mean_with_no_errored_sample_keeps_the_reason_it_always_had() -> None:
     """Byte for byte: the reasons are added only where a sample errored, so
     every run without one records the sentence it always did."""
     combined = combine_samples(
-        [verdict(0.9), verdict(0.8), verdict(0.9)], min_agreement=0.5
+        [said(0.9, "a"), said(0.8, "a, again"), said(0.9, "a")], min_agreement=0.5
     )
     assert combined.reason == "mean of 3 samples (0.900000, 0.800000, 0.900000)"
 

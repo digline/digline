@@ -339,8 +339,10 @@ alone does not say.
 
 **What it will cost, and a ceiling on what it does.** Beside that line, `run`
 says what the run is likely to cost, read from the suite's newest stored run:
-*estimated from run `<key>`: 0.2400 USD, its 0.2400 USD over 3 cases scaled to
-3; an estimate, not a ceiling*. It is an estimate and says so: before the first
+*estimated from run `<key>`: 0.2400 USD, its 0.2400 USD over 3 cases × 2
+samples scaled to 3 × 2; an estimate, not a ceiling*. The figure is scaled on
+cases times samples, so a run that asks for more samples than the stored one
+is estimated higher. It is an estimate and says so: before the first
 call nothing can say what a run will cost at most, because the judge reads an
 answer that does not exist yet. With no stored run there is no figure, and the
 line says that instead. To stop a run that costs more than you meant to spend,
@@ -741,8 +743,9 @@ recorded at 0.667 where three runs out of three say 1.000 becomes a red line
 nobody can explain a fortnight later.
 
 So: take the median score *per case*, then keep the run closest to that profile.
-With `--key` it prints the key and nothing else, so a shell can hand it straight
-to `digline promote`.
+Only runs of one commit are compared, and a re-judged run is not a run of its
+own. With `--key` it prints the key and nothing else, so a shell can hand it
+straight to `digline promote`; what it skips goes to standard error.
 """
 
 import statistics
@@ -753,15 +756,39 @@ from digline.store import FileResultStore
 
 suite, _module = load_suite("support.py")
 store = FileResultStore(".")
+runs = {}
+for ref in store.scan_runs(suite.tenant, suite.name).runs:
+    run = store.read_run(ref)
+    if run.config_hash != suite.config_hash():
+        continue
+    # A re-judged run asked the target nothing: its answers are another run's,
+    # read again. Counting it counts those answers twice, and `digline promote`
+    # refuses it anyway.
+    if run.rejudged_from is not None:
+        print(
+            f"skipping {ref.key}: re-judged from {run.rejudged_from}", file=sys.stderr
+        )
+        continue
+    runs[ref.key] = run
+if not runs:
+    sys.exit("no measured run under the current rules: there is no median to take")
+
+# A median across two versions of the code is a median of two systems. The
+# runs are listed oldest first, so the last one is the newest, and its commit
+# is the code this median is about.
+commit = list(runs.values())[-1].git_commit
+for key, run in runs.items():
+    if run.git_commit != commit:
+        print(f"skipping {key}: commit {run.git_commit}, not {commit}", file=sys.stderr)
 profiles = {
-    ref.key: {
+    key: {
         case.case_id: verdict.score.score
         for case in run.results
         for verdict in case.verdicts
         if verdict.score.name == "llm_rubric" and verdict.score.score is not None
     }
-    for ref in store.scan_runs(suite.tenant, suite.name).runs
-    if (run := store.read_run(ref)).config_hash == suite.config_hash()
+    for key, run in runs.items()
+    if run.git_commit == commit
 }
 
 # A run where one case could not be judged has one fewer case in its profile,
@@ -775,7 +802,10 @@ partial = {
     if len(scores) < len(widest)
 }
 for key, missing in partial.items():
-    print(f"skipping {key}: {len(missing)} case(s) not judged ({missing[0]}, ...)")
+    print(
+        f"skipping {key}: {len(missing)} case(s) not judged ({missing[0]}, ...)",
+        file=sys.stderr,
+    )
 profiles = {k: v for k, v in profiles.items() if k not in partial}
 if not profiles:
     sys.exit("no run judged every case: there is no median to take")
@@ -819,6 +849,16 @@ The bottom run is `0.240` away from typical. It was as green as the others and
 it is the one you must not keep. Note also the third line: the run promoted in
 chapter 5 — perfectly good, chosen because it happened to be there — is `0.160`
 off. Choosing the median cost one command.
+
+The script reads only the runs it may compare. A run measured under other rules
+has another `config_hash`, and `digline promote` refuses it. A re-judged run,
+one that declares `rejudged_from`, asked the target nothing: its answers are
+another run's, so counting it counts them twice, and `digline promote` refuses
+it too. And every run kept is of one commit, the newest run's `git_commit`,
+because a median across two versions of the code is a median of two systems.
+In the listing above no run records a commit, the `-` in the `COMMIT` column,
+because these runs were made outside a git repository; they share that, and all
+five stay in.
 
 ### Where a median across runs misleads
 
@@ -954,7 +994,7 @@ $ digline run --suite triage.py
 2026-08-26T16-09-08-076855-00-00-9e780e13e9fa4f58
 
 $ digline compare --suite triage.py --run latest
-2 checks got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
+2 checks got worse compared with the reference. 2 checks improved. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
 
 duplicate-ticket · agrees_with_mark · Went from passing to failing (1.000000 → 0.000000).
 service-outage · agrees_with_mark · Went from passing to failing (1.000000 → 0.000000).
@@ -976,7 +1016,7 @@ not. The cases are for the person who then goes looking.
 import sys
 
 from digline.host import load_suite
-from digline.core import compare
+from digline.core import Verdict, compare
 from digline.store import FileResultStore
 
 suite, _module = load_suite("triage.py")
@@ -986,21 +1026,34 @@ baseline = store.read_baseline(suite.tenant, suite.name)
 assert baseline is not None, "promote a run first"
 
 result = compare(latest, baseline)
-by_scope = {"run": [], "case": []}
-for delta in result.deltas:
-    if delta.outcome == "regressed":
-        by_scope[delta.scope].append(delta)
+regressed = [delta for delta in result.deltas if delta.outcome == "regressed"]
+gate = [delta for delta in regressed if delta.scope == "run"]
 
-for delta in by_scope["run"]:
-    print(f"gate: {delta.assertion} {delta.before:.3f} -> {delta.after:.3f}")
-print(
-    f"{len(by_scope['run'])} run-level regressions, {len(by_scope['case'])} case-level"
-)
-sys.exit(1 if by_scope["run"] else 0)
+
+def score(verdict: Verdict | None) -> str:
+    """A side of the comparison: absent, or present with no score, is `-`."""
+    if verdict is None or verdict.score.score is None:
+        return "-"
+    return f"{verdict.score.score:.3f}"
+
+
+# One line for every regression, whichever its scope, so the line a run-level
+# one prints is the line the case-level ones print below. A verdict about the
+# run belongs to no case, and its `case_id` is empty.
+for delta in regressed:
+    where = delta.case_id or "whole run"
+    print(
+        f"{delta.scope:<4}  {where} · {delta.assertion} · "
+        f"{score(delta.baseline)} -> {score(delta.current)}"
+    )
+print(f"{len(gate)} run-level regressions, {len(regressed) - len(gate)} case-level")
+sys.exit(1 if gate else 0)
 ```
 
 ```console
 $ python gate.py
+case  duplicate-ticket · agrees_with_mark · 1.000 -> 0.000
+case  service-outage · agrees_with_mark · 1.000 -> 0.000
 0 run-level regressions, 2 case-level
 ```
 
@@ -1797,4 +1850,6 @@ deliberately free where the rules and the judge are not, is in
   table instead of a script
 - [`diff.md`](diff.md) — two runs, neither of them a baseline: the section above
   in full
+- [`retrieval-gate.md`](retrieval-gate.md) — a gate on a retriever's section
+  ids, with exact checks and no model called
 - [`adr/`](adr/) — why the fixed decisions are fixed

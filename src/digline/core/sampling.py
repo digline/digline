@@ -409,13 +409,33 @@ def combine_samples(
         threshold=first.threshold,
         tolerance=first.tolerance,
         status="pass" if meets(mean, first.threshold) else "fail",
-        reason=(
-            f"mean of {len(verdicts)} samples ({_rendered(verdicts)})"
-            f"{_could_not_be_judged(verdicts)}"
-            f"{_said(verdicts, each=each)}"
-        ),
+        reason=_folded_reason(verdicts, each=each),
         assertion_id=first.assertion_id,
         floor_standard_errors=first.floor_standard_errors,
+    )
+
+
+def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
+    """The reason a fold of samples that produced a score gives.
+
+    **Where every sample judged and gave the same reason, that reason**, and
+    nothing about a mean: three samples that each said *the answer names the
+    refund window* said one thing, and *mean of 3 samples (1, 1, 1); every
+    sample: the answer names the refund window* buried it behind arithmetic a
+    reader of the case did not need. Found on a hand-written multi-turn agent
+    in Python, whose every sampled reason read as a mean. The scores stay on
+    the verdict, and its samples beside them.
+
+    Otherwise the mean, the samples that could not judge, and what the
+    samples said where they differ (`_said`), as before.
+    """
+    reasons = {v.reason for v in verdicts}
+    if len(reasons) == 1 and all(v.score.score is not None for v in verdicts):
+        return next(iter(reasons))
+    return (
+        f"mean of {len(verdicts)} samples ({_rendered(verdicts)})"
+        f"{_could_not_be_judged(verdicts)}"
+        f"{_said(verdicts, each=each)}"
     )
 
 
@@ -490,10 +510,17 @@ def on_the_line(verdict: Verdict) -> bool:
     admitting that a verdict rests on the draw. (ADR 0018 §8)
 
     An unsampled check is never on the line: with one sample there is no
-    interval, and silence is what *not known* sounds like.
+    interval, and silence is what *not known* sounds like. Nor is a band of
+    width zero: every sample scored the same, so the same check asked again
+    says the same thing, and a band that is one point on the threshold covers
+    nothing a draw could move. Three samples of 1 against a threshold of 1
+    read as on the line before this, on a Java application with a judged
+    suite.
     """
     score = verdict.score
     if score.sample_min is None or score.sample_max is None:
+        return False
+    if score.sample_min == score.sample_max:
         return False
     return within(score.sample_min, verdict.threshold) and meets(
         score.sample_max, verdict.threshold

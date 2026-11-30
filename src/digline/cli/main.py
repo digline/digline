@@ -112,6 +112,7 @@ from digline.host import (
 from digline.host.estimate import estimate
 from digline.host.gate import STALE_SECONDS
 from digline.host.importing import status_setups_said
+from digline.host.promotion import COMPARED
 from digline.report import (
     against_line,
     artifact_lines,
@@ -132,7 +133,11 @@ from digline.report import (
 )
 from digline.report import diff as diff_report
 from digline.report.pages import VIEW_PORT
-from digline.report.render import nothing_judged_text
+from digline.report.render import (
+    commits_fact,
+    nothing_judged_text,
+    tolerance_fraction_lines,
+)
 from digline.run import (
     CostCeilingReached,
     ReplayError,
@@ -512,16 +517,13 @@ def cmd_run(args: argparse.Namespace) -> int:
         # would say 1 or 2 of the run `promote` keeps. A contradiction is the
         # 1 a lone run can say, and it is read with `explain`. (P-1530)
         exit_of_run = run_exit_code(measured.run, declared=suite.declared())
-        say(
-            "digline: next: "
-            + _next_command(
-                args,
-                measured.baseline_found,
-                promotable=promotable and exit_of_run == EXIT_OK,
-                contradicted=exit_of_run == EXIT_WORSE,
-            ),
-            err=True,
-        )
+        for command in _next_commands(
+            args,
+            measured.baseline_found,
+            promotable=promotable and exit_of_run == EXIT_OK,
+            contradicted=exit_of_run == EXIT_WORSE,
+        ):
+            say(f"digline: next: {command}", err=True)
     # `0` asserts that a measurement was made, and a run that judged none of
     # the cases its suite measures made none. The run is written and its key
     # printed all the same: the document is real, the measurement is missing.
@@ -550,14 +552,15 @@ def _as_typed(path: Path, root: str) -> Path:
     return Path(os.path.relpath(path))
 
 
-def _next_command(
+def _next_commands(
     args: argparse.Namespace,
     baseline_found: bool,
     *,
     promotable: bool,
     contradicted: bool = False,
-) -> str:
-    """The command after this run, with a shell comment saying what it does.
+) -> list[str]:
+    """The commands after this run, each with a shell comment saying what it
+    does, in the order to type them.
 
     It can be pasted whole: the words are quoted as a shell splits them, and
     the comment is a comment there. It repeats the options that move where the
@@ -581,6 +584,13 @@ def _next_command(
     passes `promotable` false then, and `contradicted` where that exit is a
     check that contradicted a person, the judge or one on the steps, which
     `explain` names.
+
+    **And where it will, `report` comes first.** A promotion keeps the run as
+    what every later run is held to, and nothing before it had shown the run
+    to anybody: `promote` was the one line printed, and the first reference of
+    a hand-written agent in Python was promoted unread. The report is the
+    document a person reads it in, so it is named before the promotion, and
+    the promotion stays one line further down.
     """
     if baseline_found and args.accepting_baseline_schema is not None:
         words = ["digline", "migrate", "--suite", args.suite]
@@ -600,7 +610,12 @@ def _next_command(
             else "reads this run back; promote would refuse it"
         )
     words += _where(args, target=not baseline_found and promotable)
-    return f"{shlex.join(words)}  # {does}"
+    following = [f"{shlex.join(words)}  # {does}"]
+    if baseline_found or not promotable:
+        return following
+    read = ["digline", "report", "--suite", args.suite, "--run", "latest"]
+    read += ["--locale", "en", "--out", "report.html", *_where(args, target=False)]
+    return [f"{shlex.join(read)}  # read it before you promote", *following]
 
 
 def _finishing(args: argparse.Namespace, key: str) -> str:
@@ -868,6 +883,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
     head = headline(
         comparison, run, baseline, locale=args.locale, declared=suite.declared()
     )
+    # A tolerance written as a fraction of cases, read over another count:
+    # said on standard error beside the other warnings, whatever the format,
+    # because it qualifies the one number a gate reads. (P-1734)
+    for line in tolerance_fraction_lines(suite.run_assertions, run, args.locale):
+        say(f"digline: {line}", err=True)
 
     if args.json:
         payload = compare_json(
@@ -978,7 +998,16 @@ def cmd_diff(args: argparse.Namespace) -> int:
         say(f"{label}{stamp}  {run.environment}")
 
     # What differs about the systems, before what it did to the scores.
-    opening = diff_report.header_lines(difference, locale=args.locale, labels=labels)
+    opening = list(
+        diff_report.header_lines(difference, locale=args.locale, labels=labels)
+    )
+    # The code, before the configuration: two runs at different commits
+    # differ by more than any line below can name. In argument order, as
+    # every pair in a diff is. Said in the terminal, like every line of this
+    # header: `--json` carries none of them, and no commit either.
+    commits = commits_fact(left.git_commit, right.git_commit, args.locale, key="diff")
+    if commits:
+        opening.insert(0, commits)
     if opening:
         say()
         for line in opening:
@@ -1126,6 +1155,8 @@ def cmd_promote(args: argparse.Namespace) -> int:
     # copied between customers promoted over another's reference with exit 0
     # while it named nobody (friction 64).
     say(f"tenant {promoted.tenant!r} · {promoted.suite} baseline set to {key}")
+    # What it held the run against, and what it did not read again.
+    say(COMPARED)
     # A check that met its agreement with a sample that never voted: said here,
     # where the reference is signed, and nowhere it would refuse. (#656)
     for note in promotion_notes(promoted):
