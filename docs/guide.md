@@ -1850,4 +1850,6 @@ deliberately free where the rules and the judge are not, is in
   table instead of a script
 - [`diff.md`](diff.md) — two runs, neither of them a baseline: the section above
   in full
+- [`retrieval-gate.md`](retrieval-gate.md) — a gate on a retriever's section
+  ids, with exact checks and no model called
 - [`adr/`](adr/) — why the fixed decisions are fixed
