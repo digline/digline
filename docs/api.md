@@ -514,6 +514,39 @@ this way, and `steps` beside them for the four checks below. A declarative HTTP
 target derives the names from `tool_calls_path` alone
 ([`declarative.md`](declarative.md)).
 
+**The trajectory turn by turn is `metadata["steps"]`.** `Response` has no
+`steps` field: the per-turn trajectory of an agent is a key of
+`Response.metadata`, as the calls are. `response.steps` is the recording
+format's name for the same list ([`recording-format.md`](recording-format.md)),
+not an attribute of this class. One `model` step per call to the model, in
+order, each followed by a `tool` step for every call it asked for, with the
+call's keys inline and the index counting from 0 across the whole list. An agent
+that looked the order up on its first turn and answered on its second:
+
+```python
+def target(case: Case) -> Response:
+    calls = [{"tool": "lookup_order", "arguments": {"id": "A-17"}}]
+    steps = [
+        {"index": 0, "actor": "model", "finish": "tool_use"},
+        {"index": 1, "actor": "tool", **calls[0]},
+        {"index": 2, "actor": "model", "finish": "stop"},
+    ]
+    return Response(
+        output="Your order ships tomorrow.",
+        metadata={
+            "tools": [call["tool"] for call in calls],
+            "tool_calls": calls,
+            "steps": steps,
+        },
+    )
+```
+
+`MaxSteps(limit=2, count="model")` passes on it, with two model steps, and
+`limit=1` fails. Where `tool_calls` is reported beside the steps, the tool
+steps name the same calls in the same order. Otherwise the checks on the steps
+error on the case, and in a suite that records answers the run itself is
+refused, because the answer cannot be recorded.
+
 ### Four checks on the steps
 
 An agent that handles a refund should look the order up before it refunds it,
