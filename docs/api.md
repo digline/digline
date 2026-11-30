@@ -217,7 +217,7 @@ changed file above the score deltas, and `digline compare` prints the tally
 **The flag is necessary and no longer sufficient**
 ([ADR 0042](adr/0042-the-two-boundaries-of-an-artifact.md)), and the two cases
 are refused at different moments. A declared file **outside the perimeter**, the
-[root](../README.md#commands), is refused when the run is made:
+[root](https://github.com/digline/digline#commands), is refused when the run is made:
 `read_artifacts` raises before it reads the file, nothing is recorded, and the
 command exits 64. A declared file **under `.digline` or `.git`** is read and
 recorded like any other, and refused by the command that would let it cross:
