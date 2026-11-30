@@ -289,6 +289,12 @@ Did you mean `by_group`?
 Nor a narrower form: every case is asked every entry of the list, so write a
 check only where every case of the suite holds it.
 
+**Two bars on one figure, a strict one and a loose one, are two entries with
+two `name`s.** Without them both entries are called `precision` and share an
+identity, and a comparison can pair them only by their order. Both are gates;
+a bar you want to watch without gating on goes in a suite of its own, below
+([`api.md`](api.md#per-class-by_group)).
+
 **A run judges every case of its suite, and never a group of them.** There is
 no way to run one group, as there is none to gate on one
 ([ADR 0010](adr/0010-per-group-aggregates.md) §5). So the cases of an

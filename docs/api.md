@@ -1529,6 +1529,25 @@ does not meet the bar; the comparison says it has not moved. The report prints t
 sentence under the figures rather than leaving a reader to conclude it is a defect. The
 `classifier` example ships exactly this, on purpose — see its README.
 
+**Two bars on one figure are two aggregates with two names.** A strict bar and a loose
+one over the same check fit in one suite when each has its own `name`:
+
+```python
+run_assertions = [
+    Accuracy(over="agrees_with_mark", threshold=0.5, tolerance=0.0, name="loose"),
+    Accuracy(over="agrees_with_mark", threshold=0.9, tolerance=0.0, name="strict"),
+]
+```
+
+`name` is part of an aggregate's identity and the threshold is not, so these are two
+verdicts with two identities and two baselines, and with `by_group=True` on both each
+expands under its own name, `loose[group=…]` and `strict[group=…]`. Left on the default
+name, the two arrive as two `accuracy` verdicts of one identity, which `compare()` can
+pair only by their order. Both bars are gates, like every aggregate, and nothing on an
+aggregate makes one of them a reading only: a bar you want to watch without gating on goes
+in **a suite of its own**, as the cases of an experiment do
+([`declarative.md`](declarative.md#by_group-splits-an-aggregate-by-class)).
+
 Empty denominator → **`error`**, not `1.0`: if the system kept nothing, precision is
 undefined, and `1.0` would be the most dangerous possible answer.
 
