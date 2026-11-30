@@ -507,6 +507,10 @@ RECORDED: dict[str, dict[str, str]] = {
             "moved to for digline 1.3.0, in v1.3.0's paragraph of the Status "
             "block: history"
         ),
+        "1.14.0": (
+            "not a digline version: digline-action's tag v1.14.0, cut for "
+            "digline 1.4.0, in v1.4.0's paragraph of the Status block: history"
+        ),
         "1.1.1": (
             "the release before 1.2.0, told as history: its paragraph in the "
             "Status block and the named tags of its plugins, the floors and "

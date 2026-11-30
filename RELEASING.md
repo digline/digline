@@ -2626,8 +2626,12 @@ is the one a quiet log cannot supply.
     `b409e579`, each naming a commit `HEAD` reaches and none `-dirty`;
     `prompt-first` is held by judgement, as a live measurement. The dispatch
     of `ci.yml` waits for this pull request's merge.
-  - **The action (step 7)**: digline-action #33 moves the default to 1.4.0,
-    with its fixtures migrated to schema 25 by the 1.4.0 image.
+  - **The action (step 7)**: digline-action #33 moved the default to 1.4.0,
+    with its fixtures migrated to schema 25 by the 1.4.0 image, merged at
+    10:38:13Z as `a7cf7287`; `v1.14.0` points there, its tag object
+    `e9803c51`. `v1` did not move: the session's forced update of it was
+    refused, and read at 10:38:44Z it still points at `57da1ded`, the
+    merge that defaults to 1.3.0.
   - **What changed under each plugin's `src/` since the tag that published
     its version**, read with `git diff --stat <tag> b6ab249e` at 10:31:47Z,
     after the tag:
