@@ -1309,7 +1309,7 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_docker.py",
         "0.9.1": "digline-bedrock's version, pinned to its own pyproject by "
         "tests/test_docker.py",
-        "0.10.1": "digline-anthropic's version, pinned to its own pyproject by "
+        "0.10.2": "digline-anthropic's version, pinned to its own pyproject by "
         "tests/test_docker.py",
         "25.0.1": "the pip the python:3.12-slim base bundled on a dated day, "
         "not a digline version",
