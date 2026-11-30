@@ -131,6 +131,42 @@ changed a check, a threshold or a tolerance, and the target's configuration
 moves if the target reports what the value changed. Two runs under two values
 that changed neither carry nothing that tells them apart.
 
+### `suite.py` runs whenever a command reads the suite
+
+A `suite.py` is a module, and **every command that takes `--suite` executes it**,
+whether or not it calls the target: `run`, `rejudge`, `compare`, `diff`, `list`,
+`promote`, `delete`, `register`, `migrate`, `explain`, `log`, `report` and `view`,
+and `where`, `suggest` and `record` (`import`, `revise`, `compare`, `status`)
+where `--suite` names a suite for them to read. It is executed from its source each time, never from
+cached bytecode, once per command; `view` executes it again whenever a file in
+its directory changes. So whatever the module does at its top level, it does on
+`digline list` too: a client opened, an index loaded, a service started.
+`examples/langchain4j/suite.py` starts its stub there, on purpose, when
+`SUPPORT_URL` is not set, so that the example runs on its own.
+
+A target that is expensive to build is built at its first call instead, and
+only the commands that call it pay for it. `functools.cache` runs a function
+once and hands back the same object on every later call:
+
+```python
+from functools import cache
+
+from digline.run import Case, Response
+
+from support import Agent  # your application
+
+
+@cache
+def agent() -> Agent:
+    return Agent.from_settings()  # the expensive part
+
+
+def target(case: Case) -> Response:
+    return Response(output=agent().answer(str(case.vars["question"])))
+```
+
+Loading the suite only checks that `target` is callable, and calls nothing.
+
 ### `Suite.artifacts`: the files that are the thing under test
 
 The files that make the system are what is being evaluated — a prompt, or an
