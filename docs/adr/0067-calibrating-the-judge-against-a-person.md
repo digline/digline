@@ -44,7 +44,7 @@
   reading passed over for their schema, counted and said (§3). ADR 0068's
   judge was built apart, in #1033. With it the five pull requests of §10 are
   built, and the record's construction is closed
-- Shipped: unreleased
+- Shipped: 1.4.0
 - Date: 2026-11-14
 - Opens: *Noted 2026-11-19, by Alessandro Prandini's ruling of that day
   (P-1710); the line below is kept as written.* **`OUTPUT_VERSION` 6 as
