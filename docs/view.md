@@ -151,7 +151,7 @@ no longer loads is said on the page, as the command would say it.
 
 | State | When it holds | The next step |
 |---|---|---|
-| *Nothing recorded yet* | no recording, and the suite has never run | the three lines that start recording, for Python, Java, Node or any other language, quoted from [`record.md`](record.md), [digline for Java](record-java.md) and [digline for Node](record-node.md) |
+| *Nothing recorded yet* | no recording, and the suite has never run; with no suite named, no recording, whatever has run | one of two roads. The page shows the first: the three lines that start recording, for Python, Java, Node or any other language, quoted from [`record.md`](record.md), [digline for Java](record-java.md) and [digline for Node](record-node.md). The second needs no recording: cases written by hand in a suite, and `digline run`, as [Working with digline](guide.md) begins; a suite of them that has run is past this state |
 | *Recording is off* | the switch says off, every recording has been imported, and the suite has never run | `digline record on`; a button only with `--allow-record` |
 | *N calls named no suite* | every recording named no suite | the suite at the call site, or `--from _unassigned` |
 | *N recordings in S, no suite yet* | the suite has recordings and no capture declaration | the recordings counted by the shape of their output, and [an agent's proposal](proposing-a-suite.md) or [the capture declaration](declarative.md#capture); where `digline suggest` wrote a proposal nobody adopted, its path and the Proposal view |
@@ -183,6 +183,14 @@ digline holds no recording of tenant acme. Record what the application asks the 
 The command: digline record on --tenant acme
 The page that says more: https://digline.dev/product/record/
 ```
+
+The sentence names one road and there are two. Recording the application's
+calls is the one it names, and its command switches the recorder on. The
+other is to write the cases by hand in a suite and `digline run` it, as
+[Working with digline](guide.md) begins: no recording is needed, and once
+that suite has run, `digline where --tenant acme --suite` with its file no
+longer says *Nothing recorded yet*. Without `--suite` the runs are not read,
+so a tenant with no recording stays in this state whatever has run.
 
 `--tenant` is mandatory; with `--suite`, the states about its runs can hold
 too, and the suite's tenant is checked against it. `--json` is the same
