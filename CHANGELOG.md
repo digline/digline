@@ -170,8 +170,7 @@ rest of this opening.
     on `promote` and `promote_baseline`.
 - **At least k of n, a held-out answer moved among the held-in ones, and the
   runs a stability reading did not read** (ADR 0067 §7, §1 (e), §3, its
-  fifth pull request, by the ruling of 2026-11-23). *Arrives with digline
-  1.4.*
+  fifth pull request, by the ruling of 2026-11-23).
   - `at_least = "k/n"` on a judged check, `llm_rubric`, `faithfulness` or a
     `repeated`, and `at_least="k/n"` on `LlmRubric`, `Faithfulness` and
     `Repeated`: the check passes where at least k of its n judgements each
