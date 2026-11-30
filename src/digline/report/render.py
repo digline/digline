@@ -117,6 +117,8 @@ __all__ = [
     "unjudged_cases",
     "unjudged_sentence",
     "cases_changed_fact",
+    "commits_fact",
+    "short_commit",
     "excluded_fact",
     "accepted_fact",
     "misnamed_fact",
@@ -919,6 +921,39 @@ def _unpaired_state(verdict: Verdict, locale: Locale) -> str:
     )
 
 
+def short_commit(commit: str) -> str:
+    """A recorded commit as a reader compares it: twelve characters of the
+    hash, and the dirty mark where the tree had one."""
+    dirty = commit.endswith(DIRTY_SUFFIX)
+    bare = commit.removesuffix(DIRTY_SUFFIX)
+    return bare[:12] + (DIRTY_SUFFIX if dirty else "")
+
+
+def commits_fact(
+    reference: str | None, run: str | None, locale: Locale, *, key: str = "fact"
+) -> str:
+    """The clause that says two runs were made at different commits, the
+    reference's first, or nothing. Nothing too where either side recorded no
+    commit: a commit not recorded is not a different one. `key` is `diff` for
+    `digline diff`, which has no reference and says the two in argument order.
+    """
+    if reference is None or run is None or reference == run:
+        return ""
+    if key == "diff":
+        return phrase(
+            locale,
+            "diff.commits",
+            left=short_commit(reference),
+            right=short_commit(run),
+        )
+    return phrase(
+        locale,
+        "fact.commits",
+        reference=short_commit(reference),
+        run=short_commit(run),
+    )
+
+
 def headline(
     comparison: Comparison,
     run: Run,
@@ -977,6 +1012,19 @@ def headline(
         worse_text = phrase(locale, "fact.worse.one")
     else:
         worse_text = phrase(locale, "fact.worse.many", count=regressed)
+    # And what got better, beside it: a headline that counted only the
+    # regressions read the same over a run that improved five checks and one
+    # that moved none. Silent at zero, like the clauses below.
+    improved = counts["improved"]
+    improved_text = (
+        phrase(
+            locale,
+            f"fact.improved.{'one' if improved == 1 else 'many'}",
+            count=improved,
+        )
+        if improved
+        else ""
+    )
 
     # Read off the causes like every flag that is one, so the clause, the count
     # and the code cannot disagree about whether a check went unpaired.
@@ -1173,6 +1221,7 @@ def headline(
     rejudged_text = (
         phrase(locale, "fact.rejudged") if run.rejudged_from is not None else ""
     )
+    commits_text = commits_fact(baseline.git_commit, run.git_commit, locale)
 
     # Silent at zero, like every other clause here. "0 checks are on the line"
     # reads as a slot the renderer had to fill, and a suite at `samples=1`
@@ -1293,6 +1342,7 @@ def headline(
                 # ADR 0049 exists to stop. (§1, §3)
                 nothing_text,
                 worse_text,
+                improved_text,
                 # Straight after the count it qualifies, on
                 # `fact.denominator_moved`'s precedent and for its reason:
                 # "Nothing got worse." is about the checks that were compared,
@@ -1322,6 +1372,9 @@ def headline(
                 misnamed_text,
                 unjudged_text,
                 suspended_text,
+                # Beside the configuration, because it is the other thing
+                # about the system that moved between the two: the code.
+                commits_text,
                 config_text,
                 # Beside the rules that moved, because it says what else about
                 # the suite moved: its cases. Never *the suite changed*: the

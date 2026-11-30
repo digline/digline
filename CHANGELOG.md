@@ -66,6 +66,17 @@ notes under them are this file, verbatim.
   `where`, carry them as `cases_added` and `cases_removed` in those two
   states, an addition under `OUTPUT_VERSION` 6.
 
+- **`compare` says what improved, beside what got worse.** The headline
+  counts the checks that improved, *2 checks improved.*, after the
+  regressions, and in Italian too; silent at zero. Two regressions read the
+  same over a run that improved two checks and one that moved none. The
+  report and `--json`'s `sentence` carry the same headline.
+- **Two runs made at different commits say so.** `compare`'s headline:
+  *The two runs were made at different commits (a1b2c3d4e5f6 → 0f9e8d7c6b5a).*,
+  the reference's first; `diff`'s header: *… (a1b2c3d4e5f6 vs 0f9e8d7c6b5a)*,
+  in argument order, as every pair in a diff is. Twelve characters of each
+  commit, with its dirty mark. Nothing where either run recorded no commit.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

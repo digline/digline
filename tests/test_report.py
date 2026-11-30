@@ -364,6 +364,28 @@ def test_the_header_names_the_customer_and_the_suite() -> None:
     assert "acme-bank" in document and "qa" in document
 
 
+def test_the_headline_counts_what_improved_too() -> None:
+    """Two regressions read the same over a run that improved two checks and
+    one that moved none, until the headline counted both."""
+    baseline = a_run(
+        verdict("a", 0.91), verdict("b", 0.2), when=CREATED_BASE, environment="prod"
+    )
+    run = a_run(verdict("a", 0.91), verdict("b", 0.9), when=CREATED_RUN)
+    head = headline(compare(run, baseline), run, baseline, locale="en", declared=None)
+    assert "1 check improved." in head.sentence
+    assert "Nothing got worse compared with the reference. 1 check improved." in (
+        head.sentence
+    )
+    italian = headline(
+        compare(run, baseline), run, baseline, locale="it", declared=None
+    )
+    assert "1 controllo è migliorato." in italian.sentence
+    # The control: nothing improved, and nothing is said of it.
+    comparison, run, baseline = a_comparison()
+    same = headline(comparison, run, baseline, locale="en", declared=None)
+    assert "improved" not in same.sentence
+
+
 def test_the_header_says_what_the_run_cost_target_and_judge() -> None:
     """In the header, where it is read before the rest: a person deciding
     what to do with a run had the bill only on the terminal of whoever ran

@@ -125,6 +125,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nothing got worse compared with the reference.",
         "fact.worse.one": "1 check got worse compared with the reference.",
         "fact.worse.many": "{count} checks got worse compared with the reference.",
+        "fact.improved.one": "1 check improved.",
+        "fact.improved.many": "{count} checks improved.",
+        "fact.commits": (
+            "The two runs were made at different commits ({reference} → {run})."
+        ),
         # Straight after the `worse` clauses, on `fact.denominator_moved`'s
         # precedent: these checks were not compared, so the count above is not
         # about them. Each pair names both sides with their scores, because
@@ -1089,6 +1094,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "systems differ is not known."
         ),
         "diff.judge.same": "Both runs were graded by {judges}.",
+        "diff.commits": (
+            "The two runs were made at different commits ({left} vs {right})."
+        ),
         "diff.change.pair": "{field} {left} vs {right}",
         "diff.artifacts.same": "The files under test are the same in both runs.",
         "diff.artifacts.one": "1 file under test differs between the two runs.",
@@ -2351,6 +2359,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nulla è peggiorato rispetto al riferimento.",
         "fact.worse.one": "1 controllo è peggiorato rispetto al riferimento.",
         "fact.worse.many": "{count} controlli sono peggiorati rispetto al riferimento.",
+        "fact.improved.one": "1 controllo è migliorato.",
+        "fact.improved.many": "{count} controlli sono migliorati.",
+        "fact.commits": (
+            "Le due esecuzioni sono state fatte a commit diversi ({reference} → {run})."
+        ),
         "fact.unpaired.one": (
             "1 controllo non è stato confrontato, perché il riferimento e questa "
             "esecuzione hanno un controllo diverso sotto il suo nome: {pairs}. "
@@ -3211,6 +3224,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "non si sa se i sistemi siano diversi."
         ),
         "diff.judge.same": "Entrambe le esecuzioni sono state giudicate da {judges}.",
+        "diff.commits": (
+            "Le due esecuzioni sono state fatte a commit diversi ({left} vs {right})."
+        ),
         "diff.change.pair": "{field} {left} contro {right}",
         "diff.artifacts.same": (
             "I file in prova sono gli stessi nelle due esecuzioni."

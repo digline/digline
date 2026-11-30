@@ -956,7 +956,7 @@ $ digline run --suite triage.py
 2026-08-26T16-09-08-076855-00-00-9e780e13e9fa4f58
 
 $ digline compare --suite triage.py --run latest
-2 checks got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
+2 checks got worse compared with the reference. 2 checks improved. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
 
 duplicate-ticket · agrees_with_mark · Went from passing to failing (1.000000 → 0.000000).
 service-outage · agrees_with_mark · Went from passing to failing (1.000000 → 0.000000).

@@ -132,7 +132,7 @@ from digline.report import (
 )
 from digline.report import diff as diff_report
 from digline.report.pages import VIEW_PORT
-from digline.report.render import nothing_judged_text
+from digline.report.render import commits_fact, nothing_judged_text
 from digline.run import (
     CostCeilingReached,
     ReplayError,
@@ -988,7 +988,16 @@ def cmd_diff(args: argparse.Namespace) -> int:
         say(f"{label}{stamp}  {run.environment}")
 
     # What differs about the systems, before what it did to the scores.
-    opening = diff_report.header_lines(difference, locale=args.locale, labels=labels)
+    opening = list(
+        diff_report.header_lines(difference, locale=args.locale, labels=labels)
+    )
+    # The code, before the configuration: two runs at different commits
+    # differ by more than any line below can name. In argument order, as
+    # every pair in a diff is. Said in the terminal, like every line of this
+    # header: `--json` carries none of them, and no commit either.
+    commits = commits_fact(left.git_commit, right.git_commit, args.locale, key="diff")
+    if commits:
+        opening.insert(0, commits)
     if opening:
         say()
         for line in opening:
