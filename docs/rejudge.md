@@ -105,6 +105,34 @@ pipeline can mistake one thing for another. Until it exists, the one place that
 needs the answer — `RELEASING.md` *After the tag*, step 5 — keeps a named
 exception instead of a rule.
 
+## What a check reads in a replay
+
+The answer a check is handed in a replay is rebuilt from the run file, and
+**`Response.metadata` is not in the run file**: what a target put there lives
+in the process that ran it. So in a replay `metadata["response"]` holds only
+the trajectory that was recorded, and nothing else:
+
+| | in the live run | in a replay |
+|---|---|---|
+| `output`, `input`, `cost_usd`, `latency_ms` | the target's | as recorded |
+| `metadata["response"]["tools"]`, `["tool_calls"]`, `["finish"]`, `["steps"]` | the target's | as recorded, and absent where nothing was recorded |
+| any other key of `metadata["response"]`: the token counts and `model` that `ProviderTarget` copies there, `resolved_model`, a key of your own | the target's | **absent** |
+| `unpriced` | the target's | `None` |
+| `metadata["case"]`, `expected`, `context` | the case's | the case's, read from the suite as it is now |
+
+A target that reported no trajectory hands its checks an empty
+`metadata["response"]` in a replay. A recorded call comes back with its
+`arguments` as the JSON text the run file holds, and with `result` and
+`status` beside them, so a check of your own that reads the calls reads them
+as `ToolCalledWith` does, decoding the text.
+
+**A check that reads a key of its own from `metadata["response"]` finds it
+missing in every replay.** `rejudge` refuses a replay before a judge is paid
+only for the checks digline ships that read a trajectory, by type; it cannot
+know which key a check of yours reads. Write such a check to return an error
+where the key is absent, never a pass: then a replay says it could not judge
+the answer, rather than a green nobody measured.
+
 ## A round on the reviewed answers alone: `--reviewed`
 
 A rubric corrected for one reviewed answer can
