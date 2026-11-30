@@ -17,13 +17,13 @@
 # and arm64 builds both resolve from it. Dependabot opens the bump — the tag in
 # the comment is what a human reads, the digest is what the build obeys.
 # Moved by hand on 2026-11-30, before Dependabot opened it, for Trivy's code
-# scanning alerts of 2026-11-23 against the image 1.3.0 published: the index
-# read from Docker Hub that day, created 2026-11-24. On linux/amd64 and
-# linux/arm64 it carries libc6 and libc-bin 2.41-12+deb13u5 and zlib1g
-# 1:1.3.dfsg+really1.3.1-1+deb13u1, where the base before it had deb13u4 and
-# +b1. The krb5 libraries and libnghttp2-14 are not in the base: they come with
-# `git`, below, and the same step run on this base installed krb5
-# 1.21.3-5+deb13u2 and libnghttp2-14 1.64.0-1.1+deb13u2.
+# scanning alerts of 2026-11-23 against the image the last release published:
+# the index read from Docker Hub that day, created 2026-11-24. On linux/amd64
+# and linux/arm64 it carries the glibc and zlib1g those alerts name as fixed,
+# which the base before it did not. The krb5 libraries and libnghttp2-14 are
+# not in the base: they come with `git`, below, and the same step run on this
+# base installed the versions the alerts name as fixed. The versions read are
+# in the pull request that moved it.
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # The versions are written here and nowhere else. `tests/test_docker.py` holds
