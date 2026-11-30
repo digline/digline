@@ -264,9 +264,9 @@ digline-anthropic, below, are released each on its own tag after this one.
   Google Chrome 158.0.8127.88 on macOS (arm64), one browser engine, on
   `main` at `375abc30`, which this release's pull request branches from and
   whose `src/` it does not change. `--allow-promote`'s steps 0 to 6, and
-  `--allow-record`'s 1 to 12 with the review's two presses, the blind
-  verdict and the revision after it (ADR 0067 §1 (b), §2, §4), a form a
-  person meets first in a browser.
+  `--allow-record`'s 1 to 13, the review's two presses among them: the
+  blind verdict, and step 13, the revision after it (ADR 0067 §1 (b), §2,
+  §4), a form a person meets first in a browser.
 
 ## pytest-digline — unreleased
 
