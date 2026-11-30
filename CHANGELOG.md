@@ -266,7 +266,8 @@ digline-anthropic, below, are released each on its own tag after this one.
   whose `src/` it does not change. `--allow-promote`'s steps 0 to 6, and
   `--allow-record`'s 1 to 13, the review's two presses among them: the
   blind verdict, and step 13, the revision after it (ADR 0067 §1 (b), §2,
-  §4), a form a person meets first in a browser.
+  §4), a form a person meets first in a browser. Every step went as its
+  walkthrough in `RELEASING.md` describes it.
 
 ## pytest-digline — unreleased
 
