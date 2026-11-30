@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -81,15 +82,15 @@ def reason(found: Run) -> str:
     [
         (
             Subsequence(tools=["search", "answer"]),
-            "every sample: expected 'search', 'answer' in this order, saw "
+            "expected 'search', 'answer' in this order, saw "
             "'answer', 'search': 1 of 2 found in order",
         ),
         (
             Before(first="lookup_order", then="issue_refund"),
-            "every sample: 1 call(s) to 'issue_refund' with no call to "
+            "1 call(s) to 'issue_refund' with no call to "
             "'lookup_order' before it, in 'answer', 'search'",
         ),
-        (Never(tool="search"), "every sample: 'search' was called 1 time(s)"),
+        (Never(tool="search"), "'search' was called 1 time(s)"),
     ],
     ids=["subsequence", "before", "never"],
 )
@@ -101,8 +102,8 @@ def test_a_sampled_check_on_the_steps_names_the_tools_after_the_mean(
         target = calling("answer", "search", "issue_refund")
         said = said.replace("'answer', 'search'", "'answer', 'search', 'issue_refund'")
     found = reason(sampled(check, target))
-    assert found.startswith("mean of 2 samples (0.000000, 0.000000)"), found
-    assert found.endswith(said), found
+    # Every sample said the same, so the verdict says that and no mean.
+    assert found == said, found
 
 
 def test_max_steps_says_how_many_and_the_limit() -> None:
@@ -111,7 +112,7 @@ def test_max_steps_says_how_many_and_the_limit() -> None:
         return Response(output="done", metadata={"steps": steps})
 
     found = reason(sampled(MaxSteps(limit=2, count="model"), stepping))
-    assert found.endswith("every sample: 3 model step(s), at most 2 allowed"), found
+    assert found == "3 model step(s), at most 2 allowed", found
 
 
 def test_samples_that_said_different_things_are_each_said_once() -> None:
@@ -136,9 +137,9 @@ def test_samples_that_said_different_things_are_each_said_once() -> None:
     ), found
 
 
-def test_a_check_not_on_the_steps_keeps_the_mean_alone() -> None:
+def test_a_check_not_on_the_steps_that_said_one_thing_says_it() -> None:
     found = reason(sampled(Contains(needle="done"), calling("search")))
-    assert found == "mean of 2 samples (1.000000, 1.000000)"
+    assert found == "'done' found in the output"
 
 
 def test_only_the_four_on_the_steps_say_each_sample() -> None:
@@ -154,13 +155,13 @@ def test_the_fold_says_nothing_more_unless_asked() -> None:
     verdict = Never(tool="x")
     from digline.core import EvaluatorInputs
 
-    raw = [
-        verdict(EvaluatorInputs(output="o", metadata={"response": {"tools": []}}))
-    ] * 2
+    one = verdict(EvaluatorInputs(output="o", metadata={"response": {"tools": []}}))
+    other = replace(one, reason="'x' was not called, twice over")
+    raw = [one, other]
     assert combine_samples(raw, min_agreement=1.0).reason.startswith("mean of 2")
     assert ";" not in combine_samples(raw, min_agreement=1.0).reason
     assert combine_samples(raw, min_agreement=1.0, each=True).reason.endswith(
-        "; every sample: 'x' was not called"
+        "; 1 sample: 'x' was not called; 1 sample: 'x' was not called, twice over"
     )
 
 

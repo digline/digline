@@ -44,6 +44,16 @@ notes under them are this file, verbatim.
   meet it. A line reads *unknown* where the run recorded no bill, or where a
   call on it was not priced, because a partial sum would read as the cost.
 
+- **A sampled verdict whose samples all said the same says that.** Where
+  every sample judged and gave one reason, the verdict's reason is that
+  reason, not *mean of 3 samples (1.000000, 1.000000, 1.000000)* with the
+  reason after it or nowhere. The mean stays on the score and the samples
+  beside it. Samples that said different things, or one that could not
+  judge, keep the sentence they had. A comparison is unaffected: a reason
+  is no part of a check's identity or of what `compare` decides on. Found
+  on a hand-written multi-turn agent in Python, whose every sampled reason
+  read as a mean.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

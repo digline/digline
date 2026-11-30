@@ -77,8 +77,8 @@ def test_the_run_keeps_what_each_sample_said_where_they_disagreed(root: Path) ->
     torn, agreed = {"reason": found["torn"]}, {"reason": found["agreed"]}
     for mark in ("MARK-A", "MARK-B", "MARK-C"):
         assert mark in torn["reason"]
-    # Unanimous: the mean's reason alone, as before.
-    assert "MARK-D" not in agreed["reason"]
+    # Unanimous, and every sample said the same: that, and no mean.
+    assert agreed["reason"] == "MARK-D clean"
 
 
 def test_explain_says_them_under_the_case_after_the_facts(root: Path) -> None:
