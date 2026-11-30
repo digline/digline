@@ -96,7 +96,7 @@ dd { margin: 0; }
 .answer.worse { color: var(--bad); }
 .answer.fine { color: var(--good); }
 .answer .verdict { font-size: 2rem; font-weight: 700; line-height: 1; }
-.answer p { color: var(--text); margin: .75rem 0 0; }
+.answer p { color: var(--text); margin: .75rem 0 0; white-space: pre-line; }
 .tally { list-style: none; display: flex; flex-wrap: wrap; gap: 1rem;
          padding: 0; margin: 1rem 0 0; font-size: .85rem; color: var(--muted); }
 .tally b { color: var(--text); }
@@ -296,7 +296,7 @@ body.wide table.keys td { white-space: normal; overflow-wrap: anywhere; }
 </head>
 <body>
 <h1>Evaluation report — expense-triage</h1>
-<dl class="meta"><dt>Customer</dt><dd>northwind</dd><dt>Suite</dt><dd>expense-triage</dd><dt>This run</dt><dd>staging — 2026-11-16T11:28:20.304238+00:00</dd><dt>Reference</dt><dd>staging — 2026-10-27T17:13:28.796999+00:00</dd><dt>Code version</dt><dd>6fdc343998568c442c840cb47fe69c881647ad6a</dd><dt>Reference approved</dt><dd>2026-10-27T17:13:37.266387+00:00</dd><dt>Reference key</dt><dd>2026-10-27T17-13-28-796999-00-00-5af8d8dd1e55f5c5</dd></dl>
+<dl class="meta"><dt>Customer</dt><dd>northwind</dd><dt>Suite</dt><dd>expense-triage</dd><dt>This run</dt><dd>staging — 2026-11-30T10:29:13.161210+00:00</dd><dt>Reference</dt><dd>staging — 2026-10-27T17:13:28.796999+00:00</dd><dt>Code version</dt><dd>b409e57924579ca65edcd586135ca1f80a35c924</dd><dt>Reference approved</dt><dd>2026-10-27T17:13:37.266387+00:00</dd><dt>Reference key</dt><dd>2026-10-27T17-13-28-796999-00-00-5af8d8dd1e55f5c5</dd></dl>
 <section class="answer fine">
 <p class="verdict">Did it get worse? No</p>
 <p>Nothing got worse compared with the reference. 1 check moved within noise. 2 checks are on the line: the bands they measured cover their thresholds. Every case could be judged. No case is suspended. The suite&#x27;s checks are unchanged from the reference.</p>
