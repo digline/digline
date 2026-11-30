@@ -1030,6 +1030,11 @@ of them has been run**, in a browser or by `curl`; `tests/test_review.py`
 makes the same requests without a browser. This line stays until a person
 has run them. *Run 2026-11-16, before 1.3.0's tag, by Alessandro, on the
 release head `85bbf69d`: every step, 1 to 12, as written, and all ok.*
+*Added 2026-11-30 (P-1725).* **Step 13, the second press**: from 1.4.0 an
+answer that already has a verdict is offered a revision on the review page
+(ADR 0067 §1 (b), §4), so step 12's *no button* holds only for an answer
+already revised. Step 13 below runs the revision; it is part of the
+walkthrough from 1.4.0's tag on.
 
 **What it needs.**
 
@@ -1139,7 +1144,7 @@ release head `85bbf69d`: every step, 1 to 12, as written, and all ok.*
    Then paste the address step 2 opened into that window: a `403`, *this
    address has already been opened*.
 
-The review, steps 7 to 12, on **a fresh store made as above**, with its two
+The review, steps 7 to 13, on **a fresh store made as above**, with its two
 answers waiting, and a server started again with `digline view --suite
 suite.toml --allow-record`, its printed address opened in the browser you
 use.
@@ -1173,6 +1178,20 @@ use.
 12. **An answer already reviewed.** Open either answer's address: *already in
     the file*, its flag and *by Ada Lovelace*, and **no button**. *The state of
     the suite*, linked under it, says *0 not yet reviewed*.
+    *Noted 2026-11-30 (P-1725), the step kept as written:* from 1.4.0 the
+    answer also offers its other verdict as a revision, and step 13 presses
+    it. No button is left only on an answer already revised.
+13. **The second press: a verdict revised after the blind one.** On the
+    first answer, given `--good` in step 11, the page offers the other
+    verdict alone, `--bad`, under *Change the verdict, after reading the
+    disagreements*. With `Ada Lovelace` in the name field, **read the line
+    under the button**: `digline record revise --case cap-… --bad --by 'Ada
+    Lovelace'`, the name quoted. Press it. The page reads back *Revised to
+    --bad: the gate holds this one.*, and offers that answer nothing more.
+    In `captured.json` the case's `reviewed_answer.good` is still `true`, the
+    blind verdict, and beside it `reviewed_answer.revised` holds `good`
+    `false`, `by` `Ada Lovelace` and the time. Reload: nothing is written
+    again.
 
 **If a write in step 6 or step 10 succeeds, stop: the tag waits**, as for
 `--allow-promote`. Do it in the browser you use, and in a second engine if
