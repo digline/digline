@@ -75,6 +75,7 @@ from digline.core import (
 )
 from digline.core.compare import WIDTH_FIELD
 from digline.core.reviewed import Against
+from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
 from digline.report.sheet import SHEET
 from digline.report.text import Locale, phrase, strings
@@ -3021,6 +3022,36 @@ def _aggregates(
     return f'<section class="aggregates"><h2>{title}</h2>{table}{note}</section>'
 
 
+def _cost(run: Run, locale: Locale) -> str:
+    """What the run spent, the target's line and the judge's, in USD, or
+    *unknown* where the run does not know it.
+
+    In the header, beside the code version, because what a run cost is read
+    before deciding what to do with it, and the report said nothing of it: the
+    bill was printed by `run` on a terminal and nowhere a person reading the
+    document would meet it. A line is *unknown* where the run recorded no bill,
+    or where not every call on it was priced: a partial sum would read as the
+    cost, and it is less. (ADR 0025 §2)
+    """
+    usage = run.usage
+
+    def line(totals: CallTotals | None) -> str:
+        if totals is None or totals.every_cost_known is not True:
+            return phrase(locale, "header.cost.unknown")
+        # At the bill's precision, six places, with the trailing zeros
+        # dropped: `0.01 USD`, not `0.010000 USD`. A decimal point and never a
+        # comma, in every locale, as every figure in the report.
+        usd = f"{totals.spent_usd:.6f}".rstrip("0").rstrip(".")
+        return phrase(locale, "header.cost.usd", usd=usd)
+
+    return phrase(
+        locale,
+        "header.cost.value",
+        target=line(None if usage is None else usage.target),
+        judge=line(None if usage is None else usage.judge),
+    )
+
+
 def _meta(comparison: Comparison, run: Run, baseline: Run, locale: Locale) -> str:
     """The header declares which two environments are being held against each
     other: comparing staging with a production reference is legitimate, and a
@@ -3042,6 +3073,7 @@ def _meta(comparison: Comparison, run: Run, baseline: Run, locale: Locale) -> st
         if commit.endswith(DIRTY_SUFFIX):
             commit += phrase(locale, "header.dirty")
         pairs.append(("header.commit", commit))
+    pairs.append(("header.cost", _cost(run, locale)))
     if baseline.promoted_at:
         # Beside the reference's own line, because it is a fact about *that*
         # document: when somebody read the run and signed it off, which is not
@@ -3562,6 +3594,7 @@ def _run_meta(run: Run, locale: Locale) -> str:
         if commit.endswith(DIRTY_SUFFIX):
             commit += phrase(locale, "header.dirty")
         pairs.append(("header.commit", commit))
+    pairs.append(("header.cost", _cost(run, locale)))
     if run.rejudged_from is not None:
         pairs.append(("header.rejudged", run.rejudged_from))
     if run.redacted:

@@ -37,6 +37,13 @@ notes under them are this file, verbatim.
 
   A run `promote` would refuse is still followed by `explain` alone.
 
+- **The report says what the run cost, in its header.** A row beside the
+  code version, the target's line and the judge's in USD: *Cost of this run:
+  target 0.01357 USD · judge 0.002 USD*. The bill was printed by `run` on
+  the terminal of whoever ran it and nowhere a reader of the report would
+  meet it. A line reads *unknown* where the run recorded no bill, or where a
+  call on it was not priced, because a partial sum would read as the cost.
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

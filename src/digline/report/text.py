@@ -58,6 +58,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.environment": "This run",
         "header.baseline_environment": "Reference",
         "header.commit": "Code version",
+        "header.cost": "Cost of this run",
+        "header.cost.value": "target {target} · judge {judge}",
+        "header.cost.usd": "{usd} USD",
+        "header.cost.unknown": "unknown",
         "header.dirty": (
             " — uncommitted changes were present, so this run cannot be "
             "reproduced from the repository"
@@ -2286,6 +2290,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.environment": "Questa esecuzione",
         "header.baseline_environment": "Riferimento",
         "header.commit": "Versione del codice",
+        "header.cost": "Costo di questa esecuzione",
+        "header.cost.value": "target {target} · giudice {judge}",
+        "header.cost.usd": "{usd} USD",
+        "header.cost.unknown": "non noto",
         "header.dirty": (
             " — erano presenti modifiche non committate, quindi questa "
             "esecuzione non è riproducibile dal repository"
