@@ -16,12 +16,15 @@
 # question an advisory asks. The digest is the multi-arch index, so the amd64
 # and arm64 builds both resolve from it. Dependabot opens the bump — the tag in
 # the comment is what a human reads, the digest is what the build obeys.
-# Moved by hand on 2026-11-16, before Dependabot opened it, for Trivy's code
-# scanning alerts 137 to 141 against the image the last release published: the
-# index read from Docker Hub that day. Its linux/arm64 base carries the apt and
-# libapt-pkg7.0 those alerts name as fixed for 137 and 138, and not yet the
-# fixed zlib1g, so 139 to 141 are not closed by it.
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+# Moved by hand on 2026-11-30, before Dependabot opened it, for Trivy's code
+# scanning alerts of 2026-11-23 against the image 1.3.0 published: the index
+# read from Docker Hub that day, created 2026-11-24. On linux/amd64 and
+# linux/arm64 it carries libc6 and libc-bin 2.41-12+deb13u5 and zlib1g
+# 1:1.3.dfsg+really1.3.1-1+deb13u1, where the base before it had deb13u4 and
+# +b1. The krb5 libraries and libnghttp2-14 are not in the base: they come with
+# `git`, below, and the same step run on this base installed krb5
+# 1.21.3-5+deb13u2 and libnghttp2-14 1.64.0-1.1+deb13u2.
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # The versions are written here and nowhere else. `tests/test_docker.py` holds
 # them to the versions this workspace declares, and the publishing workflow
