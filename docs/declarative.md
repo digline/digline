@@ -136,7 +136,7 @@ The same names as `Suite`'s own fields, the same defaults, the same refusals.
 | `artifacts` | files that *are* the thing under test — a prompt above all |
 | `record_responses` | `true` to keep what the target answered in the run, one entry per sample, so `digline rejudge` can judge it again. Default `false`. It is written inside the perimeter and never crosses it. It governs the answers and not the judge's words: where a judged check's samples disagree, what each said is kept in the run either way. Outside `config_hash` |
 | `deterministic_output` | `true` where the same input gives the same answer. Default `false`, never deduced from the checks. Read only by `digline record import`, where a yes then also writes the answer as an `expected`. Outside `config_hash` |
-| `review_rule` | *Arrives with digline 1.4.* What a person's yes means for this suite's reviewed answers, in your words: the [review page](view.md#the-review-one-answer-at-a-time) shows it above every verdict. Outside `config_hash` |
+| `review_rule` | What a person's yes means for this suite's reviewed answers, in your words: the [review page](view.md#the-review-one-answer-at-a-time) shows it above every verdict. Outside `config_hash` |
 
 `disclosure` is **not** settable here. See "What it cannot say".
 
@@ -204,7 +204,7 @@ name = "starts_capitalised"
 `name` is worth setting whenever a suite has two checks of one kind: it is what
 the report prints and what a comparison pairs on.
 
-**`criteria`, on a composite judged check.** *Arrives with digline 1.4.* The
+**`criteria`, on a composite judged check.** The
 names of the judged checks that ask apart what this one asks in one rubric:
 `criteria = ["addressee", "language"]`. The agreement reading then names the
 reviewed answers on which the composite is not the conjunction of its
@@ -355,7 +355,7 @@ From digline 1.4 the count is said as one, below.
 
 ### At least k of n: `at_least`
 
-*Arrives with digline 1.4.* A judged check, or a `repeated`, may pass on a
+A judged check, or a `repeated`, may pass on a
 count of its judgements instead of on their mean:
 
 ```toml
@@ -473,7 +473,7 @@ plugin lists needs none.
 
 ### A judge set up in the file: a table
 
-*Arrives with digline 1.4.* `judge` may be a table of four keys instead of a
+`judge` may be a table of four keys instead of a
 string:
 
 ```toml
@@ -493,7 +493,7 @@ tolerance = 0.05
 | `temperature` | a number from 0 to 2, handed the same way. A plugin that refuses one refuses it when the suite loads, with its own reason: digline-anthropic's judges refuse every temperature |
 | `pricing` | the rates, in `judge_pricing`'s shape and with its rules: `input_per_mtok` and `output_per_mtok` mandatory, the two cache rates optional |
 
-*Arrives with digline 1.4.* What the table sets wins over the plugin's
+What the table sets wins over the plugin's
 default, and a key it leaves out keeps that default. The judge it builds is
 the one a `suite.py` builds with the same arguments, and the run records it
 the same way: `max_tokens`, and `temperature` where one was sent, in the
@@ -503,7 +503,7 @@ run's `judge_config`, beside the digest of the judge's instruction.
 Nothing records whether a value came from the table or from the plugin's
 default: the run records what was sent.
 
-*Arrives with digline 1.4.* `pricing` prices a model the plugin's list does
+`pricing` prices a model the plugin's list does
 not have, and the judge's check that its model has a price, made before the
 first call of the run, then lets it through:
 

@@ -421,7 +421,7 @@ as tokens, as every fact does
 
 ## The judge against the person
 
-*Arrives with digline 1.4.* Where the run holds reviewed answers with a
+Where the run holds reviewed answers with a
 person's verdict, the reading closes its counts with *How the judge agrees
 with the person*: one line per judged check and role, then the line that says
 whether the suite can gate
@@ -451,7 +451,7 @@ each one word for word, and not from a suite run end to end.
 - **What is not counted.** An answer awaiting a verdict, a check the answer
   was not reviewed for, and a check on an episode's steps. A verdict that
   errored is counted apart, as *could not be judged*, in neither figure.
-- **Stability.** *Arrives with digline 1.4.* A verdict the judge could not
+- **Stability.** A verdict the judge could not
   hold is **unstable**, counted in neither figure and named apart with why:
   its samples split, or one could not judge; its judgements under
   `--judge-samples` fall on the two sides of the threshold; or the runs read
@@ -522,7 +522,7 @@ The run's report shows the same lines in a section of its own.
 
 ## A re-judge against the run it was made from
 
-*Arrives with digline 1.4.* Where the run is a re-judge, `rejudged_from`, and
+Where the run is a re-judge, `rejudged_from`, and
 holds reviewed answers with a person's verdict, `explain` reads the run it was
 made from and closes its counts with *What the re-judge changed, against the
 run it was made from*

@@ -227,10 +227,6 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "no step in `_STEPS` renames a key; the gate its §7 owes is "
         "`tests/test_migration_steps.py`, run on a renaming step built there"
     ),
-    "0067-calibrating-the-judge-against-a-person": (
-        "accepted and not built: the construction waits on the order of its "
-        "pull requests"
-    ),
     "0056-a-migration-step-that-transforms": (
         "no step in `_STEPS` transforms a shape; the gate its §6 owes is "
         "`tests/test_migration_steps.py`, run on a transforming step built there"

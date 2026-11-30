@@ -6,18 +6,26 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.4.0 — unreleased
+## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25
 and its `--json` output to `OUTPUT_VERSION` 6 (ADR 0067), and a schema that
-has moved belongs to no release until one carries it. Beside them, a judge set
-up as a table in a `suite.toml` (ADR 0068), and the repairs below. No public
-name is removed or renamed. Written when the number moved; the cut writes the
-rest of this opening.
+has moved belongs to no release until one carries it. What moves them is the
+judge calibrated against a person, ADR 0067 whole, in the five parts below:
+the person's verdict given blind and revised after, a held-out set, the
+judge read against the person check by check, a round on the reviewed
+answers alone, stability with a contradiction accepted by name, and
+`at_least`. Beside them, a judge set up as a table in a `suite.toml` (ADR
+0068), and the repairs below. No public name is removed or renamed. Run
+`digline migrate` on a store written by 1.3. The first comparison of a
+judged suite after the upgrade says the judge changed, once: the judge now
+writes its reason before its score, and its instruction's digest moved with
+the words. This tag publishes digline alone. pytest-digline and
+digline-anthropic, below, are released each on its own tag after this one.
 
 - **Schema 25: a reviewed answer awaiting a verdict, about the whole answer,
   revised, held out** (ADR 0067 §1, §2, §4, the first of its five pull
-  requests). *Arrives with digline 1.4.*
+  requests).
   - `digline record import --choose ID` writes an answer **awaiting the
     person's verdict**, with no `good`: a run judges it, the target is not
     called, and its verdict is in no gate and no aggregate. The run says how
@@ -65,7 +73,7 @@ rest of this opening.
   `awaiting` and `awaiting_unjudged`, and `explain` two tally facts of the same
   names. Every other key reads as it did under 5.
 - **The judge read against the person, check by check** (ADR 0067 §1 (c),
-  (e), §2, §5, its second pull request). *Arrives with digline 1.4.*
+  (e), §2, §5, its second pull request).
   - `explain` and the run's report read the reviewed answers' verdicts
     against the person's, per judged check, blind and after review, with
     the answers revised between the two and those that could not be judged.
@@ -90,7 +98,7 @@ rest of this opening.
     `Suite.criteria` and `Suite.composites()`; `rule_words` in
     `digline.report`.
 - **A new round on the reviewed answers alone, and two rubrics compared**
-  (ADR 0067 §1 (d), its third pull request). *Arrives with digline 1.4.*
+  (ADR 0067 §1 (d), its third pull request).
   - `digline rejudge --reviewed --run KEY` judges the run's reviewed answers
     again, and nothing else, under the suite as declared now. No target is
     called and no recorded answer is needed: a reviewed answer carries its
@@ -120,7 +128,7 @@ rest of this opening.
     `rejudge_reviewed`, `reviewed_round` and `reviewed_left_out` in
     `digline.run`; `rubric_lines` in `digline.report`.
 - **Stability, and a contradiction accepted by name** (ADR 0067 §3, §6,
-  §1 (e), its fourth pull request). *Arrives with digline 1.4.*
+  §1 (e), its fourth pull request).
   - A reviewed answer's verdict is **unstable** where the judge could not
     hold it: its samples were not all on one side of the threshold, or one
     could not judge; its judgements under `--judge-samples` fall on the two
@@ -170,8 +178,7 @@ rest of this opening.
     on `promote` and `promote_baseline`.
 - **At least k of n, a held-out answer moved among the held-in ones, and the
   runs a stability reading did not read** (ADR 0067 §7, §1 (e), §3, its
-  fifth pull request, by the ruling of 2026-11-23). *Arrives with digline
-  1.4.*
+  fifth pull request, by the ruling of 2026-11-23).
   - `at_least = "k/n"` on a judged check, `llm_rubric`, `faithfulness` or a
     `repeated`, and `at_least="k/n"` on `LlmRubric`, `Faithfulness` and
     `Repeated`: the check passes where at least k of its n judgements each
@@ -249,6 +256,18 @@ rest of this opening.
 - **The docs say that a run judges every case of its suite.** The cases of
   an experiment to keep apart go in a suite of their own
   (`docs/declarative.md`, `docs/record.md`; ADR 0010 §5).
+
+### Seen working in a browser — both walkthroughs, run
+
+- **The walkthroughs for `digline view --allow-promote` and `digline view
+  --allow-record` ran on 2026-11-30, before the tag, by Alessandro**, in
+  Google Chrome 158.0.8127.88 on macOS (arm64), one browser engine, on
+  `main` at `375abc30`, which this release's pull request branches from and
+  whose `src/` it does not change. `--allow-promote`'s steps 0 to 6, and
+  `--allow-record`'s 1 to 13, the review's two presses among them: the
+  blind verdict, and step 13, the revision after it (ADR 0067 §1 (b), §2,
+  §4), a form a person meets first in a browser. Every step went as its
+  walkthrough in `RELEASING.md` describes it.
 
 ## pytest-digline — unreleased
 

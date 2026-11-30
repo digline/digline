@@ -107,7 +107,7 @@ exception instead of a rule.
 
 ## A round on the reviewed answers alone: `--reviewed`
 
-*Arrives with digline 1.4.* A rubric corrected for one reviewed answer can
+A rubric corrected for one reviewed answer can
 move the verdicts of others, and finding out used to cost a whole run.
 `--reviewed` judges again the run's reviewed answers, and nothing else, under
 the suite as it is declared now

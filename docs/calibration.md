@@ -212,7 +212,7 @@ reading: among the three, only the report's section shows it.
 
 ### The judge first, the person blind, a revision after
 
-*Arrives with digline 1.4.* A rubric tuned until the judge agrees with the
+A rubric tuned until the judge agrees with the
 person, on the answers it is then measured on, agrees by construction. The
 order that keeps the judge's verdict apart from the person's
 ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.md) §1, §2, §4):
@@ -392,9 +392,8 @@ and this section is that: nothing in digline checks it.
   five things gives one score, and a fall in it does not say which of the five
   fell. Five checks, each named, fall one at a time, and `compare` names the
   one that did.
-- **To choose between the two, declare both and read them.** *Arrives with
-  digline 1.4.* Keep the composite check and one check per criterion in the
-  suite, and say which are its criteria with `criteria` on the composite's
+- **To choose between the two, declare both and read them.** Keep the
+  composite check and one check per criterion in the suite, and say which are its criteria with `criteria` on the composite's
   table (`criteria = ["addressee", "language"]` in a `suite.toml`, or
   `Suite(criteria={"overall": ["addressee", "language"]})` in Python). On every
   reviewed answer about the whole answer, the agreement reading then names
