@@ -589,7 +589,6 @@ after the tag, on the site, and its *Then* says so.
 | Package | What it carries | What the number must reflect | Then |
 |---|---|---|---|
 | `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. | 1.1.1 | a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
-| `digline` | *Added 2026-11-16 (P-1697), by Alessandro Prandini's decision of that day.* `digline-anthropic-v0.10.0` failed in `publish`'s `testpypi` job, after the upload: digline-bedrock 0.8.1 requires `digline-anthropic<0.10`, and the install there takes every workspace package at its version. Nothing on a pull request resolves a plugin's new version beside the others: the workspace lock takes them from the workspace, and *The core this pull request builds, against every plugin PyPI serves* moves the core alone. So before a plugin's tag a check owes the resolution the `testpypi` job makes, run in CI on the pull request: this plugin, built from the tree, beside the other plugins at the versions the tree declares, served or built. | nothing: a check in CI, not a change to a package's number | a session builds the check in a pull request of its own, before the next plugin's tag after digline-mcp 0.10.0's, and that pull request deletes this row |
 | `digline` | *Added 2026-11-19 (P-1704).* Two sentences a user reads changed since 1.3.0, headed `## 1.4.0 — unreleased` in `CHANGELOG.md` since P-1710 (`## digline — unreleased` when written): a missing provider names the environment digline runs from, and `fact.unpaired.many` lists its pairs one to a line, which also puts `\n` in `compare --json`'s `sentence`. No README block quotes either: `git grep -F` of `Installed providers` and of `were not compared` on `README.md` found nothing, with `src/` as the control. `docs/guide.md` quotes the second and changed with it. | a patch, unless the cut finds a reason the enumeration in *Choosing the version* moves the minor | the release: the cut numbers the heading and deletes this row |
 | `digline` | *Added 2026-11-19 (P-1706).* `SCORE_SYSTEM` and `CLAIM_SYSTEM` ask for the reason before the score, in one object, headed `## 1.4.0 — unreleased` in `CHANGELOG.md` since P-1710 (`## digline — unreleased` when written). Both prompt digests move, so the first `compare` of a run judged under them against a reference judged under 1.3.0 reports the judge changed, and judged scores may move. | decided at the cut by *Choosing the version*: the reply's keys and the parser's rules did not change, and what a user reads at the first comparison did | the release: the cut numbers the heading and deletes this row |
 | `digline` | *Added 2026-11-19 (P-1708).* ADR 0068 §1 and §2: `judge` in a `suite.toml` may be a table of `model`, `max_tokens`, `temperature` and `pricing`, headed `## 1.4.0 — unreleased` in `CHANGELOG.md` since P-1710 (`## digline — unreleased` when written), and `docs/declarative.md` marks it *Arrives with digline 1.4*. A table that was refused now loads, and the refusal of a table with any other key is a new sentence; no README block quotes either (`git grep -F` of `is not a key of a judge's table` and of `a judge named in data` on `README.md` found nothing). No plugin changed: the three judges already took `max_tokens` and `temperature`, so no plugin floor moves. | a minor, by ADR 0068 §4: a capability added, nothing that loaded before loads differently | the release: the cut numbers the heading and deletes this row |
@@ -2207,6 +2206,19 @@ It is not among the required checks, as `glyphs` is not: it reads another
 index, and a plugin released elsewhere can turn it red on a pull request that
 caused nothing. The step in `publish.yml` stays as ruled, the last word before
 the gate.
+*Added 2026-11-30 (P-1697, P-1722).* A second job asks the question that
+job's install asks before it: `ci.yml`'s *Each package this pull request
+builds, beside the others PyPI serves*. It installs every workspace package
+at the version the tree declares, in one clean environment, from PyPI where
+PyPI serves that version and from the wheel the job builds where it does not,
+leaves out what `plugins_against_core.py excluded` classifies, and ends in
+`uv pip check`. digline-anthropic-v0.10.0 is the case it exists for, below
+in *Status*: digline-bedrock 0.8.1 required `digline-anthropic<0.10`, and
+nothing before the tag had resolved the new version beside it. Measured
+before it landed, on `0385d9fb` with uv 0.13.7: green as the tree stands,
+and red with digline-anthropic built at 0.11.0 beside the served
+digline-bedrock 0.9.1, which requires `digline-anthropic<0.11`. Read, not
+required, for the same reason as the job above.
 
 *Ruled 2026-10-23.* **Each plugin ends in one of three words, and only one is
 red.** *works*: in the range it declares, and it works beside this core.

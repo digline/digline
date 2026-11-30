@@ -368,6 +368,34 @@ def test_the_pull_request_job_builds_and_checks_the_core_from_dist() -> None:
     assert "CORE_FROM" not in dict(cast(dict[str, str], published.get("env", {})))
 
 
+def test_the_pull_request_job_installs_every_package_beside_the_others() -> None:
+    """P-1697: the resolution `testpypi` makes, on a pull request. Every
+    workspace package pinned at the tree's version, less what its own cap
+    excludes, from PyPI where it is served and from this job's wheel where it
+    is not, in one environment, and then `uv pip check`. Each assertion names
+    a part whose absence would let digline-anthropic-v0.10.0's refusal through
+    to a tag again."""
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
+    job = workflow["jobs"]["plugins-beside-each-other"]
+    assert job["if"] == "github.event_name == 'pull_request'"
+    steps = list(job["steps"])
+    build = position(steps, "uv build --all-packages")
+    classify = position(steps, "plugins_against_core.py excluded")
+    unserved = position(steps, "select_unpublished.py")
+    manifest = position(steps, "dist_manifest.py")
+    assert build < classify < unserved < manifest
+    assert steps[unserved]["env"] == {
+        "INDEX": "https://pypi.org",
+        "OUT": "/tmp/unserved",
+        "SUMMARY_TITLE": "Built here, because PyPI does not serve them",
+    }
+    run = str(steps[manifest]["run"])
+    assert '--classification "$CLASSIFIED"' in run
+    install = run.index("uv pip install")
+    assert "--find-links /tmp/unserved -r /tmp/manifest/pins.txt" in run[install:]
+    assert install < run.index("uv pip check")
+
+
 def test_the_core_comes_from_its_wheel_under_dist_and_from_the_index_otherwise(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
