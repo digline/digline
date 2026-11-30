@@ -572,6 +572,31 @@ boundary**: everything entering the core enters as `EvaluatorInputs`.
 `default_mapper` does the obvious thing; if you write your own, it stays the
 only road in.
 
+`EvaluatorInputs` is a frozen dataclass in `digline.core`, and what every check
+reads. What `default_mapper` puts in each field:
+
+| Field | Type | Default | Filled by `default_mapper` from |
+|---|---|---|---|
+| `output` | `Output` | mandatory | `Response.output` |
+| `input` | `str \| None` | `None` | `Response.input`, the rendered prompt |
+| `expected` | `Output \| None` | `None` | `Case.expected` |
+| `context` | `Sequence[str]` | `()` | `Case.context` |
+| `cost_usd` | `float \| None` | `None` | `Response.cost_usd` |
+| `latency_ms` | `float \| None` | `None` | `Response.latency_ms` |
+| `metadata` | `Mapping[str, object]` | `{}` | `{"case": Case.metadata, "response": Response.metadata}`, two keys so that neither overwrites the other |
+| `unpriced` | `str \| None` | `None` | `Response.unpriced`, why a cost is `None` though the counts were read |
+
+`Response.usage` has no field here: a check reads the counts a target also
+copies into `Response.metadata`, as `ProviderTarget` does under
+`input_tokens`, `output_tokens`, `cache_read_tokens` and `cache_write_tokens`,
+and finds them under `metadata["response"]`. Nothing in `metadata` reaches a
+`Score`.
+
+Where no target is called, the driver builds the `Response` the mapper
+receives from the case: a calibration case's `output` and `input` alone, and a
+reviewed answer's `output` and `input`, with its steps under `steps`,
+`tool_calls` and `tools` where it carries steps.
+
 ## Targets
 
 ### `Target`
