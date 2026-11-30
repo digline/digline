@@ -2598,8 +2598,8 @@ is the one a quiet log cannot supply.
     gate alike; `imported 6`; the quickstart's run, 3 calls.
   - **The index**: uploads at 10:25:07Z and 10:25:10Z; the wait saw
     `digline==1.4.0` after 10s, and `/pypi/digline/1.4.0/json` answered 200
-    at the fifth read, after 40s. Read from outside at 10:27:00Z: 200, and
-    `1.4.99`, 404.
+    at the fifth read, after 40s. Read from outside at 10:27:00Z: 200; and
+    `9.9.9`, read at 10:34:33Z, 404.
   - **`docker-publish` (`46399067645`, step 2)** read `success` at
     10:32:30Z. Its install read `served` for the four pins and installed
     digline 1.4.0, digline-anthropic 0.10.1, digline-bedrock 0.9.1 and
@@ -2620,7 +2620,7 @@ is the one a quiet log cannot supply.
     with `--upgrade-package digline`, written by uv 0.13.7 with `revision =
     5` kept; the three that name digline-anthropic were locked with
     `--upgrade-package digline-anthropic` too and stay on 0.10.1, the
-    version PyPI served, until 0.10.2 is out. The schema moved, so the
+    version PyPI served, until its next release is out. The schema moved, so the
     eleven floors rose to `digline>=1.4.0,<2` with the locks. Ten reports
     were rendered against 1.4.0, each run from a clean tree in a chain from
     `b409e579`, each naming a commit `HEAD` reaches and none `-dirty`;
@@ -2632,12 +2632,12 @@ is the one a quiet log cannot supply.
     its version**, read with `git diff --stat <tag> b6ab249e` at 10:31:47Z,
     after the tag:
     - digline-anthropic, since `digline-anthropic-v0.10.1`: `pricing.py`;
-      its 0.10.2.
+      its next release.
     - digline-bedrock, since `digline-bedrock-v0.9.1`: nothing.
     - digline-mcp, since `digline-mcp-v0.10.0`: nothing.
     - digline-openai, since `digline-openai-v0.8.0`: nothing.
     - pytest-digline, since `pytest-digline-v0.6.1`: `plugin.py`; its
-      0.6.2.
+      next release.
 
 - **digline-mcp-v0.10.0 — a named tag after the core, one package, and its
   registry entry.** #1025 merged at 11:24:45Z as `335f6b5e`, the floor raised
