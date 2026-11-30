@@ -269,12 +269,15 @@ digline-anthropic, below, are released each on its own tag after this one.
   §4), a form a person meets first in a browser. Every step went as its
   walkthrough in `RELEASING.md` describes it.
 
-## pytest-digline — unreleased
+## pytest-digline 0.6.2 — 2026-11-30
 
 - **The summary prints the headline a line at a time**, as `digline compare`
   does, so the checks that were not compared read one to a line. pytest-digline
   0.6.1, as published, prints those breaks as `\x0a` beside a digline that
   lists them.
+- **Its page on PyPI quotes `compare`'s sentence as digline 1.3.0 and later
+  print it**, *"The suite's checks are unchanged from the reference."*, where
+  0.6.1's page quoted 1.2.0's.
 
 ## digline-anthropic — unreleased
 
