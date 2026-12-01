@@ -151,6 +151,23 @@ notes under them are this file, verbatim.
   that combines them (digline ships none), or declare one `PassRate` per
   check.
 
+- **`explain` shows the answer under the judge's words.** Under *What the
+  judge said, where its samples disagreed*, the terminal reading shows the
+  answer the target gave in the sample that disagreed, where the run recorded
+  it (`record_responses`), cut at 600 characters with *"… (N chars more; the
+  whole answer: digline report --run KEY)"*. Where a case recorded one answer
+  it is that one; where each sample's score lines up with its answer, the
+  answers on the minority side, every one where the two sides are even;
+  where a sample could not judge, the scores no longer line up and every
+  answer is shown, numbered, under *"which sample disagreed is not
+  recorded"*. Where the run recorded answers, a new heading, *What the judge
+  said, where it failed every sample*, gives each case a judged check failed
+  in every sample, with the reason and the first answer. Where no answer was
+  recorded, one line says so. A structured answer is shown as the compact
+  JSON the run holds. No fact carries the answer: `explain --json`, the MCP
+  `explain` and the report do not (ADR 0012 §4, as amended 2026-12-01).
+  Found in a Java application with a judged suite.
+
 ## digline-anthropic — unreleased
 
 - **The judges send no prefill to a model that refuses one.** They put `{`

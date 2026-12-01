@@ -575,6 +575,44 @@ and printed after the facts; it is not a fact, `--json` and the MCP `explain`
 do not carry it, and no sentence that sums the run up quotes the judge
 ([ADR 0012](adr/0012-the-reading.md) §4, as amended 2026-11-12).
 
+**And the answer the judge read, where the run recorded it.** Under each such
+case, after the judge's words, the reading shows what the target answered in
+the sample that disagreed:
+
+- where the case recorded one answer, because the samples were the judge's
+  over one answer (`Repeated`), that answer;
+- where each sample's score lines up with its answer, the answers on the
+  minority side, and every one where the two sides are even;
+- where a sample could not judge, the run keeps the scores of the samples that
+  were judged and not which one errored, so the scores no longer line up:
+  every answer is shown, numbered, under *which sample disagreed is not
+  recorded*.
+
+Where the run recorded answers, a second heading, *What the judge said, where
+it failed every sample*, gives each case a judged check failed in every
+sample, with the reason as recorded and the first answer. An answer is cut at
+600 characters, and the cut says how many remain and where the whole answer
+is. The shape of it, written for this page rather than captured from a run,
+with the judge's words shortened:
+
+```text
+What the judge said, where its samples disagreed
+t-07 · llm_rubric
+  the samples did not agree: …
+  the answer in sample 2:
+    The order ships on Tuesday, and the refund follows within
+    … (412 chars more; the whole answer: digline report --run 2026-12-01T09-00-00-00-00-3f2a9c41d07be65a)
+```
+
+A structured answer is shown as the compact JSON the run holds it as. Where
+the run recorded no answer, the case says *the answer is not recorded; run
+with record_responses to read it here*, and the second heading does not
+appear. A redacted run carries no answer and no reason, and shows neither.
+The answer is the end company's data: like the judge's words it is not a
+fact, `--json` and the MCP `explain` do not carry it, and the run report keeps
+its own section of recorded answers ([ADR 0012](adr/0012-the-reading.md) §4,
+as amended 2026-12-01).
+
 **The cases, against a reference.** After the counts, the terminal reading
 says the two sentences `compare` says when the cases changed: *the cases
 changed since the reference*, with the added and the removed named, and the
