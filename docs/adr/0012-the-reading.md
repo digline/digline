@@ -613,6 +613,18 @@ the case:
   the person who ran the command. The run report's *Reason* column was
   already that reader's, and shows the same reason.
 
+*Amended 2026-12-01, by Alessandro Prandini's decision (P-1741).* **The
+target's answer is read under the judge's words, where the run recorded it.**
+Under *What the judge said*, for a case whose samples disagreed and for a case
+a judged check failed in every sample, the terminal reading shows the answer
+the target gave in that sample, cut at a declared length and closed by how
+many characters remain and the run's key. Where the run recorded no answer,
+one line says so. It is read off the run beside the facts, as the judge's
+words are: no fact carries it, `explain --json` and the MCP `explain` never
+do, and no sentence that sums the run up quotes it. The run report is
+unchanged: its *answers* section already shows what was recorded (ADR 0015
+§4, §8).
+
 ### 5. Depth is the dossier's layers 1 and 2, restricted to one run and its
 reference
 

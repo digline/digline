@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, assert_never
+from typing import Literal, assert_never, cast
 
 from digline.core import (
     AGREEMENT_FIELD,
@@ -24,6 +24,7 @@ from digline.core import (
     AgreementReading,
     ArtifactDelta,
     AssertionDelta,
+    CaseResult,
     Comparison,
     Composite,
     ConfigDelta,
@@ -34,6 +35,7 @@ from digline.core import (
     Direction,
     Expansion,
     Noise,
+    RecordedResponse,
     RubricComparison,
     Run,
     ScaleLost,
@@ -50,6 +52,8 @@ from digline.core import (
     checked_denominator,
     contradicted,
     counted_cases,
+    key_of,
+    meets,
     misnamed,
     on_the_line,
     reviewed_agreement,
@@ -975,37 +979,170 @@ def _band_left(item: ScaleLost, locale: Locale) -> str:
     )
 
 
-def judge_words(run: Run, *, locale: Locale) -> tuple[str, ...]:
+def judge_words(
+    run: Run, *, locale: Locale, answer_chars: int = 600
+) -> tuple[str, ...]:
     """What the judge said, case by case under each check, where its samples
     did not reach the same verdict or one of them could not judge: the reason
-    the fold kept, which closes with each sample's words. Empty where there is
-    none, and for a redacted run, which carries no reason.
+    the fold kept, which closes with each sample's words, and under it the
+    answer the target gave in the sample that disagreed. Then, where the run
+    recorded the answers, each case a judged check failed in every sample: the
+    reason as recorded and the first answer. Empty where there is none, and
+    for a redacted run, which carries no reason and no answer.
 
-    **Not a fact, and read beside them.** No fact carries a reason (§4), so
-    this reads the run, and only `digline explain`'s terminal reading prints
-    it, after the facts; `explain --json` and the MCP `explain` never do, and
-    no sentence that sums the run up quotes it. (ADR 0012 §4, as amended
-    2026-11-12)
+    An answer is cut at `answer_chars` characters, and the cut says how many
+    remain and the command that shows the whole answer. A structured answer is
+    shown as the compact JSON the run recorded it as.
+
+    **Not a fact, and read beside them.** No fact carries a reason or an
+    answer (§4), so this reads the run, and only `digline explain`'s terminal
+    reading prints it, after the facts; `explain --json` and the MCP `explain`
+    never do, no sentence that sums the run up quotes it, and the run report
+    keeps its own section of answers. (ADR 0012 §4, as amended 2026-11-12 and
+    2026-12-01)
     """
+    if answer_chars < 1:
+        raise ValueError(f"answer_chars is {answer_chars}: it is at least 1")
     if run.redacted:
         return ()
-    lines: list[str] = []
+    key = key_of(run.created_at, run.config_hash)
+    torn: list[str] = []
+    failed: list[str] = []
     for case in run.results:
         for verdict in case.verdicts:
+            if not verdict.judged or not verdict.reason:
+                continue
             metadata = verdict.score.metadata
             samples = metadata.get("samples")
-            if not verdict.judged or not isinstance(samples, int) or samples < 2:
-                continue
-            unanimous = metadata.get("agreement") == 1 and not metadata.get(
-                "errored_samples"
+            several = isinstance(samples, int) and samples >= 2
+            unanimous = not several or (
+                metadata.get("agreement") == 1 and not metadata.get("errored_samples")
             )
-            if unanimous or not verdict.reason:
-                continue
-            lines.append(f"{case.case_id} · {verdict.score.name}")
-            lines.append(f"  {verdict.reason}")
-    if not lines:
-        return ()
-    return (phrase(locale, "explain.heading.judge"), *lines)
+            if not unanimous:
+                torn.append(f"{case.case_id} · {verdict.score.name}")
+                torn.append(f"  {verdict.reason}")
+                torn.extend(
+                    _disagreeing_answers(
+                        case, verdict, key=key, locale=locale, limit=answer_chars
+                    )
+                )
+            elif verdict.status == "fail" and case.responses:
+                # Only where the run recorded the answers: without them this
+                # would be every failed case's reason again, which the run
+                # report's Reason column already is. (P-1742)
+                failed.append(f"{case.case_id} · {verdict.score.name}")
+                failed.append(f"  {verdict.reason}")
+                failed.extend(
+                    _answer_lines(
+                        case.responses[0],
+                        label=_label(locale, case, 0),
+                        key=key,
+                        locale=locale,
+                        limit=answer_chars,
+                    )
+                )
+    lines: list[str] = []
+    if torn:
+        lines.extend((phrase(locale, "explain.heading.judge"), *torn))
+    if failed:
+        if lines:
+            lines.append("")
+        lines.extend((phrase(locale, "explain.heading.judge.failed"), *failed))
+    return tuple(lines)
+
+
+def _disagreeing_answers(
+    case: CaseResult, verdict: Verdict, *, key: str, locale: Locale, limit: int
+) -> list[str]:
+    """The answers under a check whose samples disagreed, in the four cases
+    P-1742 ruled.
+
+    - **No answer recorded**: one line that says so.
+    - **One answer**: the samples were the judge's, over that answer.
+    - **One score per answer, none errored**: each sample's verdict is its
+      score against the threshold, and the answers in the minority are shown,
+      every one where the two sides are even.
+    - **Otherwise** the scores cannot be put against the answers, because the
+      folded verdict keeps the scores of the samples that were judged and not
+      which ones errored: every answer is shown, numbered, under a line that
+      says so.
+    """
+    responses = case.responses
+    if not responses:
+        return [f"  {phrase(locale, 'explain.judge.answer.unrecorded')}"]
+    if len(responses) == 1:
+        return _answer_lines(
+            responses[0],
+            label=_label(locale, case, 0),
+            key=key,
+            locale=locale,
+            limit=limit,
+        )
+    metadata = verdict.score.metadata
+    scores = metadata.get("scores")
+    shown: list[int]
+    lines: list[str] = []
+    if (
+        isinstance(scores, list)
+        # One score per answer. A sample that errored has no score, so this
+        # is also the test that none errored: `errored_samples` is the
+        # difference. (`combine_samples`)
+        and len(cast(list[object], scores)) == len(responses)
+        and all(isinstance(s, int | float) for s in cast(list[object], scores))
+    ):
+        passed = [
+            meets(float(cast(float, s)), verdict.threshold)
+            for s in cast(list[object], scores)
+        ]
+        in_favour = sum(passed)
+        against = len(passed) - in_favour
+        if in_favour == against:
+            shown = list(range(len(responses)))
+        else:
+            minority = in_favour < against
+            shown = [i for i, p in enumerate(passed) if p == minority]
+    else:
+        shown = list(range(len(responses)))
+        lines.append(f"  {phrase(locale, 'explain.judge.answer.unaligned')}")
+    for index in shown:
+        lines.extend(
+            _answer_lines(
+                responses[index],
+                label=_label(locale, case, index),
+                key=key,
+                locale=locale,
+                limit=limit,
+            )
+        )
+    return lines
+
+
+def _label(locale: Locale, case: CaseResult, index: int) -> str:
+    """`the answer:` where the case recorded one, `the answer in sample N:`
+    where it recorded several, numbered from 1 as the run report numbers them."""
+    if len(case.responses) == 1:
+        return phrase(locale, "explain.judge.answer.one")
+    return phrase(locale, "explain.judge.answer.sample", sample=index + 1)
+
+
+def _answer_lines(
+    response: RecordedResponse, *, label: str, key: str, locale: Locale, limit: int
+) -> list[str]:
+    """One recorded answer, under its label, cut at `limit` characters."""
+    if response.output is None:
+        # Over the recorder's ceiling: measured, and not kept. (ADR 0015 §3)
+        return [f"  {label} {phrase(locale, 'explain.judge.answer.oversize')}"]
+    text = response.output
+    lines = [f"  {label}"]
+    lines.extend(f"    {line}" for line in text[:limit].splitlines() or [""])
+    if len(text) > limit:
+        lines.append(
+            "    "
+            + phrase(
+                locale, "explain.judge.answer.more", count=len(text) - limit, run=key
+            )
+        )
+    return lines
 
 
 def rule_words(rule: str | None, *, locale: Locale) -> tuple[str, ...]:
