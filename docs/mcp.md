@@ -59,7 +59,7 @@ None of the five writes. They read what a project holds before its suite gates
 anything, and each description names the command a person types for the same
 reading, so what an agent did can be done again by hand:
 
-- **`where`** is `digline where --json`: the first of thirteen states that
+- **`where`** is `digline where --json`: the first of fifteen states that
   holds, the counts that put it there, the next step in words, `next.say`,
   the command for it where it has one and the pages that say more
   ([Where you are](view.md#where-you-are)). The command is shown and never
@@ -290,7 +290,7 @@ there is no answer to which one is digline's. What each tool returns today:
 | `list_runs` | `runs_json` | none: `digline list` has no `--json` |
 | `get_run` | the run document, plus `key` | none |
 | `get_baseline` | the run document, plus `key` | none |
-| `where` | `where_json` | `digline where --json`, held equal by a test in twelve of the thirteen states, all but `cases_changed` |
+| `where` | `where_json` | `digline where --json`, held equal by a test in fourteen of the fifteen states, all but `cases_changed` |
 | `record_status` | `recorder_status_json`, its paths relative to the root | `digline record status --json`, held equal by a test but for the paths |
 | `record_listing` | `import_listing_json` | `digline record import --json`, held equal by a test |
 | `record_compare` | `record_compare_json`, cases and answers by their number | `digline record compare --json`, held equal by a test but for the numbers |

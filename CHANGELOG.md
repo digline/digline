@@ -181,6 +181,22 @@ notes under them are this file, verbatim.
   2026-12-01). The plugins' judges pass it from their next releases, below.
   Found in a Java application with a judged suite.
 
+- **`where` compares the newest run with the reference.** Where a reference
+  stands and the newest run exits 0, `where` reads the exit code `digline
+  compare` would return for it, by the same functions, and writes it
+  nowhere. Not 0 is a new state, *Worse than the reference*: *"the newest
+  run, compared with the reference, exits 1: N check(s) worse"*, with
+  `digline compare --run latest`, shown and never run; 0 stays *Nothing to
+  do*. Both carry `compared_exit_code` in `--json` and over MCP, a key added
+  under `OUTPUT_VERSION` 6. The target as it is now is not compared with the
+  one the newest run measured (ADR 0066 §1, as noted 2026-12-01).
+- **`where` without `--suite` lists the suites that have run** on a tenant
+  with no recording, where it said *Nothing recorded yet*: *Runs, and no
+  recording*, each suite with its runs, its newest exit code and, where a
+  reference stands, the comparison with it, read without the suite's file;
+  `suites` in `--json`. *Nothing recorded yet* holds only for a tenant with
+  no recording and no run. `digline view` without `--suite` says the same.
+
 ## digline-anthropic — unreleased
 
 - **The judges send no prefill to a model that refuses one.** They put `{`
