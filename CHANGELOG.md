@@ -136,6 +136,21 @@ notes under them are this file, verbatim.
   `PromotionCheck` and `PROMOTION_REFUSALS` are new, and `docs/api.md`
   documents them under *Asking first*.
 
+- **`PassRate`, an aggregate that needs no label.** `PassRate(over=…,
+  threshold=…, tolerance=…)` is the share of counted cases in which the
+  named check passed; `pass_rate` in `suite.toml`. A case the check could
+  not judge is counted as not passed, and the reason says so: *"1 could not
+  be judged and counts as not passed"*. Suspended cases, canaries,
+  calibration cases and reviewed answers are left out, as for `Accuracy`.
+  The count is written as `considered`, so a reference counted over another
+  number of cases is not a movement. `by_group`, the tolerance and fractions
+  work as on the other aggregates. The report says the counted errors in
+  English and Italian. Until now a pass rate was written as every case
+  labelled `positive` with `Accuracy`; `docs/api.md` replaces that recipe.
+  For a rate over every check of a case, name as `over` a check of your own
+  that combines them (digline ships none), or declare one `PassRate` per
+  check.
+
 ## digline-anthropic — unreleased
 
 - **The judges send no prefill to a model that refuses one.** They put `{`
