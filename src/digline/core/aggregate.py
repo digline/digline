@@ -35,6 +35,7 @@ __all__ = [
     "CaseOutcome",
     "Label",
     "Matrix",
+    "PassRate",
     "Precision",
     "Recall",
     "RunAssertion",
@@ -316,8 +317,11 @@ class RunAssertionBase:
         )
 
     def _error(self, reason: str, matrix: Matrix) -> Verdict:
+        return self._error_with(reason, matrix.as_metadata())
+
+    def _error_with(self, reason: str, metadata: dict[str, object]) -> Verdict:
         return Verdict(
-            score=Score(name=self.name, score=None, metadata=matrix.as_metadata()),
+            score=Score(name=self.name, score=None, metadata=metadata),
             threshold=float(self.threshold),
             tolerance=float(self.tolerance),
             status="error",
@@ -358,9 +362,16 @@ class RunAssertionBase:
                 f"({self._excluded(matrix)})",
                 matrix,
             )
-        value = at_precision(value)
+        return self._graded_with(at_precision(value), reason, matrix.as_metadata())
+
+    def _graded_with(
+        self, value: float, reason: str, metadata: dict[str, object]
+    ) -> Verdict:
+        """A verdict at `value`, already at precision, with `metadata` as
+        written: the exit `_graded` takes, for an aggregate that writes no
+        matrix."""
         return Verdict(
-            score=Score(name=self.name, score=value, metadata=matrix.as_metadata()),
+            score=Score(name=self.name, score=value, metadata=metadata),
             threshold=float(self.threshold),
             tolerance=float(self.tolerance),
             status="pass" if meets(value, float(self.threshold)) else "fail",
@@ -539,6 +550,119 @@ class F1(RunAssertionBase):
         return self._ratio(
             2 * tp, 2 * tp + m.false_positive + m.false_negative, "f1", m
         )
+
+
+@dataclass(frozen=True, slots=True)
+class PassRate(RunAssertionBase):
+    """Of the cases counted, how many passed the check named by `over`:
+    `passed / counted`. **No label**: nothing is marked, the check's own
+    verdict is the whole question.
+
+    - **A case that could not be judged is counted, as not passed.** Where
+      `Accuracy` leaves it out of the matrix, a pass rate keeps it in: a check
+      that errored did not pass, and a rate that rose because a case stopped
+      being judged would be the one figure improved by doing less. The reason
+      says how many, as *"N could not be judged and count as not passed"*.
+    - **Left out as for `Accuracy`:** a suspended case, a canary, a
+      calibration case and a reviewed answer. They are not evidence about the
+      population this rate measures.
+    - **The count is written as `considered`**, the cases the rate was computed
+      over, so a comparison against a reference counted over another number of
+      cases reads as not a movement, in both directions (ADR 0012 §3). There
+      are no matrix cells: `passed`, `not_passed` and `errored_counted` are
+      written instead, and `passed + not_passed` is `considered`.
+    - **Empty denominator — every case left out — is `error`**, not a perfect
+      score (ADR 0002 §10).
+
+    For a rate over every check of a case, name as `over` a check of the
+    suite's own that combines them, or declare one `PassRate` per check.
+    """
+
+    over: str
+    threshold: Ratio
+    tolerance: Ratio
+    name: str = "pass_rate"
+    KIND: ClassVar[CheckKind] = "aggregate"
+    by_group: bool = False
+    group: str | None = field(init=False, default=None)
+    #: The tolerance as a fraction `"k/n"`, where it was written as one;
+    #: `None` otherwise. (`RunAssertionBase._normalize`)
+    tolerance_written: str | None = field(init=False, default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        self._normalize()
+
+    @property
+    def requires_label(self) -> bool:
+        """False: a pass rate reads the check's verdict and no mark."""
+        return False
+
+    def __call__(self, outcomes: Sequence[CaseOutcome]) -> Verdict:
+        passed = failed = errored = 0
+        left_out: list[CaseOutcome] = []
+        for outcome in outcomes:
+            verdict = outcome.verdict
+            if (
+                outcome.canary
+                or outcome.calibration
+                or outcome.reviewed
+                or verdict is None
+            ):
+                left_out.append(outcome)
+            elif verdict.status == "error":
+                errored += 1
+            elif verdict.passed:
+                passed += 1
+            else:
+                failed += 1
+        # The exclusions as `build_matrix` counts them, over the cases left out
+        # alone: every one of them lands in an exclusion, none in a cell.
+        exclusions = build_matrix(left_out)
+        counted = passed + failed + errored
+        metadata: dict[str, object] = {
+            key: value
+            for key, value in exclusions.as_metadata().items()
+            if key not in _MATRIX_CELLS
+        }
+        metadata.update(
+            considered=counted,
+            passed=passed,
+            not_passed=failed + errored,
+            errored_counted=errored,
+        )
+        said = self._counted_said(counted, errored, exclusions)
+        if counted == 0:
+            return self._error_with(
+                f"nothing to measure: {self.name} has an empty denominator ({said})",
+                metadata,
+            )
+        value = passed / counted
+        return self._graded_with(
+            at_precision(value),
+            f"{self.name} {value:.6f} = {passed}/{counted} ({said})",
+            metadata,
+        )
+
+    def _counted_said(self, counted: int, errored: int, left_out: Matrix) -> str:
+        """`_excluded`'s clause, for cases counted rather than left out: an
+        errored case is in the count, and said to be."""
+        text = f"{counted} counted, {left_out.suspended_excluded} suspended"
+        if errored:
+            verb = "counts" if errored == 1 else "count"
+            text += f", {errored} could not be judged and {verb} as not passed"
+        if left_out.canary_excluded:
+            text += f", {left_out.canary_excluded} canary"
+        if left_out.calibration_excluded:
+            text += f", {left_out.calibration_excluded} calibration"
+        if left_out.reviewed_excluded:
+            text += f", {left_out.reviewed_excluded} reviewed"
+        return text
+
+
+#: The four cells `Matrix.as_metadata()` writes, which a pass rate has none of.
+_MATRIX_CELLS = frozenset(
+    {"true_positive", "false_positive", "true_negative", "false_negative"}
+)
 
 
 def grouped_name(name: str, group: str) -> str:

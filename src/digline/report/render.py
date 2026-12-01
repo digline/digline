@@ -792,6 +792,24 @@ def denominator_sentence(
     """
     if counted is None:
         return ""
+    # A pass rate counts a case that could not be judged, as not passed: it is
+    # in the count, so it is no exclusion, and it is said after the sentence
+    # about the count, wherever the count is said or not. (`PassRate`)
+    tail = (
+        phrase(
+            locale,
+            "denominator.errored_counted."
+            f"{'one' if counted.errored_counted == 1 else 'many'}",
+            count=counted.errored_counted,
+        )
+        if counted.errored_counted
+        else ""
+    )
+    said = _counted_sentence(counted, locale=locale, whole=whole)
+    return " ".join(part for part in (said, tail) if part)
+
+
+def _counted_sentence(counted: Denominator, *, locale: Locale, whole: bool) -> str:
     if not counted.excluded:
         if not whole:
             return ""

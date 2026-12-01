@@ -201,6 +201,7 @@ type CheckType = Literal[
     "recall",
     "accuracy",
     "f1",
+    "pass_rate",
 ]
 
 #: `CheckType`'s words, read off the type so the two cannot drift.

@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from digline.core.adapters import FromAutoevals
-from digline.core.aggregate import F1, Accuracy, Precision, Recall
+from digline.core.aggregate import F1, Accuracy, PassRate, Precision, Recall
 from digline.core.assertions import (
     Affix,
     Before,
@@ -69,6 +69,7 @@ TYPE_OF_CLASS: Mapping[type, CheckType] = {
     Recall: "recall",
     Accuracy: "accuracy",
     F1: "f1",
+    PassRate: "pass_rate",
 }
 
 
