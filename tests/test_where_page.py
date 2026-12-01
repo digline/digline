@@ -303,6 +303,30 @@ def test_nothing_to_do_says_the_last_import() -> None:
     assert "up to 2026-11-03T08:02:00+00:00" in page("nothing_to_do")
 
 
+def test_suites_ran_lists_each_suite_and_its_comparison() -> None:
+    """#1063: the tenant's page names each suite with runs, its newest exit
+    code, and the comparison with its reference where one stands."""
+    shown = page("suites_ran")
+    assert (
+        "Suite refunds: 3 run(s), the newest exits 0, and compared with the "
+        "reference it exits 1."
+    ) in shown
+    assert (
+        "Suite triage: 1 run(s), the newest exits 0, and no reference was promoted."
+    ) in shown
+    # The control: a state about one suite lists none.
+    assert "Suite refunds:" not in page("nothing_to_do")
+
+
+def test_worse_than_reference_says_both_exit_codes() -> None:
+    """A34: the run's own 0 stays, and the comparison's 1 is beside it."""
+    shown = page("worse_than_reference")
+    assert "exits 0, and the newest run, compared with the reference, exits 1" in (
+        " ".join(shown.split())
+    )
+    assert "2 check(s) worse" in shown
+
+
 def test_cases_changed_names_each_case_and_its_direction() -> None:
     shown = page("cases_changed")
     assert "Declared by the suite and not in the newest run: new-case." in shown
