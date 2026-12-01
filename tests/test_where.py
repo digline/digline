@@ -164,12 +164,15 @@ def root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_states_are_thirteen_in_order() -> None:
-    """Thirteen since `no_reference`; twelve since ADR 0065 §2 added
+def test_the_states_are_fifteen_in_order() -> None:
+    """Fifteen since `suites_ran` and `worse_than_reference` (#1063, A34);
+    thirteen since `no_reference`; twelve since ADR 0065 §2 added
     `cases_changed`, which read eleven."""
     assert STATES[0] == "nothing_recorded" and STATES[-1] == "last_run_red"
-    assert STATES.index("no_reference") == STATES.index("nothing_to_do") - 1
-    assert len(STATES) == len(set(STATES)) == 13
+    assert STATES.index("suites_ran") == 1
+    assert STATES.index("no_reference") == STATES.index("worse_than_reference") - 1
+    assert STATES.index("worse_than_reference") == STATES.index("nothing_to_do") - 1
+    assert len(STATES) == len(set(STATES)) == 15
 
 
 # 1 ------------------------------------------------------------------------ #
@@ -184,6 +187,36 @@ def test_a_suite_that_has_run_is_past_nothing_recorded(root: Path) -> None:
     """Cases written by hand, a run, and no recorder: not the first state."""
     run(root)
     assert read(root).state != "nothing_recorded"
+
+
+def test_without_a_suite_the_suites_with_runs_are_listed(root: Path) -> None:
+    """#1063: cases written by hand, a run, no recording, and no suite named:
+    not *Nothing recorded yet*, but each suite with runs and its state, read
+    from the store without the suite's file."""
+    run(root)
+    found = read(root, with_suite=False)
+    assert (found.state, found.count) == ("suites_ran", 1)
+    [triage] = found.suites
+    assert (triage.name, triage.runs, triage.exit_code) == ("triage", 1, 0)
+    assert (triage.reference, triage.compared_exit_code) == (False, None)
+    # The same newest run the suite's own reading names.
+    assert triage.run_key == read(root).run_key
+    # Promoted, the newest run is compared with the reference.
+    promote(root)
+    [triage] = read(root, with_suite=False).suites
+    assert (triage.reference, triage.compared_exit_code) == (True, 0)
+
+
+def test_where_without_a_suite_prints_the_suites_and_not_nothing_recorded(
+    root: Path,
+) -> None:
+    run(root)
+    done = cli(root, "where", "--tenant", TENANT)
+    assert done.returncode == EXIT_OK, done.stderr
+    assert "Nothing recorded yet" not in done.stdout
+    assert "Suite triage: 1 run(s), the newest exits 0, and no reference" in (
+        " ".join(done.stdout.split())
+    )
 
 
 # 2 ------------------------------------------------------------------------ #
@@ -396,6 +429,27 @@ def test_cases_changed_names_the_cases_and_which_way(root: Path) -> None:
     )
 
 
+def worse_than_the_reference(root: Path) -> None:
+    """A green run promoted, then a run whose one check fails: the run alone
+    exits 0, and compared with the reference it exits 1."""
+    run(root)
+    promote(root)
+    write_suite(root, scores={"fine": 0.0})
+    done = cli(root, "run", "--suite", "suites/suite.py")
+    assert done.returncode in (0, 1), done.stderr
+
+
+def test_a_run_worse_than_the_reference(root: Path) -> None:
+    """A34: the newest run exits 0, and `digline compare` would exit 1, one
+    check worse. Read by the same functions, written nowhere."""
+    worse_than_the_reference(root)
+    found = read(root)
+    assert (found.state, found.exit_code) == ("worse_than_reference", 0)
+    assert (found.compared_exit_code, found.count) == (1, 1)
+    compared = cli(root, "compare", "--suite", "suites/suite.py", "--run", "latest")
+    assert compared.returncode == found.compared_exit_code
+
+
 def test_nothing_to_do(root: Path) -> None:
     write_suite(root, scores={"nine to five": 0.0})
     record(root, *EARLY)
@@ -404,6 +458,7 @@ def test_nothing_to_do(root: Path) -> None:
     promote(root)
     found = read(root)
     assert found.state == "nothing_to_do"
+    assert found.compared_exit_code == 0
     assert found.count == 3  # the case by hand and the two reviewed
     assert found.last_import == "2026-11-03T08:02:00+00:00"
 

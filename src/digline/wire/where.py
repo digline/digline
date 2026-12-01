@@ -27,16 +27,19 @@ __all__ = [
     "STATES",
     "WHERE_DOCS",
     "State",
+    "SuiteState",
     "Where",
     "docs_url",
     "where_cases",
     "where_command",
     "where_json",
     "where_said",
+    "where_suites",
 ]
 
 State = Literal[
     "nothing_recorded",
+    "suites_ran",
     "recording_off",
     "unassigned",
     "no_suite_yet",
@@ -47,6 +50,7 @@ State = Literal[
     "green_without_red",
     "new_setup",
     "no_reference",
+    "worse_than_reference",
     "nothing_to_do",
     "last_run_red",
 ]
@@ -54,6 +58,7 @@ State = Literal[
 #: Every state, in the order `where` asks them.
 STATES: tuple[State, ...] = (
     "nothing_recorded",
+    "suites_ran",
     "recording_off",
     "unassigned",
     "no_suite_yet",
@@ -64,9 +69,27 @@ STATES: tuple[State, ...] = (
     "green_without_red",
     "new_setup",
     "no_reference",
+    "worse_than_reference",
     "nothing_to_do",
     "last_run_red",
 )
+
+
+@dataclass(frozen=True, slots=True)
+class SuiteState:
+    """A suite the tenant's runs are filed under, read without its file: in
+    `suites_ran`, where no suite was given and nothing was recorded. Its name,
+    how many runs it has, the newest one's key and exit code, whether a
+    reference stands, and, where one does, the newest run compared with it.
+    Read with no declaration behind it, as a run document with no suite is
+    read (`run_exit_code`'s `declared=None`). (#1063)"""
+
+    name: str
+    runs: int
+    run_key: str
+    exit_code: int
+    reference: bool
+    compared_exit_code: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +131,13 @@ class Where:
     #: nothing moved; these say which cases, and in which direction.
     added: tuple[str, ...] = ()
     removed: tuple[str, ...] = ()
+    #: In `worse_than_reference` and `nothing_to_do`: the exit code of the
+    #: newest run compared with the reference, as `digline compare` would
+    #: return it, computed and written nowhere. `count` is then the checks
+    #: worse in `worse_than_reference`. (A34)
+    compared_exit_code: int | None = None
+    #: In `suites_ran` alone: each suite with runs, by name. (#1063)
+    suites: tuple[SuiteState, ...] = ()
 
 
 #: Where the documentation is read, on the site that publishes `docs/`.
@@ -118,6 +148,7 @@ DOCS_SITE = "https://digline.dev/product/"
 #: page that exists and an anchor it has.
 WHERE_DOCS: dict[State, tuple[tuple[str, str], ...]] = {
     "nothing_recorded": (("record.md", ""),),
+    "suites_ran": (("view.md", "where-you-are"),),
     "recording_off": (("record.md", "switching-it-on"),),
     "unassigned": (("record.md", "from-recordings-to-cases-digline-record-import"),),
     "no_suite_yet": (("proposing-a-suite.md", ""), ("declarative.md", "capture")),
@@ -128,6 +159,7 @@ WHERE_DOCS: dict[State, tuple[tuple[str, str], ...]] = {
     "green_without_red": (("proposing-a-suite.md", ""),),
     "new_setup": (("record.md", "comparing-setups-digline-record-compare"),),
     "no_reference": (("guide.md", "6-promote-the-median-not-the-first-green-run"),),
+    "worse_than_reference": (("guide.md", ""), ("explain.md", "")),
     "nothing_to_do": (("view.md", ""),),
     "last_run_red": (("explain.md", ""),),
 }
@@ -148,6 +180,7 @@ def where_command(
     suite = ["--suite", suite_arg or NO_SUITE_ARG]
     words: dict[State, list[str]] = {
         "nothing_recorded": ["record", "on", *tenant],
+        "suites_ran": ["where", *tenant, *suite],
         "recording_off": ["record", "on", *tenant],
         "unassigned": ["record", "import", *tenant, *suite, "--from", "_unassigned"],
         "to_import": ["record", "import", *tenant, *suite],
@@ -156,6 +189,7 @@ def where_command(
         "judge_disagrees": ["explain", *suite, "--run", "latest"],
         "new_setup": ["record", "compare", *tenant, *suite],
         "no_reference": ["list", *suite],
+        "worse_than_reference": ["compare", *suite, "--run", "latest"],
         "last_run_red": ["explain", *suite, "--run", "latest"],
     }
     if found.state not in words:
@@ -174,6 +208,7 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
         "suite": found.suite or "",
         "tenant": found.tenant,
         "exit_code": found.exit_code,
+        "compared_exit_code": found.compared_exit_code,
         "last_import": found.last_import or phrase(locale, "view.where.never"),
     }
     key = (
@@ -181,7 +216,13 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
         if found.state == "nothing_recorded" and not suite_named
         else f"view.where.{found.state}.say"
     )
-    said = " ".join([phrase(locale, key, **values), *where_cases(found, locale)])
+    said = " ".join(
+        [
+            phrase(locale, key, **values),
+            *where_cases(found, locale),
+            *where_suites(found, locale),
+        ]
+    )
     if found.state == "no_suite_yet" and found.proposal is not None:
         said += " " + phrase(
             locale, "view.where.no_suite_yet.proposal", proposal=found.proposal
@@ -203,6 +244,28 @@ def where_cases(found: Where, locale: Locale) -> list[str]:
         said.append(
             phrase(locale, "view.where.cases.removed", cases=", ".join(found.removed))
         )
+    return said
+
+
+def where_suites(found: Where, locale: Locale) -> list[str]:
+    """Each suite with runs, one sentence a suite, in `suites_ran`: its runs,
+    the newest one's exit code, and the newest run compared with the
+    reference where one stands. Empty in every other state. `where_said` and
+    the view's page both say these. (#1063)"""
+    said: list[str] = []
+    for item in found.suites:
+        values = {
+            "suite": item.name,
+            "runs": item.runs,
+            "exit_code": item.exit_code,
+            "compared_exit_code": item.compared_exit_code,
+        }
+        key = (
+            "view.where.suites_ran.compared"
+            if item.compared_exit_code is not None
+            else "view.where.suites_ran.unreferenced"
+        )
+        said.append(phrase(locale, key, **values))
     return said
 
 
@@ -253,6 +316,33 @@ def where_json(
                     "cases_removed": list(found.removed),
                 }
                 if found.state in ("cases_changed", "new_setup")
+                else {}
+            ),
+            # Additive, and in the two states that compared the newest run
+            # with the reference: the exit code `digline compare` would return.
+            # (A34)
+            **(
+                {"compared_exit_code": found.compared_exit_code}
+                if found.state in ("worse_than_reference", "nothing_to_do")
+                and found.compared_exit_code is not None
+                else {}
+            ),
+            # Additive, and in `suites_ran` alone: each suite with runs. (#1063)
+            **(
+                {
+                    "suites": [
+                        {
+                            "name": item.name,
+                            "runs": item.runs,
+                            "run_key": item.run_key,
+                            "run_exit_code": item.exit_code,
+                            "reference": item.reference,
+                            "compared_exit_code": item.compared_exit_code,
+                        }
+                        for item in found.suites
+                    ]
+                }
+                if found.state == "suites_ran"
                 else {}
             ),
             "next": {

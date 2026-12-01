@@ -127,7 +127,7 @@ from digline.wire.suggest import (
     Suggestion,
     suggest_json,
 )
-from digline.wire.where import Where, where_json
+from digline.wire.where import SuiteState, Where, where_json
 
 CREATED = "2026-01-01T00:00:00+00:00"
 LATER = "2026-01-02T00:00:00+00:00"
@@ -1005,9 +1005,29 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
                 run_key="k",
                 exit_code=0,
                 last_import=CREATED,
+                compared_exit_code=0,
             ),
             suite_arg=None,
             root=["--root", "x"],
+        ),
+    )
+    # The suites with runs, where no suite was given and nothing was
+    # recorded: one with a reference, one without. (#1063)
+    yield (
+        "where_json suites",
+        "where",
+        where_json(
+            Where(
+                "suites_ran",
+                "acme",
+                count=2,
+                suites=(
+                    SuiteState("qa", 3, "k", 0, True, 1),
+                    SuiteState("triage", 1, "j", 0, False, None),
+                ),
+            ),
+            suite_arg=None,
+            root=[],
         ),
     )
     listed = Listed(

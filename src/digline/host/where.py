@@ -12,8 +12,12 @@ print it from the same value tomorrow without a second reading of the store.
 The states, in the order they are asked, and the predicate each one is:
 
 1. `nothing_recorded`: the tenant has no recording and the suite has never
-   run. A suite whose cases were written by hand and that has run is past
-   this, recorder or not.
+   run; with no suite given, no suite of the tenant has run. A suite whose
+   cases were written by hand and that has run is past this, recorder or not.
+1a. `suites_ran`: no suite was given, the tenant has no recording, and some
+   of its suites have runs: each is listed with its runs, the newest one's
+   exit code, and the newest run compared with the reference where one
+   stands, read from the store without the suite's file. (#1063)
 2. `recording_off`: the switch file is there and says off, the tenant has
    recordings, the suite has never run, and nothing it recorded is waiting to
    be imported. An absent switch is not *off*: `DIGLINE_RECORD=1` records
@@ -47,7 +51,15 @@ The states, in the order they are asked, and the predicate each one is:
     reference was promoted: nothing later is held to anything. The next step
     is to read the runs, pick the one at the median, and promote it. Before
     `nothing_to_do`, which read as done on a suite that gates nothing.
-12. `nothing_to_do`: the newest run exits 0, and a reference stands.
+11a. `worse_than_reference`: the newest run exits 0, a reference stands, and
+    the newest run compared with it exits 1 or 2: what `digline compare`
+    would return, computed by the same `compare`, `headline` and
+    `exit_code`, and written nowhere. The newest run's own exit code is kept
+    beside it. Nothing here compares the target as it is now with the one
+    the newest run measured: that is a question for a record of its own.
+    (A34; ADR 0066 §1, as noted 2026-12-01)
+12. `nothing_to_do`: the newest run exits 0, a reference stands, and the
+    newest run compared with it exits 0.
 13. `last_run_red`: the newest run exits 1 or 2 for a reason none of the
     states above names: `digline explain` reads it.
 
@@ -68,6 +80,7 @@ from types import ModuleType
 
 from digline.core.calibration import scale_lost
 from digline.core.capture import capture_id
+from digline.core.compare import compare
 from digline.core.declared import cases_changed
 from digline.core.recording import Recording, instant_of
 from digline.core.reviewed import contradicted
@@ -83,16 +96,18 @@ from digline.host.listing import suite_runs
 from digline.host.proposal import found_proposal, proposal_places, relative_to_root
 from digline.host.recording import recorder_status
 from digline.recorder import UNASSIGNED
+from digline.report.render import headline
 from digline.run.suite import Suite, idle_checks
 from digline.store.file_store import FileResultStore
-from digline.wire.contract import run_exit_code
-from digline.wire.where import STATES, State, Where
+from digline.wire.contract import exit_code, run_exit_code
+from digline.wire.where import STATES, State, SuiteState, Where
 
 __all__ = [
     "RECORD_LINES",
     "STATES",
     "State",
     "SuiteFound",
+    "SuiteState",
     "Where",
     "record_lines",
     "runs_of",
@@ -195,6 +210,9 @@ def _state(
     runs = runs_of(store, tenant, suite)
 
     if not everything and not runs:
+        ran = () if suite is not None else _suites_ran(store, tenant)
+        if ran:
+            return Where("suites_ran", tenant, count=len(ran), suites=ran)
         return Where("nothing_recorded", tenant, suite=_name(suite))
 
     mine = [] if suite is None else [r for r in everything if r.suite == suite.name]
@@ -309,16 +327,87 @@ def _state(
             exit_code=code,
         )
 
-    state: State = "nothing_to_do" if code == 0 else "last_run_red"
+    if code != 0:
+        return Where(
+            "last_run_red",
+            tenant,
+            count=len(newest.results),
+            suite=suite.name,
+            last_import=_last_import(suite),
+            run_key=key,
+            exit_code=code,
+        )
+    reference = store.read_baseline(tenant, suite.name)
+    compared, worse = (
+        (0, 0) if reference is None else _compared(newest, reference, suite)
+    )
+    if compared != 0:
+        return Where(
+            "worse_than_reference",
+            tenant,
+            count=worse,
+            suite=suite.name,
+            run_key=key,
+            exit_code=code,
+            compared_exit_code=compared,
+        )
     return Where(
-        state,
+        "nothing_to_do",
         tenant,
         count=len(newest.results),
         suite=suite.name,
         last_import=_last_import(suite),
         run_key=key,
         exit_code=code,
+        compared_exit_code=compared,
     )
+
+
+def _compared(run: Run, reference: Run, suite: Suite | None) -> tuple[int, int]:
+    """The exit code of `run` compared with `reference`, and how many checks
+    got worse: `digline compare`'s reading, by the functions it calls, written
+    nowhere. Without a suite, read with no declaration behind it, as
+    `run_exit_code` reads a run with none. (A34; ADR 0066 §1, as noted
+    2026-12-01)"""
+    declared = None if suite is None else suite.declared()
+    head = headline(
+        compare(run, reference), run, reference, locale="en", declared=declared
+    )
+    return exit_code(head), head.counts.get("regressed", 0)
+
+
+def _suites_ran(store: FileResultStore, tenant: str) -> tuple[SuiteState, ...]:
+    """Each suite of `tenant` with a readable run, by name: what `where`
+    without a suite says in place of *Nothing recorded yet*, on a project
+    whose cases are written by hand. Read without the suite's file, which the
+    store does not know. (#1063)"""
+    runs_dir = store.tenant_dir(tenant) / "runs"
+    names = sorted(
+        entry.name
+        for entry in (runs_dir.iterdir() if runs_dir.is_dir() else ())
+        if entry.is_dir() and not entry.name.startswith(".")
+    )
+    found: list[SuiteState] = []
+    for name in names:
+        listed = suite_runs(store, tenant, name, mint=None)
+        runs = sorted(listed.runs, key=lambda pair: (pair[1].created_at, pair[0]))
+        if not runs:
+            continue
+        key, newest = runs[-1]
+        reference = store.read_baseline(tenant, name)
+        found.append(
+            SuiteState(
+                name=name,
+                runs=len(runs),
+                run_key=key,
+                exit_code=run_exit_code(newest, declared=None),
+                reference=reference is not None,
+                compared_exit_code=(
+                    None if reference is None else _compared(newest, reference, None)[0]
+                ),
+            )
+        )
+    return tuple(found)
 
 
 def _proposal(
