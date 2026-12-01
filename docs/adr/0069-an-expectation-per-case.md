@@ -1,9 +1,11 @@
 # ADR 0069 — An expectation per case, and the check that reads it
 
-- Status: proposed 2026-12-01, by the session that wrote it, at Alessandro
-  Prandini's request (P-1746). Nothing here is ruled: the three ways are set
-  out with what each costs, and one is recommended. No code waits on it, and
-  none is written until it is accepted
+- Status: accepted 2026-12-01, by Alessandro Prandini, the way recommended
+  (§5): (a), with the value in `Case.expect`. Proposed the same day by the
+  session that wrote it, at his request (P-1746). Three rulings of the
+  construction are noted where they land, dated: §2 point 2, §2 point 3 and
+  §5. Built in two pull requests: the core first, then the `suite.toml` form
+  and the docs
 - Shipped: unreleased
 - Date: 2026-12-01
 - Opens: under the recommended way, **one key per check and one field on
@@ -121,7 +123,10 @@ alternative this paragraph does not take.
 2. **A moved value**: the verdict records, in its metadata, a digest of the
    value it read, `expect_digest`, so a comparison of two full runs says
    *the case's expectation changed* for that check and case, as it says a
-   flip. The digest is of case data and is **payload**: absent from a
+   flip.
+   *Noted 2026-12-01, by Alessandro Prandini's ruling:* the digest is
+   recorded from the first pull request, and the sentence in `compare` that
+   reads it arrives with the second. The digest is of case data and is **payload**: absent from a
    redacted document and from a projection, so a projected comparison cannot
    say it, and says that it cannot. A short needle's digest can be guessed
    from a list of words, the reason ADR 0022 §6 gives for a rubric's, which
@@ -131,6 +136,12 @@ alternative this paragraph does not take.
    a suite and the plan already say it: *asked of 12 cases, not of 8, which
    declare no `must`*. Not an `error`, which would read as the harness
    failing, and not a pass, which would be vacuous (fixed decision 3).
+   *Noted 2026-12-01, by Alessandro Prandini's ruling:* this holds of an
+   ordinary case. A calibration case and a reviewed answer name the check
+   they are asked, or ask every judged one, so one that would meet a check
+   reading a key it does not declare is **refused when the suite is
+   assembled**, by the case's name, rather than left unasked: a band or a
+   person's yes with nothing to hold says nothing.
 4. **The report** shows the verdict under the check's own name, `contains`,
    and its reason, which already quotes the needle, as payload. **The
    projection** has nothing new to tokenise: the value is in no field that
@@ -212,6 +223,17 @@ weigh:
 - **A moved expectation is said.** (a) and (b) record the digest; (c)
   records nothing, so a case rewritten between two runs compares as if it
   had not moved.
+
+*Noted 2026-12-01, by Alessandro Prandini's ruling.* *Still `contains`
+everywhere* was true of the name and not yet of the count: an aggregate over
+the check, `over="contains"`, read a case never asked it as **suspended**,
+because `build_matrix` reads an absent verdict that way, and its reason would
+have said *8 suspended* of cases nobody set aside. A case not asked the check
+is counted apart, as `not_asked` on the case's outcome and
+`not_asked_excluded` on the matrix: written in the aggregate verdict's
+metadata only where it is not zero, as `reviewed_excluded` is, so no
+document written before moves; said as *N not asked* in the reason; and
+named in the report, in English and in Italian.
 
 What (a) costs that (b) does not is the rule in `dataclass_identity`, a
 change to how every identity is derived, held by the pinned identities. It is
