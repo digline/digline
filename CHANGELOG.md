@@ -189,7 +189,10 @@ notes under them are this file, verbatim.
   `digline compare --run latest`, shown and never run; 0 stays *Nothing to
   do*. Both carry `compared_exit_code` in `--json` and over MCP, a key added
   under `OUTPUT_VERSION` 6. The target as it is now is not compared with the
-  one the newest run measured (ADR 0066 §1, as noted 2026-12-01).
+  one the newest run measured (ADR 0066 §1, as noted 2026-12-01). Where a
+  reference stands, `where` now reads it, so a reference that needs
+  `digline migrate` gets the refusal `digline compare` gives, where `where`
+  said *Nothing to do*.
 - **`where` without `--suite` lists the suites that have run** on a tenant
   with no recording, where it said *Nothing recorded yet*: *Runs, and no
   recording*, each suite with its runs, its newest exit code and, where a

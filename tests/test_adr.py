@@ -231,6 +231,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "no step in `_STEPS` transforms a shape; the gate its §6 owes is "
         "`tests/test_migration_steps.py`, run on a transforming step built there"
     ),
+    "0069-an-expectation-per-case": (
+        "proposed and not accepted: no check reads a value from the case, and "
+        "`Case.expect` and `needle_from` exist nowhere"
+    ),
 }
 
 
