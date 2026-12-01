@@ -68,6 +68,7 @@ class _OpenAIJudge(JudgeBase):
         *,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         temperature: float | None = None,
+        language: str | None = None,
         base_url: str | None = None,
         api_key: str | None = None,
         json_mode: bool = True,
@@ -81,6 +82,7 @@ class _OpenAIJudge(JudgeBase):
             max_tokens=max_tokens,
             pricing=pricing,
             temperature=temperature,
+            language=language,
         )
         self.json_mode = json_mode
         self.token_param: TokenParam = token_param

@@ -520,6 +520,9 @@ OBSERVED_FIELDS = frozenset({"resolved_model", "fingerprint"})
 #: `ScoreJudge` and a `ClaimCountJudge` write for the digest of their
 #: instruction; each value, a digest of a text in digline's own source, stays
 #: a token like every value. (ADR 0005 §4, amended 2026-11-14; ADR 0068 §3)
+#: `language` is the word a judge writes for the language its reason was
+#: asked in; its value, a name the suite declared, stays a token. (ADR 0068
+#: §1, as amended 2026-12-01)
 #: What a projection writes in place of a foreign verdict's metadata value: the
 #: form an artifact's withheld text already has. (ADR 0034 §17.3)
 WITHHELD_METADATA: Mapping[str, object] = {"withheld": True}
@@ -533,6 +536,14 @@ JUDGE_PROMPT_DIGESTS: frozenset[str] = frozenset(
     {"score_prompt_digest", "claim_prompt_digest"}
 )
 
+#: A judge's settings beyond the configuration contract: the language its
+#: reason is asked in. Named, so a projection writes the key in clear and the
+#: value as a token, and **not** in `CONTRACT_FIELDS`, which is also the closed
+#: table an application behind HTTP may report, and which ADR 0005's amendment
+#: of 2026-09-23 and ADR 0030 keep closed to a free string. (ADR 0068 §1, as
+#: amended 2026-12-01)
+JUDGE_SETTINGS: frozenset[str] = frozenset({"language"})
+
 NAMED_CONFIG_KEYS: frozenset[str] = (
     CONTRACT_FIELDS
     | OBSERVED_FIELDS
@@ -540,6 +551,7 @@ NAMED_CONFIG_KEYS: frozenset[str] = (
     | ENDPOINT_PERIMETER_FIELDS
     | frozenset({"pricing"})
     | JUDGE_PROMPT_DIGESTS
+    | JUDGE_SETTINGS
 )
 
 

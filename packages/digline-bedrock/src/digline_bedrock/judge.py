@@ -60,6 +60,7 @@ class _BedrockJudge(JudgeBase):
         *,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         temperature: float | None = None,
+        language: str | None = None,
         region: str | None = None,
         client: Any = None,
         additional_request_fields: Mapping[str, Any] | None = None,
@@ -76,6 +77,7 @@ class _BedrockJudge(JudgeBase):
                 pricing if pricing is not None else bedrock_pricing(self.chat.region)
             ),
             temperature=temperature,
+            language=language,
         )
         #: Same contract as on the target: **not part of `config_hash`**, so a
         #: change here is not reported as a configuration change (ADR 0003 §3,

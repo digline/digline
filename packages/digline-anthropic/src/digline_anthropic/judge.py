@@ -67,6 +67,7 @@ class _AnthropicJudge(JudgeBase):
         *,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         temperature: float | None = None,
+        language: str | None = None,
         prefill: str | None | object = _BY_MODEL,
         pricing: Pricing = ANTHROPIC_PRICING,
         client: Any = None,
@@ -74,7 +75,9 @@ class _AnthropicJudge(JudgeBase):
         # Kept in the signature only to be refused with its reason: see
         # `refuse_temperature`.
         refuse_temperature(type(self).__name__, temperature)
-        super().__init__(model, max_tokens=max_tokens, pricing=pricing)
+        super().__init__(
+            model, max_tokens=max_tokens, pricing=pricing, language=language
+        )
         #: The brace by default, and nothing on a model that refuses a prefill:
         #: there the request was a 400 on every call. (P-1734)
         self.prefill: str | None = (

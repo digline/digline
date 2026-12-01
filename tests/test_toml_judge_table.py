@@ -1,5 +1,5 @@
-"""A judge set up in the `suite.toml`: `judge` as a table of four keys.
-(ADR 0068 §1, §2, §4)
+"""A judge set up in the `suite.toml`: `judge` as a table of five keys.
+(ADR 0068 §1, §2, §4; `language`, the fifth, in test_judge_language.py)
 
 - the table builds the judge the same keyword arguments build in Python,
   compared by `config`;
@@ -171,7 +171,7 @@ def test_pricing_in_the_table_unlocks_a_model_the_plugin_does_not_price(
 # ── Refused at load, each beside a control that loads ────────────────────── #
 
 
-def test_an_unknown_key_is_refused_by_name_listing_the_four(tmp_path: Path) -> None:
+def test_an_unknown_key_is_refused_by_name_listing_the_five(tmp_path: Path) -> None:
     with pytest.raises(UsageError) as refused:
         load(
             tmp_path,
@@ -179,7 +179,7 @@ def test_an_unknown_key_is_refused_by_name_listing_the_four(tmp_path: Path) -> N
         )
     said = str(refused.value)
     assert "`region` is not a key of a judge's table" in said
-    assert "`model`, `max_tokens`, `temperature`, `pricing`" in said
+    assert "`model`, `max_tokens`, `temperature`, `pricing`, `language`" in said
     load(tmp_path, 'judge = { model = "openai/gpt-5-mini" }')
 
 
