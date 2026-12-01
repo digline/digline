@@ -43,13 +43,13 @@ from digline.core import (
     tolerance_is_blind,
 )
 from digline.core.aggregate import RUN_ASSERTION_MEMBERS
-from digline.core.assertions import ASSERTION_MEMBERS, check_shape
+from digline.core.assertions import ASSERTION_MEMBERS, check_shape, expectation_key
 from digline.core.ratio import Ratio, as_agreement
 from digline.core.refused import NameRef, RefusedError, Written
 from digline.core.run import RecordedStep
 from digline.core.sampling import declared_at_least, judgements_per_answer
 from digline.core.tokens import TokenKind
-from digline.core.types import floor_width_refusal
+from digline.core.types import OMITTED_WHILE_NONE, floor_width_refusal
 
 __all__ = [
     "BlindTolerance",
@@ -574,10 +574,26 @@ class Case:
     #: judge that contradicts the person fails the case. Out of every
     #: aggregate. (ADR 0059 §1)
     reviewed_answer: ReviewedAnswer | None = None
+    #: What this case expects of the checks that read it, by name: a check
+    #: declared with `needle_from="must"` looks for `expect["must"]` in this
+    #: case's output, and is not asked of a case that declares no `must`.
+    #:
+    #: **Apart from `vars`**, which are the target's inputs: a template
+    #: renders them and an `HttpTarget` sends them, and an expectation kept
+    #: among them is one edit away from being sent to the model it judges.
+    #: This reaches the checks and nothing else. Payload, as `expected` is,
+    #: and outside `config_hash`, as every case is. Omitted while `None`, so a
+    #: case that declares none digests as it did before the field existed.
+    #: (ADR 0069 §2)
+    expect: Mapping[str, str] | None = field(
+        default=None, metadata={OMITTED_WHILE_NONE: True}
+    )
 
     def __post_init__(self) -> None:
         if not self.id:
             raise RefusedError("Case.id must not be empty")
+        if self.expect is not None:
+            self._check_expect(self.expect)
         if self.suspended is not None and not self.suspended:
             raise RefusedError(
                 Written.said(
@@ -705,6 +721,48 @@ class Case:
                         "case ",
                         NameRef("case_id", self.id),
                         f" declares both reviewed_answer and {name}: {why}",
+                    )
+                )
+
+    def _check_expect(self, expect: Mapping[str, str]) -> None:
+        """An `expect` that names something, with text for every name.
+
+        Empty is refused for `expected`'s reason: `{}` and no `expect` would be
+        two spellings of one thing. An empty value is refused because the
+        check would read it as its needle, and `''` is in every output: the
+        refusal `Contains` makes of `needle=''`, made where the case is.
+        (ADR 0069 §2)
+        """
+        if not expect:
+            raise RefusedError(
+                Written.said(
+                    "case ",
+                    NameRef("case_id", self.id),
+                    " declares an empty expect: leave it unset if the case "
+                    "expects nothing of any check",
+                )
+            )
+        for key, value in expect.items():
+            # Read at run time from a file as often as from code, so the types
+            # are checked here and not only by pyright.
+            if not isinstance(key, str) or not key:  # pyright: ignore[reportUnnecessaryIsInstance]
+                raise RefusedError(
+                    Written.said(
+                        "case ",
+                        NameRef("case_id", self.id),
+                        f" declares expect with the key {key!r}: a key is the "
+                        "non-empty name a check's _from reads",
+                    )
+                )
+            if not isinstance(value, str) or not value:  # pyright: ignore[reportUnnecessaryIsInstance]
+                raise RefusedError(
+                    Written.said(
+                        "case ",
+                        NameRef("case_id", self.id),
+                        f" declares expect.{key} as "
+                        f"{'empty text' if value == '' else type(value).__name__}: "
+                        "it is the text a check looks for or judges against, "
+                        "and '' is in every output",
                     )
                 )
 
@@ -987,6 +1045,7 @@ class Suite:
         self._check_calibrations()
         self._check_trajectories()
         self._check_reviewed_answers()
+        self._check_expectations()
         self._check_capture()
         self._check_criteria()
         # Validated on the *declared* set, so a refusal names what the author
@@ -1011,6 +1070,38 @@ class Suite:
         the identity set, the `config_hash` and the report's columns.
         """
         return tuple(sorted({c.group for c in self.cases if c.group is not None}))
+
+    def _check_expectations(self) -> None:
+        """A calibration case or a reviewed answer that names a check reading
+        a key of `expect` declares that key.
+
+        Refused, where an ordinary case is not asked the check: these two name
+        the check they are asked, or ask every judged one, so a missing key is
+        the case's mistake, and a case left unasked would leave a calibration
+        band or a person's yes with nothing to hold. Run after the two checks
+        that refuse a name that is absent or shared. (ADR 0069 §2, point 3)
+        """
+        for case in self.cases:
+            if case.calibration is not None:
+                named: tuple[Assertion, ...] = (self.calibrated(case.calibration),)
+                kind = "a calibration case"
+            elif case.reviewed_answer is not None:
+                named = self.reviewed(case.reviewed_answer)
+                kind = "a reviewed answer"
+            else:
+                continue
+            for check in named:
+                if not declares(case, check):
+                    raise RefusedError(
+                        Written.said(
+                            "case ",
+                            NameRef("case_id", case.id),
+                            f" is {kind} for {check.name}, which reads "
+                            f"expect.{reads_key(check)}, and declares no "
+                            f"{reads_key(check)}: give it one, for the check "
+                            "to judge this answer against",
+                        )
+                    )
 
     def calibrated(self, calibration: Calibration) -> Assertion:
         """The one declared assertion `calibration` names.
@@ -1685,6 +1776,13 @@ def checks_asked(suite: Suite, case: Case) -> frozenset[str]:
     dispatch read back rather than a list of exclusions, so a new kind of
     case is a new branch here and in the driver's `_run_case`, side by side,
     and nothing else has to learn about it. (ADR 0027 §1)
+
+    On that last branch a check that reads a key of the case's `expect` is
+    asked only of a case that declares it: a case with no `must` is not asked
+    `Contains(needle_from="must")`, and is neither failed nor passed by it.
+    (ADR 0069 §2, point 3) A calibration case and a reviewed answer that would
+    meet such a check without its key are refused when the suite is
+    assembled, so they are never here.
     """
     if case.suspended is not None:
         return frozenset()
@@ -1695,7 +1793,20 @@ def checks_asked(suite: Suite, case: Case) -> frozenset[str]:
         return frozenset(
             a.identity for a in (*suite.reviewed(answer), *suite.on_the_steps(answer))
         )
-    return frozenset(a.identity for a in suite.assertions)
+    return frozenset(a.identity for a in suite.assertions if declares(case, a))
+
+
+def reads_key(check: Assertion) -> str | None:
+    """The key of a case's `expect` that `check` reads, through `Repeated`,
+    or `None`. (ADR 0069 §2)"""
+    return expectation_key(_unwrapped(check))
+
+
+def declares(case: Case, check: Assertion) -> bool:
+    """Whether `case` gives `check` what it reads: always, for a check that
+    reads no key. (ADR 0069 §2, point 3)"""
+    key = reads_key(check)
+    return key is None or (case.expect is not None and key in case.expect)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1994,6 +2105,12 @@ class CallPlan:
     #: true of the checks it names. (ADR 0024 §5)
     judge_samples: int = 0
     judged: tuple[str, ...] = ()
+    #: `(check name, key, cases)` for each check that reads a key of a case's
+    #: `expect` and that some of the cases called declare no value for: those
+    #: cases are not asked it. Said before the run, because a check asked of
+    #: twelve cases of twenty reads, in a suite, as asked of twenty. (ADR 0069
+    #: §2, point 3)
+    unasked: tuple[tuple[str, str, int], ...] = ()
 
     @property
     def target_calls(self) -> int:
@@ -2070,6 +2187,12 @@ class CallPlan:
             text += f"; each answer is judged {count} times by {name}"
             if self.samples > 1:
                 text += f", {self.samples * count} judgements a case"
+        for name, key, cases in self.unasked:
+            which = "which declares" if cases == 1 else "which declare"
+            text += (
+                f"; {name} is not asked of {_count(cases, 'case')}, {which} "
+                f"no expect.{key}"
+            )
         return f"tenant {self.tenant!r} · {text}"
 
 
@@ -2189,4 +2312,10 @@ def planned_calls(
         judged=tuple(a.name for a in suite.assertions if judged(a))
         if judge_samples
         else (),
+        unasked=tuple(
+            (check.name, key, without)
+            for check in suite.assertions
+            if (key := reads_key(check)) is not None
+            and (without := sum(1 for case in called if not declares(case, check)))
+        ),
     )
