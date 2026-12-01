@@ -116,6 +116,18 @@ repetition in a suite of many checks, and adds a second namespace, a name
 declared in one place and read in another, to a format whose checks each
 read whole today. It can come later without changing this form.
 
+*Amended 2026-12-01, by Alessandro Prandini's decision (P-1743).* **A fifth
+key, `language`**, optional: the language the judge writes its reason in, one
+line of letters, spaces and hyphens, at most 40 characters. It is
+`JudgeBase`'s argument, as `max_tokens` is, not a plugin's word. Declared, the
+class's instruction closes with one fixed line, *Write the reason in
+<language>; the score and the JSON shape are unchanged*, so its digest moves
+and `compare` says the judge changed once; the run records `language` in
+`judge_config` beside `temperature`. Absent, the instruction, its digest and
+the record are as before. It is not an instruction of the judge's own: the
+line is digline's, and the table chooses only the word in it. Nothing infers
+it from the rubric.
+
 ### 2. What the run records
 
 *Set out by the brief: the temperature and the cap written in the run.*
@@ -212,6 +224,7 @@ A suite with both kinds of judge sees a change to either instruction.
 ## Not decided here
 
 - A `[judges]` table referred to by name (§1).
-- Any judge setting beyond the four.
+- Any judge setting beyond the four. *One ruled since: `language`, §1 as
+  amended 2026-12-01.*
 - Whether the string form should one day be written as a table by `digline
   suggest`, whose assistant sets its own `max_tokens` today.

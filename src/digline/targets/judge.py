@@ -55,7 +55,9 @@ __all__ = [
     "SCORE_SYSTEM",
     "ClaimCountJudge",
     "JudgeBase",
+    "LANGUAGE_LINE",
     "ScoreJudge",
+    "language_refused",
     "loads_lenient",
     "prompt_digest",
 ]
@@ -116,6 +118,40 @@ CLAIM_SYSTEM = (
     'is `"total": 0`, which is an answer; declining says you could not tell '
     "what it asserts."
 )
+
+
+#: The one line a declared `language` adds at the end of a judge's
+#: instruction. digline's words, fixed: the declaration chooses only the
+#: language named in it. (ADR 0068 §1, as amended 2026-12-01)
+LANGUAGE_LINE = (
+    "Write the reason in {language}; the score and the JSON shape are unchanged."
+)
+
+#: How long a declared language may be: a name, not a sentence.
+LANGUAGE_CHARS = 40
+
+
+def language_refused(language: str) -> str | None:
+    """Why `language` cannot be written into the instruction, or `None`.
+
+    One line of letters, spaces and hyphens, at least one letter, at most
+    `LANGUAGE_CHARS`: a name like *Italian* or *Brazilian Portuguese*. The
+    value lands inside the instruction whose reply the parser reads, so the
+    form is held to a name and never to a sentence that could ask for
+    something else. (ADR 0068 §1, as amended 2026-12-01)
+    """
+    if len(language) > LANGUAGE_CHARS:
+        return (
+            f"it is {len(language)} characters, and a language's name is at "
+            f"most {LANGUAGE_CHARS}"
+        )
+    # `str.isalpha` is Unicode-aware, so *Français* and *日本語* are letters,
+    # and a newline, a digit or a punctuation mark is not.
+    if not any(char.isalpha() for char in language) or not all(
+        char.isalpha() or char in " -" for char in language
+    ):
+        return "a language's name is one line of letters, spaces and hyphens"
+    return None
 
 
 def prompt_digest(system: str) -> str:
@@ -314,7 +350,10 @@ class JudgeBase(ABC):
 
     #: The instruction that fixes the reply shape. Declared per subclass rather
     #: than passed in: a judge whose system prompt is a constructor argument is
-    #: a judge whose replies the parser cannot promise to read.
+    #: a judge whose replies the parser cannot promise to read. The one thing
+    #: a constructor adds is `language`, a name held to its form, written into
+    #: digline's own closing line, `LANGUAGE_LINE`; what a judge is asked under
+    #: is `instruction`. (ADR 0068 §1, as amended 2026-12-01)
     system: ClassVar[str]
 
     #: The key the digest of `system` is recorded under in `config`, one per
@@ -335,13 +374,23 @@ class JudgeBase(ABC):
         max_tokens: int,
         pricing: Pricing,
         temperature: float | None = None,
+        language: str | None = None,
     ) -> None:
         if max_tokens < 1:
             raise RefusedError(f"{type(self).__name__}.max_tokens must be at least 1")
+        if language is not None:
+            why = language_refused(language)
+            if why is not None:
+                raise RefusedError(
+                    f"{type(self).__name__}.language is {language!r}: {why}"
+                )
         self.model = model
         self.max_tokens = max_tokens
         self.pricing = pricing
         self.temperature = temperature
+        #: The language the reason is asked in, as declared; `None` asks
+        #: nothing, and the instruction is the class's as it was.
+        self.language = language
         #: Monotone for the life of the object and never reset — not per run,
         #: not per case (ADR 0004 §3). "What this judge has spent since it was
         #: built" needs no lifecycle to interpret; a caller wanting a per-run
@@ -404,9 +453,19 @@ class JudgeBase(ABC):
         """
         return self.uncounted_calls == 0 and self.unpriced_calls == 0
 
+    @property
+    def instruction(self) -> str:
+        """What this judge is asked under: the class's `system`, and, where a
+        `language` was declared, `LANGUAGE_LINE` after it. Undeclared, it is
+        `system` exactly, so its digest does not move. (ADR 0068 §1, as
+        amended 2026-12-01)"""
+        if self.language is None:
+            return self.system
+        return f"{self.system}\n\n{LANGUAGE_LINE.format(language=self.language)}"
+
     def _ask(self, prompt: str) -> Mapping[str, Any]:
         """One judging call, under this judge's own instruction."""
-        return self._ask_as(self.system, prompt)
+        return self._ask_as(self.instruction, prompt)
 
     def _ask_as(self, system: str, prompt: str) -> Mapping[str, Any]:
         """A judgement under `system`: one call, and a second only where the
@@ -540,17 +599,21 @@ class JudgeBase(ABC):
         kind of judge is asked under its class's `system`, and a new
         instruction is a new instrument. It is recorded under the kind's own
         key, `score_prompt_digest` or `claim_prompt_digest`. (P-1686;
-        ADR 0068 §3)
+        ADR 0068 §3) The digest is of `instruction`, so a declared `language`
+        moves it and an undeclared one does not; `language` itself is
+        recorded beside `temperature`, where one was declared. (ADR 0068 §1,
+        as amended 2026-12-01)
         """
         if not self.provider:
             return {}
         key = self.digest_key
-        digest = {} if key is None else {key: prompt_digest(self.system)}
+        digest = {} if key is None else {key: prompt_digest(self.instruction)}
         return sent(
             provider=self.provider,
             model=self.model,
             max_tokens=self.max_tokens,
             temperature=self.temperature,
+            language=self.language,
             **digest,
             **self.observed.values,
         )

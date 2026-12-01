@@ -99,6 +99,7 @@ from digline.targets import (
     resolve,
     split_coordinate,
 )
+from digline.targets.judge import language_refused
 from digline.targets.pricing import Usage
 
 #: The rates a `[target.pricing]` table may declare: `ModelPrice`'s own fields,
@@ -655,7 +656,7 @@ def _instrument(
     *,
     max_tokens: int | None = None,
 ) -> object:
-    """A judge, from its coordinates (ADR 0007 §3), or from a table of four
+    """A judge, from its coordinates (ADR 0007 §3), or from a table of five
     keys that adds the settings it is set up with (ADR 0068 §1). `max_tokens`
     as an argument is given by `digline suggest` alone, whose assistant writes
     more than a verdict."""
@@ -745,8 +746,9 @@ def _instrument(
 
 #: The keys a judge's table may hold, and no other (ADR 0068 §1). A plugin's
 #: own words — a region, a base URL — are not among them: a judge set up
-#: beyond these four is an object in a suite.py.
-JUDGE_TABLE_KEYS = ("model", "max_tokens", "temperature", "pricing")
+#: beyond these five is an object in a suite.py. `language` is the fifth, and
+#: digline's word, not a plugin's (ADR 0068 §1, as amended 2026-12-01).
+JUDGE_TABLE_KEYS = ("model", "max_tokens", "temperature", "pricing", "language")
 
 #: The widest range any provider digline ships a plugin for takes. A plugin
 #: narrower than it refuses inside it with its own reason (ADR 0068 §1).
@@ -765,12 +767,12 @@ def _judge_table(
     if unknown:
         # A boundary rather than a typo: a plugin's own words are the open
         # mapping ADR 0005 §1 keeps out of the record, so the sentence says
-        # where a judge set up beyond the four goes.
+        # where a judge set up beyond the five goes.
         named = ", ".join(f"`{name}`" for name in unknown)
-        four = ", ".join(f"`{name}`" for name in JUDGE_TABLE_KEYS)
+        five = ", ".join(f"`{name}`" for name in JUDGE_TABLE_KEYS)
         raise code_only(
             f"`{key}`: {named} is not a key of a judge's table, which takes "
-            f"{four} and nothing else; a judge set up beyond them is an object",
+            f"{five} and nothing else; a judge set up beyond them is an object",
             where=where,
             kind="judges",
         )
@@ -803,6 +805,16 @@ def _judge_table(
                 f"{low:g} to {high:g}"
             )
         settings["temperature"] = float(heat)
+    if "language" in table:
+        language = table["language"]
+        why = (
+            "it is a name, written as a string"
+            if not isinstance(language, str)
+            else language_refused(language)
+        )
+        if why is not None:
+            raise UsageError(f"{spot}: `language` is {language!r}; {why}")
+        settings["language"] = language
     return table["model"], settings, table.get("pricing")
 
 

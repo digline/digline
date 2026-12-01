@@ -486,6 +486,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.5.0": (
+            "not a release yet: the core number three plugins' floors owed at "
+            "the cut name, decided 2026-12-01 (P-1744), in their rows of floors "
+            "owed at the cut and in the release rows of the next version"
+        ),
         "1.3.0": (
             "the release before 1.4.0, told as history: its paragraph in the "
             "Status block, with the tags, the index, the image, the examples "

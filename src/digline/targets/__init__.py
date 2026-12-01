@@ -29,6 +29,7 @@ from digline.targets.config import (
 from digline.targets.http import HttpTarget
 from digline.targets.judge import (
     CLAIM_SYSTEM,
+    LANGUAGE_LINE,
     SCORE_SYSTEM,
     ClaimCountJudge,
     JudgeBase,
@@ -57,6 +58,7 @@ __all__ = [
     "CLAIM_SYSTEM",
     "CONTRACT_FIELDS",
     "GROUP",
+    "LANGUAGE_LINE",
     "SCORE_SYSTEM",
     "ClaimCountJudge",
     "Completion",

@@ -391,3 +391,22 @@ def test_a_max_tokens_set_up_reaches_the_call(judge: Any, client: FakeClient) ->
     replying(client, '"score": 1, "reason": "fine", "supported": 1, "total": 1}')
     judge(model="claude-haiku-4-5", client=client, max_tokens=2048)("p")
     assert client.messages.requests[0]["max_tokens"] == 2048
+
+
+def test_a_declared_language_reaches_the_instruction_sent_and_the_config(
+    client: FakeClient,
+) -> None:
+    """`language` is passed to `JudgeBase`, which closes the instruction with
+    digline's line and records the name beside the digest. A stand-in client:
+    nothing is called. (ADR 0068 §1, as amended 2026-12-01)"""
+    replying(client, '"score": 1, "reason": "giusto"}')
+    judge = a_judge(client, language="Italian")
+    judge("Output to judge:\nRome.")
+    line = "Write the reason in Italian; the score and the JSON shape are unchanged."
+    assert client.messages.requests[0]["system"] == f"{SCORE_SYSTEM}\n\n{line}"
+    config = dict(judge.config)
+    assert config["language"] == "Italian"
+    assert (
+        config["score_prompt_digest"]
+        == (hashlib.sha256(f"{SCORE_SYSTEM}\n\n{line}".encode()).hexdigest()[:16])
+    )
