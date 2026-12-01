@@ -49,6 +49,7 @@ from digline.core import (
     MaxSteps,
     Never,
     NotContains,
+    PassRate,
     PiiAbsent,
     Precision,
     Recall,
@@ -117,6 +118,15 @@ PER_RUN: list[RunAssertion] = [
     F1(over="contains", threshold="3/4", tolerance="1/20"),
 ]
 
+#: Aggregates exported after `KIND` existed, pinned the day they landed and
+#: kept out of `PER_RUN` for the reason `ADDED` is kept out of `PER_CASE`.
+ADDED_RUN: list[RunAssertion] = [
+    PassRate(over="contains", threshold="3/4", tolerance="1/20"),
+]
+
+#: Every check above, in the order `PINNED_IDENTITY` lists them.
+EVERY: list[Assertion | RunAssertion] = [*PER_CASE, *ADDED, *PER_RUN, *ADDED_RUN]
+
 #: Computed before `KIND` existed. Never regenerate these to make a test pass:
 #: a moved value here is every stored baseline refusing to promote.
 PINNED_IDENTITY = {
@@ -146,6 +156,7 @@ PINNED_IDENTITY = {
     "Recall": "20c8a5a64464ceec",
     "Accuracy": "ddb968366023a5a1",
     "F1": "635076508520de16",
+    "PassRate": "34d19ef245939b2b",
 }
 PINNED_CONFIG_HASH = "9dad4100423ffde4"
 
@@ -179,14 +190,10 @@ def test_every_exported_check_has_a_pinned_identity() -> None:
     """A new export has no *before* to pin, but it gets one the day it lands,
     so that whatever comes after it is held to the same test."""
     assert {cls.__name__ for cls in exported()} == set(PINNED_IDENTITY)
-    assert [type(a).__name__ for a in [*PER_CASE, *ADDED, *PER_RUN]] == list(
-        PINNED_IDENTITY
-    )
+    assert [type(a).__name__ for a in EVERY] == list(PINNED_IDENTITY)
 
 
-@pytest.mark.parametrize(
-    "check", [*PER_CASE, *ADDED, *PER_RUN], ids=lambda check: type(check).__name__
-)
+@pytest.mark.parametrize("check", EVERY, ids=lambda check: type(check).__name__)
 def test_kind_leaves_the_identity_where_it_was(check: Assertion | RunAssertion) -> None:
     assert check.identity == PINNED_IDENTITY[type(check).__name__]
 

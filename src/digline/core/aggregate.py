@@ -255,7 +255,7 @@ class RunAssertionBase:
     #: every subclass, which is what makes `Precision(group="x")` unwritable in
     #: Python and an unknown parameter in TOML. (ADR 0010 §5)
     group: str | None
-    #: Always `aggregate` on the four shipped here; declared without a value
+    #: Always `aggregate` on the five shipped here; declared without a value
     #: for the reason `AssertionBase.KIND` is.
     KIND: ClassVar[CheckKind]
 
