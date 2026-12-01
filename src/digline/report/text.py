@@ -1722,6 +1722,24 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         # After the facts, in the terminal alone: the judge's words where its
         # samples disagreed or one could not judge. (ADR 0012 §4, amended)
         "explain.heading.judge": "What the judge said, where its samples disagreed",
+        # And under it the target's answer, where the run recorded it; then
+        # the cases a judged check failed in every sample. (ADR 0012 §4, as
+        # amended 2026-12-01)
+        "explain.heading.judge.failed": (
+            "What the judge said, where it failed every sample"
+        ),
+        "explain.judge.answer.one": "the answer:",
+        "explain.judge.answer.sample": "the answer in sample {sample}:",
+        "explain.judge.answer.more": (
+            "… ({count} chars more; the whole answer: digline report --run {run})"
+        ),
+        "explain.judge.answer.unrecorded": (
+            "the answer is not recorded; run with record_responses to read it here"
+        ),
+        "explain.judge.answer.oversize": (
+            "not kept: it was over the recorder's ceiling"
+        ),
+        "explain.judge.answer.unaligned": "which sample disagreed is not recorded",
         "explain.tally.cases.none": "No case ran.",
         "explain.tally.cases.one": "1 case ran.",
         "explain.tally.cases.many": "{count} cases ran.",
@@ -3899,6 +3917,24 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "explain.heading.checks.alone": "Che cosa ha rilevato",
         "explain.heading.judge": (
             "Che cosa ha detto il giudice, dove i campioni non concordavano"
+        ),
+        "explain.heading.judge.failed": (
+            "Che cosa ha detto il giudice, dove ha bocciato ogni campione"
+        ),
+        "explain.judge.answer.one": "la risposta:",
+        "explain.judge.answer.sample": "la risposta nel campione {sample}:",
+        "explain.judge.answer.more": (
+            "… (altri {count} caratteri; la risposta intera: "
+            "digline report --run {run})"
+        ),
+        "explain.judge.answer.unrecorded": (
+            "la risposta non è registrata; esegui con record_responses per leggerla qui"
+        ),
+        "explain.judge.answer.oversize": (
+            "non conservata: superava il limite del registratore"
+        ),
+        "explain.judge.answer.unaligned": (
+            "quale campione era in disaccordo non è registrato"
         ),
         "explain.tally.cases.none": "Nessun caso è stato eseguito.",
         "explain.tally.cases.one": "È stato eseguito 1 caso.",
