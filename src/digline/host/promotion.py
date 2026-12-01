@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
-from digline.core import Run
+from digline.core import CrossingRefusedError, Run
 from digline.core.compare import asked_samples
 from digline.core.declared import Declared
 from digline.host.errors import UsageError
@@ -29,16 +29,32 @@ from digline.host.resolve import replacing as expected_baseline_of
 from digline.report.text import phrase
 from digline.run import Suite, price_digest_of
 from digline.store import (
+    AcceptanceRefusedError,
+    BaselineMovedError,
+    CasesChangedError,
+    ConfigMismatchError,
+    ContradictedRunError,
+    ErroredRunError,
+    ExclusionRefusedError,
+    NothingJudgedError,
     PromotionRefusal,
+    ReplayedRunError,
     ResultStore,
     RunRef,
+    SuiteMismatchError,
+    TenantMismatchError,
     UnacceptedPinsError,
+    UncalibratedRunError,
     refusal_for_unaccepted_pins,
     refusals_for,
 )
+from digline.wire.promotion import PromotionCheck
 
 __all__ = [
     "COMPARED",
+    "PROMOTION_REFUSALS",
+    "PromotionCheck",
+    "check_promotion",
     "pricing_for",
     "promote",
     "promote_priced",
@@ -57,6 +73,29 @@ COMPARED = (
     "compared: the run's checks and judge with the suite's in force, by their "
     "configuration hash, and they match; the target's configuration is the "
     "one the run recorded, not read again"
+)
+
+
+#: Every refusal a promotion raises for a reason it names: conditions 1 to 14
+#: of `ResultStore.promote_baseline`, and the exclusions beside 14. Closed, so a
+#: refusal `promote --check` reports by name is one `promote` would raise, and
+#: anything else — a run that is not there, a document of another schema —
+#: stops the check as it stops the promotion, before it is asked.
+PROMOTION_REFUSALS: tuple[type[Exception], ...] = (
+    TenantMismatchError,
+    SuiteMismatchError,
+    ConfigMismatchError,
+    ErroredRunError,
+    ReplayedRunError,
+    UncalibratedRunError,
+    BaselineMovedError,
+    CrossingRefusedError,
+    NothingJudgedError,
+    UnacceptedPinsError,
+    ContradictedRunError,
+    CasesChangedError,
+    AcceptanceRefusedError,
+    ExclusionRefusedError,
 )
 
 
@@ -245,4 +284,113 @@ def promote_priced(
         excluding=excluding,
         excluded_by=excluded_by,
         accepting_contradictions=accepting_contradictions,
+    )
+
+
+def check_promotion(
+    store: ResultStore,
+    loaded: Loaded,
+    key: str,
+    *,
+    target: str | None,
+    replacing: str,
+    accepting_pins: Collection[str] = frozenset(),
+    excluding: Collection[str] = frozenset(),
+    excluded_by: str = "",
+    accepting_contradictions: Collection[str] = frozenset(),
+) -> PromotionCheck:
+    """What `promote` would do with the same arguments, without doing it.
+
+    The store's `check_promotion` asks every condition `promote_baseline`
+    asks, in its order and against the baseline present now, 8 and 11
+    included, and writes nothing. The target is loaded as `promote` loads it,
+    because the configuration hash in force is over its declared price; a
+    `suite.py` with no target, and a TOML suite, load none.
+
+    A refusal in `PROMOTION_REFUSALS` is returned, by name; any other raises,
+    as it would from `promote`, because the check could not be asked.
+    """
+    if key == LATEST:
+        raise UsageError(
+            f"promote takes a run key, not {LATEST!r}: resolve it with "
+            "`resolve_key` first, which also says what its scan stepped over"
+        )
+    suite = loaded.suite
+    config_hash = suite.config_hash(
+        pricing=pricing_for(loaded, target, f"suite {suite.name!r}")
+    )
+    ref = RunRef(tenant=suite.tenant, suite=suite.name, key=key)
+    run_config_hash: str | None = None
+    try:
+        run_config_hash = store.read_run(ref).config_hash
+        reference = store.check_promotion(
+            ref,
+            config_hash,
+            expected_baseline=expected_baseline_of(replacing),
+            declared=suite.declared(),
+            accepting_pins=accepting_pins,
+            excluding=excluding,
+            excluded_by=excluded_by,
+            accepting_contradictions=accepting_contradictions,
+        )
+    except PROMOTION_REFUSALS as refused:
+        return _checked(
+            suite,
+            key,
+            replacing,
+            config_hash,
+            run_config_hash,
+            accepting_pins,
+            excluding,
+            accepting_contradictions,
+            None,
+            (type(refused).__name__, str(refused)),
+        )
+    return _checked(
+        suite,
+        key,
+        replacing,
+        config_hash,
+        run_config_hash,
+        accepting_pins,
+        excluding,
+        accepting_contradictions,
+        reference,
+        None,
+    )
+
+
+def _checked(
+    suite: Suite,
+    key: str,
+    replacing: str,
+    config_hash: str,
+    run_config_hash: str | None,
+    accepting_pins: Collection[str],
+    excluding: Collection[str],
+    accepting_contradictions: Collection[str],
+    reference: Run | None,
+    refusal: tuple[str, str] | None,
+) -> PromotionCheck:
+    checks = (
+        None
+        if reference is None
+        else len(
+            {v.score.name for case in reference.results for v in case.verdicts}
+            | {v.score.name for v in reference.aggregate}
+        )
+    )
+    return PromotionCheck(
+        tenant=suite.tenant,
+        suite=suite.name,
+        run=key,
+        replacing=replacing,
+        config_hash=config_hash,
+        run_config_hash=run_config_hash,
+        excluding=tuple(sorted(set(excluding))),
+        accepting_pins=tuple(sorted(set(accepting_pins))),
+        accepting_contradictions=tuple(sorted(set(accepting_contradictions))),
+        cases=None if reference is None else len(reference.results),
+        checks=checks,
+        refusal=refusal,
     )

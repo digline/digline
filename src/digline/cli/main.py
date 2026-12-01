@@ -61,8 +61,10 @@ from digline.host import (
     SUITE_SUFFIX,
     WORKTREE_NOTE,
     Loaded,
+    PromotionCheck,
     Resolved,
     UsageError,
+    check_promotion,
     explained,
     git_commit,
     history,
@@ -185,6 +187,7 @@ from digline.wire import (
     run_json,
     usage_lines,
 )
+from digline.wire.promotion import promotion_check_json
 from digline.wire.recordings import import_listing_json
 from digline.wire.where import (
     WHERE_DOCS,
@@ -1129,8 +1132,17 @@ def cmd_promote(args: argparse.Namespace) -> int:
             "contradiction, and no case was named: add --exclude CASE or "
             "--accept-contradiction CASE, or drop --by"
         )
+    # `promote` prints lines and writes; a program reads what it would do
+    # through `--check --json`, whose keys a `promote --json` would share.
+    if args.json and not args.check:
+        raise UsageError(
+            "--json is for promote --check, which reads what promote would do; "
+            "promote itself prints lines: add --check, or drop --json"
+        )
     suite, loaded, store = _load(args)
     key = _resolve(store, suite, args.run)
+    if args.check:
+        return _promote_check(args, loaded, store, key)
     # The clock is read here, in the layer allowed to read it, and handed down
     # as a value — the rule `created_at` already follows. What it stamps is the
     # human signature's own time: `created_at` says when the run was measured.
@@ -1183,6 +1195,79 @@ def cmd_promote(args: argparse.Namespace) -> int:
             f"judgements against the person, by {accepted.by}"
         )
     return EXIT_OK
+
+
+def _promote_check(
+    args: argparse.Namespace, loaded: Loaded, store: FileResultStore, key: str
+) -> int:
+    """`promote --check`: what `promote` would write, or the refusal it would
+    raise first, asked of the store with every condition and nothing written.
+    Exit 0 where it would write and 1 where it would refuse; a run that cannot
+    be found, or a suite that cannot be loaded, is refused as `promote`
+    refuses it, 64, because the question could not be asked."""
+    checked = check_promotion(
+        store,
+        loaded,
+        key,
+        target=args.target,
+        replacing=args.replacing,
+        accepting_pins=frozenset(args.accepting_pins),
+        excluding=frozenset(args.excluding),
+        excluded_by=args.by or "",
+        accepting_contradictions=frozenset(args.accepting),
+    )
+    if args.json:
+        emit(
+            json.dumps(
+                promotion_check_json(checked),
+                sort_keys=True,
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+    else:
+        for line in _promote_check_lines(checked, by=args.by or ""):
+            say(line)
+    # 1, like a comparison that got worse: the command was answered, and the
+    # answer is no. A refusal that stopped the question is 64, from `main`.
+    return EXIT_OK if checked.would_write else EXIT_WORSE
+
+
+def _promote_check_lines(checked: PromotionCheck, *, by: str) -> list[str]:
+    head = f"tenant {checked.tenant!r} · {checked.suite}"
+    hashes = (
+        f"config_hash in force {checked.config_hash}, the run's "
+        f"{checked.run_config_hash or 'not read'}"
+    )
+    lines: list[str]
+    if checked.refusal is None:
+        lines = [
+            f"{head}: promote would set the baseline to {checked.run}, "
+            f"replacing {checked.replacing}",
+            f"it would write {checked.cases} cases and {checked.checks} checks",
+            hashes,
+            COMPARED,
+        ]
+        if checked.accepting_pins:
+            lines.append(
+                "it would accept the movement of the files declared not to "
+                f"change: {', '.join(checked.accepting_pins)}"
+            )
+        lines.extend(f"it would exclude: {case}, by {by}" for case in checked.excluding)
+        lines.extend(
+            f"it would accept the contradiction on: {case}, by {by}"
+            for case in checked.accepting_contradictions
+        )
+    else:
+        name, message = checked.refusal
+        lines = [
+            f"{head}: promote would refuse {checked.run}, replacing "
+            f"{checked.replacing}: {name}",
+            message,
+            hashes,
+        ]
+    lines.append("nothing was written: this was promote --check")
+    return lines
 
 
 def cmd_delete(args: argparse.Namespace) -> int:
@@ -2716,6 +2801,20 @@ def build_parser() -> argparse.ArgumentParser:
             "name, recorded beside each case; never read from git or the "
             "environment"
         ),
+    )
+    prom_p.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "say what promote would write, or the refusal it would give, and "
+            "write nothing: exit 0 where it would write, 1 where it would "
+            "refuse. The target is loaded as promote loads it"
+        ),
+    )
+    prom_p.add_argument(
+        "--json",
+        action="store_true",
+        help="with --check, print the check as JSON for a program",
     )
     prom_p.set_defaults(func=cmd_promote)
 

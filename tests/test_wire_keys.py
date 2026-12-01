@@ -105,6 +105,7 @@ from digline.wire.contract import (  # pyright: ignore[reportPrivateUsage]
     _OneOf,  # pyright: ignore[reportPrivateUsage]
     _Type,  # pyright: ignore[reportPrivateUsage]
 )
+from digline.wire.promotion import PromotionCheck, promotion_check_json
 from digline.wire.record_compare import (
     ComparedAnswer,
     ComparedCase,
@@ -1094,6 +1095,37 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             ),
             command="digline suggest",
             with_model="m",
+        ),
+    )
+
+    # `promote --check`: one that would write, and one that would refuse
+    # with the run unread, where the counts and the run's hash are `null`.
+    would = PromotionCheck(
+        tenant="acme",
+        suite="qa",
+        run="k",
+        replacing="none",
+        config_hash="h",
+        run_config_hash="h",
+        excluding=("old",),
+        accepting_pins=("p.txt",),
+        accepting_contradictions=("c",),
+        cases=2,
+        checks=1,
+        refusal=None,
+    )
+    yield ("promotion_check_json", "promote_check", promotion_check_json(would))
+    yield (
+        "promotion_check_json refused",
+        "promote_check",
+        promotion_check_json(
+            dataclasses.replace(
+                would,
+                run_config_hash=None,
+                cases=None,
+                checks=None,
+                refusal=("TenantMismatchError", "the run is another tenant's"),
+            )
         ),
     )
 
