@@ -52,6 +52,7 @@ from digline.core import (
     NameRef,
     Never,
     NotContains,
+    PassRate,
     PiiAbsent,
     Precision,
     Recall,
@@ -163,6 +164,7 @@ AGGREGATES: Mapping[str, type] = {
     "recall": Recall,
     "accuracy": Accuracy,
     "f1": F1,
+    "pass_rate": PassRate,
 }
 
 #: Tokens that name a real check which no data file can build, and the sentence

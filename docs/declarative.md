@@ -223,7 +223,8 @@ has none, so the value arrives as text, and a literal could never match it:
 `pii_absent`, `tools_called`, `tool_called_with`, `subsequence`, `before`,
 `never`, `max_steps`, `cost_budget`, `latency_budget`, `repeated`.
 
-**Per run:** `precision`, `recall`, `accuracy`, `f1`.
+**Per run:** `precision`, `recall`, `accuracy`, `f1`, `pass_rate`; the last
+needs no label on the cases.
 
 The token is the name the check already carries in a report and in a baseline,
 so if you have read the output you can write the file.

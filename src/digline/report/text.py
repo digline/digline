@@ -757,6 +757,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "denominator.calibration_excluded.many": "{count} calibration cases",
         "denominator.reviewed_excluded.one": "1 reviewed answer",
         "denominator.reviewed_excluded.many": "{count} reviewed answers",
+        "denominator.errored_counted.one": (
+            "1 could not be judged and counts as not passed."
+        ),
+        "denominator.errored_counted.many": (
+            "{count} could not be judged and count as not passed."
+        ),
         "column.measure": "Measure",
         "column.result": "Result",
         "scope.run": "whole run",
@@ -2898,6 +2904,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "denominator.calibration_excluded.many": "{count} casi di calibrazione",
         "denominator.reviewed_excluded.one": "1 risposta rivista",
         "denominator.reviewed_excluded.many": "{count} risposte riviste",
+        "denominator.errored_counted.one": (
+            "1 non giudicabile, contato come non passato."
+        ),
+        "denominator.errored_counted.many": (
+            "{count} non giudicabili, contati come non passati."
+        ),
         "column.measure": "Misura",
         "column.result": "Risultato",
         "scope.run": "intera esecuzione",

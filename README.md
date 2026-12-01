@@ -268,6 +268,7 @@ plugin's list.
 | `Precision` | false positives are what your users see |
 | `Recall` | what is missed is what your users miss |
 | `Accuracy`, `F1` | you need a single number for both |
+| `PassRate` | you need the share of cases a check passed, and the cases carry no label |
 
 Every assertion carries a **threshold that can fail** — there is no default that
 passes vacuously, and `Contains("")` is a `ValueError` when the suite loads

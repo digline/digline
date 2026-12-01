@@ -14,7 +14,7 @@ scorer — see [`api.md`](api.md) for the protocols.
 Do the cases carry a human mark (ground truth)?
 ├── yes → the gate is a verdict about the run: Precision · Recall · Accuracy · F1
 │         and the per-case check under it answers "did the system agree?"
-└── no  → gate per case, and pick by what "correct" means here:
+└── no  → gate per case (PassRate for the share it passed), and pick by what "correct" means here:
     ├── an exact string, or a fragment that must (not) be there ... Equals · Contains · NotContains · Affix
     ├── a shape rather than a value ............................... Regex · IsJson · JsonSchema · Length
     ├── close enough to an expected text .......................... Levenshtein
@@ -56,6 +56,7 @@ from digline.core import (
     Levenshtein,
     LlmRubric,
     NotContains,
+    PassRate,
     PiiAbsent,
     Precision,
     Recall,
@@ -127,6 +128,7 @@ for aggregate in (
     Recall(over="contains", threshold="1/2", tolerance="1/6"),
     Accuracy(over="contains", threshold="1/2", tolerance="1/6"),
     F1(over="contains", threshold="1/2", tolerance="1/6"),
+    PassRate(over="contains", threshold="1/2", tolerance="1/6"),
 ):
     verdict: Verdict = aggregate(outcomes)
     keys = ", ".join(verdict.score.metadata) or "—"
@@ -158,6 +160,7 @@ precision          0.500  pass   true_positive, false_positive, true_negative, f
 recall             0.667  pass   true_positive, false_positive, true_negative, false_negative, considered, suspended_excluded, errored_excluded, unlabelled_excluded, canary_excluded
 accuracy           0.500  pass   true_positive, false_positive, true_negative, false_negative, considered, suspended_excluded, errored_excluded, unlabelled_excluded, canary_excluded
 f1                 0.571  pass   true_positive, false_positive, true_negative, false_negative, considered, suspended_excluded, errored_excluded, unlabelled_excluded, canary_excluded
+pass_rate          0.500  pass   considered, suspended_excluded, errored_excluded, unlabelled_excluded, canary_excluded, passed, not_passed, errored_counted
 ```
 
 The `llm_rubric` and `faithfulness` rows come from the two judges written
@@ -597,18 +600,18 @@ answering differently, the answer is `Suite(samples=…)`.
 
 ## Per run
 
-All four take `over` — the name of the one per-case assertion whose verdicts get
+All five take `over` — the name of the one per-case assertion whose verdicts get
 counted — plus a mandatory `threshold` and `tolerance`, both readable as
-fractions. All four produce the same metadata: the four cells of the confusion
-matrix, `considered`, and the exclusions of *What is left out of a
-denominator*, below. All four are `error`, never `1.0`, on an empty
-denominator.
+fractions. The four that count a confusion matrix produce the same metadata: its
+four cells, `considered`, and the exclusions of *What is left out of a
+denominator*, below. `PassRate` counts no matrix, and is described on its own
+card. All five are `error`, never `1.0`, on an empty denominator.
 
-Every case must carry a `label` the moment one of these is declared, and `Suite`
-refuses `over` that names no assertion **or** two. Where to put the threshold:
+Every case must carry a `label` the moment one of the four is declared, and
+`Suite` refuses `over` that names no assertion **or** two. Where to put the threshold:
 where the system measurably is — chapter 5 of the [guide](guide.md).
 
-All four also take **`by_group`**. Set it and the whole-run figure stays, with
+All five also take **`by_group`**. Set it and the whole-run figure stays, with
 one aggregate added per class the cases declare — `precision[group=refunds]`
 beside `precision` — each inheriting the same threshold, the same tolerance and
 the same noise floor, computed over that class's cases. Every class or none:
@@ -680,6 +683,31 @@ about what `F1` means once precision has already gone to `error`.
 **`by_group`** — one number per class, with the same warning as the whole-run
 one: it says a class moved, never which of the two halves moved it. Read
 `precision[group=…]` and `recall[group=…]` beside it when it does.
+
+### `PassRate`
+
+**Use it when** the question is how many cases the check passed and the cases
+carry no human mark: there is nothing to agree with, only a check that passed or
+did not.
+
+```python
+PassRate(over="finished", threshold="9/10", tolerance="1/21")
+```
+
+`passed / considered`, **no label**. A case the check could not judge is
+counted, as not passed, and the reason says so: *"1 could not be judged and
+counts as not passed"*. A suspended case, a canary, a calibration case and a
+reviewed answer are left out, as for the four above. **Produces** `considered`,
+`passed`, `not_passed` and `errored_counted`, with `passed + not_passed` equal
+to `considered`, beside the exclusions; `errored_excluded` and
+`unlabelled_excluded` are written and are always `0` here.
+
+**Watch out** `over` names one check. For a rate over every check of a case,
+name a check of your own that combines them, since digline ships none, or
+declare one `PassRate` per check.
+
+**`by_group`** — the share per class, beside the whole run, as on the other
+four.
 
 ---
 

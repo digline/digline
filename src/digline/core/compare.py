@@ -1010,6 +1010,10 @@ class Denominator:
 
     considered: int
     excluded: tuple[tuple[str, int], ...] = ()
+    #: Cases counted although they could not be judged, each as not passed:
+    #: a pass rate's, which keeps them in `considered` where a matrix leaves
+    #: them out. `0` for every other aggregate. (`PassRate`)
+    errored_counted: int = 0
 
     @property
     def seen(self) -> int:
@@ -1045,7 +1049,14 @@ def denominator(verdict: Verdict) -> Denominator | None:
             return None
         if value:
             excluded.append((key, value))
-    return Denominator(considered, tuple(excluded))
+    counted_errored = verdict.score.metadata.get("errored_counted", 0)
+    if (
+        isinstance(counted_errored, bool)
+        or not isinstance(counted_errored, int)
+        or not 0 <= counted_errored <= considered
+    ):
+        counted_errored = 0
+    return Denominator(considered, tuple(excluded), counted_errored)
 
 
 @dataclass(frozen=True, slots=True)

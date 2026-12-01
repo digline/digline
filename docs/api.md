@@ -1590,8 +1590,9 @@ negative+pass = TN, negative+fail = FP.
 | `Recall` | `TP / (TP + FN)` |
 | `Accuracy` | `(TP + TN) / counted` |
 | `F1` | `2TP / (2TP + FP + FN)` |
+| `PassRate` | `passed / counted`, no label; see [A pass rate](#a-pass-rate-passrate-and-no-label) |
 
-Four dataclasses and not a `Metric(kind=…)`: `Precision(over=…)` reads as English, and
+Separate dataclasses and not a `Metric(kind=…)`: `Precision(over=…)` reads as English, and
 moving from precision to recall is **a different question**, hence a different identity
 and a different baseline.
 
@@ -1604,41 +1605,51 @@ what `F1` means when precision has already gone to `error`.
 
 `Suite` refuses an `over` that no assertion carries **and** one that two assertions share:
 they are the same mistake seen from two sides. And if an aggregate counts a matrix, every
-case must have a `label`.
+case must have a `label`; `PassRate` counts none, and needs none.
 
-### A pass rate, without marks: every case `positive`, and `Accuracy`
+### A pass rate: `PassRate`, and no label
 
-**digline ships no aggregate that counts without a label.** All four count a confusion
-matrix, and a case with no `label` is refused when the suite is built, by name. So a pass
-rate of one check, the share of cases it passed, is asked for today by labelling every case
-`positive` and declaring `Accuracy` over that check:
+**For a pass rate you need no labels.** `PassRate(over=…, threshold=…, tolerance=…)` is
+the share of counted cases in which the check `over` names passed, and it reads that
+check's verdict and nothing else:
 
 ```python
 Suite(
     ...,
-    assertions=[Contains(needle="MATCH", name="agrees_with_mark")],
-    run_assertions=[Accuracy(over="agrees_with_mark", threshold="3/4", tolerance=0.0)],
-    cases=[Case(id="art-01", label="positive"), ...],
+    assertions=[Contains(needle="done", name="finished")],
+    run_assertions=[PassRate(over="finished", threshold="9/10", tolerance=0.0)],
+    cases=[Case(id="t-01"), ...],
 )
 ```
 
-With no `negative` case there is no true negative and no false positive, so `Accuracy` is
-`TP / (TP + FN)`: the cases the check passed over the cases it passed or failed.
-**Its denominator is the cases counted, not the cases in the suite.** A case the check
-could not judge (`error`) and a suspended case are left out of both sides and named
-beside the figure. One run of five such cases, three passing, one failing, one an error,
-and a sixth suspended:
+- **A case the check could not judge (`error`) is counted, as not passed.** `Accuracy`
+  leaves it out of the matrix; a pass rate keeps it in, because a check that errored did
+  not pass, and a rate that rose because a case stopped being judged would be a figure
+  improved by doing less. The reason says how many.
+- **Left out, as for `Accuracy`**, and named beside the figure: a suspended case, a
+  canary, a calibration case and a reviewed answer.
+- **The count is `considered`**, with `passed`, `not_passed` and `errored_counted`
+  beside it and no matrix cells. A reference counted over another number of cases is
+  not compared with it, in either direction: *measured over 12 cases here and 10 in the
+  reference* is not a movement
+  ([ADR 0012](adr/0012-the-reading.md) §3).
+- **The threshold is mandatory**, and an empty denominator, every case left out, is
+  `error` and never `1.0`. `by_group`, the tolerance and a fraction like `"9/10"` work
+  as they do on the other aggregates. In `suite.toml` its token is `pass_rate`.
+
+Ten cases, eight passing, one failing and one an error, and an eleventh suspended:
 
 ```text
-accuracy 0.750000 = 3/4 (4 counted, 1 suspended, 1 could not be judged)
+pass_rate 0.800000 = 8/10 (10 counted, 1 suspended, 1 could not be judged and counts as not passed)
 ```
 
-`Recall` gives the same number over the same cases. `Precision` does not: with no
-negative case it is `1.0` whenever one case passed. A canary, a calibration case and a
-reviewed answer need no label and are counted in no aggregate. The `label` here says nothing
-about the case; it is what the matrix needs to count. A check of your own that counts
-without one is [a custom aggregate](#a-custom-aggregate) whose `requires_label` is
-`False`.
+**For a rate over every check of a case**, name as `over` a
+[check of your own](#custom-assertions) that combines them, since digline ships none, or
+declare one `PassRate` per check. `over` names one check, here as on every aggregate.
+
+Until `PassRate`, a pass rate was asked for by labelling every case `positive` and
+declaring `Accuracy` over the check. That still computes, over the cases it could judge;
+it is no longer the way, because the label said nothing about the case.
 
 ### Per class: `by_group`
 
