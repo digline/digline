@@ -896,6 +896,39 @@ class ResultStore(Protocol):
         """
         ...
 
+    def check_promotion(
+        self,
+        ref: RunRef,
+        expected_config_hash: str,
+        *,
+        expected_baseline: str | None,
+        declared: Declared | None,
+        accepting_pins: Collection[str] = frozenset(),
+        excluding: Collection[str] = frozenset(),
+        excluded_by: str = "",
+        accepting_contradictions: Collection[str] = frozenset(),
+    ) -> Run:
+        """What `promote_baseline` would do with the same arguments, without
+        doing it: the reference it would write is returned, and the refusal it
+        would raise first is raised, and nothing is written.
+
+        **Every condition `promote_baseline` asks, in its order, 8 and 11
+        included**: 8 reads the baseline present now, which is the one a
+        person typed `--replacing` against, and 11 asks against that one.
+        What it answers is an instant old by the time anybody reads it, as
+        every check is; the promotion that follows asks 8 again beside its own
+        write. The reference returned carries `promoted_at` empty, and so do
+        its exclusions and accepted contradictions: nobody has signed it.
+
+        **Nothing is created, written or moved**: not the baseline, not
+        the layout, not a run. A backend that shares one body between the two
+        methods, as `FileResultStore` does, cannot ask a condition here that
+        its promotion skips. `tests/test_promotion_conditions.py` walks this
+        method as it walks `promote_baseline`, for 8, 11 and the document's
+        conditions. (`promote --check`)
+        """
+        ...
+
     def delete_run(self, ref: RunRef) -> Removal:
         """Remove a run, its journal legs, and every replay chained from it.
 

@@ -112,6 +112,30 @@ notes under them are this file, verbatim.
   code, until a reference that holds the new cases is promoted. A flip from
   `pass` to `fail` is still a regression.
 
+- **`digline promote --check` says what a promotion would do, and writes
+  nothing.** The run, the reference it would replace, how many cases and
+  checks the reference would hold, and the configuration hash in force beside
+  the run's; or the refusal `promote` would give first, by its class's name
+  and with its sentence. Exit 0 where it would write, 1 where it would refuse,
+  64 where the question could not be asked (no such run). Every condition is
+  asked, the moved reference included, because `--replacing` is typed. The
+  target is loaded as `promote` loads it: the configuration hash in force is
+  over its declared price. On the command line only: ADR 0011 §1 does not
+  admit it as an MCP tool.
+- **`promote --check --json`**, a document of its own under `output_version`
+  6: `tenant`, `suite`, `run`, `replacing`, `cases`, `checks`, `config_hash`,
+  `run_config_hash`, `excluding`, `accepting_pins`,
+  `accepting_contradictions`, `would_write` and `refusal` (`null`, or `name`
+  and `message`). Added keys, so `output_version` does not move. All but
+  `would_write` are the keys of a `promote --json` to come; `promote` itself
+  has no `--json` today, and `--json` without `--check` is refused.
+- **Breaking for a store of your own:** the `ResultStore` protocol gains
+  `check_promotion`, `promote_baseline`'s arguments less `promoted_at`, which
+  raises what the promotion would raise first and returns the reference it
+  would write, writing nothing. `digline.host.check_promotion`,
+  `PromotionCheck` and `PROMOTION_REFUSALS` are new, and `docs/api.md`
+  documents them under *Asking first*.
+
 ## digline-anthropic — unreleased
 
 - **The judges send no prefill to a model that refuses one.** They put `{`

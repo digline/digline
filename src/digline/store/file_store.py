@@ -881,6 +881,68 @@ class FileResultStore:
         excluded_by: str = "",
         accepting_contradictions: Collection[str] = frozenset(),
     ) -> Run:
+        reference = self._prepared_reference(
+            ref,
+            expected_config_hash,
+            expected_baseline=expected_baseline,
+            declared=declared,
+            promoted_at=promoted_at,
+            accepting_pins=accepting_pins,
+            excluding=excluding,
+            excluded_by=excluded_by,
+            accepting_contradictions=accepting_contradictions,
+        )
+        self.ensure_layout(reference.tenant)
+        write_atomic(
+            self.baseline_path(reference.tenant, reference.suite),
+            run_to_json(reference),
+        )
+        return reference
+
+    def check_promotion(
+        self,
+        ref: RunRef,
+        expected_config_hash: str,
+        *,
+        expected_baseline: str | None,
+        declared: Declared | None,
+        accepting_pins: Collection[str] = frozenset(),
+        excluding: Collection[str] = frozenset(),
+        excluded_by: str = "",
+        accepting_contradictions: Collection[str] = frozenset(),
+    ) -> Run:
+        """See the protocol. `promote_baseline` less its write: the same
+        preparation, every condition in its order, and nothing created,
+        written or moved under `.digline/`."""
+        return self._prepared_reference(
+            ref,
+            expected_config_hash,
+            expected_baseline=expected_baseline,
+            declared=declared,
+            promoted_at="",
+            accepting_pins=accepting_pins,
+            excluding=excluding,
+            excluded_by=excluded_by,
+            accepting_contradictions=accepting_contradictions,
+        )
+
+    def _prepared_reference(
+        self,
+        ref: RunRef,
+        expected_config_hash: str,
+        *,
+        expected_baseline: str | None,
+        declared: Declared | None,
+        promoted_at: str,
+        accepting_pins: Collection[str],
+        excluding: Collection[str],
+        excluded_by: str,
+        accepting_contradictions: Collection[str],
+    ) -> Run:
+        """The reference a promotion of `ref` writes, every condition asked
+        and the first refusal raised; it writes nothing. One body
+        for `promote_baseline` and `check_promotion`, so a check cannot come
+        to ask a condition the promotion does not, or skip one it does."""
         # `read_run` already refuses a run addressed through the wrong tenant,
         # and a document that declares another suite — conditions 1 and 7, made
         # as the run is read.
@@ -948,7 +1010,6 @@ class FileResultStore:
         if unaccepted is not None:
             raise unaccepted
 
-        self.ensure_layout(run.tenant)
         # The answers do not go into git. `baselines/` is committed, and a
         # baseline is an approved reference of verdicts — promoting a recorded
         # run would put the model's output in somebody's history as a side
@@ -972,7 +1033,6 @@ class FileResultStore:
             # no later run. (ADR 0067 §6)
             accepted_contradictions=accepted,
         )
-        write_atomic(self.baseline_path(run.tenant, run.suite), run_to_json(reference))
         return reference
 
     def _runs_beside(self, run: Run) -> tuple[Run, ...]:

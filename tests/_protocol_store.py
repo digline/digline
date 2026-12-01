@@ -16,7 +16,8 @@ says site by site which is which.
   `unreadable`. The foreign-schema paths — `Listing.advice()`, and the
   *"run `digline migrate`"* `UsageError` in `resolve_key` — cannot be reached
   through it. They are tested against the file store.
-- **It neither promotes nor deletes.** `promote_baseline` raises. Condition 8
+- **It neither promotes nor deletes.** `promote_baseline` and
+  `check_promotion` raise. Condition 8
   asks what a store holds now, beside its own write, and the protocol forbids
   asserting it through a fake (`ResultStore.promote_baseline`); a fake that
   promoted would be a second copy of the conditions, which is the drift
@@ -24,7 +25,7 @@ says site by site which is which.
   its refusal about the baseline asks what the store holds now, and is tested
   against a store that really writes (ADR 0044 §7).
 
-It is not a second backend, and it is not evidence that the six methods are
+It is not a second backend, and it is not evidence that the seven methods are
 enough: nothing here has to survive a process ending.
 """
 
@@ -39,7 +40,7 @@ from digline.store import Listing, Removal, RunNotFoundError, RunRef
 
 @dataclass
 class MemoryStore:
-    """The six methods of `ResultStore`, over two dictionaries."""
+    """The seven methods of `ResultStore`, over two dictionaries."""
 
     runs: dict[RunRef, Run] = field(default_factory=dict[RunRef, Run])
     baselines: dict[tuple[str, str], Run] = field(
@@ -88,6 +89,23 @@ class MemoryStore:
         raise NotImplementedError(
             "MemoryStore does not promote: condition 8 is not asserted through a "
             "fake. Test promotion against a store that really writes."
+        )
+
+    def check_promotion(
+        self,
+        ref: RunRef,
+        expected_config_hash: str,
+        *,
+        expected_baseline: str | None,
+        declared: Declared | None,
+        accepting_pins: Collection[str] = frozenset(),
+        excluding: Collection[str] = frozenset(),
+        excluded_by: str = "",
+        accepting_contradictions: Collection[str] = frozenset(),
+    ) -> Run:
+        raise NotImplementedError(
+            "MemoryStore does not check a promotion, for the reason it does not "
+            "promote: condition 8 is not asserted through a fake."
         )
 
     def delete_run(self, ref: RunRef) -> Removal:

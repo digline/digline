@@ -264,6 +264,27 @@ def test_every_store_that_promotes_reaches_the_document_conditions() -> None:
     )
 
 
+def test_every_store_that_checks_a_promotion_asks_what_it_asks() -> None:
+    """`check_promotion` is `promote_baseline` less its write, so the walks
+    above hold it too: 8 and 11 raised, the document's conditions reached. A
+    check that skipped one would say *it would write* of a run the promotion
+    refuses. (`promote --check`)"""
+    checking = _promoting_classes("check_promotion")
+    assert checking, "no class implements check_promotion; the walk saw nothing"
+    missing = sorted(
+        f"{name} ({target})"
+        for name, cls in checking.items()
+        for target in (CONDITION_8, CONDITION_11, DOCUMENT_CONDITIONS)
+        if not _reaches(cls, target, "check_promotion")
+        or (target != DOCUMENT_CONDITIONS and not _raises(cls, target))
+    )
+    assert not missing, (
+        f"{', '.join(missing)}: check_promotion does not ask what "
+        "promote_baseline asks. Share one body between the two, as "
+        "FileResultStore does; see ResultStore.check_promotion."
+    )
+
+
 def test_the_walk_sees_the_one_store_there_is() -> None:
     """The control on both tests above, which pass on a walk that found
     nothing — and a walk over an installed package is exactly the kind of thing

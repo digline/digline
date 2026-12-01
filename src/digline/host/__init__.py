@@ -83,6 +83,9 @@ from digline.host.measure import (
     seed_observed,
 )
 from digline.host.promotion import (
+    PROMOTION_REFUSALS,
+    PromotionCheck,
+    check_promotion,
     pricing_for,
     promote,
     promote_priced,
@@ -211,6 +214,9 @@ __all__ = [
     "prepare",
     "pricing_for",
     "promote",
+    "check_promotion",
+    "PROMOTION_REFUSALS",
+    "PromotionCheck",
     "promote_priced",
     "promotion_notes",
     "promotion_refusal",

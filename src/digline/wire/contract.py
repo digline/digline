@@ -2198,6 +2198,9 @@ _AT_6: tuple[_AddedKey, ...] = (
     ),
 )
 
+#: `digline promote --check`, the second piece of L12, 2026-12-01.
+_PROMOTE_CHECK = "promote --check, 2026-12-01"
+
 #: The shape of every document under `OUTPUT_VERSION = 6`: 5's base, what 5
 #: added after it was pinned, and what 6 moved. **It does not move** under
 #: `OUTPUT_VERSION = 6` once a release has written 6: an added key then goes
@@ -2225,6 +2228,37 @@ _ADDED: tuple[_AddedKey, ...] = (
         "cases_removed",
         _k(_arr("string"), optional=True),
         "the cases a where state names, 2026-11-30",
+    ),
+    # `digline promote --check --json`, a document of its own: what a
+    # promotion would write, or the refusal it would raise first, asked with
+    # nothing written. Its keys but `would_write` are the ones a future
+    # `promote --json` would carry, which has none today. `cases`, `checks`
+    # are `null` where it would refuse, `run_config_hash` where the run could
+    # not be read as this suite's, `refusal` where it would write.
+    *_shape_added(
+        "promote_check",
+        {
+            "output_version": _INT,
+            "tenant": _STR,
+            "suite": _STR,
+            "run": _STR,
+            "replacing": _STR,
+            "cases": _k("integer", "null"),
+            "checks": _k("integer", "null"),
+            "config_hash": _STR,
+            "run_config_hash": _STR_OR_NULL,
+            "excluding": _STRINGS,
+            "accepting_pins": _STRINGS,
+            "accepting_contradictions": _STRINGS,
+            "would_write": _BOOL,
+            "refusal": _k(_Obj("promote_check.refusal"), "null"),
+        },
+        _PROMOTE_CHECK,
+    ),
+    *_shape_added(
+        "promote_check.refusal",
+        {"name": _STR, "message": _STR},
+        _PROMOTE_CHECK,
     ),
 )
 

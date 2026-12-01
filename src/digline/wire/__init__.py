@@ -31,6 +31,7 @@ from digline.wire.contract import (
 from digline.wire.diff import check_json, diff_json, interval_json
 from digline.wire.explain import explain_json, fact_json
 from digline.wire.log import log_json
+from digline.wire.promotion import PromotionCheck, promotion_check_json
 from digline.wire.record_compare import (
     RecordComparison,
     SetupValue,
@@ -94,6 +95,7 @@ __all__ = [
     "SetupValue",
     "Shape",
     "State",
+    "PromotionCheck",
     "SuggestGroup",
     "Suggestion",
     "SuiteRecordings",
@@ -113,6 +115,7 @@ __all__ = [
     "import_listing_json",
     "interval_json",
     "log_json",
+    "promotion_check_json",
     "record_compare_json",
     "recorder_status_json",
     "refusal_text",
