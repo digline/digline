@@ -48,7 +48,11 @@ def test_the_reading_reads_what_the_promise_is_about() -> None:
     method are each found, with their required parameters."""
     now = tool().signatures()
     assert now["digline.host.measure"] == ["suite", "target", "store", "prepared"]
-    assert now["digline.core.Contains"] == ["needle"]
+    assert now["digline.core.Regex"] == ["pattern"]
+    # `Contains` was this control until ADR 0069 made `needle` optional, for
+    # `needle_from`: a required parameter dropped, the direction the promise
+    # allows. (ADR 0069 §2, point 5)
+    assert now["digline.core.Contains"] == []
     assert "digline.store.FileResultStore.read_run" not in now  # not in the scope
     assert any(key.startswith("digline.run.Suite.") for key in now)
 

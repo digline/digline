@@ -1102,6 +1102,10 @@ def _wrong_reply(reply: object, expected: type) -> str:
     )
 
 
+#: What `LlmRubric.__init__` reads as a parameter not given.
+_UNSET: Any = object()
+
+
 # `init=False` and the `__init__` below: `rubric` comes first and may now be
 # left out for `rubric_from`, while `judge`, `threshold` and `tolerance` after
 # it have no default, which a generated `__init__` cannot say. The two
@@ -1167,9 +1171,9 @@ class LlmRubric(AssertionBase):
     def __init__(
         self,
         rubric: str | None = None,
-        judge: Judge | None = None,
-        threshold: float | None = None,
-        tolerance: float | None = None,
+        judge: Any = _UNSET,
+        threshold: Any = _UNSET,
+        tolerance: Any = _UNSET,
         name: str = "llm_rubric",
         accepts: frozenset[OutputKind] = TEXT_OR_CONVERSATION,
         *,
@@ -1178,7 +1182,9 @@ class LlmRubric(AssertionBase):
         rubric_from: str | None = None,
     ) -> None:
         # The three a generated `__init__` would have refused as missing, by
-        # their names, before anything else reads them.
+        # their names, before anything else reads them. A sentinel and not
+        # `None`: `judge=None` is given, and refused as a judge that cannot be
+        # called, as it always was.
         missing = [
             n
             for n, v in (
@@ -1186,7 +1192,7 @@ class LlmRubric(AssertionBase):
                 ("threshold", threshold),
                 ("tolerance", tolerance),
             )
-            if v is None
+            if v is _UNSET
         ]
         if missing:
             raise TypeError(
