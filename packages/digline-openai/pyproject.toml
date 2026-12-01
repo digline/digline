@@ -54,6 +54,13 @@ dependencies = [
     # `digline.recorder`, which 1.1.1 is the first release on PyPI to carry
     # (v1.1.0 is tagged and never reached PyPI). Its recording maps are first
     # published here, and from 1.1.1 a core reads them.
+    #
+    # Owed at the cut: raised to 1.5.0, by Alessandro Prandini's decision of
+    # 2026-12-01 (P-1744). The judges pass `language=` to `JudgeBase`, first
+    # in the core release after 1.4.0; against 1.4.0 building a judge raises
+    # `TypeError`. Written in RELEASING.md's table of floors owed at the cut,
+    # and raised in 1.5.0's release pull request, where the core and this
+    # package ride one tag.
     "digline>=1.1.1,<2",
     # The SDK and nothing else. No LiteLLM, no gateway, no abstraction over the
     # abstraction: `base_url` is what makes one SDK cover every compatible

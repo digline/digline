@@ -481,7 +481,7 @@ plugin lists needs none.
 
 ### A judge set up in the file: a table
 
-`judge` may be a table of four keys instead of a
+`judge` may be a table of five keys instead of a
 string:
 
 ```toml
@@ -500,6 +500,7 @@ tolerance = 0.05
 | `max_tokens` | a whole number of at least 1, handed to the plugin's judge as its own `max_tokens` |
 | `temperature` | a number from 0 to 2, handed the same way. A plugin that refuses one refuses it when the suite loads, with its own reason: digline-anthropic's judges refuse every temperature |
 | `pricing` | the rates, in `judge_pricing`'s shape and with its rules: `input_per_mtok` and `output_per_mtok` mandatory, the two cache rates optional |
+| `language` | the language the judge writes its reason in, a name of one line: letters, spaces and hyphens, at most 40 characters, such as `"Italian"` or `"Brazilian Portuguese"` |
 
 What the table sets wins over the plugin's
 default, and a key it leaves out keeps that default. The judge it builds is
@@ -511,6 +512,23 @@ run's `judge_config`, beside the digest of the judge's instruction.
 Nothing records whether a value came from the table or from the plugin's
 default: the run records what was sent.
 
+**`language` asks for the reason in that language, and nothing else.** The
+judge's instruction, digline's own, closes with one more line, *"Write the
+reason in Italian; the score and the JSON shape are unchanged."*, and
+nothing else in it changes:
+
+```toml
+judge = { model = "openai/gpt-5-mini", language = "Italian" }
+```
+
+A new line is a new instruction, so its digest in `judge_config` moves, and
+`language` is recorded beside `temperature`: the first `compare` against a
+reference judged without it says the judge changed, once, and promoted, the
+next one does not. A table without `language` asks as before, and its digest
+does not move. The language is only ever the one declared: digline does not
+guess it from the rubric or the cases. A `suite.py` passes the same
+`language=` to the plugin's judge.
+
 `pricing` prices a model the plugin's list does
 not have, and the judge's check that its model has a price, made before the
 first call of the run, then lets it through:
@@ -519,16 +537,17 @@ first call of the run, then lets it through:
 judge = { model = "anthropic/claude-newest", pricing = { input_per_mtok = 1.0, output_per_mtok = 5.0 } }
 ```
 
-**Refused when the suite loads**, each by its key: any key but these four,
+**Refused when the suite loads**, each by its key: any key but these five,
 naming them; a table with no `model`; a `max_tokens` that is not a whole
 number of at least 1; a `temperature` that is not a number from 0 to 2;
-a `pricing` without both of its mandatory rates; and `judge_pricing` beside a
+a `pricing` without both of its mandatory rates; a `language` that is not
+a name of one line of letters, spaces and hyphens, at most 40 characters; and `judge_pricing` beside a
 table, which is two prices for one judge. Beside a string, `judge_pricing`
 stays as it is.
 
 The table holds no credential, no instruction of the judge's own, and no
 other parameter of a plugin's, a `region` or a `base_url`: a judge set up
-beyond these four is an object, in a `suite.py`
+beyond these five is an object, in a `suite.py`
 ([ADR 0068](adr/0068-a-judge-set-up-in-the-suite-toml.md)).
 
 ## `[target]`

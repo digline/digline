@@ -168,6 +168,19 @@ notes under them are this file, verbatim.
   `explain` and the report do not (ADR 0012 §4, as amended 2026-12-01).
   Found in a Java application with a judged suite.
 
+- **A judge can be asked for its reason in a language.** `language` is a
+  fifth key of a judge's table in a `suite.toml`, and `JudgeBase` takes
+  `language=`: a name of one line, letters, spaces and hyphens, at most 40
+  characters, refused by name otherwise. Declared, the judge's instruction
+  closes with one line, *"Write the reason in Italian; the score and the
+  JSON shape are unchanged."*, exported as `LANGUAGE_LINE`; its digest in
+  `judge_config` moves and `language` is recorded beside `temperature`, so
+  the first `compare` against a reference judged without it says the judge
+  changed, once. Undeclared, the instruction and its digest are as before.
+  The language is never guessed from the rubric (ADR 0068 §1, as amended
+  2026-12-01). The plugins' judges pass it from their next releases, below.
+  Found in a Java application with a judged suite.
+
 ## digline-anthropic — unreleased
 
 - **The judges send no prefill to a model that refuses one.** They put `{`
@@ -184,6 +197,30 @@ notes under them are this file, verbatim.
   with a prefill and the model refuses it, the call raises
   `PrefillRefusedError`, naming the model and the class: *build it with
   prefill=None*. Every other error passes as it came.
+- **The judges take `language=`**, passed to `JudgeBase`, which asks for
+  the reason in that language and records it (ADR 0068 §1, as amended
+  2026-12-01). It needs digline 1.5.0, and the floor rises to
+  `digline>=1.5.0,<2` at the cut.
+
+## digline-openai 0.9.0 — unreleased
+
+A minor: the judges take a new argument, and the floor rises to a new minor
+of the core.
+
+- **The judges take `language=`**, passed to `JudgeBase`, which asks for
+  the reason in that language and records it (ADR 0068 §1, as amended
+  2026-12-01). It needs digline 1.5.0, and the floor rises to
+  `digline>=1.5.0,<2` at the cut.
+
+## digline-bedrock 0.10.0 — unreleased
+
+A minor: the judges take a new argument, and the floor rises to a new minor
+of the core.
+
+- **The judges take `language=`**, passed to `JudgeBase`, which asks for
+  the reason in that language and records it (ADR 0068 §1, as amended
+  2026-12-01). It needs digline 1.5.0, and the floor rises to
+  `digline>=1.5.0,<2` at the cut.
 
 ## 1.4.0 — 2026-11-30
 

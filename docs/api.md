@@ -751,6 +751,7 @@ arrives in lives:
 | `ClaimCountJudge` | `(prompt) -> ClaimReply`, satisfies `ClaimJudge` |
 | `loads_lenient` | the JSON object in a reply, however the model wrapped it |
 | `SCORE_SYSTEM` `CLAIM_SYSTEM` | what each judge is told, written against the shape `judge_prompt()` produces |
+| `LANGUAGE_LINE` | the one line a declared `language` adds at the end of either |
 
 ```python
 from digline.core import Faithfulness, LlmRubric
@@ -939,6 +940,26 @@ before it held a JSON object*, with the remedy, instead of *no JSON object*.
 Both instructions, `SCORE_SYSTEM` and `CLAIM_SYSTEM`, ask for the object
 before any other word. The judges of the three plugins, Anthropic, OpenAI
 and Bedrock, default to `max_tokens=1024`.
+
+**A judge can be asked for its reason in a language.** `JudgeBase` takes
+`language=`, which every plugin's judge passes on: a name of one line of
+letters, spaces and hyphens, at most 40 characters, and anything else is
+refused by the argument's name when the judge is built. Declared, the
+instruction the judge is asked under, its `instruction`, is the class's
+`SCORE_SYSTEM` or `CLAIM_SYSTEM` followed by `LANGUAGE_LINE`, *"Write the
+reason in Italian; the score and the JSON shape are unchanged."* Its digest
+in `judge_config` is of that instruction, so it moves, and `language` is
+recorded beside `temperature`. Undeclared, `instruction` is the class's
+`system` exactly, and neither moves. The language is the one declared and
+never one guessed from the rubric.
+([ADR 0068](adr/0068-a-judge-set-up-in-the-suite-toml.md) §1, as amended
+2026-12-01)
+
+```python
+from digline_anthropic import AnthropicJudge
+
+judge = AnthropicJudge(model="claude-haiku-4-5", language="Italian")
+```
 
 **A reason that writes out another score is an `error`.** `SCORE_SYSTEM`
 says to grade the output alone: *"The input and the context are reference:
