@@ -18,7 +18,14 @@ import pytest
 
 from digline.cli.recorder_pages import WHERE_DOCS, where_page
 from digline.host.importing import Shape
-from digline.host.where import RECORD_LINES, STATES, State, Where, record_lines
+from digline.host.where import (
+    RECORD_LINES,
+    STATES,
+    State,
+    SuiteState,
+    Where,
+    record_lines,
+)
 from digline.report.pages import (
     nav,
     recorder_address,
@@ -39,6 +46,15 @@ SWITCH = ["--tenant", "acme"]
 #: One value per state, with the numbers its sentence reads.
 SAMPLES: dict[State, Where] = {
     "nothing_recorded": Where("nothing_recorded", "acme", suite="triage"),
+    "suites_ran": Where(
+        "suites_ran",
+        "acme",
+        count=2,
+        suites=(
+            SuiteState("refunds", 3, "k", 0, True, 1),
+            SuiteState("triage", 1, "j", 0, False, None),
+        ),
+    ),
     "recording_off": Where("recording_off", "acme", count=4, suite="triage"),
     "unassigned": Where("unassigned", "acme", count=3),
     "no_suite_yet": Where(
@@ -72,6 +88,15 @@ SAMPLES: dict[State, Where] = {
     "no_reference": Where(
         "no_reference", "acme", count=3, suite="triage", run_key="k", exit_code=0
     ),
+    "worse_than_reference": Where(
+        "worse_than_reference",
+        "acme",
+        count=2,
+        suite="triage",
+        run_key="k",
+        exit_code=0,
+        compared_exit_code=1,
+    ),
     "nothing_to_do": Where(
         "nothing_to_do",
         "acme",
@@ -89,6 +114,7 @@ SAMPLES: dict[State, Where] = {
 #: The heading each state shows, in English, with the sample's numbers.
 HEADINGS: dict[State, str] = {
     "nothing_recorded": "Nothing recorded yet",
+    "suites_ran": "Runs, and no recording",
     "recording_off": "Recording is off",
     "unassigned": "3 call(s) named no suite",
     "no_suite_yet": "5 recording(s) in triage, no suite yet",
@@ -99,6 +125,7 @@ HEADINGS: dict[State, str] = {
     "green_without_red": "Green without a red",
     "new_setup": "5 answer(s) from a new setup",
     "no_reference": "No reference yet",
+    "worse_than_reference": "Worse than the reference",
     "nothing_to_do": "Nothing to do",
     "last_run_red": "The newest run exits 2",
 }
@@ -106,6 +133,7 @@ HEADINGS: dict[State, str] = {
 #: The command each state shows, or none where the next step is an edit.
 COMMANDS: dict[State, str | None] = {
     "nothing_recorded": "digline record on --tenant acme",
+    "suites_ran": "digline where --tenant acme --suite suites/suite.py",
     "recording_off": "digline record on --tenant acme",
     "unassigned": (
         "digline record import --tenant acme --suite suites/suite.py --from _unassigned"
@@ -118,6 +146,7 @@ COMMANDS: dict[State, str | None] = {
     "green_without_red": None,
     "new_setup": "digline record compare --tenant acme --suite suites/suite.py",
     "no_reference": "digline list --suite suites/suite.py",
+    "worse_than_reference": "digline compare --suite suites/suite.py --run latest",
     "nothing_to_do": None,
     "last_run_red": "digline explain --suite suites/suite.py --run latest",
 }
@@ -272,6 +301,30 @@ def test_to_import_and_new_setup_open_the_view_that_does_it() -> None:
 
 def test_nothing_to_do_says_the_last_import() -> None:
     assert "up to 2026-11-03T08:02:00+00:00" in page("nothing_to_do")
+
+
+def test_suites_ran_lists_each_suite_and_its_comparison() -> None:
+    """#1063: the tenant's page names each suite with runs, its newest exit
+    code, and the comparison with its reference where one stands."""
+    shown = page("suites_ran")
+    assert (
+        "Suite refunds: 3 run(s), the newest exits 0, and compared with the "
+        "reference it exits 1."
+    ) in shown
+    assert (
+        "Suite triage: 1 run(s), the newest exits 0, and no reference was promoted."
+    ) in shown
+    # The control: a state about one suite lists none.
+    assert "Suite refunds:" not in page("nothing_to_do")
+
+
+def test_worse_than_reference_says_both_exit_codes() -> None:
+    """A34: the run's own 0 stays, and the comparison's 1 is beside it."""
+    shown = page("worse_than_reference")
+    assert "exits 0, and the newest run, compared with the reference, exits 1" in (
+        " ".join(shown.split())
+    )
+    assert "2 check(s) worse" in shown
 
 
 def test_cases_changed_names_each_case_and_its_direction() -> None:

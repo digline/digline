@@ -2229,6 +2229,35 @@ _ADDED: tuple[_AddedKey, ...] = (
         _k(_arr("string"), optional=True),
         "the cases a where state names, 2026-11-30",
     ),
+    # The newest run compared with the reference, in the two states that read
+    # it, and the suites with runs where no suite was given and nothing was
+    # recorded: absent in every other state. Added for a suite whose `where`
+    # said *Nothing to do* over a run worse than its reference, and for a
+    # project of cases written by hand told it had recorded nothing. (#1063)
+    _AddedKey(
+        "where",
+        "compared_exit_code",
+        _k("integer", optional=True),
+        "where compares the newest run with the reference, 2026-12-01",
+    ),
+    _AddedKey(
+        "where",
+        "suites",
+        _k(_arr(_Obj("where.suite")), optional=True),
+        "where lists the suites with runs, 2026-12-01 (#1063)",
+    ),
+    *_shape_added(
+        "where.suite",
+        {
+            "name": _STR,
+            "runs": _INT,
+            "run_key": _STR,
+            "run_exit_code": _INT,
+            "reference": _BOOL,
+            "compared_exit_code": _k("integer", "null"),
+        },
+        "where lists the suites with runs, 2026-12-01 (#1063)",
+    ),
     # `digline promote --check --json`, a document of its own: what a
     # promotion would write, or the refusal it would raise first, asked with
     # nothing written. Its keys but `would_write` are the ones a future

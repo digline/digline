@@ -45,6 +45,7 @@ from tests.test_where import (
     promote,
     record,
     run,
+    worse_than_the_reference,
     write_suite,
 )
 
@@ -371,6 +372,10 @@ def _nothing_to_do(root: Path) -> None:
     promote(root)
 
 
+def _worse_than_reference(root: Path) -> None:
+    worse_than_the_reference(root)
+
+
 def _last_run_red(root: Path) -> None:
     write_suite(root, scores={"nine to five": 0.0, "fine": None})
     record(root, *EARLY)
@@ -391,6 +396,7 @@ STATES: dict[str, Callable[[Path], None]] = {
     "green_without_red": _green_without_red,
     "new_setup": _new_setup,
     "no_reference": _no_reference,
+    "worse_than_reference": _worse_than_reference,
     "nothing_to_do": _nothing_to_do,
     "last_run_red": _last_run_red,
 }
@@ -416,6 +422,20 @@ def test_where_without_a_suite_is_the_command_line_s(tmp_path: Path) -> None:
     printed = cli_json(tmp_path, "where", "--tenant", TENANT, "--json")
     found = server_call(tmp_path, "where", tenant=TENANT)
     assert found["state"] == "no_suite_yet"
+    assert found == printed
+
+
+def test_where_without_a_suite_lists_the_suites_with_runs_as_the_command_line(
+    tmp_path: Path,
+) -> None:
+    """#1063: cases written by hand and a run, no recording, no suite: the
+    same list of suites over this server as on the command line."""
+    write_suite(tmp_path)
+    run(tmp_path)
+    printed = cli_json(tmp_path, "where", "--tenant", TENANT, "--json")
+    found = server_call(tmp_path, "where", tenant=TENANT)
+    assert found["state"] == "suites_ran"
+    assert [suite["name"] for suite in found["suites"]] == ["triage"]
     assert found == printed
 
 

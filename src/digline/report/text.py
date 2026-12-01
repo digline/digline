@@ -1354,6 +1354,26 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.where.cases.removed": (
             "In the newest run and no longer declared by the suite: {cases}."
         ),
+        "view.where.worse_than_reference.title": "Worse than the reference",
+        "view.where.worse_than_reference.say": (
+            "The newest run of suite {suite} exits 0, and the newest run, "
+            "compared with the reference, exits {compared_exit_code}: {count} "
+            "check(s) worse. digline compare says which."
+        ),
+        "view.where.suites_ran.title": "Runs, and no recording",
+        "view.where.suites_ran.say": (
+            "digline holds no recording of tenant {tenant}, and {count} of its "
+            "suite(s) have runs. Name a suite's file with --suite to read where "
+            "it is."
+        ),
+        "view.where.suites_ran.compared": (
+            "Suite {suite}: {runs} run(s), the newest exits {exit_code}, and "
+            "compared with the reference it exits {compared_exit_code}."
+        ),
+        "view.where.suites_ran.unreferenced": (
+            "Suite {suite}: {runs} run(s), the newest exits {exit_code}, and no "
+            "reference was promoted."
+        ),
         "view.where.nothing_to_do.title": "Nothing to do",
         "view.where.nothing_to_do.say": (
             "{count} case(s), the newest run exits 0, and the last import read "
@@ -3539,6 +3559,28 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "view.where.cases.removed": (
             "Nell'esecuzione più recente e non più dichiarati dalla suite: {cases}."
+        ),
+        "view.where.worse_than_reference.title": "Peggio del riferimento",
+        "view.where.worse_than_reference.say": (
+            "L'esecuzione più recente della suite {suite} esce 0, e "
+            "l'esecuzione più recente, confrontata con il riferimento, esce "
+            "{compared_exit_code}: {count} controllo/i peggiorato/i. digline "
+            "compare dice quali."
+        ),
+        "view.where.suites_ran.title": "Esecuzioni, e nessuna registrazione",
+        "view.where.suites_ran.say": (
+            "digline non ha registrazioni del tenant {tenant}, e {count} delle "
+            "sue suite hanno esecuzioni. Indica il file di una suite con --suite "
+            "per leggere dove si trova."
+        ),
+        "view.where.suites_ran.compared": (
+            "Suite {suite}: {runs} esecuzione/i, la più recente esce "
+            "{exit_code}, e confrontata con il riferimento esce "
+            "{compared_exit_code}."
+        ),
+        "view.where.suites_ran.unreferenced": (
+            "Suite {suite}: {runs} esecuzione/i, la più recente esce "
+            "{exit_code}, e nessun riferimento è stato promosso."
         ),
         "view.where.nothing_to_do.title": "Niente da fare",
         "view.where.nothing_to_do.say": (

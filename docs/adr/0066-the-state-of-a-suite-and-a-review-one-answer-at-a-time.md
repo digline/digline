@@ -154,6 +154,21 @@ Three things the build says more precisely:
   the last import alone. Item 6 above reads *of them*; the page says what
   the command says.
 
+*Noted 2026-12-01, by Alessandro Prandini's decision (P-1745); the text above
+is kept as written.* **The newest run compared with the reference is a
+reading, and `where` says it.** Item 4 reads the newest run's exit code *as
+`where` reads them*, and `where` now reads one thing more where a reference
+stands: the exit code `digline compare` would return, computed by the
+functions that command calls, `compare`, `headline` and `exit_code`, over two
+documents the store already holds, and written nowhere. That is §1's rule,
+*the function a command already calls*, and no new computation: a state, not
+a verdict of the page's own. Where it is not 0, the state is *Worse than the
+reference*, beside *Nothing to do*, and the newest run's own exit code stays
+beside it. Nothing compares the target as it is now with the one the newest
+run measured: that is a question for a record of its own. And `where`
+without a suite, on a tenant with runs and no recording, lists the suites
+with runs, each read the same way without its file (#1063).
+
 **Where it is served.** *Decided here, and accepted with the record.* At `/suite/<tenant>/<suite>/`, the
 **first entry of the menu**, before *Where you are*, and linked from the head
 of the run list. It is not `/`: the run list stays there, because the

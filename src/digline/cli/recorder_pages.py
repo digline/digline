@@ -85,6 +85,7 @@ from digline.wire.where import (
     docs_url,
     where_cases,
     where_command,
+    where_suites,
 )
 
 __all__ = [
@@ -1088,6 +1089,7 @@ def where_page(
         "suite": found.suite or suite or "",
         "tenant": found.tenant,
         "exit_code": found.exit_code,
+        "compared_exit_code": found.compared_exit_code,
         "last_import": found.last_import or phrase(locale, "view.where.never"),
     }
     heading = phrase(locale, f"view.where.{found.state}.title", **values)
@@ -1098,6 +1100,7 @@ def where_page(
     )
     body = [f"<h1>{escape(heading)}</h1>\n", _p(phrase(locale, said, **values))]
     body += [_p(sentence) for sentence in where_cases(found, locale)]
+    body += [_p(sentence) for sentence in where_suites(found, locale)]
     if found.state == "nothing_recorded":
         body.append(_languages(found.tenant, suite, locale))
     if found.state == "no_suite_yet" and found.shapes:

@@ -131,9 +131,10 @@ digline view on http://127.0.0.1:7373/ — tenant 'acme', no suite: where you ar
 ```
 
 The tenant is `--tenant`, or the one tenant `.digline/` holds; with two, or
-none, the command says so and names them. The first three states below need no
-suite. From the fourth on, the page lists the suites the tenant's store holds,
-each with its recordings and runs, and the command that serves one,
+none, the command says so and names them. The first four states below need no
+suite, and the second holds only without one. Wherever the tenant's store
+holds a suite, the page lists the suites, each with its recordings and runs,
+and the command that serves one,
 `digline view --suite` and its file: a store files a suite by its name, and the
 file that declares it is yours. The recorder's page is served too, with its
 switch under `--allow-record`, and the proposal of a suite that does not
@@ -151,7 +152,8 @@ no longer loads is said on the page, as the command would say it.
 
 | State | When it holds | The next step |
 |---|---|---|
-| *Nothing recorded yet* | no recording, and the suite has never run; with no suite named, no recording, whatever has run | one of two roads. The page shows the first: the three lines that start recording, for Python, Java, Node or any other language, quoted from [`record.md`](record.md), [digline for Java](record-java.md) and [digline for Node](record-node.md). The second needs no recording: cases written by hand in a suite, and `digline run`, as [Working with digline](guide.md) begins; a suite of them that has run is past this state |
+| *Nothing recorded yet* | no recording, and the suite has never run; with no suite named, no recording and no run under any suite | one of two roads. The page shows the first: the three lines that start recording, for Python, Java, Node or any other language, quoted from [`record.md`](record.md), [digline for Java](record-java.md) and [digline for Node](record-node.md). The second needs no recording: cases written by hand in a suite, and `digline run`, as [Working with digline](guide.md) begins; a suite of them that has run is past this state |
+| *Runs, and no recording* | no suite named, no recording, and some suite of the tenant has runs | each suite with runs, by name: how many, the newest one's exit code, and the newest run compared with the reference where one stands, read from the store without the suite's file; `digline where --suite` and its file, shown and never run |
 | *Recording is off* | the switch says off, every recording has been imported, and the suite has never run | `digline record on`; a button only with `--allow-record` |
 | *N calls named no suite* | every recording named no suite | the suite at the call site, or `--from _unassigned` |
 | *N recordings in S, no suite yet* | the suite has recordings and no capture declaration | the recordings counted by the shape of their output, and [an agent's proposal](proposing-a-suite.md) or [the capture declaration](declarative.md#capture); where `digline suggest` wrote a proposal nobody adopted, its path and the Proposal view |
@@ -162,8 +164,18 @@ no longer loads is said on the page, as the command would say it.
 | *Green without a red* | the newest run exits 0 and no run ever failed a check | a counterexample, as [an agent's proposal](proposing-a-suite.md) adds one |
 | *N answers from a new setup* | the setup in force first answered after the newest run, on cases an earlier setup answered too | the Across setups view; a case the suite gained or dropped is named, as in the state above |
 | *No reference yet* | the suite has runs, the newest exits 0, and no reference was promoted | read the runs, pick the one at the median ([Promote the median](guide.md#6-promote-the-median-not-the-first-green-run)), and promote it; `digline list`, shown and never run |
-| *Nothing to do* | the newest run exits 0, and a reference stands | none: the counts, and the last import |
+| *Worse than the reference* | the newest run exits 0, a reference stands, and the newest run compared with it exits 1 or 2 | `digline compare --run latest`, shown and never run, which names the checks that got worse. The newest run's own exit code stays beside the comparison's |
+| *Nothing to do* | the newest run exits 0, a reference stands, and compared with it the newest run exits 0 | none: the counts, and the last import |
 | *The newest run exits N* | the newest run exits 1 or 2 for a reason none of the above names | `digline explain` |
+
+**Compared with the reference, not with now.** Where a reference stands,
+`where` reads the exit code `digline compare` would return for the newest
+run, by the same functions that command calls, and writes it nowhere
+([ADR 0066](adr/0066-the-state-of-a-suite-and-a-review-one-answer-at-a-time.md)
+§1, as noted 2026-12-01). It does not compare the target as it is now with
+the one the newest run measured: a target changed since that run is not seen
+here, and whether it should be is a question for a decision record of its
+own. Run the suite again to measure it.
 
 It is `digline.host.where`, which reads the store, writes nothing and renders
 nothing: the page lays out what it returns, and a command can print the same
@@ -188,16 +200,23 @@ The sentence names one road and there are two. Recording the application's
 calls is the one it names, and its command switches the recorder on. The
 other is to write the cases by hand in a suite and `digline run` it, as
 [Working with digline](guide.md) begins: no recording is needed, and once
-that suite has run, `digline where --tenant acme --suite` with its file no
-longer says *Nothing recorded yet*. Without `--suite` the runs are not read,
-so a tenant with no recording stays in this state whatever has run.
+that suite has run, `digline where` no longer says *Nothing recorded yet*.
+With `--suite` and its file it reads the suite's state. Without it, it says
+*Runs, and no recording* and lists each suite with runs: how many, the
+newest one's exit code, and, where a reference stands, the newest run
+compared with it. Those are read from the store without the suite's file,
+so with no declaration behind them, and `--suite` reads the rest.
 
 `--tenant` is mandatory; with `--suite`, the states about its runs can hold
 too, and the suite's tenant is checked against it. `--json` is the same
 reading for a program: the state, its count, the shapes of `no_suite_yet`
 and, in that state alone, `proposal`, the path of a proposal nobody adopted
 relative to the root or `null`; in the two states about the cases,
-`cases_added` and `cases_removed`, the cases by id;
+`cases_added` and `cases_removed`, the cases by id; in *Worse than the
+reference* and *Nothing to do*, `compared_exit_code`, the exit code of the
+newest run compared with the reference; in *Runs, and no recording* alone,
+`suites`, each with `name`, `runs`, `run_key`, `run_exit_code`, `reference`
+and `compared_exit_code` (`null` where no reference stands);
 the newest run's key and exit code where the state read one, the last import,
 `idle_checks`, the suite's checks that no case is asked, by name, in every
 state (a list, empty where every check has a case or no suite was given;
