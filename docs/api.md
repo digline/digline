@@ -2808,6 +2808,47 @@ there is nothing to pass wrongly. A program that implements a store of its own m
 `promote_baseline` on the `ResultStore` protocol, and what that protocol owes
 is documented there.
 
+### Asking first: `check_promotion`
+
+`check_promotion(store, loaded, key, *, target, replacing, accepting_pins=...,
+excluding=..., excluded_by=..., accepting_contradictions=...)` takes what
+`promote` takes, less `promoted_at`, and returns a `PromotionCheck` instead of
+writing. It is what `digline promote --check` calls.
+
+- **It asks every condition `promote` asks, in the same order**, the moved
+  reference included: `replacing` is typed, so the reference present now is
+  read against it. What it answers is an instant old by the time anybody reads
+  it; the promotion that follows asks again beside its write.
+- **A refusal is returned, not raised**, when it is one of
+  `PROMOTION_REFUSALS`, the conditions a promotion names: `refusal` is
+  `(name, message)`, the class's name and its sentence, and `would_write` is
+  `False`. Anything else raises as it would from `promote`, a run that is not
+  there among them, because the question could not be asked.
+- **It writes nothing**: not the baseline, not a directory, not a run.
+- **It loads the target as `promote` does.** The configuration hash in force
+  is computed over the declared price of the target measured, and that price
+  is an attribute of the target object, which importing the suite (or the
+  module `target` names) builds. A `suite.py` with no target, and a TOML
+  suite, load none.
+
+`PromotionCheck` carries `tenant`, `suite`, `run`, `replacing`, `cases` and
+`checks` (of the reference that would be written, `None` where it would not),
+`config_hash` (in force), `run_config_hash` (the run's, `None` where the run
+could not be read as this suite's), `excluding`, `accepting_pins`,
+`accepting_contradictions`, `refusal` and `would_write`. `digline promote
+--check --json` prints the same keys, with `output_version`; they are the keys
+a `promote --json` would carry, which does not exist today.
+
+**A store of your own has to implement `check_promotion`.** It joined the
+`ResultStore` protocol with `promote --check`, beside `promote_baseline`, and
+a store that does not define it no longer satisfies the protocol. It takes
+`promote_baseline`'s arguments less `promoted_at`, raises what
+`promote_baseline` would raise first, and returns the reference it would
+write, with `promoted_at` empty; it writes nothing. Share one body between the
+two, as `FileResultStore` does: `tests/test_promotion_conditions.py` walks
+`check_promotion` for conditions 8 and 11 and the document's conditions, as it
+walks `promote_baseline`.
+
 ### `Loaded`: what `load_suite` returns
 
 `Loaded` is the second value `load_suite` returns, and it is published as an

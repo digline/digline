@@ -850,6 +850,16 @@ it is the one you must not keep. Note also the third line: the run promoted in
 chapter 5 — perfectly good, chosen because it happened to be there — is `0.160`
 off. Choosing the median cost one command.
 
+To ask before you sign, add `--check` to the same command. It says what
+`promote` would write — the run, the reference it replaces, how many cases
+and checks, and the configuration hash in force beside the run's — or the
+refusal it would give, by the refusal's name, and it writes nothing: exit 0
+where it would write, 1 where it would refuse. It asks every condition
+`promote` asks, against the reference present now, so a `--replacing` that is
+no longer the reference is refused there too. It loads the suite and its
+target as `promote` does, because the configuration hash in force is computed
+over the target's declared price. `--json` prints the same for a program.
+
 The script reads only the runs it may compare. A run measured under other rules
 has another `config_hash`, and `digline promote` refuses it. A re-judged run,
 one that declares `rejudged_from`, asked the target nothing: its answers are
@@ -1107,6 +1117,12 @@ attenuated, marked `OLDER SUITE` — they simply cannot be frozen as the
 reference. The response is chapter 4 and chapter 6 again: measure under the new
 rules, promote the median. It costs one calibration and it is the only thing
 that keeps the reference meaning what it says.
+
+The same refusal can be had before anybody tries: `digline promote --check`
+with the same arguments exits 1 and names `ConfigMismatchError`, with the
+configuration in force and the run's beside it, and writes nothing. In a
+script that decides which run to promote, that is the question to ask of each
+candidate, and it is the same question `promote` will ask.
 
 ### Trigger two — the system got better, on purpose
 

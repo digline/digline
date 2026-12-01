@@ -116,6 +116,12 @@ the second is upgrade maintenance somebody chose the moment for; the last two
 are documents written for a person, and an agent that wants the facts behind the
 report calls `compare`, which carries them.
 
+`promote --check`, which writes nothing, is absent too, and on the command line
+alone. [ADR 0011](adr/0011-the-mcp-server.md) §1 lists the tools the server
+exposes, "and no others", and withholds what needs a person to have decided
+something; a check of a promotion is the question a person asks on the way to
+deciding it, and the ADR does not admit it as a tool.
+
 `delete` is absent for the first one's reason, and further from review than it:
 `promote` writes a committed file, which arrives in somebody's diff, while a
 delete removes artifacts that are gitignored, with no diff, no review and no way
