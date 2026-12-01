@@ -1476,7 +1476,11 @@ that reproduces the customer's complaint, is named in the last sentence, and
 **how it went is not said at all.** It is `new`, not `regressed`: there is
 nothing in the baseline to compare it with, so `compare` can say that it
 arrived and nothing about its result. On the day a case is added, the run is
-what you read.
+what you read. An aggregate the suite declares, an accuracy or a precision,
+says the same from the other side: it counted one case more than the
+reference did, and `compare` sets the two figures side by side as *not a
+movement of one another* rather than as a rise or a fall, until a reference
+that holds the case is promoted.
 
 ```python
 # failing.py

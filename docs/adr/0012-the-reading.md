@@ -300,6 +300,22 @@ three shapes:
   direction. Only the flip's own direction is asked about, and the asymmetry
   above is the whole of why.
 
+  *Amended 2026-11-30 (P-1736): a suite that grew is an incomparability too.*
+  From 0.15.1 (`54c4d0c2`) to this date the code held a narrower predicate
+  than this section states. It also asked that the two sides had *seen* the
+  same number of cases, so a case added to the suite grew every aggregate's
+  denominator and the aggregate was compared as a movement. The narrowing was
+  a guard against firing on the most ordinary edit, found by
+  `tests/test_groups.py`, and it was written in the code and the tests, never
+  here. On a hand-written agent with a suite of its own, a reference of 26
+  cases against a run of 38, 12 of them added, read *"2 checks got worse"* and
+  exited 1: an accuracy over 38 cases set against one over 26, which this
+  section's first sentence says is not a movement. The narrowing is withdrawn:
+  a different number of cases counted is an incomparability whatever moved it,
+  an added case included. The guard's cost is accepted and stated: after a
+  case is added, every aggregate reads as not compared until a reference with
+  that case is promoted, and the headline says how many.
+
   *Why this was the half that mattered.* The advisory this rule exists for,
   [GHSA-8c38-f965-cgww](https://github.com/digline/digline/security/advisories/GHSA-8c38-f965-cgww),
   describes a gate raised from `fail` to `pass` by the operator of an endpoint —

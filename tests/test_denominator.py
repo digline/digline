@@ -161,15 +161,13 @@ def test_the_fact_crosses_the_wire() -> None:
     assert row["outcome"] != "unchanged"
 
 
-def test_a_suite_that_grew_is_not_an_incomparability() -> None:
-    """The cry-wolf guard, and the reason the predicate has two halves.
+def test_a_suite_that_grew_is_an_incomparability() -> None:
+    """Two scores over different case sets are not a movement, whatever moved
+    the count: an added case too. (ADR 0012 §3, amended 2026-11-30)
 
-    Adding a case grows every aggregate's denominator, and that is not a
-    comparison gone bad — it is a suite that got bigger, which `compare` already
-    reports as a new case. A first cut of this rule flagged it, which would have
-    fired on the most ordinary edit anybody makes; `tests/test_groups.py` caught
-    it. So the rule is *same cases seen, different number counted*: cases that
-    dropped out of being judged, never cases that were never there.
+    Until that day a guard asked that both sides had *seen* the same cases,
+    and a grown suite's aggregate was compared as a movement; this test held
+    the guard, as `test_a_suite_that_grew_is_not_an_incomparability`.
     """
     # Four cases seen, four counted — against six seen, six counted.
     grown = Verdict(
@@ -185,8 +183,8 @@ def test_a_suite_that_grew_is_not_an_incomparability() -> None:
         assertion_id="recall#tools",
     )
     (delta,) = compare(run_with(grown), REFERENCE).deltas
-    assert delta.denominator_moved is False
-    assert delta.outcome == "unchanged"
+    assert delta.denominator_moved is True
+    assert delta.outcome != "unchanged"
 
 
 # --------------------------------------------------------------------------- #
@@ -505,10 +503,13 @@ def test_the_flip_predicate_is_the_denominator_and_not_the_error() -> None:
     assert delta.denominator_moved is True
 
 
-def test_a_suite_that_grew_does_not_make_a_flip_incomparable() -> None:
-    """The cry-wolf guard reaches the flip branch too, because it is the same
-    predicate: two cases were added and the gate went green over six of them.
-    That is a bigger suite and a better system, and it is counted as one."""
+def test_a_suite_that_grew_makes_an_upward_flip_incomparable() -> None:
+    """The same predicate reaches the flip branch: two cases were added and
+    the gate went green over six of them. *The gate got better* is a claim
+    about the pair, which two different case sets withdraw, so it is not
+    counted as an improvement. (ADR 0012 §3, amended 2026-09-18 and
+    2026-11-30; this test held the opposite until the second, as
+    `test_a_suite_that_grew_does_not_make_a_flip_incomparable`)"""
     grown = Verdict(
         score=Score(
             name="recall",
@@ -523,8 +524,8 @@ def test_a_suite_that_grew_does_not_make_a_flip_incomparable() -> None:
     )
     comparison = compare(run_with(grown), RED_REFERENCE)
     (delta,) = comparison.deltas
-    assert delta.denominator_moved is False
-    assert comparison.counts["improved"] == 1
+    assert delta.denominator_moved is True
+    assert comparison.counts.get("improved", 0) == 0
 
 
 def test_a_moved_threshold_and_a_moved_denominator_both_reach_the_reason() -> None:

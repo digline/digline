@@ -1021,8 +1021,8 @@ def denominator(verdict: Verdict) -> Denominator | None:
     the verdict is not an aggregate.
 
     One reading of the numbers `Matrix.as_metadata()` writes, for the renderers
-    that state them in a sentence and for `_seen` below, so that "43 of 50" in
-    a report and "the same cases seen" in `compare()` are one sum. A count that
+    that state them in a sentence, so that "43 of 50" is one sum wherever it is
+    printed. A count that
     is not a whole number is skipped rather than raised on, for the reason
     `considered_cases` gives.
 
@@ -1113,35 +1113,23 @@ def checked_denominator(verdict: Verdict, cases: CaseCount) -> Denominator | Non
     return counted
 
 
-def _seen(verdict: Verdict) -> int | None:
-    """How many cases the aggregate behind `verdict` looked at — those it counted
-    plus those it left out."""
-    counted = denominator(verdict)
-    return None if counted is None else counted.seen
-
-
 def _denominator_moved(now: Verdict, before: Verdict) -> bool:
-    """True where two aggregates looked at the same cases and **counted**
-    different numbers of them.
+    """True where two aggregates **counted** different numbers of cases,
+    whatever moved the count: a case that dropped out of being judged, or a
+    case the suite added.
 
-    The second half is what keeps this from crying wolf, and it was not obvious:
-    a suite that gains a case grows every aggregate's denominator too, and that
-    is not an incomparability — it is a suite that grew, which `compare` already
-    reports as a new case and a reader already understands. Flagging it would
-    fire on the most ordinary edit anybody makes, and a fact that fires on
-    everything says nothing. Found by `tests/test_groups.py`, which had this
-    exact shape already written down.
-
-    So the predicate is: the same number of cases *seen*, a different number
-    *counted* — cases that dropped out of being judged, which is the movement
-    nobody declared. Both sides must be aggregates and both numbers known: a
+    Until 2026-11-30 it also asked that the two had *seen* the same number of
+    cases, a guard against firing on a suite that grew, and a grown suite's
+    aggregates were compared as a movement: 26 cases against 38 read as a
+    regression and exited 1, on a hand-written agent with a suite of its own.
+    Two scores over different case sets are not a movement (ADR 0012 §3, as
+    amended that day), so the guard is withdrawn, and its cost is the one the
+    amendment states. Both sides must be aggregates and both numbers known: a
     reference written before aggregates recorded their matrix has no
     `considered`, and an absence is not a difference.
     """
     here, there = considered_cases(now), considered_cases(before)
-    if here is None or there is None or here == there:
-        return False
-    return _seen(now) == _seen(before)
+    return here is not None and there is not None and here != there
 
 
 def counted_cases(verdict: Verdict) -> int | None:
@@ -1181,9 +1169,7 @@ def _counted_moved(now: Verdict, before: Verdict) -> bool:
     (ADR 0012 §3, amended 2026-10-26)
     """
     here, there = counted_cases(now), counted_cases(before)
-    if here is None or there is None or here == there:
-        return False
-    return _seen(now) == _seen(before)
+    return here is not None and there is not None and here != there
 
 
 def _incomparable_clause(now: Verdict, before: Verdict) -> str:

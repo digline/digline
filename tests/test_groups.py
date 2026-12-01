@@ -310,18 +310,22 @@ def test_a_group_on_a_case_does_nothing_until_an_aggregate_asks() -> None:
 
 def test_a_group_that_appears_is_new_and_nothing_else() -> None:
     """A case carrying a group nobody had used adds gates. They are absent from
-    the baseline, which is what `new` says — and no existing figure is
-    disturbed by their arrival."""
+    the baseline, which is what `new` says. The groups that were there are
+    untouched; the whole-run figure counted more cases than the reference did,
+    so it is set beside it as no movement, and counted nowhere. (ADR 0012 §3,
+    amended 2026-11-30: until then it read `unchanged`.)"""
     baseline = ran([*ORDERS, *RETURNS])
     run = ran([*ORDERS, *RETURNS, *REFUNDS], at=LATER_AT)
 
     result = compare(run, baseline)
-    assert run_scoped(result) == {
-        "precision": "unchanged",
+    scoped = run_scoped(result)
+    assert {k: v for k, v in scoped.items() if k != "precision"} == {
         "precision[group=orders]": "unchanged",
         "precision[group=returns]": "unchanged",
         "precision[group=refunds]": "new",
     }
+    [whole] = [d for d in result.deltas if d.assertion == "precision"]
+    assert whole.denominator_moved is True
     assert not result.has_regressions
 
 
@@ -338,7 +342,16 @@ def test_a_group_that_vanishes_is_missing_and_leaves_the_rest_alone() -> None:
     # An aggregate belongs to no case, so it carries the empty `case_id` the
     # run scope has always carried — a group does not make it a case.
     assert gone[0].case_id == ""
-    assert set(run_scoped(result).values()) == {"unchanged", "missing"}
+    # The groups that remain are untouched; the whole-run figure counted fewer
+    # cases than the reference, so it is no movement. (ADR 0012 §3, amended
+    # 2026-11-30)
+    [whole] = [d for d in result.deltas if d.assertion == "precision"]
+    assert whole.denominator_moved is True
+    assert {v for k, v in run_scoped(result).items() if k != "precision"} == {
+        "unchanged",
+        "missing",
+    }
+    assert not result.has_regressions
 
 
 def test_a_renamed_group_is_exactly_one_new_and_one_missing() -> None:
