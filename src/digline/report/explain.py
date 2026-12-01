@@ -1084,8 +1084,10 @@ def _disagreeing_answers(
     lines: list[str] = []
     if (
         isinstance(scores, list)
+        # One score per answer. A sample that errored has no score, so this
+        # is also the test that none errored: `errored_samples` is the
+        # difference. (`combine_samples`)
         and len(cast(list[object], scores)) == len(responses)
-        and not metadata.get("errored_samples")
         and all(isinstance(s, int | float) for s in cast(list[object], scores))
     ):
         passed = [
