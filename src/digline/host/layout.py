@@ -22,6 +22,24 @@ refused with each root named: choosing one would be a guess, and a run filed
 under the wrong root is filed in the wrong store. `digline where` is the
 exception, and answers once per root.
 
+**The shared files.** A root may name files under test that sit outside it,
+in the repository: the instructions an agent's instances share, kept once
+above them. `shared = [...]` in the root's own entry names each, as a path
+from the repository's top. Each must be a file, inside the repository, and
+under no declared root: a file that sits in an instance is that instance's,
+and declaring it shared is the crossing between instances the list exists to
+refuse. A run of that root may then record it as an artifact, under a key of
+its own form, `repo:/` and the path from the top, which no key of a file
+under the root takes. (ADR 0070 §2, as noted 2026-12-02)
+
+**What the list cannot see.** A path does not say what a file holds. A
+shared file that carries another instance's data, because somebody put it
+there, is recorded in every run of each root that names it, and nothing here
+refuses it; nor is an instance that is not declared as a root seen by the
+rule. Whoever adds a line to `shared` is declaring what the file holds, and
+the diff that adds it is where a reviewer reads that. (ADR 0070 §2, *Risks*;
+ADR 0042 §5)
+
 Here, in `host`, because it reads the filesystem.
 """
 
@@ -29,6 +47,7 @@ from __future__ import annotations
 
 import os
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -38,30 +57,56 @@ from digline.host.errors import UsageError
 
 __all__ = [
     "LAYOUT_FILENAME",
+    "SHARED_KEY_PREFIX",
     "ChosenRoot",
     "DeclaredRoot",
     "Layout",
     "ManyRootsError",
+    "SharedFile",
     "choose_root",
     "find_layout",
     "read_layout",
+    "shared_files",
 ]
 
 #: The file's name, at the repository's top.
 LAYOUT_FILENAME = "digline.toml"
 
-#: The keys a `[[root]]` entry may carry. `shared` is the form ADR 0070 fixes
-#: for the files under test a root shares with the repository; this version
-#: does not read them, and refuses the key rather than ignoring it.
+#: The keys a `[[root]]` entry may carry.
 _ROOT_KEYS = frozenset({"path", "shared"})
+
+#: What a shared file's artifact key begins with, before its path from the
+#: repository's top. ADR 0070 §2 fixes two constraints and leaves the spelling
+#: here. **Never `..`**: a shared file keyed against the root would read
+#: `../../agent/…`, which every exit refuses. **Distinct from every key under
+#: the root**: `relpath` under the root never writes a first segment `repo:`
+#: unless a directory of that name sits there, and where a `digline.toml` is
+#: found such a file is refused at the read (`host.artifacts`). `repo:` is a
+#: whole segment, so a reader that splits a key on `/`, digline 1.4's
+#: `barred_from_crossing` among them, reads every segment after it as it reads
+#: a key under the root: `.git`, `.digline` and `..` are held back by the same
+#: rule, and anything else crosses as an ordinary relative key.
+SHARED_KEY_PREFIX = "repo:/"
+
+
+@dataclass(frozen=True)
+class SharedFile:
+    """One entry of a root's `shared`: the path as written, the file it names,
+    and the key a run records it under."""
+
+    declared: str
+    path: Path
+    key: str
 
 
 @dataclass(frozen=True)
 class DeclaredRoot:
-    """One `[[root]]` entry: the path as written, and the directory it names."""
+    """One `[[root]]` entry: the path as written, the directory it names, and
+    the shared files it names, in the file's order."""
 
     declared: str
     path: Path
+    shared: tuple[SharedFile, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -164,6 +209,18 @@ def read_layout(file: Path) -> Layout:
                     f"{file} declares the root {one.declared!r} inside the root "
                     f"{other.declared!r}: a directory belongs to one root"
                 )
+    # Read once every root is known: a shared file is refused under **any**
+    # declared root, not only under its own.
+    roots = [
+        DeclaredRoot(
+            declared=root.declared,
+            path=root.path,
+            shared=_read_shared(file, top, index, entry, roots),
+        )
+        for index, (root, entry) in enumerate(
+            zip(roots, cast("list[object]", entries), strict=True), start=1
+        )
+    ]
     return Layout(file=file, roots=tuple(roots))
 
 
@@ -179,11 +236,6 @@ def _read_root(file: Path, top: Path, index: int, entry: object) -> DeclaredRoot
         raise UsageError(
             f"{where} has keys digline does not know: {', '.join(unknown)}. A "
             "root has a path"
-        )
-    if "shared" in table:
-        raise UsageError(
-            f"{where} declares shared files, and this version of digline does "
-            "not read them (ADR 0070 §2): take the key out"
         )
     declared = table.get("path")
     if not isinstance(declared, str) or not declared.strip():
@@ -202,6 +254,78 @@ def _read_root(file: Path, top: Path, index: int, entry: object) -> DeclaredRoot
     if not path.is_dir():
         raise UsageError(f"{where} names {declared!r}, which is not a directory")
     return DeclaredRoot(declared=declared, path=path)
+
+
+def _read_shared(
+    file: Path, top: Path, index: int, entry: object, roots: list[DeclaredRoot]
+) -> tuple[SharedFile, ...]:
+    """The shared files of root `index`, each checked, in the file's order.
+
+    Each is refused by name: not a list of paths, absolute, outside the
+    repository, under a declared root, or not a file. Absent is refused like
+    a missing artifact: the file names it as under test, and a list that
+    named nothing would widen nothing and say it did. (ADR 0070 §2)
+    """
+    where = f"{file}, root {index}"
+    listed = cast("dict[str, object]", entry).get("shared")
+    if listed is None:
+        return ()
+    if not isinstance(listed, list) or not all(
+        isinstance(one, str) and one.strip() for one in cast("list[object]", listed)
+    ):
+        raise UsageError(
+            f"{where} has shared that is not a list of paths: write shared = "
+            '["<file>", …], each a path from the top of the repository'
+        )
+    found: dict[Path, SharedFile] = {}
+    for declared in cast("list[str]", listed):
+        if Path(declared).is_absolute():
+            raise UsageError(
+                f"{where} shares {declared!r}, an absolute path: a shared file is "
+                f"written relative to {top}, where the file is"
+            )
+        # Resolved once, links followed, and that one path is what is checked,
+        # read and keyed. (ADR 0045 §5)
+        path = (top / declared).resolve()
+        if not path.is_relative_to(top):
+            raise UsageError(
+                f"{where} shares {declared!r}, which is outside {top}: a shared "
+                "file is a file of the repository the file is at the top of"
+            )
+        for root in roots:
+            if path.is_relative_to(root.path):
+                raise UsageError(
+                    f"{where} shares {declared!r}, which is under the root "
+                    f"{root.declared!r}: a file inside a root is that root's, "
+                    "and sharing it is the crossing between roots this list "
+                    "is there to refuse"
+                )
+        if not path.is_file():
+            raise UsageError(
+                f"{where} shares {declared!r}, which is not a file at {path}"
+            )
+        key = SHARED_KEY_PREFIX + path.relative_to(top).as_posix()
+        found.setdefault(path, SharedFile(declared=declared, path=path, key=key))
+    return tuple(found.values())
+
+
+def shared_files(root: Path) -> Mapping[Path, str] | None:
+    """The files a run of `root` may record from outside it, each to its key.
+
+    The file is found by climbing from `root`, as every command finds it,
+    whether `root` came from `--root` or from the file: `--root` names the
+    store's root, and the climb still runs from there for the shared files
+    alone. `None` where no `digline.toml` is found; empty where one is and
+    `root` is none of its roots, or names no shared file. (ADR 0070 §2)
+    """
+    root = root.resolve()
+    layout = find_layout(root)
+    if layout is None:
+        return None
+    for one in layout.roots:
+        if one.path == root:
+            return {shared.path: shared.key for shared in one.shared}
+    return {}
 
 
 def choose_root(start: Path, explicit: str | None) -> ChosenRoot:

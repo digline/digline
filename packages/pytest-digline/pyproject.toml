@@ -104,6 +104,12 @@ dependencies = [
     # tagged and never reached PyPI). It was owed at the cut and raised in this
     # package's own release, after the core was on PyPI, because a floor may
     # not name a release that does not exist yet.
+    #
+    # Owed at the cut: raised to 1.5.0 (P-1756). The root is chosen with
+    # `digline.host.layout.choose_root`, a module first in the core release
+    # after 1.4.0; against 1.4.0 every session fails at the import. Written in
+    # RELEASING.md's table of floors owed at the cut, and raised in 1.5.0's
+    # release pull request, where the core and this package ride one tag.
     "digline>=1.1.1,<2",
     # A floor and no cap, unlike `digline-mcp`'s `mcp<3`. That cap records a
     # rename that actually happened; pytest has not moved the `pytest11` entry

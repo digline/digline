@@ -15,6 +15,7 @@ from pathlib import Path
 
 from digline.core import Artifact
 from digline.host.errors import UsageError
+from digline.host.layout import SHARED_KEY_PREFIX, shared_files
 from digline.run import HasArtifacts, Suite
 
 __all__ = ["read_artifacts", "read_pinned"]
@@ -58,8 +59,18 @@ def read_artifacts(
     open any file itself; recording it in a run, which crosses on digline's
     channel, is digline's act, and it does not perform it. (ADR 0042 §2,
     amended by ADR 0045 §5)
+
+    **A file the root shares is inside the perimeter too.** Where a
+    `digline.toml` is found by climbing from the root, and the root is one it
+    declares, each file that root's entry lists in `shared` is read like a file
+    under the root and keyed from the repository's top, `repo:/<path>`, so that
+    no key of a run climbs out with `..`. A file under the root whose key would
+    begin the same way is refused there, so the two forms never meet. What a
+    path cannot say, that a shared file holds another instance's data, is said
+    in `host.layout`. (ADR 0070 §2; ADR 0042 §2, as noted 2026-12-02)
     """
     perimeter = (root or base).resolve()
+    shared = shared_files(perimeter)
     # Each declared path is normalized once, here, and that one result is what
     # the boundary checks, what is read and what the key is computed from. A
     # name made from the path before normalization would answer for a file the
@@ -91,6 +102,9 @@ def read_artifacts(
 
     found: dict[str, Artifact] = {}
     for who, field, entry, path in declared:
+        if shared and path in shared:
+            found[shared[path]] = _read(who, path)
+            continue
         if not path.is_relative_to(perimeter):
             # The resolved path only where it says something the declared one
             # does not: an absolute answer is usually its own resolution.
@@ -101,12 +115,6 @@ def read_artifacts(
                 "outside is never read into a run, whatever the suite format. "
                 "Move it into the project (ADR 0042 §2)"
             )
-        if not path.is_file():
-            raise UsageError(
-                f"{who}, which is not a file at {path}: the thing under test "
-                "cannot be recorded, so the run would not say what produced it"
-            )
-        data = path.read_bytes()
         # Keyed by where it sits relative to the **perimeter**, so a run file
         # stays readable on another machine: an absolute path is this laptop's
         # fact. Relative to the repository and not to the suite's own directory
@@ -117,17 +125,45 @@ def read_artifacts(
         # has no such fallback: outside the perimeter it yields `../secret.env`,
         # which is the truth and reads as one.
         key = _key(path, perimeter)
-        # The file under test is the user's, so a file that is not UTF-8 is
-        # refused at the read, where it happens. (ADR 0041 §4.2)
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise UsageError(
-                f"{who}, which is not UTF-8 at byte {exc.start}: an artifact is "
-                "recorded as its text, so these bytes cannot be"
-            ) from None
-        found[key] = Artifact(sha=hashlib.sha256(data).hexdigest(), text=text)
+        if shared is not None:
+            _refuse_shared_form(who, key)
+        found[key] = _read(who, path)
     return found
+
+
+def _read(who: str, path: Path) -> Artifact:
+    """One declared file, read whole, with its digest."""
+    if not path.is_file():
+        raise UsageError(
+            f"{who}, which is not a file at {path}: the thing under test "
+            "cannot be recorded, so the run would not say what produced it"
+        )
+    data = path.read_bytes()
+    # The file under test is the user's, so a file that is not UTF-8 is
+    # refused at the read, where it happens. (ADR 0041 §4.2)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise UsageError(
+            f"{who}, which is not UTF-8 at byte {exc.start}: an artifact is "
+            "recorded as its text, so these bytes cannot be"
+        ) from None
+    return Artifact(sha=hashlib.sha256(data).hexdigest(), text=text)
+
+
+def _refuse_shared_form(who: str, key: str) -> None:
+    """A file under the root whose key would read as a shared file's.
+
+    Only where a `digline.toml` is found, which is the only place a shared key
+    is written: a repository without one records what it recorded. (ADR 0070
+    §2, *The exit boundary*)"""
+    if key.split(os.sep, 1)[0] + "/" == SHARED_KEY_PREFIX:
+        raise UsageError(
+            f"{who}, keyed {key}, under a directory named "
+            f"{SHARED_KEY_PREFIX.rstrip('/')}: a key that begins so names a file "
+            "the repository's digline.toml shares, from its top. Rename the "
+            "directory (ADR 0070 §2)"
+        )
 
 
 def read_pinned(
@@ -163,9 +199,12 @@ def read_pinned(
     resolved key, so the run document does not record the order somebody typed.
     """
     perimeter = (root or base).resolve()
+    shared = shared_files(perimeter) or {}
     keys: dict[str, Path] = {}
     for entry in suite.pinned:
-        keys.setdefault(_key(_normalized(entry, base), perimeter), entry)
+        path = _normalized(entry, base)
+        # A shared file is pinned under the key it is recorded under.
+        keys.setdefault(shared.get(path) or _key(path, perimeter), entry)
     unknown = sorted(key for key in keys if key not in artifacts)
     if unknown:
         named = ", ".join(f"{keys[key]} (as {key})" for key in unknown)

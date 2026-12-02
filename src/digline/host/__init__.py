@@ -55,6 +55,7 @@ from digline.host.importing import (
     revise_file,
     written_lines,
 )
+from digline.host.layout import choose_root, find_layout
 from digline.host.listing import (
     SuiteRuns,
     left_out,
@@ -186,6 +187,8 @@ __all__ = [
     "Shape",
     "answer_id",
     "around_target",
+    "choose_root",
+    "find_layout",
     "import_elect",
     "hold_in",
     "revise",

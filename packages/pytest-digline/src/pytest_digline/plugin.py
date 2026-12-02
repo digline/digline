@@ -116,7 +116,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=None,
         metavar="DIR",
         dest="digline_root",
-        help="the perimeter holding .digline/ (default: pytest's rootdir)",
+        help=(
+            "the root holding .digline/ (default: the root digline.toml "
+            "declares, found from where pytest started up to the repository's "
+            "top, else pytest's rootdir)"
+        ),
     )
     group.addoption(
         "--digline-run",
@@ -444,6 +448,29 @@ class _Opened:
     )
 
 
+def _root(config: pytest.Config) -> Path:
+    """The root this session's suites use, chosen as the CLI chooses it.
+
+    `digline.toml` is found by climbing from where pytest was started, with the
+    CLI's climb and the CLI's rules, and `--digline-root` wins, saying so where
+    the file declares other roots. Where no file is found the root is pytest's
+    rootdir, as before the file existed. A file that declares several roots,
+    with pytest started inside none and no `--digline-root`, raises the CLI's
+    refusal, which `_open` turns into a usage error. (ADR 0070 §2)
+    """
+    from digline.host import choose_root, find_layout
+    from digline.report import visible
+
+    explicit: str | None = config.getoption("digline_root")
+    started = Path(config.invocation_params.dir)
+    if explicit is None and find_layout(started) is None:
+        return Path(config.rootpath)
+    chosen = choose_root(started, explicit)
+    if chosen.note is not None:
+        print(f"digline: {visible(chosen.note)}", file=sys.stderr)
+    return chosen.root
+
+
 def _open(
     spec: str, config: pytest.Config, *, callers: frozenset[str] = frozenset()
 ) -> _Opened:
@@ -477,8 +504,8 @@ def _open(
     from digline.host import REFUSALS, UsageError, refused_exit
     from digline.report import visible
 
-    root = Path(config.getoption("digline_root") or config.rootpath)
     try:
+        root = _root(config)
         return _opened(
             spec,
             root,

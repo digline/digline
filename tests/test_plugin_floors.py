@@ -75,6 +75,11 @@ PACKAGES = ROOT / "packages"
 #: is the first release, and anything claiming it should be a name that has
 #: been there from the start.
 INTRODUCED: dict[str, str] = {
+    # The core release after 1.4.0, in no tag yet: `digline.host.layout`, which
+    # chooses the root from `digline.toml` (ADR 0070). pytest-digline chooses
+    # its root with them; its floor is owed at the cut, in RELEASING.md's table.
+    "choose_root": "1.5.0",
+    "find_layout": "1.5.0",
     # 1.1.0, the release that carries `digline.recorder`: in its tag and not
     # in 1.0.3's, which has no `src/digline/recorder.py`. The three providers' maps
     # type their stream readings with it, imported for the type checker
@@ -530,7 +535,14 @@ UNDATED: dict[tuple[str, str, str], str] = {}
 #: the release that carries it (RELEASING.md, *Before the tag: moving the
 #: number*). `test_plugin_calls.py` holds that every entry here is in no tag,
 #: so a name the cut forgot to move fails there rather than staying here.
-UNRELEASED: dict[tuple[str, str, str], str] = {}
+UNRELEASED: dict[tuple[str, str, str], str] = {
+    ("digline.host.layout", "ChosenRoot", "note"): (
+        "ADR 0070: pytest-digline chooses its root from digline.toml"
+    ),
+    ("digline.host.layout", "ChosenRoot", "root"): (
+        "ADR 0070: pytest-digline chooses its root from digline.toml"
+    ),
+}
 
 
 def plugins() -> list[Path]:
