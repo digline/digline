@@ -13,6 +13,13 @@ digline: 12 cases × 1 recorded answer = 12 answers replayed; no call to the tar
 2026-09-11T14-02-55-018244-00-00-6f2a1c4e5b7d9a01
 ```
 
+**`--root`** names the root, the directory that holds `.digline/`, where the
+stored run is read and the new one written. Without it, the root is the
+working directory, or, where a `digline.toml` at the repository's top declares
+roots, the declared root the command was started in, or the only one the file
+declares (*Arrives with digline 1.5*; [where digline lives in a
+repository](repository.md)).
+
 ## First, the suite has to record
 
 Nothing is recorded unless the suite asks, and a run already produced cannot

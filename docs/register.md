@@ -15,6 +15,12 @@ exists nowhere unless somebody writes it down.
 > person decided. The first is the machine's memory and is gitignored; the
 > second is the human's memory and is committed by the human who wrote it.**
 
+**`--root`** names the root, the directory that holds `.digline/`, where the
+line is written. Without it, the root is the working directory, or, where a
+`digline.toml` at the repository's top declares roots, the declared root the
+command was started in, or the only one the file declares (*Arrives with
+digline 1.5*; [where digline lives in a repository](repository.md)).
+
 ## Using it
 
 ```console

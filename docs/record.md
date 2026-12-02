@@ -34,6 +34,13 @@ What a recording file holds, for a program in another language that writes
 one, is [the recording document](recording-format.md), and an application in
 Java has [a page of its own](record-java.md).
 
+**`--root`** names the root, the directory that holds `.digline/`, where the
+switch and the recordings are kept. Without it, the root is the working
+directory, or, where a `digline.toml` at the repository's top declares roots,
+the declared root the command was started in, or the only one the file
+declares (*Arrives with digline 1.5*; [where digline lives in a
+repository](repository.md)).
+
 ## Wrapping the client
 
 ```python

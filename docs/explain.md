@@ -19,6 +19,13 @@ to a person. Where you want the counsel it is in
 [`AGENTS.md`](https://github.com/digline/digline/blob/main/AGENTS.md), written
 for the purpose and marked as judgment.
 
+**`--root`** names the root, the directory that holds `.digline/`, where the
+run and the baseline are read from. Without it, the root is the working
+directory, or, where a `digline.toml` at the repository's top declares roots,
+the declared root the command was started in, or the only one the file
+declares (*Arrives with digline 1.5*; [where digline lives in a
+repository](repository.md)).
+
 ## Using it
 
 One run key, and the presence of a baseline decides the rest:
