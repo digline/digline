@@ -8,6 +8,27 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- **A check can read what each case expects of it, by name.** A case
+  declares `expect`, a mapping of names to text kept apart from `vars`, and
+  `Contains(needle_from="must")`, `NotContains(needle_from=…)`,
+  `Affix(affix_from=…)` and `LlmRubric(rubric_from=…)` read their value from
+  it: one check, a needle per case. In a `suite.toml` it is
+  `needle_from = "must"` on the check and `"expect": {"must": "…"}` in the
+  cases file. A case that declares no value is not asked the check, and the
+  line before the run says so; an aggregate over the check counts it as
+  *N not asked*, never as suspended. A calibration case or a reviewed answer
+  that would meet such a check without the key is refused by name. The
+  key's name is part of the check's identity and `config_hash`, the values
+  are part of neither, and no identity of a check declared without a `_from`
+  moves. The verdict records a digest of the value it read, which never
+  crosses a redaction or a projection, and `compare` and `diff` say *the
+  case's expectation changed* where the two digests differ, with
+  `expectation_changed`, `expectations_changed` and `expectations_unread` in
+  `--json`, keys added under `OUTPUT_VERSION` 6. `SCHEMA_VERSION` does not
+  move. Found on a hand-written multi-turn agent in Python with a suite of
+  its own, whose every case expected something different.
+  ([ADR 0069](docs/adr/0069-an-expectation-per-case.md))
+
 - **The estimate before a run is scaled on cases times samples.** It read
   the newest stored run per case and scaled it to the cases this run calls,
   so a suite measured at one sample a case and run at three printed the

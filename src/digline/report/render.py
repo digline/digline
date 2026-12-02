@@ -117,6 +117,7 @@ __all__ = [
     "unjudged_cases",
     "unjudged_sentence",
     "cases_changed_fact",
+    "expectations_fact",
     "commits_fact",
     "tolerance_fraction_lines",
     "short_commit",
@@ -388,6 +389,12 @@ class Headline:
     #: by name. A fact about the reference while it is in force; it moves no
     #: exit code. (ADR 0065 §1)
     cases_excluded: int = 0
+    #: How many checks read a value from their case's `expect` that changed
+    #: since the reference, named in the sentence, and whether that could not
+    #: be read because one side is redacted. Neither moves an exit code: the
+    #: check is the same, and its verdict is compared as before. (ADR 0069 §2)
+    expectations_changed: int = 0
+    expectations_unread: bool = False
 
 
 def fmt_value(value: ConfigValue) -> str:
@@ -1295,6 +1302,12 @@ def headline(
     refused = misnamed(run)
     misnamed_text = misnamed_fact(refused, locale)
     cases_text = cases_changed_fact(comparison.cases, locale)
+    expectations_text = expectations_fact(
+        [(d.case_id, d.assertion) for d in comparison.expectations_changed],
+        unread=comparison.expectations_unread,
+        locale=locale,
+        against="reference",
+    )
     excluded_text = excluded_fact(comparison.excluded_at_promotion, locale)
     accepted_text = accepted_fact(comparison.accepted_contradictions, locale)
     # Before the configuration clause, because it qualifies what the numbers
@@ -1381,6 +1394,8 @@ def headline(
         cases_added=len(comparison.cases.added),
         cases_removed=len(comparison.cases.removed),
         cases_excluded=len(comparison.excluded_at_promotion),
+        expectations_changed=len(comparison.expectations_changed),
+        expectations_unread=comparison.expectations_unread,
         unjudged_causes=causes,
         # Config and artifacts last, because they modify the meaning of
         # everything before them: same rules, different prompt, different run.
@@ -1465,6 +1480,10 @@ def headline(
                 # checks did not, and the cases both share were compared.
                 # (ADR 0065 §2)
                 cases_text,
+                # Beside the cases, because it says what else about them moved:
+                # what a case expects of a check, which the check reads by its
+                # key and so is compared as the same check. (ADR 0069 §2)
+                expectations_text,
                 artifact_text,
                 # Straight after the tally they qualify: *2 files under test
                 # changed* then *1 of them must not have*. The unchecked clause
@@ -1618,6 +1637,34 @@ def cases_changed_fact(cases: CasesChanged, locale: Locale) -> str:
         if ids
     ]
     return phrase(locale, "fact.cases_changed", changes="; ".join(parts))
+
+
+def expectations_fact(
+    changed: Sequence[tuple[str, str]],
+    *,
+    unread: bool,
+    locale: Locale,
+    against: Literal["reference", "other"],
+) -> str:
+    """*The case's expectation changed*, with each case and check named, and
+    that it could not be read where one side is redacted; nothing where
+    neither holds. `against` says what the change is measured from: the
+    reference in a comparison, the other run in a diff. (ADR 0069 §2)"""
+    parts: list[str] = []
+    if changed:
+        named = [f"{case}{SUMMARY_SEPARATOR}{check}" for case, check in changed]
+        parts.append(
+            phrase(
+                locale,
+                f"fact.expectations_changed.{against}."
+                f"{'one' if len(changed) == 1 else 'many'}",
+                count=len(changed),
+                names=_named(named, locale),
+            )
+        )
+    if unread:
+        parts.append(phrase(locale, f"fact.expectations_unread.{against}"))
+    return " ".join(parts)
 
 
 def excluded_fact(excluded: Sequence[Exclusion], locale: Locale) -> str:
@@ -2521,6 +2568,11 @@ def check_line(delta: AssertionDelta, *, locale: Locale, coincides: str = "") ->
     text = _detail_text(delta, locale)
     if coincides and delta.outcome == "regressed":
         text += phrase(locale, "config.coincides", changes=coincides)
+    # Beside whatever the row says, because it qualifies the comparison rather
+    # than the movement: the check is the same and what it was held to is not.
+    # (ADR 0069 §2)
+    if delta.expectation_changed:
+        text += phrase(locale, "detail.expectation_changed")
     # Last, after the coincidence: it qualifies the number the whole sentence
     # is about, where the coincidence qualifies only the drop. This run's side,
     # because that is the figure the sentence ends on.

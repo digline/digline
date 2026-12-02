@@ -15,6 +15,7 @@ from statistics import stdev
 from typing import Literal
 
 from digline.core.aggregate import split_grouped_name
+from digline.core.assertions import EXPECT_DIGEST
 from digline.core.declared import CasesChanged, cases_changed
 from digline.core.reconcile import unreconciled
 from digline.core.run import AcceptedContradiction, Exclusion, Run, SystemConfig
@@ -47,6 +48,8 @@ __all__ = [
     "counted_cases",
     "config_deltas",
     "denominator",
+    "expectation_changed",
+    "expectations_unread",
     "index_verdicts",
     "suite_deltas",
     "withhold_artifacts",
@@ -381,6 +384,14 @@ class AssertionDelta:
     #: `denominator()`'s own docstring claims for them. (F-4, the second 0.17.0
     #: delta-pass)
     counted: Denominator | None = None
+    #: The check read a value from the case's `expect` on both sides, and the
+    #: two values differ: the case's expectation changed. A fact beside the
+    #: outcome, like `within_noise`, because the check did not: its identity
+    #: names the key and never the value, so the two verdicts pair as the same
+    #: check. Read from the two documents' `expect_digest`, never from a value,
+    #: and moves no exit code. False where either side carries no digest,
+    #: which a redacted or projected document never does. (ADR 0069 §2)
+    expectation_changed: bool = False
 
     @property
     def instrument(self) -> bool:
@@ -453,6 +464,18 @@ class Comparison:
     #: force, as an exclusion is, and it moves no exit code: an acceptance
     #: holds for the run it was made on, never for this one. (ADR 0067 §6)
     accepted_contradictions: tuple[AcceptedContradiction, ...] = ()
+    #: One side read values from its cases' `expect` and the other is redacted,
+    #: so whether an expectation changed cannot be read from it: the digests
+    #: are payload and a redacted document, a projected reference among them,
+    #: carries none. Said rather than left silent, which would read as *no
+    #: expectation changed*. (ADR 0069 §2, point 2)
+    expectations_unread: bool = False
+
+    @property
+    def expectations_changed(self) -> tuple[AssertionDelta, ...]:
+        """The rows whose case's expectation changed, in `deltas`' order.
+        (ADR 0069 §2)"""
+        return tuple(d for d in self.deltas if d.expectation_changed)
 
     @property
     def artifacts_changed(self) -> bool:
@@ -1641,6 +1664,14 @@ def compare(run: Run, baseline: Run) -> Comparison:
         else replace(delta, counted=checked_denominator(delta.current, cases))
         for delta in deltas
     ]
+    # Here too, for the same reason: a fact about the pair, whatever branch
+    # decided the row. (ADR 0069 §2)
+    deltas = [
+        replace(delta, expectation_changed=True)
+        if expectation_changed(delta.current, delta.baseline)
+        else delta
+        for delta in deltas
+    ]
 
     return Comparison(
         tenant=run.tenant,
@@ -1659,12 +1690,53 @@ def compare(run: Run, baseline: Run) -> Comparison:
         ),
         excluded_at_promotion=baseline.excluded_at_promotion,
         accepted_contradictions=baseline.accepted_contradictions,
+        expectations_unread=expectations_unread(run, baseline),
         # Computed whatever `config_hash` says, rather than only when it moved.
         # Gating it on the flag would make the flag the source of truth for the
         # rows and the rows the explanation of the flag, which is two answers to
         # one question; and it is `()` on an unchanged suite anyway, because
         # there is nothing for it to find.
         suite_deltas=suite_deltas(run, baseline),
+    )
+
+
+def _read_digest(verdict: Verdict | None) -> str | None:
+    if verdict is None:
+        return None
+    digest = verdict.score.metadata.get(EXPECT_DIGEST)
+    return digest if isinstance(digest, str) else None
+
+
+def expectation_changed(one: Verdict | None, other: Verdict | None) -> bool:
+    """Whether two verdicts of one check on one case read different values
+    from the case's `expect`: both carry `expect_digest`, and the two differ.
+
+    Symmetric, so `diff()` reads it as `compare()` does. False where either
+    side carries no digest: a check that reads no key, a case it was not asked
+    of, or a redacted document, which carries none. (ADR 0069 §2, point 2)
+    """
+    left, right = _read_digest(one), _read_digest(other)
+    return left is not None and right is not None and left != right
+
+
+def _reads_expectations(run: Run) -> bool:
+    return any(
+        _read_digest(verdict) is not None
+        for case in run.results
+        for verdict in case.verdicts
+    )
+
+
+def expectations_unread(one: Run, other: Run) -> bool:
+    """Whether one side read values from its cases' `expect` and the other is
+    redacted, so that whether they changed cannot be read. Symmetric.
+
+    Only then: a redacted side beside a side that read nothing has nothing
+    unread, and two redacted sides do not show that anything was read at all.
+    (ADR 0069 §2, point 2)
+    """
+    return (one.redacted and _reads_expectations(other)) or (
+        other.redacted and _reads_expectations(one)
     )
 
 

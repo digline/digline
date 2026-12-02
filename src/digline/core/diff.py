@@ -21,7 +21,7 @@ See `docs/adr/0008-the-two-run-report.md`. The three sentences it turns on:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from digline.core.compare import (
@@ -34,6 +34,8 @@ from digline.core.compare import (
     SuiteDelta,
     artifact_deltas,
     config_deltas,
+    expectation_changed,
+    expectations_unread,
     index_verdicts,
     suite_deltas,
 )
@@ -172,6 +174,10 @@ class CheckDifference:
     right_interval: Noise = Noise()
     intervals_overlap: bool = False
     intervals_disjoint: bool = False
+    #: Both runs read a value from this case's `expect` for this check, and the
+    #: two values differ. A fact beside the outcome, as in `compare()`, read
+    #: from the two digests and never from a value. (ADR 0069 §2)
+    expectation_changed: bool = False
 
     @property
     def differs(self) -> bool:
@@ -212,6 +218,14 @@ class Difference:
     #: The instruments that graded — identical on both sides by §3, so this is
     #: one list rather than a delta. Printed as context, never as a change.
     judges: tuple[str, ...] = ()
+    #: One run read values from its cases' `expect` and the other is redacted,
+    #: so whether an expectation changed cannot be read. (ADR 0069 §2)
+    expectations_unread: bool = False
+
+    @property
+    def expectations_changed(self) -> tuple[CheckDifference, ...]:
+        """The rows whose case's expectation changed. (ADR 0069 §2)"""
+        return tuple(c for c in self.checks if c.expectation_changed)
 
     @property
     def total(self) -> int:
@@ -475,7 +489,11 @@ def diff(left: Run, right: Run) -> Difference:
         # The key carries identity; the row carries the readable name.
         named = one if one is not None else other
         assert named is not None
-        checks.append(_check(case_id, named.score.name, scope, one, other))
+        row = _check(case_id, named.score.name, scope, one, other)
+        # Once, beside whatever rule decided the row. (ADR 0069 §2)
+        if expectation_changed(one, other):
+            row = replace(row, expectation_changed=True)
+        checks.append(row)
 
     return Difference(
         tenant=left.tenant,
@@ -489,6 +507,7 @@ def diff(left: Run, right: Run) -> Difference:
         artifact_deltas=artifact_deltas(right, left),
         # Identical on both sides by §3, so either one is the answer.
         judges=left.judge_config.identities,
+        expectations_unread=expectations_unread(left, right),
     )
 
 

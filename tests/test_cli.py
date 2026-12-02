@@ -493,6 +493,11 @@ COMPARE_KEYS = {
     # and neither moves an exit code.
     "awaiting",
     "awaiting_unjudged",
+    # ADR 0069 §2: how many checks read a case's expectation that changed
+    # since the reference, and whether that could not be read because one
+    # side is redacted. Added keys, and neither moves an exit code.
+    "expectations_changed",
+    "expectations_unread",
 }
 
 

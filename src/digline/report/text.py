@@ -461,6 +461,39 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "hold are compared as before."
         ),
         "fact.cases_changed.added": "{count} added ({names})",
+        # What a case expects of a check that reads it by key, moved since the
+        # other side: the same check, held to another text. (ADR 0069 §2)
+        "fact.expectations_changed.reference.one": (
+            "The case's expectation changed since the reference for 1 check: "
+            "{names}. It is compared as the same check, which reads the "
+            "expectation by its key."
+        ),
+        "fact.expectations_changed.reference.many": (
+            "The case's expectation changed since the reference for {count} "
+            "checks: {names}. Each is compared as the same check, which reads "
+            "the expectation by its key."
+        ),
+        "fact.expectations_changed.other.one": (
+            "The case's expectation changed between the two runs for 1 check: {names}."
+        ),
+        "fact.expectations_changed.other.many": (
+            "The case's expectation changed between the two runs for {count} "
+            "checks: {names}."
+        ),
+        "fact.expectations_unread.reference": (
+            "Whether a case's expectation changed since the reference cannot "
+            "be read: one side is redacted, and a redacted run carries nothing "
+            "of what its cases expected."
+        ),
+        "fact.expectations_unread.other": (
+            "Whether a case's expectation changed between the two runs cannot "
+            "be read: one of them is redacted, and a redacted run carries "
+            "nothing of what its cases expected."
+        ),
+        "detail.expectation_changed": " The case's expectation changed.",
+        "diff.detail.expectation_changed": (
+            " The case's expectation changed between the two runs."
+        ),
         "fact.cases_changed.removed": "{count} removed ({names})",
         "fact.names.more": "{names} and {count} more",
         # A verdict named otherwise than its assertion was refused, and each is
@@ -2682,6 +2715,36 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "presenti in entrambi sono confrontati come prima."
         ),
         "fact.cases_changed.added": "{count} aggiunti ({names})",
+        "fact.expectations_changed.reference.one": (
+            "L'attesa del caso è cambiata rispetto al riferimento per 1 "
+            "controllo: {names}. È confrontato come lo stesso controllo, che "
+            "legge l'attesa per chiave."
+        ),
+        "fact.expectations_changed.reference.many": (
+            "L'attesa del caso è cambiata rispetto al riferimento per {count} "
+            "controlli: {names}. Ciascuno è confrontato come lo stesso "
+            "controllo, che legge l'attesa per chiave."
+        ),
+        "fact.expectations_changed.other.one": (
+            "L'attesa del caso è cambiata fra i due run per 1 controllo: {names}."
+        ),
+        "fact.expectations_changed.other.many": (
+            "L'attesa del caso è cambiata fra i due run per {count} controlli: {names}."
+        ),
+        "fact.expectations_unread.reference": (
+            "Non si può dire se l'attesa di un caso sia cambiata rispetto al "
+            "riferimento: uno dei due lati è redatto, e un run redatto non "
+            "porta nulla di ciò che i suoi casi attendevano."
+        ),
+        "fact.expectations_unread.other": (
+            "Non si può dire se l'attesa di un caso sia cambiata fra i due run: "
+            "uno dei due è redatto, e un run redatto non porta nulla di ciò che "
+            "i suoi casi attendevano."
+        ),
+        "detail.expectation_changed": " L'attesa del caso è cambiata.",
+        "diff.detail.expectation_changed": (
+            " L'attesa del caso è cambiata fra i due run."
+        ),
         "fact.cases_changed.removed": "{count} tolti ({names})",
         "fact.names.more": "{names} e altri {count}",
         "fact.misnamed.one": (

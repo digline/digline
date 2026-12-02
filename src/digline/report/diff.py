@@ -30,6 +30,7 @@ from digline.report.render import (
     SUMMARY_SEPARATOR,
     diff_lines,
     diff_tally,
+    expectations_fact,
     fmt_score,
     fmt_value,
 )
@@ -182,7 +183,15 @@ def sentence(difference: Difference, *, locale: Locale, labels: tuple[str, str])
         ):
             if count:
                 exceeds.append(_plural(locale, "diff.exceeds", count, run=label))
-    return " ".join((head, *exceeds))
+    # Last: what a case expects of a check that reads it by key, which moved
+    # between the two, said without a direction. (ADR 0069 §2)
+    expected = expectations_fact(
+        [(c.case_id, c.assertion) for c in difference.expectations_changed],
+        unread=difference.expectations_unread,
+        locale=locale,
+        against="other",
+    )
+    return " ".join(part for part in (head, *exceeds, expected) if part)
 
 
 def header_lines(
@@ -301,6 +310,17 @@ def _interval(noise: Noise, locale: Locale) -> str:
 
 
 def detail(check: CheckDifference, *, locale: Locale, labels: tuple[str, str]) -> str:
+    """What the two runs said about one check, and, after it, that the case's
+    expectation changed between them where it did. (ADR 0069 §2)"""
+    text = _detail_text(check, locale=locale, labels=labels)
+    if check.expectation_changed:
+        text += phrase(locale, "diff.detail.expectation_changed")
+    return text
+
+
+def _detail_text(
+    check: CheckDifference, *, locale: Locale, labels: tuple[str, str]
+) -> str:
     """What the two runs said about one check, composed from structured facts.
 
     Neither run's number is introduced before the other's: they are printed in

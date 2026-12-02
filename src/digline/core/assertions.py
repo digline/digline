@@ -79,6 +79,7 @@ __all__ = [
     "ToolCalledWith",
     "ToolsCalled",
     "budget_score",
+    "EXPECT_DIGEST",
     "budget_score_at_precision",
     "check_shape",
     "error_verdict",
@@ -222,6 +223,11 @@ def _one_of(cls: str, value: str, key: str, *, both: bool) -> RefusedError:
         "exactly one says what it looks for, the text itself or the name of a "
         "key in the case's expect"
     )
+
+
+#: The key of a verdict's metadata that holds `expect_digest` of the value the
+#: check read. `compare()` and `diff()` read it by this name. (ADR 0069 §2)
+EXPECT_DIGEST = "expect_digest"
 
 
 def expect_digest(value: str) -> str:
@@ -415,7 +421,7 @@ class AssertionBase:
                 "driver does not ask a case this check without it, so these "
                 "inputs did not come from a case that declares it"
             )
-        return found, {"expect_digest": expect_digest(found)}
+        return found, {EXPECT_DIGEST: expect_digest(found)}
 
     def _accept(self, output: Output) -> Verdict | None:
         """`None` if the output can be judged, otherwise the error `Verdict`.
