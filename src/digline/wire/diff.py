@@ -52,6 +52,9 @@ def check_json(check: CheckDifference) -> dict[str, object]:
         "right_interval": interval_json(check.right_interval),
         "intervals_overlap": check.intervals_overlap,
         "intervals_disjoint": check.intervals_disjoint,
+        # The case's expectation changed between the two runs, read from the
+        # two digests and never from a value. An added key. (ADR 0069 §2)
+        "expectation_changed": check.expectation_changed,
     }
 
 
@@ -115,6 +118,11 @@ def diff_json(
         "artifacts_differ": difference.artifacts_differ,
         "judges": list(difference.judges),
         "sentence": sentence,
+        # How many checks read an expectation that changed between the two,
+        # and whether that could not be read because one side is redacted.
+        # Added keys. (ADR 0069 §2)
+        "expectations_changed": len(difference.expectations_changed),
+        "expectations_unread": difference.expectations_unread,
     }
     if full:
         payload["checks"] = [check_json(c) for c in difference.checks]

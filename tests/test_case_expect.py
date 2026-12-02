@@ -11,12 +11,16 @@ Python with a suite of its own.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import replace
+from typing import cast
 
 import pytest
 
 from digline.core import (
     Affix,
+    AssertionDelta,
+    CheckDifference,
     Contains,
     Disclosure,
     EvaluatorInputs,
@@ -28,11 +32,16 @@ from digline.core import (
     Repeated,
     Run,
     Verdict,
+    compare,
+    diff,
     project,
     redact,
     run_to_json,
 )
 from digline.core.refused import RefusedError
+from digline.report import headline
+from digline.report.diff import detail, sentence
+from digline.report.render import check_line
 from digline.run import Case, Response, Suite, execute
 from digline.run.suite import (
     Calibration,
@@ -41,7 +50,7 @@ from digline.run.suite import (
     idle_checks,
     planned_calls,
 )
-from digline.wire import run_document
+from digline.wire import compare_json, diff_json, run_document
 from test_projection import Table
 
 CREATED = "2026-01-01T00:00:00+00:00"
@@ -445,3 +454,129 @@ def test_expect_reaches_the_checks_and_not_the_target() -> None:
         created_at=CREATED,
     )
     assert seen == [{"say": "q"}]
+
+
+# --- the case's expectation changed: compare and diff ---------------------------
+
+
+def _expecting(must_a: str) -> Run:
+    """One suite, three cases: `a`'s needle is the argument, `b`'s stays, and
+    `c` declares none. Each passes on both sides, so nothing else moves."""
+    return execute(
+        suite(
+            [
+                Case(id="a", vars={"say": "apple pear"}, expect={"must": must_a}),
+                Case(id="b", vars={"say": "apple pear"}, expect={"must": "apple"}),
+                Case(id="c", vars={"say": "apple pear"}),
+            ]
+        ),
+        echo,
+        created_at=CREATED,
+    )
+
+
+def _rows(rows: Sequence[AssertionDelta] | Sequence[CheckDifference]) -> set[str]:
+    return {r.case_id for r in rows if r.expectation_changed}
+
+
+def test_compare_says_which_case_s_expectation_changed() -> None:
+    """`a` was held to `apple` and is held to `pear`: the same check, both
+    green, and the comparison says the expectation moved, on the row and in
+    the sentence. `b` did not move and `c` was asked nothing. (ADR 0069 §2)"""
+    before, after = _expecting("apple"), _expecting("pear")
+    comparison = compare(after, before)
+    assert _rows(comparison.deltas) == {"a"}
+    assert {d.outcome for d in comparison.deltas} == {"unchanged"}
+    head = headline(comparison, after, before, locale="en", declared=None)
+    assert head.expectations_changed == 1
+    assert (
+        "The case's expectation changed since the reference for 1 check: "
+        "a · contains." in head.sentence
+    )
+    [moved] = comparison.expectations_changed
+    assert check_line(moved, locale="en").endswith(" The case's expectation changed.")
+    assert check_line(moved, locale="it").endswith(" L'attesa del caso è cambiata.")
+    italian = headline(comparison, after, before, locale="it", declared=None)
+    assert "L'attesa del caso è cambiata rispetto al riferimento" in italian.sentence
+
+
+def test_compare_is_silent_where_no_expectation_moved() -> None:
+    run = _expecting("apple")
+    comparison = compare(run, _expecting("apple"))
+    assert not comparison.expectations_changed
+    head = headline(comparison, run, run, locale="en", declared=None)
+    assert "expectation" not in head.sentence
+
+
+def test_compare_json_carries_the_fact_and_never_the_value() -> None:
+    before = execute(
+        suite([Case(id="a", vars={"say": f"x {SECRET}"}, expect={"must": "x"})]),
+        echo,
+        created_at=CREATED,
+    )
+    after = _secret_run()
+    comparison = compare(after, before)
+    head = headline(comparison, after, before, locale="en", declared=None)
+    document = compare_json(comparison, head, baseline=before, full=True)
+    assert document["expectations_changed"] == 1
+    assert document["expectations_unread"] is False
+    [row] = cast("list[dict[str, object]]", document["deltas"])
+    assert row["expectation_changed"] is True
+    text = json.dumps(document)
+    assert SECRET not in text
+    assert "expect_digest" not in text
+
+
+def test_a_redacted_reference_says_it_cannot_tell() -> None:
+    """A projected or redacted reference carries no digest, so the comparison
+    cannot say whether an expectation moved, and says that, rather than read
+    as *nothing moved*. (ADR 0069 §2, point 2)"""
+    before, after = redact(_expecting("apple")), _expecting("pear")
+    comparison = compare(after, before)
+    assert not comparison.expectations_changed
+    assert comparison.expectations_unread
+    head = headline(comparison, after, before, locale="en", declared=None)
+    assert head.expectations_unread
+    assert (
+        "Whether a case's expectation changed since the reference cannot be read"
+        in head.sentence
+    )
+
+
+def test_a_redacted_side_that_read_nothing_says_nothing() -> None:
+    plain = execute(
+        suite([Case(id="a", vars={"say": "apple"})], assertions=[Contains("apple")]),
+        echo,
+        created_at=CREATED,
+    )
+    assert not compare(plain, redact(plain)).expectations_unread
+
+
+def test_diff_says_it_too_and_symmetrically() -> None:
+    left, right = _expecting("apple"), _expecting("pear")
+    difference = diff(left, right)
+    assert _rows(difference.checks) == {"a"}
+    assert _rows(diff(right, left).checks) == {"a"}
+    labels = ("left", "right")
+    said = sentence(difference, locale="en", labels=labels)
+    assert (
+        "The case's expectation changed between the two runs for 1 check: "
+        "a · contains." in said
+    )
+    [moved] = difference.expectations_changed
+    assert detail(moved, locale="en", labels=labels).endswith(
+        " The case's expectation changed between the two runs."
+    )
+    document = diff_json(
+        difference,
+        left,
+        right,
+        keys=("l", "r"),
+        labels=labels,
+        sentence=said,
+        full=True,
+    )
+    assert document["expectations_changed"] == 1
+    rows = cast("list[dict[str, object]]", document["checks"])
+    assert {r["case_id"] for r in rows if r["expectation_changed"]} == {"a"}
+    assert diff(left, redact(right)).expectations_unread

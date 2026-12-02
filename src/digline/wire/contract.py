@@ -2201,6 +2201,9 @@ _AT_6: tuple[_AddedKey, ...] = (
 #: `digline promote --check`, the second piece of L12, 2026-12-01.
 _PROMOTE_CHECK = "promote --check, 2026-12-01"
 
+#: ADR 0069's second pull request: a case's expectation that changed.
+_EXPECTATION = "ADR 0069; an expectation per case, 2026-12-02"
+
 #: The shape of every document under `OUTPUT_VERSION = 6`: 5's base, what 5
 #: added after it was pinned, and what 6 moved. **It does not move** under
 #: `OUTPUT_VERSION = 6` once a release has written 6: an added key then goes
@@ -2289,6 +2292,21 @@ _ADDED: tuple[_AddedKey, ...] = (
         {"name": _STR, "message": _STR},
         _PROMOTE_CHECK,
     ),
+    # A case's expectation that changed between the two sides, read from the
+    # digests a check records and never from a value, and whether it could not
+    # be read because one side is redacted: on the headline, on each row, and
+    # the same on `diff`. Added for a hand-written multi-turn agent in Python
+    # whose cases each expect something of their own. (ADR 0069 §2)
+    *(
+        _AddedKey(shape, key, kind, _EXPECTATION)
+        for shape in ("compare", "compare.full", "diff", "diff.full")
+        for key, kind in (
+            ("expectations_changed", _INT),
+            ("expectations_unread", _BOOL),
+        )
+    ),
+    _AddedKey("delta", "expectation_changed", _BOOL, _EXPECTATION),
+    _AddedKey("diff.check", "expectation_changed", _BOOL, _EXPECTATION),
 )
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,

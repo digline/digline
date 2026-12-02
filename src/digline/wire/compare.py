@@ -129,6 +129,9 @@ def delta_json(delta: AssertionDelta) -> dict[str, object]:
         # smaller suite, which is not a silence a consumer can detect.
         # (ADR 0012 §3, amended 2026-09-18)
         "denominator_moved": delta.denominator_moved,
+        # The case's expectation changed since the reference, read from the
+        # two digests and never from a value. An added key. (ADR 0069 §2)
+        "expectation_changed": delta.expectation_changed,
     }
 
 
