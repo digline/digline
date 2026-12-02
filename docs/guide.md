@@ -1609,6 +1609,34 @@ takes.
 > off. What it buys is that your repository alone identifies nobody. ADR 0002's
 > *Consequences* has the reasons.
 
+### When the new case expects something of its own
+
+*Arrives with digline 1.5.* `Levenshtein` above asked every case for an
+`expected`, because a check holds for every case it is asked. Often what the
+reported case needs is narrower: its answer must say *30 days of delivery*,
+and no other case's has to. Ask that of this case alone by giving it an
+expectation, and give the suite a check that reads it by name:
+
+```python
+from digline.core import Contains
+from digline.run import Case
+
+checks = [Contains(needle_from="must")]
+cases = [
+    Case(id="where-is-my-order"),
+    Case(id="return-a-gift", expect={"must": "30 days of delivery"}),
+]
+```
+
+`return-a-gift` is held to its own needle. `where-is-my-order` declares no
+`must`, so it is not asked the check, and the line before the run says so:
+*contains is not asked of 1 case, which declares no expect.must*. When a
+second report brings a second phrase, that case gets its own `must`, and the
+suite gains no check. If a needle is rewritten later, `digline compare` pairs
+the two runs as the same check, because the check reads the key and not the
+text, and it says *the case's expectation changed* beside the row.
+([API reference](api.md#an-expectation-per-case-needle_from-affix_from-rubric_from))
+
 ### What the run remembers
 
 Triggers four and five both end in the same question — *what was it, exactly,

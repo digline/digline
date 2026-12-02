@@ -126,7 +126,15 @@ alternative this paragraph does not take.
    flip.
    *Noted 2026-12-01, by Alessandro Prandini's ruling:* the digest is
    recorded from the first pull request, and the sentence in `compare` that
-   reads it arrives with the second. The digest is of case data and is **payload**: absent from a
+   reads it arrives with the second.
+   *Closed 2026-12-02, with the second pull request:* `compare` and `diff`
+   read the two documents' `expect_digest` for each case and check and say
+   *the case's expectation changed*, on the row and in the sentence, in
+   English and in Italian, and in `--json` as `expectation_changed` on a row
+   and `expectations_changed` and `expectations_unread` beside the counts,
+   keys added under `OUTPUT_VERSION` 6. No exit code moves. Where one side
+   read expectations and the other is redacted, the comparison says it
+   cannot tell; where neither read any, it says nothing. The digest is of case data and is **payload**: absent from a
    redacted document and from a projection, so a projected comparison cannot
    say it, and says that it cannot. A short needle's digest can be guessed
    from a list of words, the reason ADR 0022 §6 gives for a rubric's, which

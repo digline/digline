@@ -64,7 +64,9 @@ far to trust it, and so where to put both numbers, is
 
 A case is a JSON object whose keys are `Case`'s fields, so the file needs no
 schema of its own: `id`, `vars`, `expected`, `label`, `group`, `context`,
-`metadata`, `suspended`, `canary`, `calibration`, `reviewed_answer`. Name one
+`metadata`, `suspended`, `canary`, `calibration`, `reviewed_answer`, `expect`
+(*arrives with digline 1.5*,
+[below](#each-case-its-own-expectation-needle_from)). Name one
 that does not exist and the loader lists the ones that do. `calibration` and
 `reviewed_answer` are the two fields that are objects, and their own keys are
 refused by name the same way:
@@ -229,6 +231,44 @@ needs no label on the cases.
 The token is the name the check already carries in a report and in a baseline,
 so if you have read the output you can write the file.
 
+### Each case its own expectation: `needle_from`
+
+*Arrives with digline 1.5.* A check holds for every case that declares what it
+reads. When each case expects something of its own, the check names a key,
+and each case says its value under `expect` in the cases file:
+
+```toml
+[[assertions]]
+type = "contains"
+needle_from = "must"
+
+[[assertions]]
+type = "not_contains"
+needle_from = "must_not"
+```
+
+```json
+[
+  {"id": "where-is-my-order", "vars": {"question": "Where is order 4821?"},
+   "expect": {"must": "4821", "must_not": "refund"}},
+  {"id": "how-do-i-return", "vars": {"question": "How do I send it back?"},
+   "expect": {"must": "label"}}
+]
+```
+
+`contains`, `not_contains` and `affix` take `needle_from` and `affix_from`,
+and `llm_rubric` takes `rubric_from`, in place of `needle`, `affix` and
+`rubric`: writing both, or neither, is refused by name. `expect` is a table of
+names to text, and an empty table, an empty name, empty text or a value that is
+not text is refused, naming the case. A case that declares no value for a key
+is **not asked** that check, and the line before the run says so: here
+`how-do-i-return` is not asked `not_contains`. The key's name is part of the
+check, and the values are the case's data, so an expectation rewritten
+between two runs is compared as the same check, and `digline compare` says
+*the case's expectation changed*. What else it means, for an aggregate, a
+calibration case and a reviewed answer, is in the
+[API reference](api.md#an-expectation-per-case-needle_from-affix_from-rubric_from).
+
 ### Aggregates go in the same list
 
 They are written as entries like any other and land where they belong. `over`
@@ -287,8 +327,10 @@ suite.toml, [[assertions]] #2: `precision` has no parameter `group`.
 Did you mean `by_group`?
 ```
 
-Nor a narrower form: every case is asked every entry of the list, so write a
-check only where every case of the suite holds it.
+Nor a narrower form by group: every case is asked every entry of the list,
+except a check that reads a key of `expect` the case does not declare
+([above](#each-case-its-own-expectation-needle_from)), so write a check only
+where every case it is asked holds it.
 
 **Two bars on one figure, a strict one and a loose one, are two entries with
 two `name`s.** Without them both entries are called `precision` and share an

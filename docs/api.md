@@ -486,6 +486,7 @@ Reasoning in
 | `canary` | `bool` | `False` |
 | `calibration` | `Calibration \| None` | `None` |
 | `reviewed_answer` | `ReviewedAnswer \| None` | `None` |
+| `expect` | `Mapping[str, str] \| None` | `None` |
 
 `id` is the key `compare()` pairs on: renaming it produces a `new` plus a
 `missing`. Choose it stable and **with no production data inside**.
@@ -497,6 +498,21 @@ exist. `None` means the case is in no group and is counted only in the whole-run
 aggregate; there is no implicit "ungrouped" bucket. An empty string is refused,
 because `None` already spells "no group". See
 [ADR 0010](adr/0010-per-group-aggregates.md).
+
+*Arrives with digline 1.5.* `expect` is what the case expects of the checks
+that read it, by name: `{"must": "order 4821", "must_not": "refund"}`. A check
+declared with `needle_from="must"` reads `expect["must"]` of each case, so one
+`Contains` holds every case to its own needle
+([below](#an-expectation-per-case-needle_from-affix_from-rubric_from)). It
+is kept apart from `vars` on purpose: `vars` are the target's inputs, a
+template renders them and an `HttpTarget` sends them, and an expectation
+among them is one edit away from reaching the model it judges. `expect`
+reaches the checks and nothing else. An empty mapping is refused, because
+`None` already says the case expects nothing, and so are an empty key, a
+value that is not text, and empty text, which every output contains. The
+values are the case's data: they enter no identity and no `config_hash`, and
+do not cross a redaction or a projection.
+([ADR 0069](adr/0069-an-expectation-per-case.md))
 
 `suspended` sets the case aside with a mandatory reason: the driver does not run
 it, the run records it, the report shows it. It is for when a case is unstable —
@@ -679,6 +695,7 @@ reads. What `default_mapper` puts in each field:
 | `latency_ms` | `float \| None` | `None` | `Response.latency_ms` |
 | `metadata` | `Mapping[str, object]` | `{}` | `{"case": Case.metadata, "response": Response.metadata}`, two keys so that neither overwrites the other |
 | `unpriced` | `str \| None` | `None` | `Response.unpriced`, why a cost is `None` though the counts were read |
+| `expect` | `Mapping[str, str]` | `{}` | `Case.expect`, or `{}` where the case declares none (*arrives with digline 1.5*) |
 
 `Response.usage` has no field here: a check reads the counts a target also
 copies into `Response.metadata`, as `ProviderTarget` does under
@@ -1287,21 +1304,26 @@ the one redaction keeps back.
 ## The assertions
 
 Every assertion is an immutable dataclass and a pure function
-`(EvaluatorInputs) -> Verdict`. They apply **to every case**: each one states
-something that must hold for all of them.
+`(EvaluatorInputs) -> Verdict`. A check holds for **every case that declares
+what it reads**, and a case that does not is not asked it. Most checks read
+nothing of the case, so they hold for every case. One declared with
+`needle_from`, `affix_from` or `rubric_from` reads a key of the case's
+`expect`, and is asked only of the cases that declare that key
+([below](#an-expectation-per-case-needle_from-affix_from-rubric_from);
+*arrives with digline 1.5*).
 
 | Assertion | Parameters | Threshold | Accepts |
 |---|---|---|---|
 | `Equals` | — (compares against `Case.expected`) | `1.0` | text, structured, conversation |
-| `Contains` | `needle`, `case_sensitive=True` | `1.0` | text |
-| `NotContains` | `needle`, `case_sensitive=True` | `1.0` | text |
-| `Affix` | `affix`, `at="start"\|"end"`, `case_sensitive=True` | `1.0` | text |
+| `Contains` | `needle` or `needle_from`, `case_sensitive=True` | `1.0` | text |
+| `NotContains` | `needle` or `needle_from`, `case_sensitive=True` | `1.0` | text |
+| `Affix` | `affix` or `affix_from`, `at="start"\|"end"`, `case_sensitive=True` | `1.0` | text |
 | `Regex` | `pattern` | `1.0` | text |
 | `Length` | `minimum`, `maximum`, `unit="characters"\|"words"` | `1.0` | text |
 | `Levenshtein` | — (compares against `Case.expected`) | `0.9` | text |
 | `IsJson` | `top_level="any"\|"object"\|"array"` | `1.0` | text |
 | `JsonSchema` | `schema` | `1.0` | text, structured |
-| `LlmRubric` | `rubric`, `judge`, **`threshold`**, **`tolerance`** | mandatory | text, conversation |
+| `LlmRubric` | `rubric` or `rubric_from`, `judge`, **`threshold`**, **`tolerance`** | mandatory | text, conversation |
 | `CostBudget` | `max_usd`, **`tolerance`** | `0.5` | all |
 | `LatencyBudget` | `max_ms`, **`tolerance`** | `0.5` | all |
 | `PiiAbsent` | `patterns=ITALIAN_PII` | `1.0` | text |
@@ -1330,6 +1352,70 @@ None of these can be vacuously green, and construction refuses it:
 `Affix("")` is true at both ends, `Length()` with no bounds passes on
 everything. Those are four `ValueError`s when the suite loads, not four green
 runs.
+
+### An expectation per case: `needle_from`, `affix_from`, `rubric_from`
+
+*Arrives with digline 1.5.* When each case expects something of its own, the
+check reads it from the case, by the name of a key in `Case.expect`:
+
+```python
+from digline.core import Contains, NotContains
+from digline.run import Case
+
+checks = [Contains(needle_from="must"), NotContains(needle_from="must_not")]
+cases = [
+    Case(
+        id="where-is-4821",
+        vars={"ask": "Where is order 4821?"},
+        expect={"must": "4821", "must_not": "refund"},
+    ),
+    Case(
+        id="how-do-i-return",
+        vars={"ask": "How do I send it back?"},
+        expect={"must": "label"},
+    ),
+]
+```
+
+`Contains`, `NotContains` and `Affix` take `needle_from` and `affix_from`
+beside `needle` and `affix`, and `LlmRubric` takes `rubric_from` beside
+`rubric`. Exactly one of the two is declared, and the check refuses both or
+neither when it is built.
+
+- **What the check is.** The key's name is part of the check: it enters the
+  identity and `config_hash`, so `needle_from="must"` and
+  `needle_from="phrase"` are two checks. The values never enter either: a
+  case's expectation rewritten between two runs pairs with the same check.
+  A `Contains` declared without `needle_from` has the identity it had
+  before 1.5.
+- **A case that declares no value is not asked the check.** It is not an
+  `error`, which would read as the harness failing, and not a pass, which
+  would be vacuous. Above, `how-do-i-return` is not asked `not_contains`.
+  The plan line before the run says it (*not_contains is not asked of 1
+  case, which declares no expect.must_not*). A check no case declares a
+  value for is idle, and `digline where` names it as it names any idle
+  check. An aggregate over the check (`over="contains"`) counts such a case
+  apart, as *N not asked* in its reason, never as suspended.
+- **A calibration case or a reviewed answer** that would meet a check
+  reading a key it does not declare is refused when the suite is assembled,
+  by the case's name. These two name the check they are asked, and a band or
+  a person's yes with nothing to hold says nothing.
+- **Called on its own**, with inputs that carry no value for the key, the
+  check returns an `error` naming the key, never a pass.
+- **A moved expectation is said.** The verdict records `expect_digest`, a
+  digest of the value it read, in its metadata. `digline compare` and
+  `digline diff` read the two documents' digests and say *the case's
+  expectation changed* for that case and check, on the row and in the
+  sentence, with `expectation_changed` on each row and
+  `expectations_changed` beside it in `--json`. No exit code moves: the
+  check is the same.
+- **The digest is payload.** A short needle can be guessed from its digest,
+  so it never crosses: a redacted document and a projection carry none.
+  Compared with a redacted or projected reference, a run that read
+  expectations cannot say whether one moved, and says that instead
+  (`expectations_unread` in `--json`).
+
+([ADR 0069](adr/0069-an-expectation-per-case.md))
 
 ### `PiiAbsent`: the counts travel, the text found never does
 
