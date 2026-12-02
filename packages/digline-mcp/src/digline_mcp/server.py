@@ -213,7 +213,10 @@ def build_server(
     names: Names,
     table: NameTable | None,
 ) -> MCPServer:
-    """One server, one repository. The perimeter is the repo. (ADR 0011 §8)
+    """One server, one root. The perimeter is `root`, the directory given as
+    `--root`, which is the repository only where it is the repository's top.
+    The server reads no `digline.toml` to choose it. (ADR 0011 §8; ADR 0070
+    §2, ruled 2026-12-02)
 
     `names` is the declaration, and `table` the name table it needs under
     `project`. Both keywords are required, with no default, for the

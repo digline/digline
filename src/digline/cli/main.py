@@ -114,6 +114,7 @@ from digline.host import (
 from digline.host.estimate import estimate
 from digline.host.gate import STALE_SECONDS
 from digline.host.importing import status_setups_said
+from digline.host.layout import ManyRootsError, choose_root
 from digline.host.promotion import COMPARED
 from digline.report import (
     against_line,
@@ -191,9 +192,11 @@ from digline.wire.promotion import promotion_check_json
 from digline.wire.recordings import import_listing_json
 from digline.wire.where import (
     WHERE_DOCS,
+    Where,
     docs_url,
     where_command,
     where_json,
+    where_roots_json,
     where_said,
 )
 
@@ -2136,7 +2139,37 @@ def cmd_where(args: argparse.Namespace) -> int:
     first of eleven states that holds, the counts that put it there, the
     command for the next step and the page that says more. Not a gate: it
     exits 0 whenever it could read the store. (`digline.host.where`)"""
-    root = Path(args.root)
+    each: tuple[str, ...] | None = getattr(args, "each_root", None)
+    if each is None:
+        return _where_at(args, args.root)
+    # No root was named and the file declares several, none of which the
+    # command was started inside: one answer per root, each the answer
+    # `--root <that root>` would give. (ADR 0070 §2)
+    if args.json:
+        emit(
+            json.dumps(
+                where_roots_json(
+                    args.layout_file,
+                    [(root, _where_json_at(args, root)) for root in each],
+                ),
+                sort_keys=True,
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return EXIT_OK
+    for index, root in enumerate(each):
+        if index:
+            say("")
+        say(phrase(args.locale, "view.where.root", root=root, file=args.layout_file))
+        _where_at(args, root)
+    return EXIT_OK
+
+
+def _where_found(args: argparse.Namespace, root_arg: str) -> tuple[Where, list[str]]:
+    """What `where` reads at one root, and the `--root` flags its next command
+    repeats."""
+    root = Path(root_arg)
     suite: Suite | None = None
     module = None
     suite_file: Path | None = None
@@ -2146,17 +2179,29 @@ def cmd_where(args: argparse.Namespace) -> int:
         module = loaded.module
         suite_file = suite_file_of(args.suite, module)
     found = where(root, args.tenant, suite=suite, module=module, suite_file=suite_file)
-    flags = [] if args.root in ("", ".") else ["--root", args.root]
+    flags = [] if root_arg in ("", ".") else ["--root", root_arg]
+    return found, flags
+
+
+def _where_json_at(args: argparse.Namespace, root_arg: str) -> dict[str, object]:
+    found, flags = _where_found(args, root_arg)
+    return where_json(found, suite_arg=args.suite, root=flags)
+
+
+def _where_at(args: argparse.Namespace, root_arg: str) -> int:
+    """`where` at one root: the reading `digline where --root <root>` prints."""
     if args.json:
         emit(
             json.dumps(
-                where_json(found, suite_arg=args.suite, root=flags),
+                _where_json_at(args, root_arg),
                 sort_keys=True,
                 indent=2,
                 ensure_ascii=False,
             )
         )
         return EXIT_OK
+    found, flags = _where_found(args, root_arg)
+    suite_named = args.suite is not None
     values = {
         "count": found.count,
         "suite": found.suite or "",
@@ -2166,7 +2211,7 @@ def cmd_where(args: argparse.Namespace) -> int:
     }
     say(phrase(args.locale, f"view.where.{found.state}.title", **values))
     # The sentence `--json` carries as `next.say`, from the same function.
-    say(where_said(found, suite_named=suite is not None, locale=args.locale))
+    say(where_said(found, suite_named=suite_named, locale=args.locale))
     for shape, count in found.shapes:
         say(f"  {shape.says()} · {count}")
     # A fact beside the state: a check no case is asked gates nothing, in any
@@ -2574,7 +2619,7 @@ def build_parser() -> argparse.ArgumentParser:
             required=suite_required,
             help="path/to/suite.py[:attribute] or package.module[:attribute]",
         )
-        sub.add_argument("--root", default=".", help="directory holding .digline/")
+        sub.add_argument("--root", default=None, help=ROOT_HELP)
         sub.add_argument(
             "--tenant",
             help="verify the suite's tenant; never overrides"
@@ -2963,7 +3008,7 @@ def build_parser() -> argparse.ArgumentParser:
     rec_p.add_argument(
         "--tenant", help="the tenant; required by on and off, every tenant for status"
     )
-    rec_p.add_argument("--root", default=".", help="directory holding .digline/")
+    rec_p.add_argument("--root", default=None, help=ROOT_HELP)
     rec_p.add_argument(
         "--production",
         action="store_true",
@@ -3163,7 +3208,7 @@ def build_parser() -> argparse.ArgumentParser:
             "it, only the states read from the recordings can hold"
         ),
     )
-    where_p.add_argument("--root", default=".", help="directory holding .digline/")
+    where_p.add_argument("--root", default=None, help=ROOT_HELP)
     where_p.add_argument(
         "--json",
         action="store_true",
@@ -3185,7 +3230,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--repository"
         ),
     )
-    sug_p.add_argument("--root", default=".", help="directory holding .digline/")
+    sug_p.add_argument("--root", default=None, help=ROOT_HELP)
     sug_p.add_argument(
         "--tenant",
         help=(
@@ -3248,6 +3293,43 @@ def entry() -> int:
     return _command(None, give_back=False)
 
 
+#: What `--root` says in `-h`, on every command that takes it.
+ROOT_HELP = (
+    "directory holding .digline/ (default: the root digline.toml declares, "
+    "found from here up to the repository's top, else the working directory)"
+)
+
+
+def _settle_root(args: argparse.Namespace) -> None:
+    """`--root`, settled once before the command runs: as given, or the root
+    `digline.toml` declares, or the working directory where there is none.
+
+    A root chosen by the file is written back as the path from here, so every
+    command that repeats `--root` in a next step repeats what would choose
+    it. `--root` given wins, and the note says so where the file declares other
+    roots. With several roots, none named and none containing the working
+    directory, `where` without `--suite` answers for each, and every other
+    command is refused with the roots listed. (ADR 0070 §2)"""
+    if not hasattr(args, "root"):
+        return
+    start = Path.cwd()
+    try:
+        chosen = choose_root(start, args.root)
+    except ManyRootsError as exc:
+        if exc.layout is not None and args.func is cmd_where and args.suite is None:
+            args.each_root = tuple(
+                os.path.relpath(one.path, start) for one in exc.layout.roots
+            )
+            args.layout_file = os.path.relpath(exc.layout.file, start)
+            args.root = None
+            return
+        raise
+    if chosen.note is not None:
+        say(f"digline: {chosen.note}", err=True)
+    if args.root is None:
+        args.root = os.path.relpath(chosen.root, start)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """The command, for a caller inside its own process: standard output is
     given back when the command ends, whatever `argv` is."""
@@ -3263,6 +3345,7 @@ def _command(argv: Sequence[str] | None, *, give_back: bool) -> int:
 
     args = build_parser().parse_args(argv)
     try:
+        _settle_root(args)
         # From here the user's code may run, so standard output is digline's
         # alone and what that code prints goes to standard error. Around the
         # command and not around each call into the suite, so no window has to

@@ -232,13 +232,14 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`tests/test_migration_steps.py`, run on a transforming step built there"
     ),
     "0069-an-expectation-per-case": (
-        "accepted and built in this tree, in no release tag: `Case.expect` "
-        "and `needle_from` are in `src/` and in no tag; the `suite.toml` form "
-        "and the docs are its second pull request"
+        "accepted and built in this tree, both pull requests, in no release "
+        "tag: `Case.expect`, `needle_from` and the sentence `compare` says "
+        "when a case's expectation changed are in `src/` and in no tag"
     ),
     "0070-the-perimeter-and-the-root": (
-        "proposed, and nothing of it is built: no `digline.toml` is read "
-        "anywhere in `src/`"
+        "accepted, and built in part in this tree, in no release tag: "
+        "`digline.toml` and the root it chooses are in `src/host/layout.py`; "
+        "the shared files are refused until its second pull request"
     ),
 }
 

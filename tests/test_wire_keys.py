@@ -127,7 +127,7 @@ from digline.wire.suggest import (
     Suggestion,
     suggest_json,
 )
-from digline.wire.where import SuiteState, Where, where_json
+from digline.wire.where import SuiteState, Where, where_json, where_roots_json
 
 CREATED = "2026-01-01T00:00:00+00:00"
 LATER = "2026-01-02T00:00:00+00:00"
@@ -1028,6 +1028,24 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             ),
             suite_arg=None,
             root=[],
+        ),
+    )
+    # `where` once per root `digline.toml` declares. (ADR 0070 §2)
+    yield (
+        "where_roots_json",
+        "where_roots",
+        where_roots_json(
+            "digline.toml",
+            [
+                (
+                    "instances/a",
+                    where_json(
+                        Where("nothing_recorded", "acme"),
+                        suite_arg=None,
+                        root=["--root", "instances/a"],
+                    ),
+                ),
+            ],
         ),
     )
     listed = Listed(

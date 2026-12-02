@@ -12,7 +12,7 @@ out as a page.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -33,6 +33,7 @@ __all__ = [
     "where_cases",
     "where_command",
     "where_json",
+    "where_roots_json",
     "where_said",
     "where_suites",
 ]
@@ -355,5 +356,23 @@ def where_json(
                     for page, anchor in WHERE_DOCS[found.state]
                 ],
             },
+        }
+    )
+
+
+def where_roots_json(
+    file: str, answers: Sequence[tuple[str, Mapping[str, object]]]
+) -> dict[str, object]:
+    """`where` once per root, where `digline.toml` declares several and no
+    root was named: the file, as a path from where the command ran, and for
+    each root, in the file's order, its path and the document `where --root`
+    gives there. (ADR 0070 §2)"""
+    return neutralised(
+        {
+            "output_version": OUTPUT_VERSION,
+            "file": file,
+            "roots": [
+                {"path": path, "where": dict(answer)} for path, answer in answers
+            ],
         }
     )

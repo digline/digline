@@ -27,10 +27,11 @@ def read_artifacts(
 
     A relative path in `Suite.artifacts` resolves against the suite's own
     directory, `base`, which is where a prompt sits next to the suite that names
-    it. Every path is **keyed** against `root`, the perimeter — the repository
-    the run belongs to — so that a file from outside it is recorded as the `../`
-    it is rather than as a bare name. `root` defaults to `base`, which is the
-    old behaviour and the tightest reading of it.
+    it. Every path is **keyed** against `root`, the perimeter — the directory
+    the front end was given as the root, which is the repository only where
+    the root is its top (ADR 0070) — so that a file from outside it is
+    recorded as the `../` it is rather than as a bare name. `root` defaults to
+    `base`, which is the old behaviour and the tightest reading of it.
 
     The **target** is asked too, when it can answer. A `ProviderTarget` builds
     its prompt from a file and already knows which one, so `artifacts=[…]` does

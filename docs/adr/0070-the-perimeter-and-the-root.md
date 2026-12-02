@@ -1,9 +1,12 @@
 # ADR 0070 — The perimeter and the root
 
-- Status: proposed 2026-12-02, by the session that wrote it, at Alessandro
-  Prandini's request (P-1752). Nothing here is ruled. The ways are set out
-  with what each costs, and one is recommended (§6). No code waits on it, and
-  none is written until it is accepted
+- Status: accepted 2026-12-02, by Alessandro Prandini, the way recommended
+  (§6): (a). Proposed the same day by the session that wrote it, at his
+  request (P-1752). Four rulings of the construction were made before the
+  first line of code (P-1755), and each is noted where it lands, dated: §2,
+  *the file's form*, *How it is found*, *Which root* and *What enters the
+  run*. Built in three pull requests: the file and the choice of root, then
+  the shared files, then the docs
 - Shipped: unreleased
 - Date: 2026-12-02
 - Opens: under the recommended way, **one versioned file at the repository's
@@ -152,6 +155,23 @@ path = "instances/b"
 artifacts = ["agent/instructions.md"]
 ```
 
+*Ruled 2026-12-02, before the code (P-1755): the file's form.* The shared
+files are declared per root, as a key of each `[[root]]` entry, and not in one
+`[shared]` table for every root:
+
+```toml
+[[root]]
+path = "instances/a"
+shared = ["agent/instructions.md"]
+```
+
+A root shares only what its own entry names, which is narrower than a list
+every root inherits. The rule of *The read boundary* below is unchanged: a
+shared file that resolves under any declared root is refused. Where this
+section says `[shared]`, read the entry's `shared`. The first pull request
+fixes the form and refuses the key, with a sentence, until the second reads
+it.
+
 - **How it is found.** Every command climbs from the directory it was started
   in to the first `digline.toml`. It stops at the first directory that holds
   `.git`, a directory or a file, without calling git. A climb that stopped
@@ -159,12 +179,28 @@ artifacts = ["agent/instructions.md"]
   which is global state by another name (fixed decision 2). `--root` wins:
   given, it names the store's root as today, and the climb still runs from
   there, for `[shared]` alone.
+  *Ruled 2026-12-02, before the code (P-1755).* Outside a repository there is
+  no climb: with no directory holding `.git` on the way up, only the directory
+  the command was started in is read. The sentence above said where the climb
+  stops and not what happens where nothing stops it, and the answer is the one
+  its reason gives. `--root` given **says** it wins: where the file found from
+  the launch directory declares roots `--root` is not one of, the command
+  writes one line on standard error naming them.
 - **Which root, without `--root`.** Started inside a declared root, that one.
   Started at the repository's top with several declared, the command is
   refused with a sentence that names each root. Choosing one would be a
   guess, and a run filed under the wrong root is filed under the wrong store.
   `digline where` is the exception: from the top, it answers once per
   declared root.
+  *Noted 2026-12-02, with the first pull request.* Two cases this list did not
+  name, built as their reasons give. A file that declares **one** root names
+  it wherever in the repository the command starts, since there is no guess
+  to make. And `where --suite` is refused like any command that needs one
+  root: a suite is loaded under a root, so its answer once per root would be
+  the same suite read in stores that are not its own. `where` without
+  `--suite`, in `--json`, answers with a document of its own, `where_roots`:
+  the file and, per root, the `where` document that root gives, added under
+  `OUTPUT_VERSION` 6.
 - **The read boundary.** A file listed in `[shared]` is inside the perimeter
   of every declared root. It is resolved once, as ADR 0045 rules. It is
   refused at load if it resolves outside the repository's top. It is also
@@ -189,7 +225,11 @@ artifacts = ["agent/instructions.md"]
 - **ADR 0002 §2.** Unchanged in substance. A shared file is payload like any
   artifact, recorded whole and crossing only under `Disclosure`. **§8** gains
   nothing, but the ninth condition's predicate reads one more key form.
-- **What enters the run.** The shared file's text and digest, under its new
+- **What enters the run.** *Ruled 2026-12-02, before the code (P-1755), as
+  this paragraph says:* the root is not recorded, with no `SCHEMA_VERSION`
+  26 and nothing in the run's metadata. It is read from the artifacts' keys
+  and, from the second pull request, from the shared key's form.
+  The shared file's text and digest, under its new
   key, as for any artifact. The root itself is not recorded, as today.
   Artifacts are not in `config_hash` (`core/run.py`'s `config_hash` takes no
   artifact, read at `c5770bbe`), so declaring a shared file moves no
@@ -197,7 +237,10 @@ artifacts = ["agent/instructions.md"]
   the reference, which is true.
 - **The projection.** An artifact path is a token (ADR 0034 §4). A shared key
   is tokenised like any other, and nothing new crosses in clear.
-- **The MCP server.** `--root` stays required and names the store's root. The
+- **The MCP server.** *Ruled 2026-12-02, before the code (P-1755), as this
+  paragraph says:* the server reads no `digline.toml` to choose its root, for
+  the reason digline-mcp 0.5.0 made `--root` required.
+  `--root` stays required and names the store's root. The
   server climbs from it for `[shared]`, as the CLI does. ADR 0011 §8's check
   that a suite file sits inside `--root` is unchanged. Its sentence, *the
   perimeter is the repository*, becomes true in the form this record gives
