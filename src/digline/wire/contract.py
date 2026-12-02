@@ -2203,6 +2203,7 @@ _PROMOTE_CHECK = "promote --check, 2026-12-01"
 
 #: ADR 0069's second pull request: a case's expectation that changed.
 _EXPECTATION = "ADR 0069; an expectation per case, 2026-12-02"
+_WHERE_ROOTS = "ADR 0070; where once per root digline.toml declares, 2026-12-02"
 
 #: The shape of every document under `OUTPUT_VERSION = 6`: 5's base, what 5
 #: added after it was pinned, and what 6 moved. **It does not move** under
@@ -2260,6 +2261,24 @@ _ADDED: tuple[_AddedKey, ...] = (
             "compared_exit_code": _k("integer", "null"),
         },
         "where lists the suites with runs, 2026-12-01 (#1063)",
+    ),
+    # `digline where --json` with no root named, where `digline.toml` declares
+    # several and the command started inside none: a document of its own, the
+    # file and, per root, the `where` document `--root` gives there.
+    # (ADR 0070 §2)
+    *_shape_added(
+        "where_roots",
+        {
+            "output_version": _INT,
+            "file": _STR,
+            "roots": _k(_arr(_Obj("where_roots.root"))),
+        },
+        _WHERE_ROOTS,
+    ),
+    *_shape_added(
+        "where_roots.root",
+        {"path": _STR, "where": _k(_Obj("where"))},
+        _WHERE_ROOTS,
     ),
     # `digline promote --check --json`, a document of its own: what a
     # promotion would write, or the refusal it would raise first, asked with
