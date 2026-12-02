@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from digline.core import Written
 from digline.host.errors import UsageError
 
 __all__ = [
@@ -84,16 +85,23 @@ class ChosenRoot:
 
 class ManyRootsError(UsageError):
     """A command that needs one root, started outside every root of a file
-    that declares several, with no `--root`."""
+    that declares several, with no `--root`. Built from its sentence, like
+    every refusal; `layout` is the file read, for `where`, which answers once
+    per root instead of refusing."""
 
-    def __init__(self, layout: Layout, start: Path) -> None:
+    def __init__(self, message: str, *, layout: Layout | None = None) -> None:
+        super().__init__(message)
         self.layout = layout
-        named = ", ".join(_shown(root.path, start) for root in layout.roots)
-        super().__init__(
-            f"{_shown(layout.file, start)} declares {len(layout.roots)} roots and "
-            f"this command needs one: {named}. Start it inside one of them, or "
-            "name one with --root"
-        )
+
+
+def _many_roots(layout: Layout, start: Path) -> ManyRootsError:
+    named = ", ".join(_shown(root.path, start) for root in layout.roots)
+    return ManyRootsError(
+        f"{_shown(layout.file, start)} declares {len(layout.roots)} roots and "
+        f"this command needs one: {named}. Start it inside one of them, or "
+        "name one with --root",
+        layout=layout,
+    )
 
 
 def _shown(path: Path, start: Path) -> str:
@@ -129,7 +137,11 @@ def read_layout(file: Path) -> Layout:
     try:
         raw = tomllib.loads(file.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise UsageError(f"{file} is not TOML digline can read: {exc}") from None
+        # The parser's message is handed over, not quoted into the sentence:
+        # who wrote it is read from the frame that raised it. (ADR 0043 §2)
+        raise UsageError(
+            Written.of(exc, f"{file} is not TOML digline can read: ", named=False)
+        ) from exc
     unknown = sorted(set(raw) - {"root"})
     if unknown:
         raise UsageError(
@@ -221,4 +233,4 @@ def choose_root(start: Path, explicit: str | None) -> ChosenRoot:
             return ChosenRoot(root=one.path, layout=layout, note=None)
     if len(layout.roots) == 1:
         return ChosenRoot(root=layout.roots[0].path, layout=layout, note=None)
-    raise ManyRootsError(layout, start)
+    raise _many_roots(layout, start)

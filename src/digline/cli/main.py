@@ -3316,7 +3316,7 @@ def _settle_root(args: argparse.Namespace) -> None:
     try:
         chosen = choose_root(start, args.root)
     except ManyRootsError as exc:
-        if args.func is cmd_where and args.suite is None:
+        if exc.layout is not None and args.func is cmd_where and args.suite is None:
             args.each_root = tuple(
                 os.path.relpath(one.path, start) for one in exc.layout.roots
             )

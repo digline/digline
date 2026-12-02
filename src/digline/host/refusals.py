@@ -42,6 +42,7 @@ from digline.core.resolution import (
 from digline.core.run import CrossingRefusedError, DocumentRefusedError
 from digline.core.types import UnidentifiedVerdictError
 from digline.host.errors import UsageError
+from digline.host.layout import ManyRootsError
 from digline.recorder import RecorderStartError
 from digline.run.driver import CostCeilingReached, TargetShapeError
 from digline.run.replay import ReplayError
@@ -134,6 +135,7 @@ REFUSALS: tuple[type[Exception], ...] = (
     ProviderNotFound,
     # host
     UsageError,
+    ManyRootsError,
 )
 
 #: The refusals a front end says as their sentence alone, without the class's
