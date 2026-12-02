@@ -328,6 +328,16 @@ names versions for a living.
 moves no schema still gets a row; the row is what lets the example caps be
 checked against a release rather than against a number in the air.
 
+**And the marks come off in the same pull request.** A passage written before
+this release says `Arrives with digline <major>.<minor>`, and once
+`pyproject.toml` names that version the mark is false.
+`tests/test_arrives_with.py` reads every Markdown file the repository tracks,
+with each file's lines joined, and names each mark of a released version by
+file and line. Take each one off and keep the passage, which now describes
+what digline does. *Added 2026-12-02 (P-1751):* two marks of 1.4 were still in
+`docs/explain.md` and `docs/view.md` after v1.4.0, in lower case and one of
+them in a table row, and nothing read them.
+
 **5. On a major, raise the example caps and relock the examples that carry a
 lock.** Every `examples/*/pyproject.toml` pins digline under the next major —
 `digline>=0.35.0,<2` from 1.0.0 — so a minor or a patch of 1.x is admitted by

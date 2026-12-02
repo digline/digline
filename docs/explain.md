@@ -478,7 +478,7 @@ each one word for word, and not from a suite run end to end.
 Only the gate's own sentence, among the counts above, names a contradicted
 answer whatever its role: a contradiction fails the run, held out or not.
 
-**`--show-held-out`** *(arrives with digline 1.4)* names what the reading
+**`--show-held-out`** names what the reading
 otherwise counts of the held-out answers: each disagreement with the judge's
 reason, each unstable verdict, each composite disagreement. It says first what
 reading them costs

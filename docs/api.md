@@ -695,7 +695,7 @@ reads. What `default_mapper` puts in each field:
 | `latency_ms` | `float \| None` | `None` | `Response.latency_ms` |
 | `metadata` | `Mapping[str, object]` | `{}` | `{"case": Case.metadata, "response": Response.metadata}`, two keys so that neither overwrites the other |
 | `unpriced` | `str \| None` | `None` | `Response.unpriced`, why a cost is `None` though the counts were read |
-| `expect` | `Mapping[str, str]` | `{}` | `Case.expect`, or `{}` where the case declares none (*arrives with digline 1.5*) |
+| `expect` | `Mapping[str, str]` | `{}` | `Case.expect`, or `{}` where the case declares none (*Arrives with digline 1.5*) |
 
 `Response.usage` has no field here: a check reads the counts a target also
 copies into `Response.metadata`, as `ProviderTarget` does under
@@ -1310,7 +1310,7 @@ nothing of the case, so they hold for every case. One declared with
 `needle_from`, `affix_from` or `rubric_from` reads a key of the case's
 `expect`, and is asked only of the cases that declare that key
 ([below](#an-expectation-per-case-needle_from-affix_from-rubric_from);
-*arrives with digline 1.5*).
+*Arrives with digline 1.5*).
 
 | Assertion | Parameters | Threshold | Accepts |
 |---|---|---|---|

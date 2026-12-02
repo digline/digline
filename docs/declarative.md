@@ -65,7 +65,7 @@ far to trust it, and so where to put both numbers, is
 A case is a JSON object whose keys are `Case`'s fields, so the file needs no
 schema of its own: `id`, `vars`, `expected`, `label`, `group`, `context`,
 `metadata`, `suspended`, `canary`, `calibration`, `reviewed_answer`, `expect`
-(*arrives with digline 1.5*,
+(*Arrives with digline 1.5*,
 [below](#each-case-its-own-expectation-needle_from)). Name one
 that does not exist and the loader lists the ones that do. `calibration` and
 `reviewed_answer` are the two fields that are objects, and their own keys are
