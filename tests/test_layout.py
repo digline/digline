@@ -71,9 +71,12 @@ def test_one_declared_root_is_used_from_anywhere_in_the_repository(
 
 
 def test_the_climb_stops_at_the_first_directory_holding_git(tmp_path: Path) -> None:
+    # `.git` above as well, so a climb that went past the first would find a
+    # file, and the stop is what keeps it out.
     outer = tmp_path / "outer"
     inner = outer / "inner"
     (inner / ".git").mkdir(parents=True)
+    (outer / ".git").mkdir()
     (outer / "x").mkdir()
     (outer / "digline.toml").write_text('[[root]]\npath = "x"\n', encoding="utf-8")
     assert find_layout(inner) is None
@@ -81,9 +84,13 @@ def test_the_climb_stops_at_the_first_directory_holding_git(tmp_path: Path) -> N
 
 
 def test_a_git_file_stops_the_climb_too(tmp_path: Path) -> None:
+    # A linked worktree's `.git` is a file. The repository above has its own
+    # `.git` directory, so a climb that took only a directory for a stop
+    # would reach the file at the top.
     outer = tmp_path / "outer"
     worktree = outer / "worktree"
     worktree.mkdir(parents=True)
+    (outer / ".git").mkdir()
     (worktree / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
     (outer / "x").mkdir()
     (outer / "digline.toml").write_text('[[root]]\npath = "x"\n', encoding="utf-8")
