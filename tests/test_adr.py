@@ -237,11 +237,11 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "when a case's expectation changed are in `src/` and in no tag"
     ),
     "0070-the-perimeter-and-the-root": (
-        "accepted, and built in this tree but for its docs, in no release "
-        "tag: `digline.toml`, the root it chooses and the shared files are in "
-        "`src/host/layout.py`, their key and the read in `src/host/artifacts.py`"
-        ", and pytest-digline chooses its root the same way; the docs are its "
-        "third pull request"
+        "accepted and built in this tree, its three pull requests, in no "
+        "release tag: `digline.toml`, the root it chooses and the shared files "
+        "are in `src/host/layout.py`, their key and the read in "
+        "`src/host/artifacts.py`, pytest-digline chooses its root the same way, "
+        "and `docs/repository.md` is the page"
     ),
 }
 
