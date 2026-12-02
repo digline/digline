@@ -733,6 +733,18 @@ class Case:
         refusal `Contains` makes of `needle=''`, made where the case is.
         (ADR 0069 §2)
         """
+        # First, because a cases file is JSON and `"expect": "Northwind"` is
+        # valid JSON: without this a string reached `.items()` and the loader
+        # raised an AttributeError instead of naming the case.
+        if not isinstance(expect, Mapping):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise RefusedError(
+                Written.said(
+                    "case ",
+                    NameRef("case_id", self.id),
+                    f" declares expect as {type(expect).__name__}: expect is a "
+                    "table of names to text, one per key a check's _from reads",
+                )
+            )
         if not expect:
             raise RefusedError(
                 Written.said(

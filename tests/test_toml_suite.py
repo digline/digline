@@ -32,7 +32,8 @@ from digline.host.toml_suite import (
     PYTHON_ONLY,
     load_toml_suite,
 )
-from digline.run import Suite
+from digline.run import Response, Suite, execute
+from digline.run.suite import checks_asked
 from digline.targets import HttpTarget
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +63,8 @@ needle = "Northwind Support"
 """
 
 ONE_CASE = json.dumps([{"id": "a", "vars": {"question": "?"}}])
+
+CREATED = "2026-01-01T00:00:00+00:00"
 
 Build = Callable[..., Suite]
 
@@ -411,6 +414,131 @@ def test_a_cases_file_that_is_not_there_says_where_it_looked(build: Build) -> No
 def test_a_cases_file_that_is_not_an_array_is_refused(build: Build) -> None:
     with pytest.raises(UsageError, match="array of case objects"):
         build(cases=json.dumps({"id": "a"}))
+
+
+# --------------------------------------------------------------------------- #
+# An expectation per case: `expect` in the cases file, `_from` on the check
+# --------------------------------------------------------------------------- #
+
+READS_MUST = '\n[[assertions]]\ntype = "contains"\nneedle_from = "must"\n'
+
+EXPECTING = json.dumps(
+    [
+        {"id": "a", "vars": {"question": "?"}, "expect": {"must": "Northwind"}},
+        {"id": "b", "vars": {"question": "?"}, "expect": {"must": "Contoso"}},
+        {"id": "c", "vars": {"question": "?"}},
+    ]
+)
+
+
+def test_a_check_reads_each_case_s_expectation_from_the_cases_file(
+    build: Build,
+) -> None:
+    """`needle_from` in the suite file and `expect` in the cases file build the
+    suite the Python form builds, and each case is held to its own needle: no
+    line in the loader made this work, as no line made `group` work.
+    (ADR 0069 §2)"""
+    suite = build(SUITE + TARGET + READS_MUST, cases=EXPECTING)
+    [check] = suite.assertions
+    assert check.identity == core.Contains(needle_from="must").identity
+    a, b, c = suite.cases
+    assert a.expect == {"must": "Northwind"}
+    assert b.expect == {"must": "Contoso"}
+    assert c.expect is None
+    assert [check.identity in checks_asked(suite, case) for case in suite.cases] == [
+        True,
+        True,
+        False,
+    ]
+    run = execute(
+        suite, lambda case: Response(output="Northwind Support"), created_at=CREATED
+    )
+    statuses = {
+        r.case_id: [v.status for v in r.verdicts if v.score.name == "contains"]
+        for r in run.results
+    }
+    assert statuses == {"a": ["pass"], "b": ["fail"], "c": []}
+
+
+@pytest.mark.parametrize(
+    ("check", "said"),
+    [
+        ('type = "contains"\nneedle = "x"\nneedle_from = "must"', "both needle"),
+        ('type = "contains"', "neither needle and needle_from"),
+        ('type = "not_contains"', "neither needle and needle_from"),
+        ('type = "affix"\naffix = "x"\naffix_from = "must"', "both affix"),
+        (
+            'type = "llm_rubric"\njudge = "fake/m"\nthreshold = 0.7\ntolerance = 0.05',
+            "neither rubric and rubric_from",
+        ),
+        ('type = "contains"\nneedle_from = ""', "needle_from must not be empty"),
+        ('type = "contains"\nneedles_from = "must"', "needles_from"),
+    ],
+    ids=[
+        "both",
+        "neither",
+        "not_contains",
+        "affix",
+        "llm_rubric",
+        "empty key",
+        "misspelt",
+    ],
+)
+def test_a_check_s_from_key_is_refused_by_name(
+    build: Build, check: str, said: str
+) -> None:
+    with pytest.raises(UsageError, match=said):
+        build(SUITE + TARGET + f"\n[[assertions]]\n{check}\n", cases=EXPECTING)
+
+
+@pytest.mark.parametrize(
+    ("expect", "said"),
+    [
+        ({}, "declares an empty expect"),
+        ({"must": ""}, "expect.must as empty text"),
+        ({"must": 3}, "expect.must"),
+        ("Northwind", "declares expect as str"),
+    ],
+    ids=["empty", "empty value", "number", "not a table"],
+)
+def test_a_cases_file_expect_is_refused_by_key(
+    build: Build, expect: object, said: str
+) -> None:
+    with pytest.raises(UsageError, match=said):
+        build(
+            SUITE + TARGET + READS_MUST,
+            cases=json.dumps([{"id": "a", "expect": expect}]),
+        )
+
+
+def test_a_reviewed_answer_in_the_cases_file_without_the_key_is_refused(
+    build: Build,
+) -> None:
+    """The refusal of ADR 0069 §2 point 3, reached from the file form: a
+    reviewed answer names a judged check, and this one reads a key the answer
+    does not declare."""
+    reviewed = {
+        "id": "r",
+        "reviewed_answer": {
+            "output": "Northwind",
+            "check": "llm_rubric",
+            "good": True,
+            "input": "?",
+        },
+    }
+    with pytest.raises(UsageError, match="declares no criterion"):
+        build(
+            SUITE.replace(
+                'name = "support"',
+                'name = "support"\nsamples = 2\nmin_agreement = "2/2"',
+            )
+            + TARGET
+            + '\n[[assertions]]\ntype = "llm_rubric"\nrubric_from = "criterion"\n'
+            'judge = "fake/m"\nthreshold = 0.7\ntolerance = 0.05\n',
+            cases=json.dumps(
+                [{"id": "a", "expect": {"criterion": "polite"}}, reviewed]
+            ),
+        )
 
 
 # --------------------------------------------------------------------------- #
