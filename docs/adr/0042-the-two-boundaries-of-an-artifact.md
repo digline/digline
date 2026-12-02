@@ -4,6 +4,10 @@
   The text comes first and the implementation is written against it
 - Shipped: 0.29.0
 - Date: 2026-10-05
+- Amended: 2026-12-02, by [ADR 0070](0070-the-perimeter-and-the-root.md),
+  in §2 and §3, with a note in each. A file a root shares in `digline.toml`
+  is inside that root's perimeter, and its key, `repo:/<path>`, crosses as
+  any key does. Nothing this record refuses is admitted
 - Amended: 2026-10-07, by [ADR 0045](0045-one-declared-path-resolved-once.md),
   in §2, with a note that also annotates the test plan's second entry. The
   read boundary still reaches what a target answers through `HasArtifacts`.
@@ -126,6 +130,17 @@ at `091fb1d`). A run started with `--root` set to a subdirectory has a
 narrower perimeter, and a sibling file of the same repository is outside it.
 The TOML form has worked that way since 0.7.1.
 
+*Noted 2026-12-02, by [ADR 0070](0070-the-perimeter-and-the-root.md) §2.* The
+perimeter is the root **and the files that root's entry in `digline.toml`
+lists in `shared`**. A file declared there is inside the perimeter, for every
+suite format, a target's answer included, and for the TOML form's load-time
+check of `artifacts` and `pinned`, never of `cases`. The declaration is the
+widening, made in a versioned file a reviewer reads (ADR 0046), and it admits
+only a file inside the repository and under no declared root. Every other file
+outside the root is refused as above. The cost paragraph above still holds
+where no file is declared, which is where a repository without a
+`digline.toml` stays.
+
 ### 3. The exit boundary: `.digline` and `.git`
 
 **An exit is any place where an artifact's text leaves the `Run` object.** There
@@ -176,6 +191,15 @@ and nothing else, so it is pure, and it may live where `redact()` lives.
   did.
 
 A check written three times would be three rules that could come to disagree.
+
+*Noted 2026-12-02, by [ADR 0070](0070-the-perimeter-and-the-root.md) §2.* A
+shared file is keyed from the repository's top as `repo:/<path>`, never
+against the root, so its key carries no `..`. `repo:` is a whole segment, so
+the predicate reads the segments after it as it reads any key: `.digline`,
+`.git` and `..` among them are held back by the rule above, and the key
+otherwise crosses. The predicate is unchanged, and digline 1.4's reads the
+form the same way. Promotion's ninth condition takes the key, and still
+refuses any key with `..`.
 
 **Any segment, not only the first.** The key is relative to the directory
 holding `.digline/`, so the store sits at `.digline/…`. But this repository

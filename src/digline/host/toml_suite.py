@@ -69,6 +69,7 @@ from digline.core import (
 )
 from digline.core.run import recorded_steps_from_list
 from digline.host.errors import UsageError
+from digline.host.layout import shared_files
 from digline.host.toml_errors import (
     code_only,
     computed_body,
@@ -314,8 +315,14 @@ def load_toml_suite(path: Path, *, root: Path | None = None) -> tuple[Suite, Tar
         # would prefix it twice — and `Suite.artifacts` stays the relative thing
         # a reader typed, which is what the run records.
         entries = list(_sequence(declared["artifacts"], "artifacts", where))
+        # A file the root shares in `digline.toml` is inside the perimeter,
+        # for `artifacts` and `pinned` and never for `cases`. (ADR 0070 §2)
+        shared = shared_files(perimeter) or {}
         for entry in entries:
-            within_perimeter(path.parent / str(entry), perimeter, "artifacts", where)
+            if (path.parent / str(entry)).resolve() not in shared:
+                within_perimeter(
+                    path.parent / str(entry), perimeter, "artifacts", where
+                )
         declared["artifacts"] = entries
 
     if "pinned" in declared:
@@ -330,8 +337,10 @@ def load_toml_suite(path: Path, *, root: Path | None = None) -> tuple[Suite, Tar
         # be about a missing artifact when the mistake was reading outside the
         # repository. One refusal, one cause, one message. (ADR 0007 §6)
         pins = list(_sequence(declared["pinned"], "pinned", where))
+        shared = shared_files(perimeter) or {}
         for entry in pins:
-            within_perimeter(path.parent / str(entry), perimeter, "pinned", where)
+            if (path.parent / str(entry)).resolve() not in shared:
+                within_perimeter(path.parent / str(entry), perimeter, "pinned", where)
         declared["pinned"] = pins
 
     try:

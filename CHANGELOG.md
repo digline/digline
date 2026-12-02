@@ -262,6 +262,19 @@ of the core.
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
+## pytest-digline — unreleased
+
+- **The root is chosen as the CLI chooses it.** Where a `digline.toml` sits
+  at the repository's top, the plugin finds it by climbing from where pytest
+  was started, to the first directory holding `.git`, and uses the root that
+  directory is inside, or the file's one root. `--digline-root` wins, and
+  says so on standard error where the file declares other roots. Several
+  roots and pytest started inside none stop the session with exit 4, naming
+  each root. Without the file, the root is pytest's rootdir, as before. A
+  run of a root that shares a file records it as the CLI does, under
+  `repo:/<path>`. It needs the core release after 1.4.0, and the floor rises
+  to it at the cut. ([ADR 0070](docs/adr/0070-the-perimeter-and-the-root.md))
+
 ## 1.4.0 — 2026-11-30
 
 digline **1.4.0**, a minor, because its stored document moves to schema 25

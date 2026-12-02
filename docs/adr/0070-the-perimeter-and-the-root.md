@@ -6,7 +6,8 @@
   first line of code (P-1755), and each is noted where it lands, dated: §2,
   *the file's form*, *How it is found*, *Which root* and *What enters the
   run*. Built in three pull requests: the file and the choice of root, then
-  the shared files, then the docs
+  the shared files, then the docs. The second's rulings (P-1756) are noted
+  in §2, *The exit boundary*, *The read boundary* and *pytest-digline*
 - Shipped: unreleased
 - Date: 2026-12-02
 - Opens: under the recommended way, **one versioned file at the repository's
@@ -14,10 +15,10 @@
   artifact key. No `SCHEMA_VERSION` and no `OUTPUT_VERSION` move, and no
   `config_hash` moves (§2, *What enters the run*). Under the other ways, less
   (§3, §4, §5)
-- Amends: nothing yet. Accepted as recommended, it would amend
-  [ADR 0042](0042-the-two-boundaries-of-an-artifact.md) §2 (the read
-  boundary admits the files `digline.toml` declares) and §3 (the predicate
-  lets their key form cross), and it would note
+- Amends: [ADR 0042](0042-the-two-boundaries-of-an-artifact.md) §2 (the
+  read boundary admits the files `digline.toml` declares) and §3 (the
+  predicate lets their key form cross), each with a note dated 2026-12-02,
+  made with the second pull request. It would note
   [ADR 0011](0011-the-mcp-server.md) §8's *"the perimeter is the
   repository"* beside it
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) §2 (the
@@ -211,6 +212,14 @@ it.
   person who runs the suite. The list is what makes that reason a
   declaration rather than an assumption: the file names each crossing, and a
   person reviews the diff that adds one (ADR 0046).
+  *Ruled 2026-12-02, with the second pull request (P-1756).* A file declared
+  in `digline.toml` is inside the perimeter, and ADR 0042 §2 carries a note
+  saying so. Each shared path is refused by name where it is absolute,
+  outside the repository, under a declared root, or not a file: a list that
+  named an absent file would widen nothing and say it did. The TOML form's
+  load-time check admits a shared file in `artifacts` and `pinned`, never in
+  `cases`. A run of a root records a shared file only where the suite or its
+  target declares it, as any artifact: the list admits, and does not add.
 - **The exit boundary.** ADR 0042 §3 refuses a key that begins with `..`, at
   all three exits, and promotion refuses it whatever the `Disclosure` says. A
   shared file keyed against the instance's root would read `../../agent/…`,
@@ -222,6 +231,15 @@ it.
   any relative key without `..`, `.git` or `.digline` does. The `.digline`
   and `.git` rules apply to it unchanged. Keys of files under the root do not
   move, so a suite that loads today records what it recorded.
+  *Spelled 2026-12-02, with the second pull request (P-1756).* The key is
+  `repo:/` and the path from the repository's top: `repo:/agent/instructions.md`.
+  `repo:` is a whole segment, so `barred_from_crossing`, unchanged, and digline
+  1.4's read each segment after it as they read a key under the root. A key
+  under the root takes the form only under a directory named `repo:`, and
+  where a `digline.toml` is found such a file is refused at the read, so the
+  two forms never meet in a run that can hold a shared key. Promotion takes
+  the form, and refuses any key with `..` as before, with a note in ADR 0042
+  §3.
 - **ADR 0002 §2.** Unchanged in substance. A shared file is payload like any
   artifact, recorded whole and crossing only under `Disclosure`. **§8** gains
   nothing, but the ninth condition's predicate reads one more key form.
@@ -247,6 +265,12 @@ it.
   it: the root, plus the files the repository declares.
 - **pytest-digline.** Its default root, pytest's rootdir, climbs already. It
   reads the same `digline.toml`.
+  *Ruled 2026-12-02, with the second pull request (P-1756).* It chooses its
+  root as the CLI does: the same climb from the directory pytest was started
+  in, the same rules, and `--digline-root` winning and saying so. Where no file
+  is found the root stays pytest's rootdir. It imports the choice from the
+  core, so its floor rises to the core release that first carries it, owed at
+  the cut.
 - **Compatibility.** A minor. A repository without a `digline.toml` behaves
   exactly as today, since the climb finds nothing. Nothing that loads today
   is refused. One risk of its own: a repository that already holds a
