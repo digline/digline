@@ -236,6 +236,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "and `needle_from` are in `src/` and in no tag; the `suite.toml` form "
         "and the docs are its second pull request"
     ),
+    "0070-the-perimeter-and-the-root": (
+        "proposed, and nothing of it is built: no `digline.toml` is read "
+        "anywhere in `src/`"
+    ),
 }
 
 
