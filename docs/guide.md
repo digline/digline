@@ -1615,18 +1615,11 @@ takes.
 `expected`, because a check holds for every case it is asked. Often what the
 reported case needs is narrower: its answer must say *30 days of delivery*,
 and no other case's has to. Ask that of this case alone by giving it an
-expectation, and give the suite a check that reads it by name:
-
-```python
-from digline.core import Contains
-from digline.run import Case
-
-checks = [Contains(needle_from="must")]
-cases = [
-    Case(id="where-is-my-order"),
-    Case(id="return-a-gift", expect={"must": "30 days of delivery"}),
-]
-```
+expectation, `Case(id="return-a-gift", expect={"must": "30 days of
+delivery"})`, and giving the suite one check that reads it by name,
+`Contains(needle_from="must")`. Nothing else changes in `support.py`, and this
+chapter's files stay as they are: the API reference has
+[the whole of it](api.md#an-expectation-per-case-needle_from-affix_from-rubric_from).
 
 `return-a-gift` is held to its own needle. `where-is-my-order` declares no
 `must`, so it is not asked the check, and the line before the run says so:
