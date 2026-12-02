@@ -232,8 +232,9 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`tests/test_migration_steps.py`, run on a transforming step built there"
     ),
     "0069-an-expectation-per-case": (
-        "proposed and not accepted: no check reads a value from the case, and "
-        "`Case.expect` and `needle_from` exist nowhere"
+        "accepted and built in this tree, in no release tag: `Case.expect` "
+        "and `needle_from` are in `src/` and in no tag; the `suite.toml` form "
+        "and the docs are its second pull request"
     ),
 }
 

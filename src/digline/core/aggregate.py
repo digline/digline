@@ -77,6 +77,12 @@ class CaseOutcome:
     was never asked, the answer is one the application gave and a person said
     yes or no about, and only the check it names ran on it. It is in the gate
     and out of every aggregate. (ADR 0059 §1)
+
+    `not_asked` is the fifth: the case ran, and the check `over` names reads a
+    key of a case's `expect` this case declares none of, so the driver never
+    asked it. Its verdict is `None` without the case being suspended, and
+    counting it as suspended would say somebody set it aside. (ADR 0069 §5,
+    noted 2026-12-01)
     """
 
     case_id: str
@@ -85,6 +91,7 @@ class CaseOutcome:
     canary: bool = False
     calibration: bool = False
     reviewed: bool = False
+    not_asked: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +120,10 @@ class Matrix:
     #: Reviewed answers, a person's yes or no about an answer the application
     #: gave. Counted for the canary's reason, beside it. (ADR 0059 §1)
     reviewed_excluded: int = 0
+    #: Cases not asked the check, because it reads a key of `expect` they
+    #: declare none of. Counted for the canary's reason, beside it, and never
+    #: as suspended. (ADR 0069 §5, noted 2026-12-01)
+    not_asked_excluded: int = 0
 
     @property
     def considered(self) -> int:
@@ -152,12 +163,19 @@ class Matrix:
                 if self.reviewed_excluded
                 else {}
             ),
+            # Silent at zero, for the reason two lines up. (ADR 0069 §5)
+            **(
+                {"not_asked_excluded": self.not_asked_excluded}
+                if self.not_asked_excluded
+                else {}
+            ),
         }
 
 
 def build_matrix(outcomes: Sequence[CaseOutcome]) -> Matrix:
     tp = fp = tn = fn = 0
     suspended = errored = unlabelled = canary = calibration = reviewed = 0
+    not_asked = 0
     for outcome in outcomes:
         # Before every other branch, and before the label check in particular: a
         # canary carries no label and is exempt from needing one, so testing it
@@ -174,6 +192,11 @@ def build_matrix(outcomes: Sequence[CaseOutcome]) -> Matrix:
         # reason: it carries no label, and is refused one. (ADR 0059 §1)
         elif outcome.reviewed:
             reviewed += 1
+        # And a case never asked the check, before the suspended branch for the
+        # calibration case's reason: its verdict is absent and nobody set it
+        # aside. (ADR 0069 §5)
+        elif outcome.not_asked:
+            not_asked += 1
         elif outcome.verdict is None:
             suspended += 1
         elif outcome.verdict.status == "error":
@@ -190,7 +213,17 @@ def build_matrix(outcomes: Sequence[CaseOutcome]) -> Matrix:
         else:
             fp += 1
     return Matrix(
-        tp, fp, tn, fn, suspended, errored, unlabelled, canary, calibration, reviewed
+        tp,
+        fp,
+        tn,
+        fn,
+        suspended,
+        errored,
+        unlabelled,
+        canary,
+        calibration,
+        reviewed,
+        not_asked,
     )
 
 
@@ -355,6 +388,7 @@ class RunAssertionBase:
             + matrix.canary_excluded
             + matrix.calibration_excluded
             + matrix.reviewed_excluded
+            + matrix.not_asked_excluded
         )
         if matrix.considered + matrix.unlabelled_excluded == 0 and excluded:
             return self._error(
@@ -403,6 +437,8 @@ class RunAssertionBase:
             text += f", {matrix.calibration_excluded} calibration"
         if matrix.reviewed_excluded:
             text += f", {matrix.reviewed_excluded} reviewed"
+        if matrix.not_asked_excluded:
+            text += f", {matrix.not_asked_excluded} not asked"
         return text
 
     def _ratio(
@@ -606,6 +642,7 @@ class PassRate(RunAssertionBase):
                 outcome.canary
                 or outcome.calibration
                 or outcome.reviewed
+                or outcome.not_asked
                 or verdict is None
             ):
                 left_out.append(outcome)
@@ -656,6 +693,8 @@ class PassRate(RunAssertionBase):
             text += f", {left_out.calibration_excluded} calibration"
         if left_out.reviewed_excluded:
             text += f", {left_out.reviewed_excluded} reviewed"
+        if left_out.not_asked_excluded:
+            text += f", {left_out.not_asked_excluded} not asked"
         return text
 
 

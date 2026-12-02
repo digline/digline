@@ -716,6 +716,9 @@ def default_mapper(response: Response, case: Case) -> EvaluatorInputs:
         latency_ms=response.latency_ms,
         metadata={"case": dict(case.metadata), "response": dict(response.metadata)},
         unpriced=response.unpriced,
+        # The case's expectations, for the checks that read one by name, and
+        # for nothing else. (ADR 0069 §2)
+        expect=dict(case.expect or {}),
     )
 
 
@@ -804,9 +807,16 @@ def _stamped(assertion: Assertion, verdict: Verdict) -> Verdict:
     )
 
 
-def _failed(suite: Suite, reason: str) -> tuple[Verdict, ...]:
-    """Every assertion on this case errors, because none of them could run."""
-    return tuple(_stamped(a, error_verdict(a, _clip(reason))) for a in suite.assertions)
+def _failed(suite: Suite, case: Case, reason: str) -> tuple[Verdict, ...]:
+    """Every assertion asked of this case errors, because none of them could
+    run. Those it is not asked are not errored either: it was never going to
+    ask them. (ADR 0069 §2, point 3)"""
+    asked = _asked(suite, case)
+    return tuple(
+        _stamped(a, error_verdict(a, _clip(reason)))
+        for a in suite.assertions
+        if a.identity in asked
+    )
 
 
 def _judge(assertion: Assertion, inputs: EvaluatorInputs) -> Verdict:
@@ -1008,7 +1018,7 @@ def _run_case(
                 CaseResult(
                     case_id=case.id,
                     verdicts=_failed(
-                        suite, f"target raised {type(exc).__name__}: {exc}"
+                        suite, case, f"target raised {type(exc).__name__}: {exc}"
                     ),
                     canary=case.canary,
                     error_kind="raised",
@@ -1033,6 +1043,7 @@ def _run_case(
                     case_id=case.id,
                     verdicts=_failed(
                         suite,
+                        case,
                         f"the target returned a value of type "
                         f"{type(response).__name__}, not a Response: that is "
                         "the target's code, not the endpoint. "
@@ -1061,7 +1072,7 @@ def _run_case(
                 CaseResult(
                     case_id=case.id,
                     verdicts=_failed(
-                        suite, f"mapper raised {type(exc).__name__}: {exc}"
+                        suite, case, f"mapper raised {type(exc).__name__}: {exc}"
                     ),
                     canary=case.canary,
                     # Never `shape`: nothing checks what a mapper returns, so
@@ -1074,9 +1085,14 @@ def _run_case(
 
     # With one sample `combine_samples` is the identity function, so this is
     # byte for byte what the driver produced before sampling existed.
+    # The checks this case is asked, in the suite's order: every one, except
+    # one that reads a key of `expect` this case declares none of. (ADR 0069
+    # §2, point 3)
+    asked = _asked(suite, case)
     verdicts = tuple(
         _graded(suite, assertion, samples, judge_samples, declared)
         for assertion in suite.assertions
+        if assertion.identity in asked
     )
     return (
         CaseResult(
@@ -1398,6 +1414,10 @@ def _outcomes(
     # the flag that way: `RunAssertion` is a structural Protocol and a custom
     # aggregate that never heard of groups must go on satisfying it.
     group: str | None = getattr(run_assertion, "group", None)
+    # Which cases were asked the check, read off the dispatch: one that reads a
+    # key of `expect` a case declares none of was never asked of it, and its
+    # absent verdict is not a suspension. (ADR 0069 §5)
+    asked = {c.id: _asked(suite, c) for c in suite.cases}
     if group is None:
         counted = results
     else:
@@ -1416,6 +1436,8 @@ def _outcomes(
             canary=result.canary,
             calibration=result.calibration is not None,
             reviewed=result.reviewed is not None,
+            not_asked=result.suspended is None
+            and over_id not in asked.get(result.case_id, frozenset({over_id})),
         )
         for result in counted
     )

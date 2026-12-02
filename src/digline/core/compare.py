@@ -994,6 +994,7 @@ _EXCLUSIONS = (
     "canary_excluded",
     "calibration_excluded",
     "reviewed_excluded",
+    "not_asked_excluded",
 )
 
 

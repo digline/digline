@@ -757,6 +757,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "denominator.calibration_excluded.many": "{count} calibration cases",
         "denominator.reviewed_excluded.one": "1 reviewed answer",
         "denominator.reviewed_excluded.many": "{count} reviewed answers",
+        "denominator.not_asked_excluded.one": "1 case not asked this check",
+        "denominator.not_asked_excluded.many": "{count} cases not asked this check",
         "denominator.errored_counted.one": (
             "1 could not be judged and counts as not passed."
         ),
@@ -2942,6 +2944,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "denominator.calibration_excluded.many": "{count} casi di calibrazione",
         "denominator.reviewed_excluded.one": "1 risposta rivista",
         "denominator.reviewed_excluded.many": "{count} risposte riviste",
+        "denominator.not_asked_excluded.one": "1 caso a cui il controllo non è posto",
+        "denominator.not_asked_excluded.many": (
+            "{count} casi a cui il controllo non è posto"
+        ),
         "denominator.errored_counted.one": (
             "1 non giudicabile, contato come non passato."
         ),

@@ -11,8 +11,8 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import asdict, dataclass, field, is_dataclass
-from typing import Literal, cast, get_args
+from dataclasses import Field, asdict, dataclass, field, fields, is_dataclass
+from typing import Any, Literal, cast, get_args
 
 from digline.core.refused import NameRef, Written
 
@@ -23,6 +23,7 @@ __all__ = [
     "FLOAT_PRECISION",
     "NOTHING_EXTRA",
     "NO_USAGE",
+    "OMITTED_WHILE_NONE",
     "REDACTED",
     "STORAGE_STEP",
     "Cause",
@@ -53,6 +54,8 @@ __all__ = [
     "Verdict",
     "at_precision",
     "canonical",
+    "declared_fields",
+    "omitted_while_none",
     "collapsing",
     "meets",
     "normalize_output",
@@ -431,8 +434,36 @@ def canonical(value: object) -> object:
     if isinstance(value, Sequence):
         return [canonical(v) for v in cast(Sequence[object], value)]
     if is_dataclass(value) and not isinstance(value, type):
-        return canonical(asdict(value))
+        return canonical(declared_fields(value))
     return f"<{type(value).__name__}>"
+
+
+#: The key, in a dataclass field's `metadata`, that marks the field
+#: **omitted while `None`**: left out of `canonical` and of every identity
+#: while it holds `None`, so a field added to a class with that default
+#: moves no fingerprint taken before it existed. (ADR 0069 §2, point 5)
+OMITTED_WHILE_NONE = "digline.omitted_while_none"
+
+
+def omitted_while_none(f: Field[object]) -> bool:
+    """Whether `f` is declared omitted while `None`."""
+    return bool(f.metadata.get(OMITTED_WHILE_NONE, False))
+
+
+def declared_fields(value: object) -> dict[str, object]:
+    """A dataclass instance's fields by name, one level deep, without those
+    omitted while `None` that hold `None`.
+
+    What `canonical` reduces a dataclass to. It reached the same bytes through
+    `asdict` until a field could be omitted: `canonical` recurses into what
+    this returns exactly as it recursed into what `asdict` made, so a class
+    with no such field digests as it always did. (ADR 0069 §2, point 5)
+    """
+    return {
+        f.name: getattr(value, f.name)
+        for f in fields(cast(Any, value))
+        if not (omitted_while_none(f) and getattr(value, f.name) is None)
+    }
 
 
 def collapsing(value: object, at: str = "") -> tuple[str, str] | None:
@@ -1103,6 +1134,11 @@ class EvaluatorInputs:
     #: is also every cost that is simply missing. `CostBudget` reads it, to say
     #: *not computable* where it would say *missing*. (ADR 0004 §8.7)
     unpriced: str | None = None
+    #: What the case declares a check expects of it, by name: the case's
+    #: `expect`, which reaches the checks and nothing else. A check declared
+    #: with `needle_from="must"` reads `expect["must"]`. Empty where the case
+    #: declares none, and on a response that has no case. (ADR 0069 §2)
+    expect: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True, slots=True)

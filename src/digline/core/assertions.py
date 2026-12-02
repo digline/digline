@@ -12,7 +12,7 @@ import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass
-from typing import Any, ClassVar, Literal, cast
+from typing import Any, ClassVar, Literal, cast, overload
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
@@ -29,6 +29,7 @@ from digline.core.ratio import as_count
 from digline.core.refused import RefusedError, Written
 from digline.core.types import (
     ALL_KINDS,
+    OMITTED_WHILE_NONE,
     STORAGE_STEP,
     TEXT_ONLY,
     TEXT_OR_CONVERSATION,
@@ -48,6 +49,7 @@ from digline.core.types import (
     declared_floor,
     meets,
     normalize_output,
+    omitted_while_none,
     output_kind,
     within,
 )
@@ -80,6 +82,8 @@ __all__ = [
     "budget_score_at_precision",
     "check_shape",
     "error_verdict",
+    "expect_digest",
+    "expectation_key",
     "levenshtein_distance",
 ]
 
@@ -159,6 +163,11 @@ def dataclass_identity(
     `nested` is left out of every dataclass a field holds, at any depth: what
     `Repeated` needs, because it fingerprints `inner` whole. Empty, the path is
     the one it always was, so no existing identity moves.
+
+    **A field declared omitted while `None` is left out while it is `None`**,
+    here and at any depth, as `canonical` leaves it out: so a field added to a
+    check with that default moves no identity taken before it existed, and a
+    check that sets it is a different check. (ADR 0069 §2, point 5)
     """
     if not is_dataclass(obj):
         raise AssertionShapeError(
@@ -172,6 +181,8 @@ def dataclass_identity(
         if f.name in excluded:
             continue
         value: object = getattr(obj, f.name)
+        if value is None and omitted_while_none(f):
+            continue
         if nested:
             value = _without(value, nested)
         payload[f.name] = cast(Any, canonical(value))
@@ -191,8 +202,48 @@ def _without(value: object, keys: frozenset[str]) -> object:
             f.name: _without(getattr(value, f.name), keys)
             for f in fields(cast(Any, value))
             if f.name not in keys
+            and not (omitted_while_none(f) and getattr(value, f.name) is None)
         }
     return value
+
+
+def _expect_field() -> Any:
+    """A `_from` field: the name of a key in the case's `expect`, keyword
+    only, `None` by default, and omitted from the identity while `None`.
+    (ADR 0069 §2)"""
+    return field(default=None, kw_only=True, metadata={OMITTED_WHILE_NONE: True})
+
+
+def _one_of(cls: str, value: str, key: str, *, both: bool) -> RefusedError:
+    """The refusal of a check that declares both `value` and its `_from`
+    `key`, or neither: exactly one says what it looks for. (ADR 0069 §2)"""
+    return RefusedError(
+        f"{cls} declares {'both' if both else 'neither'} {value} and {key}: "
+        "exactly one says what it looks for, the text itself or the name of a "
+        "key in the case's expect"
+    )
+
+
+def expect_digest(value: str) -> str:
+    """The digest of the value a check read from a case's `expect`, recorded
+    as `expect_digest` in its verdict's metadata.
+
+    **Payload, and a string so that it stays payload**: `travels` lets no
+    string cross, so a redacted document and a projection, which is redacted
+    first, carry none. A short needle is guessed from its digest by hashing a
+    list of words, the reason ADR 0022 §6 gives for a rubric's. Two runs of the
+    same case read side by side where both are whole say whether the
+    expectation moved. (ADR 0069 §2, point 2)
+    """
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+
+def expectation_key(check: object) -> str | None:
+    """The key in a case's `expect` that `check` reads, or `None` for a check
+    that reads none. Read off `expect_key`, which the four checks that can read
+    one declare and a check of one's own may declare too. (ADR 0069 §2)"""
+    key = getattr(check, "expect_key", None)
+    return key if isinstance(key, str) else None
 
 
 def error_verdict(assertion: Assertion, reason: str) -> Verdict:
@@ -338,8 +389,33 @@ class AssertionBase:
             floor_standard_errors=declared_floor(self),
         )
 
-    def _binary(self, ok: bool, reason: str) -> Verdict:
-        return self._graded(1.0 if ok else 0.0, reason)
+    def _binary(
+        self, ok: bool, reason: str, metadata: Mapping[str, object] | None = None
+    ) -> Verdict:
+        return self._graded(1.0 if ok else 0.0, reason, metadata)
+
+    def _read(
+        self, inputs: EvaluatorInputs, value: str | None, key: str | None, at: str
+    ) -> tuple[str, dict[str, object]] | Verdict:
+        """The text this check looks for: `value` where it was declared, else
+        the case's `expect[key]` with its digest for the verdict's metadata.
+
+        A case that declares no such key is not asked this check by the driver
+        (`checks_asked`), so meeting one here means the check was called on
+        its own or by a mapper that does not carry `expect`: an error, which
+        says which, never a pass. (ADR 0069 §2, point 3)
+        """
+        if key is None:
+            assert value is not None
+            return value, {}
+        found = inputs.expect.get(key)
+        if not found:
+            return self._error(
+                f"the case declares no expect.{key}, which {at} names: the "
+                "driver does not ask a case this check without it, so these "
+                "inputs did not come from a case that declares it"
+            )
+        return found, {"expect_digest": expect_digest(found)}
 
     def _accept(self, output: Output) -> Verdict | None:
         """`None` if the output can be judged, otherwise the error `Verdict`.
@@ -409,9 +485,14 @@ class Equals(AssertionBase):
 
 @dataclass(frozen=True, slots=True)
 class Contains(AssertionBase):
-    """A substring present in the textual output."""
+    """A substring present in the textual output.
 
-    needle: str
+    The substring is `needle`, the same for every case, or the case's own:
+    `needle_from="must"` reads `expect["must"]` of each case, and a case that
+    declares no `must` is not asked this check. (ADR 0069 §2)
+    """
+
+    needle: str | None = None
     case_sensitive: bool = True
     name: str = "contains"
     KIND: ClassVar[CheckKind] = "deterministic"
@@ -419,25 +500,43 @@ class Contains(AssertionBase):
     tolerance: float = 0.0
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
+    needle_from: str | None = _expect_field()
 
     def __post_init__(self) -> None:
-        if not self.needle:
+        if (self.needle is None) == (self.needle_from is None):
+            raise _one_of(
+                "Contains", "needle", "needle_from", both=self.needle_from is not None
+            )
+        if self.needle_from is not None and not self.needle_from:
+            raise RefusedError(
+                "Contains.needle_from must not be empty: it names a key in expect"
+            )
+        if self.needle is not None and not self.needle:
             raise RefusedError(
                 "Contains.needle must not be empty: searching for '' always passes"
             )
 
+    @property
+    def expect_key(self) -> str | None:
+        """The key in a case's `expect` this check reads. (ADR 0069 §2)"""
+        return self.needle_from
+
     def __call__(self, inputs: EvaluatorInputs) -> Verdict:
         if (err := self._accept(inputs.output)) is not None:
             return err
+        read = self._read(inputs, self.needle, self.needle_from, "Contains.needle_from")
+        if isinstance(read, Verdict):
+            return read
+        wanted, measured = read
         text = _as_text(inputs.output)
         haystack, needle = (
-            (text, self.needle)
+            (text, wanted)
             if self.case_sensitive
-            else (text.casefold(), self.needle.casefold())
+            else (text.casefold(), wanted.casefold())
         )
         ok = needle in haystack
         return self._binary(
-            ok, f"'{self.needle}' {'found' if ok else 'not found'} in the output"
+            ok, f"'{wanted}' {'found' if ok else 'not found'} in the output", measured
         )
 
 
@@ -451,7 +550,7 @@ class NotContains(AssertionBase):
     belongs in the assertion, where it can also say so in its `reason`.
     """
 
-    needle: str
+    needle: str | None = None
     case_sensitive: bool = True
     name: str = "not_contains"
     KIND: ClassVar[CheckKind] = "deterministic"
@@ -459,9 +558,23 @@ class NotContains(AssertionBase):
     tolerance: float = 0.0
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
+    #: The key in a case's `expect` whose value must be absent, in place of
+    #: `needle`. (ADR 0069 §2)
+    needle_from: str | None = _expect_field()
 
     def __post_init__(self) -> None:
-        if not self.needle:
+        if (self.needle is None) == (self.needle_from is None):
+            raise _one_of(
+                "NotContains",
+                "needle",
+                "needle_from",
+                both=self.needle_from is not None,
+            )
+        if self.needle_from is not None and not self.needle_from:
+            raise RefusedError(
+                "NotContains.needle_from must not be empty: it names a key in expect"
+            )
+        if self.needle is not None and not self.needle:
             # The mirror of `Contains`: there, `''` always passes; here it always
             # fails. Both are checks that say nothing about the output.
             raise RefusedError(
@@ -469,19 +582,31 @@ class NotContains(AssertionBase):
                 "so the check would always fail"
             )
 
+    @property
+    def expect_key(self) -> str | None:
+        """The key in a case's `expect` this check reads. (ADR 0069 §2)"""
+        return self.needle_from
+
     def __call__(self, inputs: EvaluatorInputs) -> Verdict:
         if (err := self._accept(inputs.output)) is not None:
             return err
+        read = self._read(
+            inputs, self.needle, self.needle_from, "NotContains.needle_from"
+        )
+        if isinstance(read, Verdict):
+            return read
+        unwanted, measured = read
         text = _as_text(inputs.output)
         haystack, needle = (
-            (text, self.needle)
+            (text, unwanted)
             if self.case_sensitive
-            else (text.casefold(), self.needle.casefold())
+            else (text.casefold(), unwanted.casefold())
         )
         absent = needle not in haystack
         return self._binary(
             absent,
-            f"'{self.needle}' {'absent from' if absent else 'present in'} the output",
+            f"'{unwanted}' {'absent from' if absent else 'present in'} the output",
+            measured,
         )
 
 
@@ -503,7 +628,7 @@ class Affix(AssertionBase):
     `over` even though they are one class.
     """
 
-    affix: str
+    affix: str | None = None
     at: AffixEnd = "start"
     case_sensitive: bool = True
     name: str = ""
@@ -512,9 +637,20 @@ class Affix(AssertionBase):
     tolerance: float = 0.0
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
+    #: The key in a case's `expect` whose value is the affix, in place of
+    #: `affix`. (ADR 0069 §2)
+    affix_from: str | None = _expect_field()
 
     def __post_init__(self) -> None:
-        if not self.affix:
+        if (self.affix is None) == (self.affix_from is None):
+            raise _one_of(
+                "Affix", "affix", "affix_from", both=self.affix_from is not None
+            )
+        if self.affix_from is not None and not self.affix_from:
+            raise RefusedError(
+                "Affix.affix_from must not be empty: it names a key in expect"
+            )
+        if self.affix is not None and not self.affix:
             raise RefusedError(
                 "Affix.affix must not be empty: every output starts and ends with ''"
             )
@@ -529,14 +665,23 @@ class Affix(AssertionBase):
                 self, "name", "starts_with" if self.at == "start" else "ends_with"
             )
 
+    @property
+    def expect_key(self) -> str | None:
+        """The key in a case's `expect` this check reads. (ADR 0069 §2)"""
+        return self.affix_from
+
     def __call__(self, inputs: EvaluatorInputs) -> Verdict:
         if (err := self._accept(inputs.output)) is not None:
             return err
+        read = self._read(inputs, self.affix, self.affix_from, "Affix.affix_from")
+        if isinstance(read, Verdict):
+            return read
+        wanted, measured = read
         text = _as_text(inputs.output)
         haystack, affix = (
-            (text, self.affix)
+            (text, wanted)
             if self.case_sensitive
-            else (text.casefold(), self.affix.casefold())
+            else (text.casefold(), wanted.casefold())
         )
         ok = (
             haystack.startswith(affix)
@@ -545,7 +690,7 @@ class Affix(AssertionBase):
         )
         verb = "starts with" if self.at == "start" else "ends with"
         return self._binary(
-            ok, f"the output {verb if ok else 'does not ' + verb} '{self.affix}'"
+            ok, f"the output {verb if ok else 'does not ' + verb} '{wanted}'", measured
         )
 
 
@@ -957,16 +1102,31 @@ def _wrong_reply(reply: object, expected: type) -> str:
     )
 
 
-@dataclass(frozen=True, slots=True)
+#: What `LlmRubric.__init__` reads as a parameter not given.
+_UNSET: Any = object()
+
+
+# `init=False` and the `__init__` below: `rubric` comes first and may now be
+# left out for `rubric_from`, while `judge`, `threshold` and `tolerance` after
+# it have no default, which a generated `__init__` cannot say. The two
+# overloads are the two ways to declare it, and the positional form
+# `LlmRubric("polite", judge, 0.7, 0.05)` is the first, unchanged.
+@dataclass(frozen=True, slots=True, init=False)
 class LlmRubric(AssertionBase):
     """An LLM judgement against a textual rubric.
 
     `threshold` and `tolerance` are both mandatory and have no default: an LLM
     judge is not reproducible, and an implicit tolerance over a noisy value is
     just another way of being vacuously green.
+
+    The rubric is `rubric`, the same for every case, or the case's own:
+    `rubric_from="criterion"` reads `expect["criterion"]` of each case, and a
+    case that declares none is not asked this check. (ADR 0069 §2)
     """
 
-    rubric: str
+    #: `None` where `rubric_from` names the case's: the default only a class
+    #: with its own `__init__` can declare before three that have none.
+    rubric: str | None = None
     judge: Judge
     threshold: float
     tolerance: float
@@ -978,19 +1138,107 @@ class LlmRubric(AssertionBase):
     name: str = "llm_rubric"
     KIND: ClassVar[CheckKind] = "judged"
     accepts: frozenset[OutputKind] = TEXT_OR_CONVERSATION
+    rubric_from: str | None = _expect_field()
+
+    @overload
+    def __init__(
+        self,
+        rubric: str,
+        judge: Judge,
+        threshold: float,
+        tolerance: float,
+        name: str = "llm_rubric",
+        accepts: frozenset[OutputKind] = TEXT_OR_CONVERSATION,
+        *,
+        floor_standard_errors: float | None = None,
+        at_least: str | None = None,
+        rubric_from: None = None,
+    ) -> None: ...
+    @overload
+    def __init__(
+        self,
+        rubric: None = None,
+        *,
+        judge: Judge,
+        threshold: float,
+        tolerance: float,
+        name: str = "llm_rubric",
+        accepts: frozenset[OutputKind] = TEXT_OR_CONVERSATION,
+        floor_standard_errors: float | None = None,
+        at_least: str | None = None,
+        rubric_from: str,
+    ) -> None: ...
+    def __init__(
+        self,
+        rubric: str | None = None,
+        judge: Any = _UNSET,
+        threshold: Any = _UNSET,
+        tolerance: Any = _UNSET,
+        name: str = "llm_rubric",
+        accepts: frozenset[OutputKind] = TEXT_OR_CONVERSATION,
+        *,
+        floor_standard_errors: float | None = None,
+        at_least: str | None = None,
+        rubric_from: str | None = None,
+    ) -> None:
+        # The three a generated `__init__` would have refused as missing, by
+        # their names, before anything else reads them. A sentinel and not
+        # `None`: `judge=None` is given, and refused as a judge that cannot be
+        # called, as it always was.
+        missing = [
+            n
+            for n, v in (
+                ("judge", judge),
+                ("threshold", threshold),
+                ("tolerance", tolerance),
+            )
+            if v is _UNSET
+        ]
+        if missing:
+            raise TypeError(
+                f"LlmRubric() missing required argument(s): {', '.join(missing)}"
+            )
+        # A frozen dataclass is filled through `object.__setattr__`, as its
+        # generated `__init__` does.
+        for key, value in (
+            ("rubric", rubric),
+            ("judge", judge),
+            ("threshold", threshold),
+            ("tolerance", tolerance),
+            ("floor_standard_errors", floor_standard_errors),
+            ("at_least", at_least),
+            ("name", name),
+            ("accepts", accepts),
+            ("rubric_from", rubric_from),
+        ):
+            object.__setattr__(self, key, value)
+        self.__post_init__()
 
     def __post_init__(self) -> None:
         _refuse_uncallable_judge(self.judge, "LlmRubric")
         if self.at_least is not None:
             as_count(self.at_least, field="LlmRubric.at_least")
-        if not self.rubric:
+        if (self.rubric is None) == (self.rubric_from is None):
+            raise _one_of(
+                "LlmRubric", "rubric", "rubric_from", both=self.rubric_from is not None
+            )
+        if self.rubric_from is not None and not self.rubric_from:
+            raise RefusedError(
+                "LlmRubric.rubric_from must not be empty: it names a key in expect"
+            )
+        if self.rubric is not None and not self.rubric:
             raise RefusedError("LlmRubric.rubric must not be empty")
         if not (0.0 <= self.threshold <= 1.0):
             raise RefusedError(
                 f"LlmRubric.threshold must be within [0, 1], got {self.threshold}"
             )
 
-    def _render(self, inputs: EvaluatorInputs) -> str:
+    @property
+    def expect_key(self) -> str | None:
+        """The key in a case's `expect` this check reads. (ADR 0069 §2)"""
+        return self.rubric_from
+
+    def _render(self, inputs: EvaluatorInputs, rubric: str) -> str:
         if isinstance(inputs.output, str):
             body = inputs.output
         else:
@@ -999,7 +1247,7 @@ class LlmRubric(AssertionBase):
         return judge_prompt(
             instruction="",
             sections={
-                "Rubric": self.rubric,
+                "Rubric": rubric,
                 "Context": "\n".join(inputs.context),
                 "Input": "" if inputs.input is None else inputs.input,
             },
@@ -1010,11 +1258,17 @@ class LlmRubric(AssertionBase):
         if (err := self._accept(inputs.output)) is not None:
             return err
 
+        read = self._read(
+            inputs, self.rubric, self.rubric_from, "LlmRubric.rubric_from"
+        )
+        if isinstance(read, Verdict):
+            return read
+        rubric, measured = read
         # Two `try`s, and the split is the point: what the prompt is made of is
         # not the judge's doing, and the reason a reader acts on must not say
         # it is.
         try:
-            prompt = self._render(inputs)
+            prompt = self._render(inputs, rubric)
         except Exception as exc:  # noqa: BLE001 — the inputs, not the instrument
             return self._unrenderable(exc)
         try:
@@ -1044,7 +1298,7 @@ class LlmRubric(AssertionBase):
             )
         if not reply.reason:
             return self._error("the judge did not justify its score")
-        return self._graded(reply.score, reply.reason)
+        return self._graded(reply.score, reply.reason, measured)
 
 
 @dataclass(frozen=True, slots=True)
