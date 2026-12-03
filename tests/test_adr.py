@@ -244,8 +244,8 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "and `docs/repository.md` is the page"
     ),
     "0071-the-commands-that-do-not-measure-and-the-target": (
-        "proposed, and nothing of it is built: no load of a `suite.py` is "
-        "timed anywhere in `src/`"
+        "accepted and built in this tree, in no release tag: the import is "
+        "timed in `src/host/loader.py`, and every front end says it"
     ),
 }
 

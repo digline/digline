@@ -80,6 +80,10 @@ INTRODUCED: dict[str, str] = {
     # its root with them; its floor is owed at the cut, in RELEASING.md's table.
     "choose_root": "1.5.0",
     "find_layout": "1.5.0",
+    # The same release: `digline.host.loader`'s note on a slow import (ADR
+    # 0071). digline-mcp says it once per process; its floor is owed at the
+    # cut, in RELEASING.md's table.
+    "slow_import_notes": "1.5.0",
     # 1.1.0, the release that carries `digline.recorder`: in its tag and not
     # in 1.0.3's, which has no `src/digline/recorder.py`. The three providers' maps
     # type their stream readings with it, imported for the type checker

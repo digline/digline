@@ -73,6 +73,7 @@ from digline.host.loader import (
     load_suite,
     load_target,
     refused_exit,
+    slow_import_notes,
 )
 from digline.host.measure import (
     Measured,
@@ -208,6 +209,7 @@ __all__ = [
     "load_name_table",
     "load_suite",
     "refused_exit",
+    "slow_import_notes",
     "refuse_unreadable_baseline",
     "to_withhold",
     "written_by_digline",
