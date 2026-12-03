@@ -255,8 +255,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`compare`"
     ),
     "0073-the-cost-of-a-series-of-runs": (
-        "proposed, and nothing of it is built: no `--series` and no "
-        "`--max-cost-series` exist in `src/`"
+        "accepted, and its first pull request built in this tree, in no "
+        "release tag: `--series` and `--max-cost-series` on `run`, read in "
+        "`src/host/series.py`; the reading in `where`, `explain` and the "
+        "state page is the second's"
     ),
     "0074-reviewed-answers-after-a-setup-changed": (
         "proposed, and nothing of it is built: `record import` has no "

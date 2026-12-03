@@ -122,6 +122,15 @@ from digline.host.resolve import (
     replacing,
     resolve_key,
 )
+from digline.host.series import (
+    SERIES_KEY,
+    Series,
+    SeriesCeiling,
+    checked_series,
+    series_ceiling,
+    series_named,
+    series_spent,
+)
 from digline.host.state import CaseChecks, SuiteState, suite_state
 from digline.host.suggest import (
     PROPOSAL,
@@ -210,6 +219,13 @@ __all__ = [
     "load_suite",
     "refused_exit",
     "slow_import_notes",
+    "SERIES_KEY",
+    "Series",
+    "SeriesCeiling",
+    "checked_series",
+    "series_ceiling",
+    "series_named",
+    "series_spent",
     "refuse_unreadable_baseline",
     "to_withhold",
     "written_by_digline",

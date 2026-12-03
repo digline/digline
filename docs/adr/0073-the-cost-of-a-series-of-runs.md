@@ -1,11 +1,14 @@
 # ADR 0073 — The cost of a series of runs
 
-- Status: proposed 2026-12-03, by the session that wrote it, at Alessandro
-  Prandini's request (P-1767). Nothing here is ruled. The ways are set out
-  with what each costs, and one is recommended (§6). What the recommended way
-  proposes beyond the brief is marked *decided here*, for acceptance to take
-  or remove item by item. No code waits on it, and none is written until it
-  is accepted
+- Status: accepted 2026-12-03, by Alessandro Prandini, the way recommended
+  (§6): (a). Proposed the same day by the session that wrote it, at his
+  request (P-1767), and accepted with the brief of its construction
+  (P-1768), which keeps every item marked *decided here* and changes one
+  thing §3 said: **MCP's `run` takes `series` and `max_cost_series`**, read
+  through ADR 0011 §2's probe, where §3 said it takes neither (noted in §3).
+  Built in two pull requests, as §3's *Cost* plans: the name, the sum and
+  the ceiling in the first; the reading in `where`, `explain` and the state
+  page, and the documentation, in the second
 - Shipped: unreleased
 - Date: 2026-12-03
 - Opens: under the recommended way, **two options on `digline run`**,
@@ -144,6 +147,12 @@ to tell *the series is spent* from *this run stopped halfway*.
   series reads at least what the series spent, never more. Writing the
   series into the journal's header would let it see the first; that is a
   change to the journal's format (ADR 0017) and is *not decided here*.
+  *Noted at the first pull request, 2026-12-03:* the series is the one
+  `--series` names or `--meta series=NAME` names, since the two write the
+  same key, so `--max-cost-series` is refused only where neither does; a
+  name `--meta` gives under that key is held to the same rule as one
+  `--series` gives. The refusal before the first call says what is left
+  beside what was spent and the ceiling, never below nothing.
 - **ADR 0064**: §2 takes a dated note. The ceiling is the same ceiling, read
   the same way, set from a sum instead of typed; §1's estimate is unchanged
   and is never compared with either.
@@ -155,6 +164,15 @@ to tell *the series is spent* from *this run stopped halfway*.
   names no series, and the reading is the store's owner's alone. **MCP**: its
   `run` takes no ceiling (ADR 0064, *Not decided here*), and takes no series
   either; its `where` and `explain` carry the key.
+  *Noted at acceptance, 2026-12-03 (P-1768):* the brief that accepted this
+  record gives MCP's `run` both, as `series` and `max_cost_series`, read
+  through ADR 0011 §2's probe: before the count is asked the series is added
+  up, a series already spent is refused there and nothing is called, and
+  otherwise the probe's refusal says the series' sentence after the plan, so
+  the count is typed back knowing what is left. The run carries the
+  sentence in `notes`, as `digline run --json` does, and a stop during it is
+  refused with ADR 0064's sentence and the series'. `run` still takes no
+  `max_cost` of its own (ADR 0064, *Not decided here*).
 - **Compatibility**: a minor. Two options, an added key, a refusal that
   exists only where the new option is given.
 - **Cost**: two pull requests: the name, the sum and the ceiling, with a
@@ -220,3 +238,6 @@ What it costs, said beside the recommendation:
   runs are summed where they carry the name;
   whether it takes `--series` and `--max-cost-series` is the code's to say
   with the first pull request.
+  *Said by the first pull request, 2026-12-03:* it takes neither. Its
+  `--meta series=NAME` names a series, and its run is then summed with the
+  series' others; a ceiling over a rejudge is left for when somebody asks.

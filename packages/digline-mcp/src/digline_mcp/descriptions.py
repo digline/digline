@@ -149,6 +149,16 @@ that refusal, by the schema number it names. Accepting it is the person's
 decision: put the schema in front of them, and never pass the parameter on your
 own initiative.
 
+`series` names the series this run belongs to, as `digline run --series` does:
+the runs a person makes toward one measurement. `max_cost_series` is a ceiling
+over that series in USD. Before the count is asked, the series' finished runs
+are added up: at or above the ceiling the run is refused and nothing is called;
+otherwise the probe's refusal says what the series has spent and what is left,
+and the run stops, between two cases, once it has measured more than that. Pass
+it when the person gave you a budget for the hunt, and say the figure; never
+raise a ceiling to get past it. A run that did not finish is not in the sum,
+and the sentence says so.
+
 Before proposing a hunt that means several runs, multiply that line by the
 number of runs and say the figure out loud in your recommendation. Five runs
 over a hundred-call suite is five hundred model calls, and that is a decision

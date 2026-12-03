@@ -53,6 +53,7 @@ from digline.core import (
     rubric_comparison,
 )
 from digline.core.declared import not_passing
+from digline.core.refused import RefusedError
 from digline.host import (
     LATEST,
     NO_BASELINE,
@@ -118,6 +119,13 @@ from digline.host.gate import STALE_SECONDS
 from digline.host.importing import status_setups_said
 from digline.host.layout import ManyRootsError, choose_root
 from digline.host.promotion import COMPARED, not_passing_note
+from digline.host.series import (
+    SERIES_KEY,
+    SeriesCeiling,
+    checked_series,
+    series_ceiling,
+    series_named,
+)
 from digline.report import (
     against_line,
     artifact_lines,
@@ -157,6 +165,7 @@ from digline.run import (
 from digline.store import (
     FileResultStore,
     JournalRefusedError,
+    PathRefusedError,
     Pending,
     RemovedRun,
     ResultStore,
@@ -249,6 +258,51 @@ def _meta(pairs: Sequence[str]) -> Mapping[str, object]:
             raise UsageError(f"--meta expects key=value, got {pair!r}")
         out[key] = value
     return out
+
+
+def _series_meta(args: argparse.Namespace) -> Mapping[str, object]:
+    """`--meta`, with `--series NAME` written in it as `series=NAME`: the same
+    key, so a run given both with different names is refused, and the name is
+    held to the rule a suite's is, whichever option gave it. (ADR 0073 §2)"""
+    metadata = dict(_meta(args.meta))
+    given = metadata.get(SERIES_KEY)
+    if args.series is not None:
+        if given is not None and given != args.series:
+            raise UsageError(
+                f"--series {args.series!r} and --meta series={given!r} name two "
+                "series, and a run belongs to one"
+            )
+        metadata[SERIES_KEY] = args.series
+    named = metadata.get(SERIES_KEY)
+    if isinstance(named, str):
+        try:
+            checked_series(named)
+        except PathRefusedError as exc:
+            raise UsageError(Written.of(exc, "", named=False)) from exc
+    return metadata
+
+
+def _series_ceiling(
+    args: argparse.Namespace,
+    store: ResultStore,
+    suite: Suite,
+    metadata: Mapping[str, object],
+) -> SeriesCeiling | None:
+    """The series' ceiling where `--max-cost-series` is given, read from the
+    store before the first call, or `None`. (ADR 0073 §3)"""
+    if args.max_cost_series is None:
+        return None
+    try:
+        return series_ceiling(
+            store,
+            suite.tenant,
+            suite.name,
+            series_named(metadata),
+            args.max_cost_series,
+            args.max_cost,
+        )
+    except RefusedError as exc:
+        raise UsageError(Written.of(exc, "--max-cost-series: ", named=False)) from exc
 
 
 def _check_perimeter(suite: Suite, tenant: str | None, environment: str | None) -> None:
@@ -406,6 +460,20 @@ def cmd_run(args: argparse.Namespace) -> int:
     # bound, and never compared with --max-cost. (ADR 0064 §1)
     guessed = estimate(store, suite, prepared.plan, prepared.header.config_hash)
     say(f"digline: {guessed.sentence()}", err=True)
+    # The series this run belongs to, and its ceiling where one is given: the
+    # finished runs that name the series added up, read before the first
+    # call. Spent, the run is refused with 64, a request never acted on;
+    # otherwise the remainder is this run's --max-cost, or the --max-cost
+    # given where that is lower, and the stop during the run is ADR 0064's,
+    # exit 2. (ADR 0073 §3)
+    metadata = _series_meta(args)
+    ceiling = _series_ceiling(args, store, suite, metadata)
+    max_cost: float | None = args.max_cost
+    if ceiling is not None:
+        if ceiling.spent:
+            raise UsageError(ceiling.refusal())
+        say(f"digline: {ceiling.sentence()}", err=True)
+        max_cost = ceiling.holds
     # Named where the author is reading, at the one moment the suite is loaded,
     # and never guessed: a check whose class declares no KIND is left out of the
     # shape reading, and saying so here is what keeps that exclusion from being
@@ -426,13 +494,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             target,
             store=store,
             prepared=prepared,
-            run_metadata=_meta(args.meta),
+            run_metadata=metadata,
             artifacts=artifacts,
             pinned=pinned,
             modules_unchecked=loaded.modules_unchecked,
             accepting_baseline_schema=args.accepting_baseline_schema,
             marker_root=Path(args.root),
-            max_cost=args.max_cost,
+            max_cost=max_cost,
         )
     except CostCeilingReached as stopped:
         # The run stopped between two cases, with the journal holding what was
@@ -441,6 +509,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         # judge every case; not 1, because nothing was compared. (ADR 0064 §2)
         key = key_of(prepared.created_at, prepared.header.config_hash)
         say(f"digline: {stopped}.", err=True)
+        # Where the ceiling that stopped it was a series' remainder, the
+        # series and the remainder, beside it. (ADR 0073 §3)
+        if ceiling is not None and ceiling.remainder_holds:
+            say(f"digline: {ceiling.stopped()}.", err=True)
         say(f"digline: finish it with {_finishing(args, key)}", err=True)
         return EXIT_UNJUDGED
     _say_accepted_schema(args.accepting_baseline_schema)
@@ -465,7 +537,13 @@ def cmd_run(args: argparse.Namespace) -> int:
                     usage=measured.run.usage,
                     # And the contradiction the terminal says beside the bill,
                     # from the same function. (P-1582)
-                    notes=(*notes, *contradiction_notes(measured.run)),
+                    # The series' ceiling first, as MCP's `run` carries it.
+                    # (ADR 0073 §3)
+                    notes=(
+                        *(() if ceiling is None else (ceiling.sentence(),)),
+                        *notes,
+                        *contradiction_notes(measured.run),
+                    ),
                     errored_checks=errored,
                     unpriced=measured.unpriced,
                 )
@@ -2710,6 +2788,24 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "stop the run, between two cases, once what it has measured it spent "
             "is above USD; the cases already run are kept for --resume"
+        ),
+    )
+    run_p.add_argument(
+        "--series",
+        metavar="NAME",
+        help=(
+            "name the series this run belongs to, written in Run.metadata as "
+            "series=NAME; where, explain and the view add up a series' spend"
+        ),
+    )
+    run_p.add_argument(
+        "--max-cost-series",
+        type=float,
+        metavar="USD",
+        help=(
+            "with --series: refuse the run if the series' finished runs have "
+            "spent USD or more, otherwise give the run what is left as its "
+            "--max-cost, or --max-cost where that is lower"
         ),
     )
     accepting_baseline_schema(run_p)

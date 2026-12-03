@@ -94,6 +94,16 @@ above USD**:
 - a ceiling that is not a positive finite number is refused before the first
   call.
 
+*Noted 2026-12-03, by [ADR 0073](0073-the-cost-of-a-series-of-runs.md) §3;
+the text above is kept as written.* A second ceiling reduces to this one.
+`digline run --series NAME --max-cost-series USD` adds up what the series'
+finished runs spent before the first call: at or above `USD` the run is
+refused with 64, since nothing was called; otherwise what is left becomes
+this run's `--max-cost`, or the `--max-cost` given where that is lower, and
+the run is stopped here, exit 2, with a sentence that names the series and
+what it had left. Nothing about how this ceiling is read changes, and
+neither is ever compared with the estimate.
+
 **It is never compared with the estimate.** The estimate is a reading of
 another run; the ceiling is the only figure here that cannot lie, because it
 is read off calls already made. It is fixed decision 4 applied to the whole

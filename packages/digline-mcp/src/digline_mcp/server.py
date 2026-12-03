@@ -90,7 +90,7 @@ from digline.host import (
 )
 from digline.report import diff as diff_report
 from digline.report import errored_verdicts, headline
-from digline.run import CallPlan, Suite, suite_notes
+from digline.run import CallPlan, CostCeilingReached, Suite, suite_notes
 from digline.store import FileResultStore, checked_name
 from digline.wire import (
     EXIT_USAGE,
@@ -687,6 +687,8 @@ def build_server(
         suite: str,
         acknowledge_calls: int | None = None,
         accepting_baseline_schema: int | None = None,
+        series: str | None = None,
+        max_cost_series: float | None = None,
     ) -> dict[str, Any]:
         # One `opened` for the whole tool: the plan below needs the suite and
         # the target needs the module, and they come from the same load.
@@ -760,22 +762,58 @@ def build_server(
         # Still before anything is opened or called, and still the same number:
         # `prepare` plans the calls it is about to make, so the count a caller
         # has to type back is read off the plan rather than computed twice.
-        _acknowledge(_plan_named(prepared.plan, table_), acknowledge_calls)
-        measured = measure(
-            loaded_suite,
-            target,
-            store=store,
-            prepared=prepared,
-            artifacts=artifacts,
-            pinned=pinned,
-            # The process this server is, long-lived, is the case ADR 0052 was
-            # written for. (decision 2)
-            modules_unchecked=open_.loaded.modules_unchecked,
-            accepting_baseline_schema=accepting_baseline_schema,
-            # The marker goes where the store is: the tenant's directory an
-            # application recording itself reads. (ADR 0058, 2026-11-05)
-            marker_root=perimeter,
+        # The series and its ceiling, read before the count is asked, as the
+        # CLI reads them before the first call: a series already spent is
+        # refused here, and the probe's refusal says what the series has
+        # left beside the plan, so the count is typed back knowing both.
+        # Imported here and not at the top, as `slow_import_notes` is: an
+        # older core never reaches `core_missing` otherwise. (ADR 0073 §3,
+        # as accepted; ADR 0011 §2)
+        from digline.host import SERIES_KEY, checked_series, series_ceiling
+
+        metadata: dict[str, object] = {}
+        if series is not None:
+            metadata[SERIES_KEY] = checked_series(series)
+        ceiling = (
+            None
+            if max_cost_series is None
+            else series_ceiling(
+                store,
+                loaded_suite.tenant,
+                loaded_suite.name,
+                series,
+                max_cost_series,
+                None,
+            )
         )
+        if ceiling is not None and ceiling.spent:
+            refuse(ceiling.refusal())
+        said = () if ceiling is None else (ceiling.sentence(),)
+        _acknowledge(_plan_named(prepared.plan, table_), acknowledge_calls, said)
+        try:
+            measured = measure(
+                loaded_suite,
+                target,
+                store=store,
+                prepared=prepared,
+                artifacts=artifacts,
+                pinned=pinned,
+                # The process this server is, long-lived, is the case ADR 0052 was
+                # written for. (decision 2)
+                modules_unchecked=open_.loaded.modules_unchecked,
+                accepting_baseline_schema=accepting_baseline_schema,
+                # The marker goes where the store is: the tenant's directory an
+                # application recording itself reads. (ADR 0058, 2026-11-05)
+                marker_root=perimeter,
+                run_metadata=metadata or None,
+                max_cost=None if ceiling is None else ceiling.holds,
+            )
+        except CostCeilingReached as stopped:
+            # ADR 0064 §2's stop, with the series and its remainder beside it;
+            # the run is finished from a command line, since this surface
+            # has no resume. (ADR 0073 §3)
+            assert ceiling is not None
+            refuse(f"{stopped}; {ceiling.stopped()}")
         # In this server's log, which the person who started it reads, and not
         # in the answer: whether a directory is committed is the operator's
         # business, not a fact about the run. After the write, as the CLI asks
@@ -798,6 +836,7 @@ def build_server(
             # Then the contradiction `digline run` says beside the bill, named
             # by the tokens the run carries. (P-1582)
             notes=(
+                *said,
                 *suite_notes(loaded_suite, mint=table_),
                 *contradiction_notes(measured.run, mint=table_),
             ),
@@ -897,7 +936,9 @@ def _flushed(tool: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, Any
     return call
 
 
-def _acknowledge(plan: CallPlan, acknowledged: int | None) -> None:
+def _acknowledge(
+    plan: CallPlan, acknowledged: int | None, said: Sequence[str] = ()
+) -> None:
     """The refusal that carries its own answer. (ADR 0011 §2)
 
     `AGENTS.md` §7 is an obligation to *speak*: say what a hunt will cost before
@@ -916,6 +957,10 @@ def _acknowledge(plan: CallPlan, acknowledged: int | None) -> None:
     which assertions call a model — so the scope is stated rather than guessed,
     and `sentence()` carries the repeats a caller has to include when reporting
     the spend.
+
+    `said` is what else the run is announced with, a series' ceiling: in the
+    probe's refusal after the plan, so the number is typed back knowing it.
+    (ADR 0073 §3)
     """
     expected = plan.target_calls
     if acknowledged == expected:
@@ -923,7 +968,8 @@ def _acknowledge(plan: CallPlan, acknowledged: int | None) -> None:
     if acknowledged is None:
         refuse(
             f"this suite plans {expected} calls to the target. {plan.sentence()}. "
-            f"Call again with acknowledge_calls={expected} to run it. The count "
+            + "".join(f"{sentence[0].upper()}{sentence[1:]}. " for sentence in said)
+            + f"Call again with acknowledge_calls={expected} to run it. The count "
             "is calls to the target; where an assertion judges each answer "
             "several times the sentence above names the multiplier, and that is "
             "the figure to report."
