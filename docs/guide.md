@@ -1008,12 +1008,13 @@ $ digline run --suite triage.py
 
 $ digline promote --suite triage.py --run latest --replacing none
 tenant 'northwind' · triage baseline set to 2026-08-26T16-09-07-912456-00-00-9e780e13e9fa4f58
+the reference does not pass 2 cases and 0 run-level checks: refund-dispute (agrees_with_mark); thanks-only (agrees_with_mark). From its promotion on, compare reads these failures as the norm: a failure that stays a failure is not a movement
 
 $ digline run --suite triage.py
 2026-08-26T16-09-08-076855-00-00-9e780e13e9fa4f58
 
 $ digline compare --suite triage.py --run latest
-2 checks got worse compared with the reference. 2 checks improved. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
+The reference itself does not pass 2 cases and 0 run-level checks: refund-dispute (agrees_with_mark); thanks-only (agrees_with_mark). 2 checks got worse compared with the reference. 2 checks improved. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
 
 duplicate-ticket · agrees_with_mark · Went from passing to failing (1.000000 → 0.000000).
 service-outage · agrees_with_mark · Went from passing to failing (1.000000 → 0.000000).
@@ -1521,7 +1522,7 @@ $ digline run --suite support.py
 2026-08-26T16-24-36-803385-00-00-e5881dce5cab0761
 
 $ digline compare --suite support.py --run latest
-Nothing got worse compared with the reference. 1 check moved within noise. 3 checks are on the line: the bands they measured cover their thresholds. Every case could be judged. 1 case is suspended. The suite changed since the reference, so these numbers compare different rules. The cases changed since the reference: 1 added (return-a-gift). The cases both hold are compared as before.
+Nothing got worse compared with the reference. 1 check moved within noise. 3 checks are on the line: the bands they measured cover their thresholds. Every case could be judged. 1 case is suspended. The suite changed since the reference, so these numbers compare different rules. The cases changed since the reference: 1 added (return-a-gift). The cases both hold are compared as before. 1 of the cases added since the reference fails in this run: return-a-gift.
 ```
 
 Two things are not said on that page, and only one of them is left unsaid on
@@ -1542,11 +1543,12 @@ are two different states of the world, and a reader is owed both.
 computed from.
 
 And there is the trap, in the other silence. The case you just added, the one
-that reproduces the customer's complaint, is named in the last sentence, and
-**how it went is not said at all.** It is `new`, not `regressed`: there is
-nothing in the baseline to compare it with, so `compare` can say that it
-arrived and nothing about its result. On the day a case is added, the run is
-what you read. An aggregate the suite declares, an accuracy or a precision,
+that reproduces the customer's complaint, is named in the last two sentences:
+that it arrived, and that this run fails it. *Arrives with digline 1.5:* before
+it, how it went was not said at all. **That is all `compare` says of it.** It
+is `new`, not `regressed`: there is nothing in the baseline to compare it with,
+so its failure moves no exit code, and which check failed, and by how much, is
+not in the headline. On the day a case is added, the run is what you read. An aggregate the suite declares, an accuracy or a precision,
 says the same from the other side: it counted one case more than the
 reference did, and `compare` sets the two figures side by side as *not a
 movement of one another* rather than as a rise or a fall, until a reference
@@ -1557,8 +1559,8 @@ that holds the case is promoted.
 """Every check the latest run did not pass.
 
 The day a case is added there is nothing in the baseline to compare it with, so
-`compare` calls it `new` rather than `regressed` and says nothing about how it
-went. The run itself says.
+`compare` calls it `new` rather than `regressed`, and names it if it failed
+without saying which check or by how much. The run itself says.
 """
 
 from digline.host import load_suite
