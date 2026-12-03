@@ -1,10 +1,12 @@
-"""A core without what `where` answers with is refused at start, by name.
+"""A core without what this server reads is refused at start, by name.
 
-`where` reads `idle_checks` off the core's document, and digline 1.2.0 has no
+`where` read `idle_checks` off the core's document, and digline 1.2.0 had no
 such key: under `--names project` the tool raised `KeyError` in the middle of
-a call. The floor in `pyproject.toml` is the rule that keeps that core out;
-this is the alarm for an environment that installed around the floor, and it
-sounds before any tool is served. (P-1683)
+a call (P-1683). Since ADR 0071 the server also says a slow import with
+`slow_import_notes`, which 1.4.0 does not carry, and the alarm looks for that
+name, which implies the older one. The floor in `pyproject.toml` is the rule
+that keeps an older core out; this is the alarm for an environment that
+installed around the floor, and it sounds before any tool is served.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-import digline.run.suite as suite_module
+import digline.host as host_module
 from digline_mcp import server
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -27,11 +29,11 @@ def test_this_workspace_s_core_is_served() -> None:
     assert server.core_missing() is None
 
 
-def test_a_core_without_idle_checks_is_refused_before_anything_starts(
+def test_a_core_without_what_the_server_reads_is_refused_at_start(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    older = [name for name in suite_module.__all__ if name != "idle_checks"]
-    monkeypatch.setattr(suite_module, "__all__", older)
+    older = [name for name in host_module.__all__ if name != "slow_import_notes"]
+    monkeypatch.setattr(host_module, "__all__", older)
 
     def never(*args: object, **kwargs: object) -> object:
         raise AssertionError("the server was built against a core it cannot read")
@@ -42,8 +44,8 @@ def test_a_core_without_idle_checks_is_refused_before_anything_starts(
     # The parser's own refusal, as for every flag this server refuses.
     assert stopped.value.code == 64
     said = capsys.readouterr().err
-    assert "digline-mcp needs digline 1.3.0 or later" in said
-    assert "Install digline>=1.3.0." in said
+    assert "digline-mcp needs digline 1.5.0 or later" in said
+    assert "Install digline>=1.5.0." in said
     assert "KeyError" not in said
 
 

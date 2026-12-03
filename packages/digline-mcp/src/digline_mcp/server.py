@@ -80,7 +80,6 @@ from digline.host import (
     recorder_status,
     refuse_unreadable_baseline,
     resolve_key,
-    slow_import_notes,
     suggest_for,
     suggest_new,
     suite_runs,
@@ -164,19 +163,24 @@ MEASURES = ToolAnnotations(
 )
 
 
-#: The core this server reads, by the first thing it reads that an older core
-#: does not carry: `where`'s `idle_checks`, which `digline.run.suite` exports
-#: from 1.3.0. The floor in `pyproject.toml` is the rule; this is the alarm, for
-#: an environment that installed around it, so that the server says so at
-#: start and not with a `KeyError` in the middle of a call. (P-1683)
-NEEDS_CORE = "1.3.0"
+#: The core this server reads, by the newest thing it reads that an older core
+#: does not carry: `slow_import_notes`, which `digline.host` exports from the
+#: release after 1.4.0 (ADR 0071). Until 2026-12-03 it was `where`'s
+#: `idle_checks`, from 1.3.0, and the newer name implies it. The floor in
+#: `pyproject.toml` is the rule, owed at the cut until that release; this is
+#: the alarm, for an environment that installed around it, so that the server
+#: says so at start and not in the middle of a call. (P-1683, P-1762)
+NEEDS_CORE = "1.5.0"
+
+#: The name `core_missing` looks for, in `digline.host`.
+_NEWEST_READ = "slow_import_notes"
 
 
 def core_missing() -> str | None:
     """Why the installed core cannot serve these tools, or `None`."""
-    import digline.run.suite as suite_module
+    import digline.host as host_module
 
-    if "idle_checks" in getattr(suite_module, "__all__", ()):
+    if _NEWEST_READ in getattr(host_module, "__all__", ()):
         return None
     try:
         found = _distribution_version("digline")
@@ -184,8 +188,8 @@ def core_missing() -> str | None:
         found = "of no version this environment declares"
     return (
         f"digline-mcp needs digline {NEEDS_CORE} or later, and the digline "
-        f"installed, {found}, does not carry what `where` answers with "
-        f"(idle_checks). Install digline>={NEEDS_CORE}."
+        f"installed, {found}, does not carry what this server reads "
+        f"({_NEWEST_READ}). Install digline>={NEEDS_CORE}."
     )
 
 
@@ -332,6 +336,11 @@ def build_server(
         line per call would repeat the same fact into the log. Never in a
         tool's answer. (ADR 0071 §4, as ruled 2026-12-03)
         """
+        # Imported here and not at the top: a module that failed to import on
+        # an older core would never reach `core_missing`, whose sentence is
+        # the one that says which core to install.
+        from digline.host import slow_import_notes
+
         nonlocal said_slow_import
         verified, path = within_root(spec)
         form = load_suite(verified, root=perimeter)[1]

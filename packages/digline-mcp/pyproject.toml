@@ -196,7 +196,8 @@ dependencies = [
     #
     # Owed at the cut: raised to 1.5.0 (P-1762). The server says a slow import
     # of the suite with `digline.host.slow_import_notes`, first in the core
-    # release after 1.4.0; against 1.4.0 the server fails at the import.
+    # release after 1.4.0; against 1.4.0 `server.core_missing` refuses to
+    # start, naming the core to install, and `NEEDS_CORE` already says 1.5.0.
     # Written in RELEASING.md's table of floors owed at the cut, and raised in
     # 1.5.0's release pull request, where the core and this package ride one
     # tag.
