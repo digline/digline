@@ -261,8 +261,9 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "state page, rendered by `src/wire/series.py`"
     ),
     "0074-reviewed-answers-after-a-setup-changed": (
-        "proposed, and nothing of it is built: `record import` has no "
-        "`--carry`, and no case's metadata is written `carried_from`"
+        "accepted and built in this tree, in no release tag: `record import "
+        "--carry`, `import_carry` in `src/host/importing.py`, which writes "
+        "`carried_from`"
     ),
 }
 

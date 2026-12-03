@@ -8,6 +8,20 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- **Reviewed answers carry over a setup change, as questions.** `digline
+  record import --carry` writes, for every answer the cases file holds as
+  reviewed under an earlier setup, the setup in force's newest answer to the
+  same question, awaiting a verdict, with `metadata.carried_from` and the
+  earlier answer's held-out membership. No verdict is carried: the judge
+  judges the new answer first and a person reviews it blind, and the review
+  page shows it alone. The earlier reviewed answer stays in the file as it
+  was. A question the setup in force never answered is named and not
+  carried, and standard error says how many were carried, how many have no
+  answer and how many were already reviewed under the setup in force. A
+  file with no reviewed answer under an earlier setup is refused, exit 64.
+  Only answers the setup in force gave are imported, as before.
+  ([ADR 0074](docs/adr/0074-reviewed-answers-after-a-setup-changed.md))
+
 - **A series of runs has a ceiling.** `digline run --series NAME` names the
   series a run belongs to, written in `Run.metadata` as `--meta series=NAME`
   writes it. `--max-cost-series USD` adds up what the series' finished runs

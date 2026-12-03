@@ -174,6 +174,15 @@ first press** on an answer awaiting a verdict is `digline record import
 --good|--bad ID --by NAME`, which fills its verdict in place: the page shows
 it as the command, and ADR 0066 §2 holds.
 
+*Noted 2026-12-03, by [ADR 0074](0074-reviewed-answers-after-a-setup-changed.md)
+§3; the paragraphs above kept as written.* **A second way to write an answer
+awaiting a verdict**, beside `--choose ID`: `record import --carry` writes,
+for each answer reviewed under an earlier setup, the setup in force's answer
+to the same question, awaiting a verdict, with `metadata.carried_from` and
+the earlier answer's held-out membership (§1 (e)). No verdict is carried, so
+(a) holds as written: the judge's verdict on the new answer is fixed before
+the person's exists.
+
 *The alternative not taken:* the person reviews first, as today, and the run
 comes after. It is also blind, trivially, but the judge's verdict is then
 produced after the person's is on disk, and a second, third or fourth run
