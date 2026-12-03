@@ -52,6 +52,7 @@ from digline.core import (
     nothing_judged,
     rubric_comparison,
 )
+from digline.core.declared import not_passing
 from digline.host import (
     LATEST,
     NO_BASELINE,
@@ -116,7 +117,7 @@ from digline.host.estimate import estimate
 from digline.host.gate import STALE_SECONDS
 from digline.host.importing import status_setups_said
 from digline.host.layout import ManyRootsError, choose_root
-from digline.host.promotion import COMPARED
+from digline.host.promotion import COMPARED, not_passing_note
 from digline.report import (
     against_line,
     artifact_lines,
@@ -1177,6 +1178,12 @@ def cmd_promote(args: argparse.Namespace) -> int:
     # where the reference is signed, and nowhere it would refuse. (#656)
     for note in promotion_notes(promoted):
         say(note)
+    # What the reference just signed does not pass, by name: from now on
+    # `compare` reads it as the norm. A warning on standard error, never a
+    # refusal, and the exit stays 0. (ADR 0072 §2)
+    warning = not_passing_note(not_passing(promoted))
+    if warning:
+        say(warning, err=True)
     # The authorisation is said here and nowhere else: the reference does not
     # record it, so this line, in whatever log keeps it, is where a reader finds
     # that a pinned file's movement was accepted and which one. (ADR 0053)
@@ -1232,6 +1239,12 @@ def _promote_check(
     else:
         for line in _promote_check_lines(checked, by=args.by or ""):
             say(line)
+        # The same warning `promote` would give, on standard error beside the
+        # answer; in the JSON it is the key `failing`. (ADR 0072 §2)
+        if checked.failing is not None:
+            warning = not_passing_note(checked.failing)
+            if warning:
+                say(warning, err=True)
     # 1, like a comparison that got worse: the command was answered, and the
     # answer is no. A refusal that stopped the question is 64, from `main`.
     return EXIT_OK if checked.would_write else EXIT_WORSE
@@ -2821,8 +2834,10 @@ def build_parser() -> argparse.ArgumentParser:
         dest="excluding",
         help=(
             "leave this case out of the reference, once per case: a case the "
-            "run carries and the suite no longer declares; the reference "
-            "records it with --by and the time, and the run is not touched"
+            "run carries, which the suite no longer declares or still declares "
+            "as a case of its own, never a reviewed answer, a canary or a "
+            "calibration case; the reference records it with --by and the "
+            "time, and the run is not touched"
         ),
     )
     prom_p.add_argument(

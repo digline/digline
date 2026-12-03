@@ -180,14 +180,18 @@ def test_a_case_the_run_does_not_carry_is_refused(dropped: tuple[Path, str]) -> 
     assert not (root / BASELINE).exists()
 
 
-def test_a_case_the_suite_still_declares_is_refused(tmp_path: Path) -> None:
-    """Limit 2: excluding a case that still gates would get round 3, 5 and
-    12. The story without the suite's edit: `said-no` is still declared."""
+def test_a_reviewed_answer_the_suite_still_declares_is_refused(tmp_path: Path) -> None:
+    """Limit 2, as narrowed by ADR 0072 §3: a reviewed answer still declared
+    is refused, because excluding it would get round 12 and ADR 0067 §6's
+    acceptance. The story without the suite's edit: `said-no` is still
+    declared. A declared case that measures the system is ADR 0072's, in
+    `tests/test_not_passing.py`."""
     write(tmp_path, KEPT, SAID_NO)
     key = ran(tmp_path)
     done = promote(tmp_path, key, "--exclude", "said-no", "--by", "Ada Rossi")
     assert done.returncode == EXIT_USAGE
-    assert "the suite still declares said-no" in done.stderr
+    assert "the suite still declares said-no, a reviewed answer" in done.stderr
+    assert "--accept-contradiction CASE --by NAME (ADR 0067 §6)" in done.stderr
     assert not (tmp_path / BASELINE).exists()
 
 

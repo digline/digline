@@ -172,10 +172,13 @@ class ExclusionRefusedError(Exception):
 
     Each refused by name: an exclusion with nobody's name on it; one with no
     suite's declaration to read it against; a case the run does not carry; a
-    case the suite still declares, which would get round conditions 3, 5 and
-    12 for a case the suite still asks about; and any case of a run with
-    run-level verdicts, whose aggregates were computed over every case it
-    carries, the excluded one among them.
+    case the suite still declares as a reviewed answer, a canary or a
+    calibration case, which watch the judge and the model, and whose
+    contradiction ADR 0067 §6 accepts only where the judge could not hold its
+    verdict; and any case of a run with run-level verdicts, whose aggregates
+    were computed over every case it carries, the excluded one among them.
+    A case the suite still declares, of the kind that measures the system,
+    may be excluded since ADR 0072 §3.
     """
 
 
@@ -730,7 +733,9 @@ class ResultStore(Protocol):
 
         `excluding` names the cases this promotion leaves out of the reference,
         and `excluded_by` the person who says so, mandatory whenever a case is
-        named. The reference is written without those cases and records each in
+        named. A case the suite still declares may be among them where it
+        measures the system, and never where it watches (ADR 0072 §3). The
+        reference is written without those cases and records each in
         `Run.excluded_at_promotion`, with the person and `promoted_at`; the run
         is not touched, and the conditions below are asked of the cases the
         reference keeps. What may be excluded is `refusal_for_exclusions`'s,
@@ -826,7 +831,8 @@ class ResultStore(Protocol):
             (ADR 0059 §1, as noted 2026-11-04, amended 2026-11-05).
         13. `CasesChangedError`, after 10 and before 3, 5 and 12, if the
             case ids the run carries, less the excluded ones, are not the ones
-            `declared` declares: a case the suite no longer declares, named
+            `declared` declares, an excluded case it still declares counting
+            as accounted for (ADR 0072 §3): a case the suite no longer declares, named
             with `--exclude` as the way to leave it out, or a declared case
             the run never ran, named with *run the suite again*. Read beside
             `config_hash` and never inside it, which covers the checks and not

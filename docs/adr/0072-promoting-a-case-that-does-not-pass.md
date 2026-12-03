@@ -1,11 +1,13 @@
 # ADR 0072 — Promoting a case that does not pass
 
-- Status: proposed 2026-12-03, by the session that wrote it, at Alessandro
-  Prandini's request (P-1764). Nothing here is ruled. The ways are set out
-  with what each costs, and one is recommended (§8). What the recommended way
-  proposes beyond the brief is marked *decided here*, for acceptance to take
-  or remove item by item. No code waits on it, and none is written until it
-  is accepted
+- Status: accepted 2026-12-03, by Alessandro Prandini, the way recommended
+  (§8): (b), with §6. Proposed the same day by the session that wrote it, at
+  his request (P-1764), and accepted with the brief of its first pull request
+  (P-1765). Built in two pull requests, in an order other than §8's
+  *Consequences*: §2 and §3 in the first, §6 in the second. *Noted at the
+  first, 2026-12-03:* §2's warning on `digline view`'s page, beside the
+  promote button, is in neither pull request's brief and is not built; that
+  it is owed or dropped is for a ruling
 - Shipped: unreleased
 - Date: 2026-12-03
 - Opens: under the recommended way, **no `SCHEMA_VERSION` and no

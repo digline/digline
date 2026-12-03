@@ -20,10 +20,12 @@ if TYPE_CHECKING:
 __all__ = [
     "CasesChanged",
     "Declared",
+    "NotPassing",
     "all_awaiting",
     "awaiting_cases",
     "cases_changed",
     "cases_that_count",
+    "not_passing",
     "nothing_judged",
 ]
 
@@ -64,6 +66,63 @@ class CasesChanged:
 
     def __bool__(self) -> bool:
         return bool(self.added or self.removed)
+
+
+@dataclass(frozen=True, slots=True)
+class NotPassing:
+    """What a run does not pass: each case it measures with the names of its
+    checks that failed, and the run-level checks that failed, each sorted.
+    (ADR 0072 §2)
+
+    Read for a reference before it is signed, so a person promoting is told
+    that from then on `compare` reads these failures as the norm. Only `fail`:
+    an `error` is condition 3's, and is refused before this is read. Empty,
+    and false, where everything the run measured passed.
+    """
+
+    cases: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    run_level: tuple[str, ...] = ()
+
+    def __bool__(self) -> bool:
+        return bool(self.cases or self.run_level)
+
+
+def not_passing(run: Run) -> NotPassing:
+    """The cases and run-level checks `run` does not pass. (ADR 0072 §2)
+
+    **The cases that measure the system, and none of the three that watch.**
+    A canary watches the model and a calibration case the judge's scale, and
+    each has a reading of its own; a reviewed answer's expected verdict is the
+    person's, which condition 12 reads, so its `fail` may be exactly what was
+    expected. Read off the document, as `cases_that_count` reads a run with no
+    declaration, so the same reference answers the same way on any checkout.
+    """
+    cases = tuple(
+        (case.case_id, names)
+        for case in sorted(run.results, key=lambda c: c.case_id)
+        if not case.canary and case.calibration is None and case.reviewed is None
+        if (
+            names := tuple(
+                sorted(
+                    {
+                        verdict.score.name
+                        for verdict in case.verdicts
+                        if verdict.status == "fail"
+                    }
+                )
+            )
+        )
+    )
+    run_level = tuple(
+        sorted(
+            {
+                verdict.score.name
+                for verdict in run.aggregate
+                if verdict.status == "fail"
+            }
+        )
+    )
+    return NotPassing(cases=cases, run_level=run_level)
 
 
 def awaiting_cases(run: Run) -> frozenset[str]:

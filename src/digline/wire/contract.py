@@ -2204,6 +2204,9 @@ _PROMOTE_CHECK = "promote --check, 2026-12-01"
 #: ADR 0069's second pull request: a case's expectation that changed.
 _EXPECTATION = "ADR 0069; an expectation per case, 2026-12-02"
 _WHERE_ROOTS = "ADR 0070; where once per root digline.toml declares, 2026-12-02"
+#: ADR 0072's first pull request: what a reference does not pass, at promote
+#: --check, and an excluded case the suite still declares, at compare.
+_NOT_PASSING = "ADR 0072; promoting a case that does not pass, 2026-12-03"
 
 #: The shape of every document under `OUTPUT_VERSION = 6`: 5's base, what 5
 #: added after it was pinned, and what 6 moved. **It does not move** under
@@ -2326,6 +2329,28 @@ _ADDED: tuple[_AddedKey, ...] = (
     ),
     _AddedKey("delta", "expectation_changed", _BOOL, _EXPECTATION),
     _AddedKey("diff.check", "expectation_changed", _BOOL, _EXPECTATION),
+    # The excluded cases a compared run carries, which the suite still
+    # declares, named apart from the cases added. (ADR 0072 §3)
+    _AddedKey("compare.full", "excluded_measured", _STRINGS, _NOT_PASSING),
+    # What the reference a promotion would write does not pass: its cases
+    # that measure the system, each with the checks that failed, and its
+    # run-level checks; `null` where it would refuse. (ADR 0072 §2)
+    _AddedKey(
+        "promote_check",
+        "failing",
+        _k(_Obj("promote_check.failing"), "null"),
+        _NOT_PASSING,
+    ),
+    *_shape_added(
+        "promote_check.failing",
+        {"cases": _k(_arr(_Obj("promote_check.failing.case"))), "run_level": _STRINGS},
+        _NOT_PASSING,
+    ),
+    *_shape_added(
+        "promote_check.failing.case",
+        {"case_id": _STR, "checks": _STRINGS},
+        _NOT_PASSING,
+    ),
 )
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,

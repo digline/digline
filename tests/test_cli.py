@@ -561,6 +561,9 @@ def test_json_full_adds_the_deltas_and_nothing_else(repo: Path) -> None:
         # ADR 0067 §6: the contradictions accepted at the reference's
         # promotion, beside the exclusions.
         "accepted_contradictions",
+        # ADR 0072 §3: the excluded cases this run measured, named apart from
+        # the cases added.
+        "excluded_measured",
     }
 
 

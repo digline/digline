@@ -2450,8 +2450,12 @@ whose case ids are not the ones the suite declares now is refused as
 `CasesChangedError`, and a case the suite no longer declares can be named in
 `excluding`: the reference is written without it and records it, with the
 person and `promoted_at`, in `Run.excluded_at_promotion`, a tuple of
-`Exclusion`; the run is not touched. A case the run does not carry, a case the
-suite still declares, any case of a run with run-level checks, and a case with
+`Exclusion`; the run is not touched. So can a case the suite still declares,
+where it measures the system: it stays declared and measured, and leaves this
+reference only
+([ADR 0072](adr/0072-promoting-a-case-that-does-not-pass.md) §3). A case the
+run does not carry, a reviewed answer, a canary or a calibration case the suite
+still declares, any case of a run with run-level checks, and a case with
 nobody's name beside it are refused as `ExclusionRefusedError`. Both refusals
 are in `REFUSALS`. On the command line that is `--exclude CASE --by NAME`
 ([ADR 0065](adr/0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md)).

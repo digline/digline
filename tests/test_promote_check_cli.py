@@ -35,6 +35,9 @@ KEYS = {
     "accepting_contradictions",
     "would_write",
     "refusal",
+    # What the reference would not pass, `null` where it would refuse.
+    # (ADR 0072 §2)
+    "failing",
 }
 
 

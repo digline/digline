@@ -1175,13 +1175,19 @@ def case_words(run: Run, baseline: Run | None, *, locale: Locale) -> tuple[str, 
     """
     if baseline is None:
         return ()
+    carried = frozenset(case.case_id for case in run.results)
+    # An excluded case this run carries is said in the exclusion's sentence
+    # and not among the cases added, as `compare` says it. (ADR 0072 §3)
+    measured = (
+        frozenset(item.case_id for item in baseline.excluded_at_promotion) & carried
+    )
     moved = cases_changed(
-        frozenset(case.case_id for case in baseline.results),
-        frozenset(case.case_id for case in run.results),
+        frozenset(case.case_id for case in baseline.results) | measured,
+        carried,
     )
     lines = (
         cases_changed_fact(moved, locale),
-        excluded_fact(baseline.excluded_at_promotion, locale),
+        excluded_fact(baseline.excluded_at_promotion, locale, measured=measured),
         accepted_fact(baseline.accepted_contradictions, locale),
     )
     return tuple(line for line in lines if line)

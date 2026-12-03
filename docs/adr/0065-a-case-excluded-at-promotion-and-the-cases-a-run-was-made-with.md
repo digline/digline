@@ -119,6 +119,16 @@ limits on what `--exclude` accepts, each refused by name:
    still gates would get round conditions 3, 5 and 12 for a case the suite
    still asks about. A person who means it no longer counts removes it from
    the suite, and that change is reviewed where the suite is.
+   *Narrowed 2026-12-03 by [ADR 0072](0072-promoting-a-case-that-does-not-pass.md)
+   §3, the limit above kept as written.* It holds for a reviewed answer, a
+   canary and a calibration case the suite still declares, each refused by
+   name, a reviewed answer with ADR 0067 §6's way beside it. A declared case
+   that measures the system may be excluded: it stays declared and measured,
+   leaves that reference only, and every `compare` against the reference
+   names it as measured in the run and not in the reference. Limits 1 and 3
+   stand, and 3 has a cost this narrowing does not lift: a run with run-level
+   verdicts refuses any exclusion, so a suite with an aggregate is not
+   reached.
 3. **A run with run-level verdicts** is refused when anything is excluded. An
    aggregate was computed over every case the run carries, the excluded one
    among them, and a reference must not hold a figure its own cases did not

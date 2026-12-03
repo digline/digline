@@ -540,6 +540,10 @@ list. What the test cannot see is stated in its own docstring.*
    `ExclusionRefusedError`.
    *Added 2026-11-13 by [ADR 0065](0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md)
    §2, and brought here by the change that implements it.*
+   *Noted 2026-12-03 by [ADR 0072](0072-promoting-a-case-that-does-not-pass.md)
+   §3, the entry above kept as written:* a case the promotion excludes by name
+   and the suite still declares is accounted for, and is not named as a
+   declared case the run never ran.
 14. **`AcceptanceRefusedError`** — the promotion names, with `--accept-contradiction
    CASE --by NAME`, a contradiction it may not accept: nobody's name on it, a case the
    run does not carry, a case on which no judge contradicted the person, or a

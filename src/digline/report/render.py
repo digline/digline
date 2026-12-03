@@ -9,7 +9,7 @@ shows are the ones the runs recorded.
 from __future__ import annotations
 
 import difflib
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from html import escape as _html_escape
 from typing import Literal
@@ -1308,7 +1308,11 @@ def headline(
         locale=locale,
         against="reference",
     )
-    excluded_text = excluded_fact(comparison.excluded_at_promotion, locale)
+    excluded_text = excluded_fact(
+        comparison.excluded_at_promotion,
+        locale,
+        measured=comparison.excluded_measured,
+    )
     accepted_text = accepted_fact(comparison.accepted_contradictions, locale)
     # Before the configuration clause, because it qualifies what the numbers
     # *are* rather than how the system was set up: a replay did not ask the
@@ -1667,14 +1671,30 @@ def expectations_fact(
     return " ".join(parts)
 
 
-def excluded_fact(excluded: Sequence[Exclusion], locale: Locale) -> str:
+def excluded_fact(
+    excluded: Sequence[Exclusion],
+    locale: Locale,
+    *,
+    measured: Collection[str] = (),
+) -> str:
     """The cases a person left out of the reference at its promotion, each
     with who, or nothing where the reference holds every case its run did.
-    (ADR 0065 §1)"""
+    (ADR 0065 §1)
+
+    `measured` names the excluded cases the run compared carries: the suite
+    still declares them and the run measured them, and each says so, since
+    they are not among the cases added. (ADR 0072 §3)"""
     if not excluded:
         return ""
     named = [
-        phrase(locale, "fact.excluded.case", case=item.case_id, by=item.by)
+        phrase(
+            locale,
+            "fact.excluded.case.measured"
+            if item.case_id in measured
+            else "fact.excluded.case",
+            case=item.case_id,
+            by=item.by,
+        )
         for item in excluded
     ]
     return phrase(

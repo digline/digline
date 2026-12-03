@@ -65,6 +65,7 @@ from digline.core import (
     diff,
     key_of,
 )
+from digline.core.declared import NotPassing
 from digline.core.register import RecordedOutcome
 from digline.core.run import CallTotals
 from digline.report import facts, headline
@@ -1151,6 +1152,8 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         cases=2,
         checks=1,
         refusal=None,
+        # What the reference would not pass. (ADR 0072 §2)
+        failing=NotPassing(cases=(("bad", ("agrees",)),), run_level=("accuracy",)),
     )
     yield ("promotion_check_json", "promote_check", promotion_check_json(would))
     yield (
@@ -1163,6 +1166,7 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
                 cases=None,
                 checks=None,
                 refusal=("TenantMismatchError", "the run is another tenant's"),
+                failing=None,
             )
         ),
     )

@@ -987,6 +987,7 @@ class FileResultStore:
             expected_config_hash,
             declared=declared,
             accepted=_accepted_pairs(run, accepted),
+            excluded=excluding,
         )
         if refusals:
             raise refusals[0]
