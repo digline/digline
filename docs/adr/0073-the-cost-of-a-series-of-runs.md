@@ -8,7 +8,9 @@
   through ADR 0011 §2's probe, where §3 said it takes neither (noted in §3).
   Built in two pull requests, as §3's *Cost* plans: the name, the sum and
   the ceiling in the first; the reading in `where`, `explain` and the state
-  page, and the documentation, in the second
+  page, and the documentation, in the second. *Noted at the second,
+  2026-12-03:* every way this record names is built, in the form noted in
+  §3
 - Shipped: unreleased
 - Date: 2026-12-03
 - Opens: under the recommended way, **two options on `digline run`**,
@@ -118,6 +120,17 @@ counted"* where the suite has an unfinished journal (Context, point 2).
 `series: {name, runs, usd, every_cost_known}`, `null` where the newest run
 names none. Read from the store, beside the run documents, and written in
 none.
+
+*Noted at the second pull request, 2026-12-03:* built with three
+differences, each a reading of this paragraph and none a change of way.
+`explain` reads the series of the run it explains, which is the newest one
+under `--run latest`, since a reading of one run that summed another's
+series would be read as this run's. The key carries a fifth field,
+`unfinished_runs`, the count the second qualification states, so a program
+is told what the sentence tells a person. And the sentence says that count:
+*"1 run of this suite did not finish, and a run that did not finish is not
+counted"*. Under MCP's `--names project` the key is `null`, as §3's
+*Projection* says a projected run names no series.
 
 **The ceiling.** `digline run --series NAME --max-cost-series USD`:
 

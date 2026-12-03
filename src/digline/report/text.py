@@ -1343,6 +1343,28 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.review.revised": "Revised to {flag}: the gate holds this one.",
         "view.review.state": "The state of the suite",
         "view.where.idle_checks": "Checks that judge no case: {checks}",
+        # A series of runs and what it spent, beside whichever state holds,
+        # with what the sum cannot see. (ADR 0073 §3)
+        "series.said.one": (
+            "Series {name}: 1 run, {usd} USD measured, the target's calls and "
+            "the judges' together"
+        ),
+        "series.said.many": (
+            "Series {name}: {runs} runs, {usd} USD measured, the target's "
+            "calls and the judges' together"
+        ),
+        "series.at_least.unpriced": "at least: a run of it did not price every call",
+        "series.at_least.unrecorded": (
+            "at least: a run of it did not record whether it priced every call"
+        ),
+        "series.unfinished.one": (
+            "1 run of this suite did not finish, and a run that did not finish "
+            "is not counted"
+        ),
+        "series.unfinished.many": (
+            "{count} runs of this suite did not finish, and a run that did not "
+            "finish is not counted"
+        ),
         "view.where.command": "The command",
         "view.where.root": "In {root}, one of the roots {file} declares:",
         "view.where.docs": "The page that says more",
@@ -3609,6 +3631,27 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.review.revised": "Rivisto in {flag}: il gate tiene questo.",
         "view.review.state": "Lo stato della suite",
         "view.where.idle_checks": "Controlli che non giudicano nessun caso: {checks}",
+        "series.said.one": (
+            "Serie {name}: 1 run, {usd} USD misurati, le chiamate al target e "
+            "quelle dei giudici insieme"
+        ),
+        "series.said.many": (
+            "Serie {name}: {runs} run, {usd} USD misurati, le chiamate al "
+            "target e quelle dei giudici insieme"
+        ),
+        "series.at_least.unpriced": (
+            "almeno: un suo run non ha dato un prezzo a ogni chiamata"
+        ),
+        "series.at_least.unrecorded": (
+            "almeno: un suo run non ha registrato se ha dato un prezzo a ogni chiamata"
+        ),
+        "series.unfinished.one": (
+            "1 run di questa suite non è finito, e un run non finito non è contato"
+        ),
+        "series.unfinished.many": (
+            "{count} run di questa suite non sono finiti, e un run non finito "
+            "non è contato"
+        ),
         "view.where.command": "Il comando",
         "view.where.root": "In {root}, una delle radici che {file} dichiara:",
         "view.where.docs": "La pagina che dice di più",

@@ -29,6 +29,7 @@ from digline.core.refused import RefusedError
 from digline.core.run import Run
 from digline.store.file_store import checked_name
 from digline.store.protocol import ResultStore, SupportsJournal
+from digline.wire.series import Series, series_qualified
 
 __all__ = [
     "SERIES_KEY",
@@ -37,6 +38,7 @@ __all__ = [
     "checked_series",
     "series_ceiling",
     "series_named",
+    "series_of_newest",
     "series_spent",
 ]
 
@@ -58,51 +60,6 @@ def series_named(metadata: Mapping[str, object]) -> str | None:
     written otherwise was not written by a series option."""
     value = metadata.get(SERIES_KEY)
     return value if isinstance(value, str) else None
-
-
-@dataclass(frozen=True, slots=True)
-class Series:
-    """What the finished runs of a series spent, as their documents record it.
-
-    `usd` is their bills added up, the target's line and the judges' each.
-    `every_cost_known` is `False` where a run of it did not price every call,
-    `None` where one did not record whether it did or recorded no bill, so the
-    sum is low. `unfinished` is how many runs of the suite were started and
-    never written: they are in no series and their spend is in no sum."""
-
-    name: str
-    runs: int
-    usd: float
-    every_cost_known: bool | None
-    unfinished: int
-
-    def sentence(self) -> str:
-        """The series in one line: its runs, its spend, and what the spend
-        cannot see."""
-        runs = f"{self.runs} run{'' if self.runs == 1 else 's'}"
-        text = (
-            f"series {self.name}: {runs}, {self.usd:.4f} USD measured, the "
-            "target's calls and the judges' together"
-        )
-        return text + self.qualified()
-
-    def qualified(self) -> str:
-        """The qualifications a sum carries, each where it holds, in the words
-        every sentence stating the sum uses."""
-        text = ""
-        if self.every_cost_known is False:
-            text += "; at least: a run of it did not price every call"
-        elif self.every_cost_known is None:
-            text += (
-                "; at least: a run of it did not record whether it priced every call"
-            )
-        if self.unfinished:
-            text += (
-                f"; {self.unfinished} run{'' if self.unfinished == 1 else 's'} "
-                "of this suite did not finish, and a run that did not finish "
-                "is not counted"
-            )
-        return text
 
 
 def series_spent(store: ResultStore, tenant: str, suite: str, name: str) -> Series:
@@ -137,6 +94,18 @@ def series_spent(store: ResultStore, tenant: str, suite: str, name: str) -> Seri
             else 0
         ),
     )
+
+
+def series_of_newest(
+    store: ResultStore, tenant: str, newest: Run | None
+) -> Series | None:
+    """The series the newest run of a suite names, added up, or `None` where
+    there is no run or it names none: what `where`, `explain` and the state
+    page read. (ADR 0073 §3)"""
+    if newest is None:
+        return None
+    name = series_named(newest.metadata)
+    return None if name is None else series_spent(store, tenant, newest.suite, name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,7 +154,7 @@ class SeriesCeiling:
             f"{self._spent_so_far()}, at or above its ceiling of "
             f"{self.ceiling_usd:.4f} USD, which leaves "
             f"{self.remainder_usd:.4f} USD: nothing was called"
-            f"{self.series.qualified()}"
+            f"{series_qualified(self.series, 'en')}"
         )
 
     def sentence(self) -> str:
@@ -206,7 +175,7 @@ class SeriesCeiling:
                 f": this run's ceiling is --max-cost {self.max_cost:.4f} USD, "
                 "below that remainder"
             )
-        return said + self.series.qualified()
+        return said + series_qualified(self.series, "en")
 
     def stopped(self) -> str:
         """Said after the stop where the remainder was the ceiling that

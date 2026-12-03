@@ -384,6 +384,11 @@ run's cases times its samples, and
 cases once what it has measured is above 0.50 USD, exit 2, with the `--resume`
 command that finishes it. The ceiling is the command line's, not the file's:
 a suite does not declare one. ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
+So is a ceiling over several runs: *Arrives with digline 1.5*, `--series NAME
+--max-cost-series USD` adds up the finished runs that name the series before
+the first call, refuses the run with 64 where they reached the ceiling, and
+otherwise gives it what is left as its `--max-cost`.
+([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 
 **`samples` and `repeated` decide the same way.** Both fold the judgements
 into their mean and hold it against the check's `threshold`, and

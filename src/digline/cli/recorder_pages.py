@@ -82,6 +82,7 @@ from digline.wire.record_compare import (
     RecordComparison,
 )
 from digline.wire.recorder import TenantRecorder
+from digline.wire.series import series_said
 from digline.wire.where import (
     NO_SUITE_ARG,
     WHERE_DOCS,
@@ -1583,6 +1584,10 @@ def state_page(
         body.append(
             _p(phrase(locale, "view.state.newest.run", run=key, exit_code=code))
         )
+        # The series that run names, and what its finished runs spent, in
+        # the sentence `where` says. (ADR 0073 §3)
+        if state.where.series is not None:
+            body.append(_p(series_said(state.where.series, locale)))
     body.append(f"<h2>{escape(phrase(locale, 'view.state.reference'))}</h2>\n")
     if state.baseline_refused:
         body.append(_p(state.baseline_refused, "note"))
