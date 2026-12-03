@@ -243,6 +243,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`src/host/artifacts.py`, pytest-digline chooses its root the same way, "
         "and `docs/repository.md` is the page"
     ),
+    "0071-the-commands-that-do-not-measure-and-the-target": (
+        "proposed, and nothing of it is built: no load of a `suite.py` is "
+        "timed anywhere in `src/`"
+    ),
 }
 
 
