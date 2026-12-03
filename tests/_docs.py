@@ -12,6 +12,13 @@ The conventions are visible in the rendered page, not hidden in an attribute:
   `tools/doc_fences.py`, shared with the script that captures the site's home);
 - any other ```python block is a **snippet**, evaluated against a namespace that
   already holds the public API;
+- a ```python, ```toml or ```text block whose **first line is `# <path>`**,
+  with a path below the working directory that ends `.py`, `.toml` or `.md`, is
+  a file too, written at that path with its directories made. A page about a
+  repository's layout shows files in more than one directory, and this is how
+  it shows them. In a ```text block the first line only names the file and is
+  not written: a `# ` there would be the first line of the file. (ADR 0070's
+  page, `docs/repository.md`)
 - a ```console block is a **session**: `$ ` lines are commands, run in that same
   working directory in document order, and the lines beneath each one must come
   back out of it.
@@ -153,13 +160,35 @@ class Bindings:
         return TOKEN_RE.sub(name, line).rstrip()
 
 
+#: `# instances/a/suite.py`, `# digline.toml`, `# agent/instructions.md`: a
+#: file at a path below the working directory, never above it.
+PATH_RE = re.compile(r"^# ((?:[\w-]+/)*[\w-]+\.(?:py|toml|md))\s*$")
+
+#: The languages a file at a path may be shown in.
+PATH_LANGUAGES = ("python", "toml", "text")
+
+
 def python_snippets(text: str) -> list[str]:
     """The blocks that are not files: fragments the reader is meant to copy."""
     return [
         body
         for body in blocks(text, "python")
         if FILENAME_RE.match(body.partition("\n")[0]) is None
+        and PATH_RE.match(body.partition("\n")[0]) is None
     ]
+
+
+def _write_file(lang: str, body: str, workdir: Path) -> None:
+    """A block that is a file, written where its first line says."""
+    first, _, rest = body.partition("\n")
+    if lang == "python" and (named := FILENAME_RE.match(first)) is not None:
+        (workdir / named.group(1)).write_text(body, encoding="utf-8")
+        return
+    if lang not in PATH_LANGUAGES or (match := PATH_RE.match(first)) is None:
+        return
+    target = workdir / match.group(1)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(rest if lang == "text" else body, encoding="utf-8")
 
 
 class Session:
@@ -254,14 +283,12 @@ def replay(text: str, workdir: Path) -> list[Session]:
     # the run chapter 5 promoted, and it has to be that run.
     bindings = Bindings()
     for lang, body in BLOCK_RE.findall(text):
-        if lang == "python":
-            first, _, _rest = body.partition("\n")
-            if (match := FILENAME_RE.match(first)) is not None:
-                (workdir / match.group(1)).write_text(body, encoding="utf-8")
-        elif lang == "console":
+        if lang == "console":
             for session in _sessions_in(body):
                 sessions.append(session)
                 _check(session, workdir, bindings)
+        else:
+            _write_file(lang, body, workdir)
     return sessions
 
 

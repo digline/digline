@@ -12,6 +12,12 @@ $ digline delete --suite suite_qa.py --run 2026-10-07T07-00-58-179965-00-00-c8a8
 nothing is filed under 2026-10-07T07-00-58-179965-00-00-c8a84850c6fd7289 in suite qa, tenant acme-bank: no document, no legs, no replay. Nothing was removed.
 ```
 
+**`--root`** names the root, the directory that holds `.digline/`, where the
+run is removed from. Without it, the root is the working directory, or, where
+a `digline.toml` at the repository's top declares roots, the declared root the
+command was started in, or the only one the file declares (*Arrives with
+digline 1.5*; [where digline lives in a repository](repository.md)).
+
 ## What it takes and what it answers
 
 - **A key, written out.** `--run latest` is refused: `latest` names the newest

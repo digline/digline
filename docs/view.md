@@ -21,6 +21,17 @@ no button on any row and `POST /promote` is not a route — a POST to it gets th
 404 any unknown path gets. With it, it promotes only for the first browser
 that opens the address it prints, and that address works once. See [below](#promotion-and-the-flag-that-enables-it).
 
+**`--root`** names the root, the directory that holds `.digline/`, where the
+runs `view` serves and the state `digline where` reads are kept. Without it,
+the root is the working directory, or, where a `digline.toml` at the
+repository's top declares roots, the declared root the command was started in,
+or the only one the file declares (*Arrives with digline 1.5*; [where digline
+lives in a repository](repository.md)).
+
+Started outside every root of a file that declares several, `digline where`
+answers once per root instead of refusing, and in `--json` with one document,
+`where_roots`, for all of them (*Arrives with digline 1.5*).
+
 ## The screens
 
 **Run list** (`/`) — key, date, environment, commit **and the aggregates**. It

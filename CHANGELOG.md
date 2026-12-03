@@ -8,6 +8,36 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- **`digline.toml` says where digline lives in a repository.** At the
+  repository's top and committed, it declares each root, a directory that
+  holds a `.digline/`, as `[[root]]` with a `path`. Every command finds it by
+  climbing from where it was started to the first directory holding `.git`,
+  and reads only the launch directory outside a repository. Without
+  `--root`, a command uses the declared root it was started in, or the only
+  one the file declares; started outside several, it exits 64 and names
+  each. `digline where` answers once per root instead, and in `--json` with
+  a document of its own, `where_roots`, added under `OUTPUT_VERSION` 6.
+  `--root` given wins, and says so on standard error where the file declares
+  other roots. A repository without the file behaves as before, the root
+  being the working directory. The MCP server's `--root` stays required, and
+  it reads no file to choose a root. Found on a hand-written multi-turn agent
+  in Python with a suite of its own, whose instances each kept a store two
+  levels below a top that showed none.
+  ([ADR 0070](docs/adr/0070-the-perimeter-and-the-root.md),
+  [the page](docs/repository.md))
+
+- **A root can record files it shares with other roots.** `shared = [...]`
+  in a root's entry names files outside it, in the repository and under no
+  declared root, and each is refused by name where it is not. A suite of that
+  root may declare one as an artifact or pin it, in either format, and the
+  run records it under `repo:/<path from the top>`, a key that never climbs
+  with `..`, so promotion takes it and `compare` and `diff` name it when it
+  changes. The rule of ADR 0042 is otherwise unchanged: any other file
+  outside the root is refused before it is read. A path does not say what a
+  file holds, so a shared file that carries one instance's data is filed
+  under every instance that names it; the page says so. `SCHEMA_VERSION`
+  does not move, and no `config_hash` does.
+
 - **A check can read what each case expects of it, by name.** A case
   declares `expect`, a mapping of names to text kept apart from `vars`, and
   `Contains(needle_from="must")`, `NotContains(needle_from=…)`,

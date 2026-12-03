@@ -7,7 +7,9 @@
   *the file's form*, *How it is found*, *Which root* and *What enters the
   run*. Built in three pull requests: the file and the choice of root, then
   the shared files, then the docs. The second's rulings (P-1756) are noted
-  in §2, *The exit boundary*, *The read boundary* and *pytest-digline*
+  in §2, *The exit boundary*, *The read boundary* and *pytest-digline*. The
+  third (P-1757) wrote the page, `docs/repository.md`, and the two lines in
+  `CLAUDE.md`'s fixed section this record's *Touches* names
 - Shipped: unreleased
 - Date: 2026-12-02
 - Opens: under the recommended way, **one versioned file at the repository's

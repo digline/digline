@@ -130,10 +130,23 @@ enforcement. ([ADR 0044](adr/0044-the-run-delete.md) §2)
 
 ## Configuring it
 
-One server serves **one repository**. The perimeter is the repo, and
-multi-project is N named servers rather than a registry — a registry would be
-the one file in this design that is not inside anybody's repository, and it
-would name every tenant on the machine in one place.
+One server serves **one root**: the directory given as `--root`, which holds
+`.digline/`. Multi-project is N named servers rather than a registry — a
+registry would be the one file in this design that is not inside anybody's
+repository, and it would name every tenant on the machine in one place.
+
+**`--root` is required, and has no default.** Every tool, the reading ones
+included, loads the suite it is named under that root, and a `suite.py` is
+your project's code: a root implied by the directory a client happened to
+launch the server from is how the suite of the wrong directory gets run. That
+is why it became required, and why the server **reads no `digline.toml` to
+choose it** (*Arrives with digline 1.5*): a file that declares several roots
+would leave the server to pick one, and a server started for one instance
+would answer for another. A repository with several roots is one server per
+root, each named. The server does read `digline.toml` for the files a root
+shares: it climbs from `--root` for them, as the CLI does, and records them
+under `repo:/<path from the top>`
+([where digline lives in a repository](repository.md)).
 
 ```json
 {

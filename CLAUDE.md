@@ -56,6 +56,15 @@ correct its structural mistakes and are not negotiable.
    removed when the run ends, and ignored by git, as `runs/` is. The reason
    above is unchanged: no home directory, no global state, everything
    addressed by the tenant.
+   *Added 2026-12-02 (ADR 0070 §2).* One file of digline's sits outside
+   `.digline/<tenant>/`: **`digline.toml`**, at the repository's top and
+   versioned, which declares the roots that hold a `.digline/` and the files
+   each root shares. It is found by climbing to the first directory holding
+   `.git` and no further, and outside a repository only the directory a
+   command starts in is read. The reason above is unchanged: the file is
+   inside the user's repository, never in a home directory, and a climb past
+   the repository's top would make one left there global state by another
+   name.
 3. **No vacuously green assertion.** Every assertion has a mandatory threshold
    or a default that can fail. A default of 0 that always passes is a bug.
 4. **Cost and latency are budgets, not metrics.** A declared ceiling fails the
@@ -120,6 +129,10 @@ correct its structural mistakes and are not negotiable.
    sufficient. A declared file outside the perimeter is refused at run and never
    recorded; one under `.digline` or `.git` is recorded, and the command that
    would let it cross is refused. Neither is dropped in silence.
+   *Pointer added 2026-12-02 (ADR 0070 §2).* The perimeter here is the root
+   plus the files that root's entry in `digline.toml` lists in `shared`,
+   recorded under `repo:/<path>`. The sentence above stays true of every other
+   file outside the root.
    *Narrowed 2026-09-27 (ADR 0034 §4, §5, §8).* A **projected** reference, the
    file committed when the store lives with the end company, carries less than
    the list above. The `case_id`, a verdict's name, a group label, a
