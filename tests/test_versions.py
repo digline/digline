@@ -226,9 +226,13 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
-        "1.3.0": "NEEDS_CORE, the first core that carries what the server "
-        "reads, `where`'s `idle_checks`: a floor, held to the package's own "
-        "in pyproject.toml, not a claim of the current release",
+        "1.3.0": "the comment on NEEDS_CORE, which names the core that first "
+        "carried `where`'s `idle_checks`, the name the alarm read until "
+        "2026-12-03: history, not a claim of the current release",
+        "1.5.0": "NEEDS_CORE, the first core that carries what the server "
+        "reads, `slow_import_notes`: the floor owed at the cut, held to "
+        "RELEASING.md's table by test_core_needed, not a claim of the current "
+        "release (ADR 0071)",
     },
     "packages/digline-mcp/src/digline_mcp/errors.py": {
         "0.18.0": (
