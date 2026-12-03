@@ -498,6 +498,11 @@ COMPARE_KEYS = {
     # side is redacted. Added keys, and neither moves an exit code.
     "expectations_changed",
     "expectations_unread",
+    # ADR 0072 §6: what the reference itself does not pass, and the cases
+    # added that this run fails, counted.
+    "reference_failing_cases",
+    "reference_failing_checks",
+    "added_failing",
 }
 
 
@@ -564,6 +569,9 @@ def test_json_full_adds_the_deltas_and_nothing_else(repo: Path) -> None:
         # ADR 0072 §3: the excluded cases this run measured, named apart from
         # the cases added.
         "excluded_measured",
+        # ADR 0072 §6: the names behind the three counts.
+        "reference_failing",
+        "added_failing_cases",
     }
 
 

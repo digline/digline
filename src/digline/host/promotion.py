@@ -26,6 +26,7 @@ from digline.host.errors import UsageError
 from digline.host.loader import TARGET_ATTR, Loaded, load_target
 from digline.host.resolve import LATEST
 from digline.host.resolve import replacing as expected_baseline_of
+from digline.report.render import not_passing_said
 from digline.report.text import phrase
 from digline.run import Suite, price_digest_of
 from digline.store import (
@@ -177,39 +178,10 @@ def not_passing_note(failing: NotPassing) -> str:
     **A warning and not a refusal**, as ADR 0072 §2 decides: a reference is a
     measurement, and a judged suite below its threshold on its first day is an
     honest one. On standard error, in English, like every line `promote`
-    prints.
+    prints. The sentence is the report's, `not_passing_said`, which `digline
+    view` says beside its promote button in the page's language.
     """
-    if not failing:
-        return ""
-    names = [
-        phrase("en", "promote.not_passing.case", case=case, checks=", ".join(checks))
-        for case, checks in failing.cases
-    ]
-    if failing.run_level:
-        names.append(
-            phrase(
-                "en",
-                "promote.not_passing.aggregate",
-                names=", ".join(failing.run_level),
-            )
-        )
-    cases = len(failing.cases)
-    run_level = len(failing.run_level)
-    return phrase(
-        "en",
-        "promote.not_passing",
-        cases=phrase(
-            "en",
-            f"promote.not_passing.cases.{'one' if cases == 1 else 'many'}",
-            count=cases,
-        ),
-        run_level=phrase(
-            "en",
-            f"promote.not_passing.run_level.{'one' if run_level == 1 else 'many'}",
-            count=run_level,
-        ),
-        names="; ".join(names),
-    )
+    return not_passing_said(failing, "en")
 
 
 def pricing_for(loaded: Loaded, target: str | None, suite_spec: str) -> str:

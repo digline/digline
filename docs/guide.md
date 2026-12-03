@@ -1268,7 +1268,8 @@ make a red disappear:
   hold a figure its own cases did not produce. Run the suite again. So the
   exclusion does not reach a suite with run-level checks, whatever the case.
 
-**A case the suite still declares can be left out too**, where it is one of
+*Arrives with digline 1.5.* **A case the suite still declares can be left out
+too**, where it is one of
 the cases that measure the system: one you disagree with the judge about, say,
 and want measured but kept out of the reference. It stays in the suite, is run
 and measured every time, and leaves this reference only. Every `compare`
@@ -1285,6 +1286,37 @@ as before. And `digline where` stops at *The newest run was made with other
 cases* when the newest run holds a case the suite dropped, before it reads what
 the judge said about that case.
 ([ADR 0065](adr/0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md))
+
+### When the reference does not pass its own checks
+
+*Arrives with digline 1.5.* `compare` reads movement. A case that failed in the
+reference and fails again has not moved, so *Nothing got worse.* is true of it,
+and the exit is 0. That is the right answer to the question `compare` asks, and
+it is why a reference promoted from a run with failures in it makes those
+failures the norm.
+
+So digline says them, at the two moments they matter, and refuses nothing:
+
+- **When you promote.** `promote` names, on standard error, each case the
+  reference does not pass with its checks, and each run-level check:
+  *"the reference does not pass 1 case and 1 run-level check: bad (agrees);
+  run-level: accuracy. From its promotion on, compare reads these failures as
+  the norm…"*. `promote --check` says it before anything is written, and
+  `digline view` beside its promote button. It is a warning and not a refusal:
+  a judged suite below its bar on its first day is an honest reference.
+- **Every time you compare.** The headline says *"The reference itself does
+  not pass 1 case and 1 run-level check: bad (agrees)."*. The run-level checks
+  are counted there and named in the report's table of run-level checks, which
+  says beneath it why a measure below its bar in both is not a regression.
+- **When a case arrives failing.** A case added since the reference has no
+  verdict there to move from, so `compare` names the ones this run fails:
+  *"1 of the cases added since the reference fails in this run: bad."*.
+
+None of these changes an exit code. A case you disagree with the judge about
+can be left out of the reference by name instead, as the section above says;
+a case you want held to *pass* is a gate you add in your pipeline, on
+`reference_failing_cases` in `compare --json`.
+([ADR 0072](adr/0072-promoting-a-case-that-does-not-pass.md))
 
 ### Trigger four — the model changed under you
 

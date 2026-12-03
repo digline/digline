@@ -2450,8 +2450,8 @@ whose case ids are not the ones the suite declares now is refused as
 `CasesChangedError`, and a case the suite no longer declares can be named in
 `excluding`: the reference is written without it and records it, with the
 person and `promoted_at`, in `Run.excluded_at_promotion`, a tuple of
-`Exclusion`; the run is not touched. So can a case the suite still declares,
-where it measures the system: it stays declared and measured, and leaves this
+`Exclusion`; the run is not touched. *Arrives with digline 1.5:* so can a case
+the suite still declares, where it measures the system: it stays declared and measured, and leaves this
 reference only
 ([ADR 0072](adr/0072-promoting-a-case-that-does-not-pass.md) §3). A case the
 run does not carry, a reviewed answer, a canary or a calibration case the suite
@@ -2931,6 +2931,32 @@ It refuses every condition `digline promote` refuses, because it is what
 [ADR 0002](adr/0002-three-worlds-and-where-the-data-lives.md) §8 collects,
 plus the moved reference from ADR 0031. The last one checked is
 `BaselineMovedError`, raised when the baseline changed after `compare` read it.
+
+*Arrives with digline 1.5.* **A reference that does not pass its own checks
+is written all the same.** A reference is a measurement, and a failure in it is
+one; but from then on `compare` reads that failure as the norm, since a failure
+that stays a failure is no movement. So it is said, never refused, and no exit
+code moves:
+
+- `digline promote` names, on standard error, the cases that measure the system
+  and the run-level checks the reference does not pass, each failing case with
+  its checks. `promote --check --json` carries them as `failing`,
+  `{"cases": [{"case_id", "checks"}], "run_level": [...]}`, or `null` where it
+  would refuse. `digline view` says the same sentence beside its promote
+  button. A canary, a calibration case and a reviewed answer are never named:
+  each has a reading of its own.
+- `compare()` returns them on every comparison as
+  `Comparison.reference_failing`, and the cases added since the reference that
+  this run fails as `Comparison.added_failing`. The headline says the first as
+  *"The reference itself does not pass 2 cases and 1 run-level check: bad
+  (agrees); bad-two (agrees)."*, which counts the run-level checks and names
+  the cases, and the second as *"1 of the cases added since the reference
+  fails in this run: bad."*. `--json` and the MCP server's `compare` carry
+  `reference_failing_cases`, `reference_failing_checks` and `added_failing`,
+  and under `full` the names, as `reference_failing` in `failing`'s shape and
+  `added_failing_cases`.
+
+([ADR 0072](adr/0072-promoting-a-case-that-does-not-pass.md))
 
 **`FileResultStore.promote_baseline` is not documented, and that is on
 purpose.** It takes the configuration hash the run must match as an argument.

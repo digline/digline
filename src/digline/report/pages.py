@@ -45,9 +45,16 @@ from digline.core import (
     split_grouped_name,
 )
 from digline.core import diff as core_diff
+from digline.core.declared import not_passing
 from digline.report import diff as diff_report
 from digline.report.history import CaseEntry, CaseHistory
-from digline.report.render import escape, excluded_fact, render_html, render_run_html
+from digline.report.render import (
+    escape,
+    excluded_fact,
+    not_passing_said,
+    render_html,
+    render_run_html,
+)
 from digline.report.sheet import SHEET
 from digline.report.text import LOCALES, MONTHS, Locale, phrase
 from digline.report.views import MenuEntry, address
@@ -829,6 +836,14 @@ def _actions_cell(
             f"{escape(phrase(locale, 'view.promote.button'))}</button>"
             "</form>"
         )
+        # Beside the button, what the reference it would sign does not pass,
+        # by name, in the sentence `promote` says: from that click on,
+        # `compare` reads these failures as the norm. A warning, never a
+        # reason to withhold the button, and every name escaped: a case id
+        # and a check's name are written by the suite. (ADR 0072 §2)
+        warning = not_passing_said(not_passing(run), locale)
+        if warning:
+            parts.append(f'<p class="note warn">{escape(warning)}</p>')
     return f'<td class="act">{"".join(parts)}</td>'
 
 

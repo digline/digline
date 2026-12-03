@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
+from digline.core.declared import NotPassing, not_passing
 from digline.core.run import AcceptedContradiction, Exclusion
 from digline.host.importing import imported_since
 from digline.host.listing import suite_runs
@@ -80,6 +81,9 @@ class SuiteState:
     #: The contradictions a person accepted at the reference's promotion,
     #: said where the exclusions are. (ADR 0067 §6)
     accepted: tuple[AcceptedContradiction, ...] = ()
+    #: What the reference does not pass, in the sentence `compare` says on
+    #: every comparison against it. (ADR 0072 §6)
+    reference_failing: NotPassing = NotPassing()
 
 
 def suite_state(
@@ -132,6 +136,7 @@ def suite_state(
         promoted_at=None if reference is None else reference.promoted_at,
         excluded=() if reference is None else reference.excluded_at_promotion,
         accepted=() if reference is None else reference.accepted_contradictions,
+        reference_failing=NotPassing() if reference is None else not_passing(reference),
         recordings=next(
             (entry for entry in status.suites if entry.suite == suite.name), None
         ),
