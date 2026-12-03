@@ -22,7 +22,8 @@ its own. Two lines were added after those runs, with the code that prints
 them, and are what this page's replay prints there: `where`'s
 `idle_checks`, and the first of `run`'s notes on day two. So were the words
 *9 judgements a case* in the two plans `run` says, and in `record_listing`'s
-answer `under_earlier_setups`, `earlier_setups` and a group's `cases`. **No call
+answer `under_earlier_setups`, `earlier_setups` and a group's `cases`. So was
+`where`'s `series`, `null` here because no run names a series. **No call
 reached a model.** A
 stand-in for Anthropic's Messages API on 127.0.0.1 answered the application
 and the judge, and every answer, score and token count below is the
@@ -138,6 +139,7 @@ with the tenant alone, `{"tenant": "acme"}`, it answered:
   "capture": null,
   "proposal": null,
   "idle_checks": [],
+  "series": null,
   "next": {
     "say": "The recordings name suite category, and no suite declares where its captured cases go, so nothing reads them as cases. Write the suite with a capture declaration, or let an agent propose one by digline's method.",
     "command": null,

@@ -556,6 +556,9 @@ UNRELEASED: dict[tuple[str, str, str], str] = {
         )
         for name in ("holds", "refusal", "sentence", "spent", "stopped")
     },
+    ("digline.host.reading", "Explained", "series"): (
+        "ADR 0073: digline-mcp's explain carries a series in clear"
+    ),
     ("digline.host.layout", "ChosenRoot", "note"): (
         "ADR 0070: pytest-digline chooses its root from digline.toml"
     ),
