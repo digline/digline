@@ -2210,6 +2210,9 @@ _NOT_PASSING = "ADR 0072; promoting a case that does not pass, 2026-12-03"
 #: Its second: what the reference itself does not pass, at compare.
 _REFERENCE_FAILING = "ADR 0072 §6; what the reference does not pass, 2026-12-03"
 
+#: ADR 0073's second pull request: a series of runs and what it spent.
+_SERIES = "ADR 0073 §3; the cost of a series of runs, 2026-12-03"
+
 #: The shape of every document under `OUTPUT_VERSION = 6`: 5's base, what 5
 #: added after it was pinned, and what 6 moved. **It does not move** under
 #: `OUTPUT_VERSION = 6` once a release has written 6: an added key then goes
@@ -2372,6 +2375,23 @@ _ADDED: tuple[_AddedKey, ...] = (
         _REFERENCE_FAILING,
     ),
     _AddedKey("compare.full", "added_failing_cases", _STRINGS, _REFERENCE_FAILING),
+    # The series the run read names and what its finished runs spent, on
+    # `where` and `explain`; `null` where it names none. (ADR 0073 §3)
+    *(
+        _AddedKey(shape, "series", _k(_Obj("series"), "null"), _SERIES)
+        for shape in ("where", "explain")
+    ),
+    *_shape_added(
+        "series",
+        {
+            "name": _STR,
+            "runs": _INT,
+            "usd": _NUM,
+            "every_cost_known": _k("boolean", "null"),
+            "unfinished_runs": _INT,
+        },
+        _SERIES,
+    ),
 )
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,

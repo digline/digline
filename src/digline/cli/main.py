@@ -165,6 +165,7 @@ from digline.run import (
 from digline.store import (
     FileResultStore,
     JournalRefusedError,
+    PathRefusedError,
     Pending,
     RemovedRun,
     ResultStore,
@@ -200,6 +201,7 @@ from digline.wire import (
 )
 from digline.wire.promotion import promotion_check_json
 from digline.wire.recordings import import_listing_json
+from digline.wire.series import series_said
 from digline.wire.where import (
     WHERE_DOCS,
     Where,
@@ -276,8 +278,8 @@ def _series_meta(args: argparse.Namespace) -> Mapping[str, object]:
     if isinstance(named, str):
         try:
             checked_series(named)
-        except RefusedError as exc:
-            raise UsageError(str(exc)) from exc
+        except PathRefusedError as exc:
+            raise UsageError(Written.of(exc, "", named=False)) from exc
     return metadata
 
 
@@ -301,7 +303,7 @@ def _series_ceiling(
             args.max_cost,
         )
     except RefusedError as exc:
-        raise UsageError(f"--max-cost-series: {exc}") from exc
+        raise UsageError(Written.of(exc, "--max-cost-series: ", named=False)) from exc
 
 
 def _check_perimeter(suite: Suite, tenant: str | None, environment: str | None) -> None:
@@ -1651,6 +1653,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
                     run=read.run,
                     baseline=read.baseline,
                     show_held_out=args.show_held_out,
+                    series=read.series,
                 ),
                 sort_keys=True,
                 indent=2,
@@ -1674,6 +1677,11 @@ def cmd_explain(args: argparse.Namespace) -> int:
         show_held_out=args.show_held_out,
     ):
         say(line)
+    # The series the run names, and what its finished runs spent, after the
+    # facts: a sum over runs, not a fact about this one. (ADR 0073 §3)
+    if read.series is not None:
+        say()
+        say(series_said(read.series, args.locale))
     # The judge's words, after the facts and in the terminal alone: read off
     # the run, never a fact, never in --json. (ADR 0012 §4, as amended
     # 2026-11-12)
@@ -2315,6 +2323,10 @@ def _where_at(args: argparse.Namespace, root_arg: str) -> int:
                 checks=", ".join(found.idle_checks),
             )
         )
+    # And the newest run's series, with what its finished runs spent: a fact
+    # beside the state, as the check above is. (ADR 0073 §3)
+    if found.series is not None:
+        say(series_said(found.series, args.locale))
     command = where_command(found, args.suite, flags)
     if command:
         say(f"{phrase(args.locale, 'view.where.command')}: {shlex.join(command)}")

@@ -369,6 +369,36 @@ are kept. A call whose cost is not known adds nothing, so the ceiling reads at
 least what was spent, and the run can go one case past it.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
+**A ceiling on a series of runs.** *Arrives with digline 1.5.* Reaching one
+comparison where nothing got worse can take several runs, each under its own
+`--max-cost`, and nothing above adds them up. Name the runs that belong
+together, and give the series a ceiling:
+
+```sh
+digline run --suite support.py --series prompt-v3 --max-cost-series 6
+```
+
+`--series NAME` writes the name in the run's metadata, as
+`--meta series=NAME` does; a run given neither is in no series. Before the
+first call, `--max-cost-series` adds up what the series' finished runs spent,
+the target's calls and the judges'. At or above the ceiling the run is
+refused, exit 64, and nothing is called: *series prompt-v3 has spent 6.1200
+USD over 3 runs, at or above its ceiling of 6.0000 USD, which leaves 0.0000
+USD: nothing was called*. Otherwise what is left becomes this run's
+`--max-cost`, or the `--max-cost` you gave where that is lower, and the line
+before the first call says which holds. The run then stops as above, exit 2,
+with a line naming the series and what it had left. `digline where`,
+`digline explain` and the suite's page in `digline view` say what the series
+of the run they read has spent, and over how many runs.
+
+**What the sum cannot see.** A run that did not finish, stopped by a
+ceiling or crashed, wrote no run document, so it is in no sum: every line
+that states one says how many runs of the suite did not finish. A call whose
+cost was not known adds nothing, as above, and the line says *at least*. And
+a run deleted with `digline delete` takes its spend out of the sum: the
+ceiling is your own budget, not a control over anybody else.
+([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
+
 ```console
 $ digline run --suite support.py
 2026-08-26T16-06-48-447223-00-00-ec1ed2cb8ce70c26

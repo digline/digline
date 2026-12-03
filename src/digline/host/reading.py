@@ -39,6 +39,7 @@ from digline.core import (
 from digline.host.errors import UsageError
 from digline.host.listing import one_table, suite_runs
 from digline.host.resolve import read_run
+from digline.host.series import series_of_newest
 from digline.report import (
     Fact,
     IdentityLog,
@@ -58,6 +59,7 @@ from digline.store import (
     RunNotFoundError,
 )
 from digline.wire import exit_code, run_exit_code
+from digline.wire.series import Series
 
 __all__ = ["Explained", "Reported", "explained", "history", "instant", "reported"]
 
@@ -79,6 +81,10 @@ class Explained:
     facts: tuple[Fact, ...]
     reading: Literal["comparison", "run"]
     exit_code: int
+    #: The series the run names, and what its finished runs spent; `None`
+    #: where it names none, and under a projection, which names no series:
+    #: the reading is the store's owner's. (ADR 0073 §3)
+    series: Series | None = None
 
 
 def explained(
@@ -104,6 +110,9 @@ def explained(
     declared = suite.declared()
     source = _source(store, suite, run)
     others, unread = _others(store, suite, run)
+    # Read before the projection, which drops the metadata that names it,
+    # and only in clear. (ADR 0073 §3)
+    series = series_of_newest(store, suite.tenant, run) if mint is None else None
     if mint is not None:
         table = one_table(mint, where="reading")
         run = project_served(run, table)
@@ -129,6 +138,7 @@ def explained(
             ),
             "run",
             run_exit_code(run, declared=declared),
+            series,
         )
     comparison = compare(run, baseline)
     head = headline(comparison, run, baseline, locale="en", declared=declared)
@@ -144,6 +154,7 @@ def explained(
         ),
         "comparison",
         exit_code(head),
+        series,
     )
 
 

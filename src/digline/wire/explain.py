@@ -33,6 +33,7 @@ from digline.core import (
 from digline.report.explain import CheckFact, Fact, SettingFact, TallyFact
 from digline.wire.compare import before_interval_json, shape_json
 from digline.wire.contract import OUTPUT_VERSION
+from digline.wire.series import Series, series_json
 from digline.wire.text import neutralised
 
 __all__ = ["agreement_json", "explain_json", "fact_json"]
@@ -321,6 +322,7 @@ def explain_json(
     run: Run | None = None,
     baseline: Run | None = None,
     show_held_out: bool = False,
+    series: Series | None = None,
 ) -> dict[str, object]:
     """The whole reading, for a program.
 
@@ -341,6 +343,9 @@ def explain_json(
 
     `show_held_out` is `explain --show-held-out`: the agreement reading names
     its held-out cases, never their reasons. (ADR 0067 §1 (e))
+
+    `series` is the series the run names and what its finished runs spent,
+    `null` where it names none. An added key. (ADR 0073 §3)
     """
     spans = _reference_spans(baseline)
     payload: dict[str, object] = {
@@ -359,6 +364,7 @@ def explain_json(
             for fact in facts
         ],
         "note": note,
+        "series": series_json(series),
     }
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)

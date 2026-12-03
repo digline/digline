@@ -508,6 +508,9 @@ def build_server(
             note=resolved.note,
             run=read.run,
             baseline=read.baseline,
+            # In clear only: under `project` the reading names no series.
+            # (ADR 0073 §3)
+            series=read.series,
         )
 
     @answered

@@ -122,6 +122,7 @@ from digline.wire.recorder import (
     recorder_status_json,
 )
 from digline.wire.recordings import Listed, ListedGroup, Shape, import_listing_json
+from digline.wire.series import Series
 from digline.wire.suggest import (
     ProposedCheck,
     SuggestGroup,
@@ -618,7 +619,14 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
     yield (
         "explain_json run",
         "explain",
-        explain_json(facts(now), reading="run", exit_code=0, run=now),
+        explain_json(
+            facts(now),
+            reading="run",
+            exit_code=0,
+            run=now,
+            # The series the run names: every call priced. (ADR 0073 §3)
+            series=Series("v3", 3, 0.72, True, 0),
+        ),
     )
     # A run whose calibration case left its band: the reading names it.
     lost = dataclasses.replace(
@@ -1007,6 +1015,9 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
                 exit_code=0,
                 last_import=CREATED,
                 compared_exit_code=0,
+                # A series whose sum is low, with a run that did not finish.
+                # (ADR 0073 §3)
+                series=Series("v3", 3, 0.72, None, 1),
             ),
             suite_arg=None,
             root=["--root", "x"],

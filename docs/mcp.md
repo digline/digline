@@ -43,7 +43,7 @@ The reasoning in full is [ADR 0011](adr/0011-the-mcp-server.md).
 | `compare` | `suite`, `run` | did it get worse? |
 | `diff` | `suite`, `run1`, `run2` | should I switch? |
 | `explain` | `suite`, `run` | the same run read back as typed facts, with the exit code |
-| `run` | `suite`, `acknowledge_calls` | measure it now |
+| `run` | `suite`, `acknowledge_calls`, and `series` and `max_cost_series` (*Arrives with digline 1.5*) | measure it now |
 | `where` | `tenant`, `suite` | where the project is, and the command for the next step |
 | `record_status` | `tenant` | whether each tenant records, and how much |
 | `record_listing` | `suite` | the recorded answers, counted by the shape of the output |
@@ -274,6 +274,20 @@ the figure to report — `CallPlan` does not fold judge repeats into one number,
 because nothing in the core claims to know which assertions call a model.
 
 A suspended case is not counted, because it is never called.
+
+**A ceiling on a series of runs.** *Arrives with digline 1.5.* `series` names
+the series the run belongs to, as `digline run --series` does, and
+`max_cost_series` is a ceiling over it in USD. Both are read before the count
+is asked: a series whose finished runs already reached the ceiling is refused
+there, and nothing is called; otherwise the probe's refusal says, after the
+plan, what the series has spent and what it leaves, so the number is typed
+back knowing both. The run then gets what is left as its ceiling, and is
+refused with the sentence of the stop where it crosses it; it is finished
+from a command line with `digline run --resume`. The answer's `notes` begin
+with the same sentence. `where` and `explain` carry `series`, what the
+series of the run they read has spent, in clear; under `--names project` it
+is `null`, because the metadata that names a series is not projected.
+([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 
 `run` also returns **`notes`**: the lines `digline run` prints on stderr before
 the first call. One names the checks whose class declares no `KIND`, which

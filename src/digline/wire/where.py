@@ -19,6 +19,7 @@ from typing import Literal
 from digline.report.text import Locale, phrase
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.recordings import Shape, shape_json
+from digline.wire.series import Series, series_json
 from digline.wire.text import neutralised
 
 __all__ = [
@@ -139,6 +140,10 @@ class Where:
     compared_exit_code: int | None = None
     #: In `suites_ran` alone: each suite with runs, by name. (#1063)
     suites: tuple[SuiteState, ...] = ()
+    #: The series the newest run names, and what its finished runs spent,
+    #: beside whichever state holds; `None` where there is no run, or it
+    #: names no series. (ADR 0073 §3)
+    series: Series | None = None
 
 
 #: Where the documentation is read, on the site that publishes `docs/`.
@@ -309,6 +314,9 @@ def where_json(
             # 2026-11-09)
             **({"proposal": found.proposal} if found.state == "no_suite_yet" else {}),
             "idle_checks": list(found.idle_checks),
+            # Additive: the newest run's series and what it spent, or null.
+            # (ADR 0073 §3)
+            "series": series_json(found.series),
             # Additive, and in the two states that read them: which cases the
             # newest run lacks and which it holds that the suite dropped.
             **(

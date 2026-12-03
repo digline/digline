@@ -297,7 +297,8 @@ produces them, so nothing here replays this block.
   "note": "",
   "output_version": 6,
   "reading": "comparison",
-  "run_key": "2026-10-21T07-41-16-853431-00-00-c9092e23876f6e60"
+  "run_key": "2026-10-21T07-41-16-853431-00-00-c9092e23876f6e60",
+  "series": null
 }
 ```
 
@@ -310,6 +311,13 @@ against. Both come from the documents read, not from what you typed, so they
 name the run `latest` picked and confirm a key typed by hand. `baseline_key` is
 there only where `reading` is `comparison`: where it is `run`, no reference was read.
 `compare --json` carries `run_key` beside its `baseline_key` for the same reason.
+
+`series` is the series the run read names, `digline run --series`, with what
+its finished runs spent: `name`, `runs`, `usd`, `every_cost_known` and
+`unfinished_runs`, the runs of the suite that did not finish and are in no
+sum. `null` here, because this run names none; the text says it on a line of
+its own after the facts. *Arrives with digline 1.5.*
+([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 
 Three shapes, and you discriminate on `about` first and then on `kind`: two of
 them have a kind called `within_noise` and they mean different things — one

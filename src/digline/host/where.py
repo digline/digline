@@ -95,6 +95,7 @@ from digline.host.importing import (
 from digline.host.listing import suite_runs
 from digline.host.proposal import found_proposal, proposal_places, relative_to_root
 from digline.host.recording import recorder_status
+from digline.host.series import series_of_newest
 from digline.recorder import UNASSIGNED
 from digline.report.render import headline
 from digline.run.suite import Suite, idle_checks
@@ -185,13 +186,20 @@ def where(
     is not given.
 
     Beside the state, whichever it is, the suite's checks that no case is
-    asked (`idle_checks`)."""
+    asked (`idle_checks`), and the series the newest run names with what its
+    finished runs spent (ADR 0073 §3)."""
     found = _state(
         root, tenant, suite=suite, module=module, suite_file=suite_file, cwd=cwd
     )
     if suite is None:
         return found
-    return replace(found, idle_checks=idle_checks(suite))
+    store = FileResultStore(root)
+    runs = runs_of(store, tenant, suite)
+    return replace(
+        found,
+        idle_checks=idle_checks(suite),
+        series=series_of_newest(store, tenant, runs[-1][1] if runs else None),
+    )
 
 
 def _state(

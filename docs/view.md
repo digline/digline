@@ -116,6 +116,7 @@ that command calls, so the page and the command cannot say two things:
 | the cases the suite declares, each with the checks a run asks of it | no command prints it case by case: it is the dispatch `digline run` follows; the checks no case is asked are `digline where --json`'s `idle_checks` |
 | the answers a person reviewed, good and bad | the counts `digline suggest --assist` sends |
 | the newest run, its key and exit code | `digline where --json`, `run_key` and `run_exit_code` |
+| the series the newest run names, its runs and what they spent (*Arrives with digline 1.5*) | `digline where --json`'s `series` ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md)) |
 | the reference in force, when it was promoted, and the cases excluded at its promotion, each with who | the run list's sentence, and `digline compare` ([ADR 0065](adr/0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md)) |
 | the contradictions accepted at its promotion, each with its check, the judgements against the person, and who | the run list's sentence, and `digline compare` ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.md) §6) |
 | the recordings since the last import, and those under an earlier setup | `digline record status --suite` |
@@ -231,8 +232,10 @@ and `compared_exit_code` (`null` where no reference stands);
 the newest run's key and exit code where the state read one, the last import,
 `idle_checks`, the suite's checks that no case is asked, by name, in every
 state (a list, empty where every check has a case or no suite was given;
-the text says them on a line of their own), the next step's command and the
-pages. The MCP server's `where` returns it,
+the text says them on a line of their own), `series`, the series the newest
+run names with `name`, `runs`, `usd`, `every_cost_known` and
+`unfinished_runs`, or `null` (*Arrives with digline 1.5*; the text says it on
+a line of its own), the next step's command and the pages. The MCP server's `where` returns it,
 equal field for field ([digline over MCP](mcp.md)). It exits 0 whenever it
 could read the store: it is a reading, not a gate.
 

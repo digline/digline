@@ -900,6 +900,23 @@ an estimate read from the suite's newest stored run, `digline.host.estimate`,
 and never compares the two.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
+**A ceiling on a series of runs.** *Arrives with digline 1.5.* A run's series
+is the string `Run.metadata["series"]`, written by `digline run --series NAME`
+or `--meta series=NAME` and held to the rule a suite's name follows
+(`digline.host.checked_series`). `digline.host.series_spent(store, tenant,
+suite, name)` adds up the suite's finished runs that name it and returns a
+`digline.wire.series.Series`: `name`, `runs`, `usd`, the bills' two lines
+added up, `every_cost_known` as above, and `unfinished`, the runs of the suite
+that were started and never written, which are in no sum because their
+journal records no metadata. `digline.host.series_ceiling(store, tenant,
+suite, name, ceiling_usd, max_cost)` reads it before the first call and
+returns a `SeriesCeiling`: `spent` is whether the series is at or above the
+ceiling, and `holds` the ceiling the run is given, what is left or `max_cost`
+where that is lower, passed as `execute(max_cost=…)`. `digline where --json`
+and `digline explain --json` carry the series the run they read names as
+`series`, `{name, runs, usd, every_cost_known, unfinished_runs}`, or `null`.
+([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
+
 In a sum, `False` wins over `None` and `None` over `True`, across cases,
 judges and the legs of a resumed run. `None` is also what a document written
 before schema 21 reads as, and what `CallTotals()` built by hand says: a line

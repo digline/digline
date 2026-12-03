@@ -101,7 +101,9 @@ def listing_answer(document: dict[str, Any], *, mint: Minter | None) -> dict[str
 
 def where_answer(document: dict[str, Any], *, mint: Minter | None) -> dict[str, Any]:
     """`where_json`, and under `project` each shape's finish as `_finish`
-    lets it through, and each check no case is asked by its token."""
+    lets it through, each check no case is asked by its token, and no
+    series: a series is named in a run's metadata, which a projection drops,
+    so the reading is the store's owner's. (ADR 0073 §3)"""
     for shape in cast(list[dict[str, Any]], document["shapes"]):
         _finish(shape, mint)
     if mint is not None:
@@ -109,6 +111,7 @@ def where_answer(document: dict[str, Any], *, mint: Minter | None) -> dict[str, 
             project_check_name(str(check), mint)
             for check in cast(list[object], document["idle_checks"])
         ]
+        document["series"] = None
     return document
 
 

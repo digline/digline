@@ -21,6 +21,15 @@ notes under them are this file, verbatim.
   options is unchanged.
   ([ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md))
 
+- **`where`, `explain` and the suite's page say what a series has spent.**
+  For the series the run they read names, its finished runs, their spend
+  added up, and how many runs of the suite did not finish and so are in no
+  sum, in English or Italian. `where --json`, `explain --json` and the MCP
+  server's `where` and `explain` carry it as `series`, `{name, runs, usd,
+  every_cost_known, unfinished_runs}` or `null`, an added key under
+  `OUTPUT_VERSION` 6; under `--names project` it is `null`.
+  ([ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md) §3)
+
 - **A reference that does not pass its own checks is said, at promotion and
   on every comparison.** `compare` reads movement, so a case that failed in
   the reference and fails again reads as unchanged, and *Nothing got worse.*
