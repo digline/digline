@@ -9,8 +9,11 @@ An application on Quarkus that calls Bedrock through the AWS SDK for Java v2,
 `software.amazon.awssdk:bedrockruntime`, with the client built by a bean, and
 that calls `converse` or `invokeModel` with an Anthropic model.
 
-Everything on this page was run, on 2026-11-06, with digline installed from
-this repository at `b28fdef8`, Quarkus 3.40.1.1 and the SDK 2.57.8. **No call
+Everything on this page but the two install steps of day one, which carry
+their own dates, was run on 2026-12-03, with digline installed from this
+repository at `23680066`, Quarkus 3.40.1.2 and the SDK 2.59.10. The application
+and the stand-in are kept in `recorders/java/walkthrough/`, whose `story.sh`
+walks the page end to end. **No call
 reached AWS or a model.** A stand-in for Bedrock on 127.0.0.1 answered the
 application and the judge, and every answer, score and token count below is
 the stand-in's. The SDK and the judge were pointed at it with
@@ -158,9 +161,9 @@ __  ____  __  _____   ___  __ ____  ______
  --/ __ \/ / / / _ | / _ \/ //_/ / / / __/ 
  -/ /_/ / /_/ / __ |/ , _/ ,< / /_/ /\ \   
 --\___\_\____/_/ |_/_/|_/_/|_|\____/___/   
-2026-11-06 14:49:40,303 INFO  [io.quarkus] (main) triage 1.0.0-SNAPSHOT on JVM (powered by Quarkus 3.40.1.1) started in 0.574s. Listening on: http://0.0.0.0:8080
-2026-11-06 14:49:40,308 INFO  [io.quarkus] (main) Profile prod activated. 
-2026-11-06 14:49:40,308 INFO  [io.quarkus] (main) Installed features: [cdi, rest, smallrye-context-propagation, vertx]
+2026-12-03 18:43:46,923 INFO  [io.quarkus] (main) triage 1.0.0-SNAPSHOT on JVM (powered by Quarkus 3.40.1.2) started in 0.306s. Listening on: http://0.0.0.0:8080
+2026-12-03 18:43:46,926 INFO  [io.quarkus] (main) Profile prod activated. 
+2026-12-03 18:43:46,926 INFO  [io.quarkus] (main) Installed features: [cdi, rest, smallrye-context-propagation, vertx]
 digline recorder: invoke_model on amazon.titan-text-express-v1: this model family is not recorded
 ```
 
@@ -179,7 +182,7 @@ tenant 'acme' · recording on
   switch:     …/triage/.digline/acme/recorder.toml
   values:     on true, sample 1.0 (default), redact none (default), ceiling 104857600 bytes (default), interval 5.0 s (default)
   writes to:  …/triage/.digline/acme/recordings
-  size:       11732 bytes of recordings (as written; disk use is higher), ceiling 104857600
+  size:       13866 bytes of recordings (as written; disk use is higher), ceiling 104857600
   suite triage: 6 calls, 4 inside episodes, 0 orphans, 4 episodes; since the last import: not read (pass --suite)
   not counted: 1 process keeps recordings and no counts, so what was not recorded there is not known
 ```
@@ -197,9 +200,9 @@ $ digline suggest --suite triage --tenant acme --repository private --root ..
 digline suggest: wrote …/triage/eval/suite.proposed.toml. It is a proposal, not a suite: no command of digline reads it, nothing in it is a verdict, and no answer was marked. Adopt its lines into your suite, and the commit is yours
 assumed:
   the form: suite.toml, the suite does not exist yet; the proposal is always TOML, and a target that is a function needs a suite.py (docs/declarative.md, What it cannot say)
-  the setup its target reproduces: 9bd4f0e5 for single calls; 27430ce2 for episodes
-  to read how two setups differ, once the proposal is your suite: digline record compare --tenant acme --suite <your suite> --setup 9bd4f0e5 27430ce2 --show-setup
-  the judge: none read: llm_rubric is proposed with judge = "provider/model", a placeholder that is refused until you name the provider plugin and the model, which are yours to choose; the provider plugins installed here: anthropic, bedrock
+  the setup its target reproduces: 896075bb for single calls; d1b22c6a for episodes
+  to read how two setups differ, once the proposal is your suite: digline record compare --tenant acme --suite <your suite> --setup 896075bb d1b22c6a --show-setup
+  the judge: none read: llm_rubric is proposed with judge = "provider/model", a placeholder that is refused until you name the provider plugin and the model, which are yours to choose; the provider plugins installed here: anthropic, bedrock, openai
   each check: 1. is_json, every one of 6 recordings answers JSON, top level object
   each check: 2. json_schema, the draft requires the keys every one of 6 recordings carries
   each check: 3. never, declared to the model and called in none of 6 recordings
@@ -217,7 +220,9 @@ to examine them, once the proposal is your suite: digline record import --tenant
 ```
 
 The two `never` checks are the two tools every call declares,
-`lookup_order` and `escalate`, which no recording called. In the file, `max_steps` reads:
+`lookup_order` and `escalate`, which no recording called. The plugins it
+lists are the ones installed where it ran: this run had every plugin of the
+repository installed, and the install line above does not add `openai`. In the file, `max_steps` reads:
 
 ```toml
 [[assertions]]
@@ -274,15 +279,15 @@ eval/suite.toml`; the page says it follows the form as you fill it in, where
 its script runs. With the choices and the name written out, it is:
 
 ```console
-$ digline record import --tenant acme --suite eval/suite.toml --good cap-2ff5a5465dc6d823-f8b3a680 --good cap-a6bd9f85bafda9c3-cdd80da0 --bad cap-379139c501bdf803-cdd80da0 --good cap-85b5e8c071506b9e-f8b3a680 --by 'Ada Lovelace'
-tenant 'acme' · suite triage · writes to eval/captured.json · repository private · check llm_rubric
-  wrote cap-85b5e8c071506b9e-f8b3a680
+$ digline record import --tenant acme --suite eval/suite.toml --good cap-2ff5a5465dc6d823-f8b3a680 --good cap-3a180ccdfeb84c15-f376921c --bad cap-379139c501bdf803-cdd80da0 --good cap-a9b752ead2bbcab8-f376921c --by 'Ada Lovelace'
 tenant 'acme' · suite triage · writes to eval/captured.json · repository private · check llm_rubric
   wrote cap-2ff5a5465dc6d823-f8b3a680
 tenant 'acme' · suite triage · writes to eval/captured.json · repository private · check llm_rubric
-  wrote cap-a6bd9f85bafda9c3-cdd80da0
+  wrote cap-3a180ccdfeb84c15-f376921c
 tenant 'acme' · suite triage · writes to eval/captured.json · repository private · check llm_rubric
   wrote cap-379139c501bdf803-cdd80da0
+tenant 'acme' · suite triage · writes to eval/captured.json · repository private · check llm_rubric
+  wrote cap-a9b752ead2bbcab8-f376921c
 4 cases written to eval/captured.json: the diff is the review and the commit is the signature; nothing was committed, run or promoted (ADR 0023 §7)
 ```
 
@@ -295,21 +300,26 @@ run asks the judge and never the application:
 
 ```console
 $ AWS_ENDPOINT_URL_BEDROCK_RUNTIME=http://127.0.0.1:18790 AWS_DEFAULT_REGION=us-east-1 AWS_ACCESS_KEY_ID=fake AWS_SECRET_ACCESS_KEY=fake digline run --suite eval/suite.toml
-digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 4 reviewed answers judged 36 times, with no call to the target; each answer is judged 3 times by llm_rubric
+digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 4 reviewed answers judged 36 times, with no call to the target; each answer is judged 3 times by llm_rubric, 9 judgements a case
+digline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost
+digline: is_json, json_schema, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 36 calls · counts: 756 in / 216 out · cost: 0.002020 USD
-2026-11-06T13-50-44-669754-00-00-6ef68ce91ee1a1dd
-digline: recorded .digline/acme/runs/triage/2026-11-06T13-50-44-669754-00-00-6ef68ce91ee1a1dd.json
+digline: recorded .digline/acme/runs/triage/2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd.json
+digline: next: digline report --suite eval/suite.toml --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite eval/suite.toml --run latest --replacing none  # keeps this run as the reference
+2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd
 ```
 
 The judge's region is `boto3`'s, which reads `AWS_DEFAULT_REGION` and not
 `AWS_REGION`. A run without it took the region of the machine's profile,
 where the judge's model had no price, and no answer could be judged. The run
-exited `0`, and a person made it the reference:
+exited `0`. The report it names first was not made for this page, and a
+person made the run the reference:
 
 ```console
 $ digline promote --suite eval/suite.toml --run latest --replacing none
-tenant 'acme' · triage baseline set to 2026-11-06T13-50-44-669754-00-00-6ef68ce91ee1a1dd
+tenant 'acme' · triage baseline set to 2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd
+compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 **When a check on the steps contradicts a yes.** A later ticket made the turn
@@ -331,23 +341,32 @@ tenant 'acme' · suite triage · writes to eval/captured.json · repository priv
 
 ```console
 $ AWS_ENDPOINT_URL_BEDROCK_RUNTIME=http://127.0.0.1:18790 AWS_DEFAULT_REGION=us-east-1 AWS_ACCESS_KEY_ID=fake AWS_SECRET_ACCESS_KEY=fake digline run --suite eval/suite.toml
-digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 5 reviewed answers judged 45 times, with no call to the target; each answer is judged 3 times by llm_rubric
+digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 5 reviewed answers judged 45 times, with no call to the target; each answer is judged 3 times by llm_rubric, 9 judgements a case
+digline: estimated from run 2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd: 0.0025 USD, its 0.0020 USD over 4 cases scaled to 5; an estimate, not a ceiling; that run's bill does not say how many samples a case asked for, so the figure is not scaled to this run's 3
+digline: is_json, json_schema, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 45 calls · counts: 945 in / 270 out · cost: 0.002524 USD
 digline: checks on the steps contradicted a person on 1 reviewed answer: never, on case cap-baa842f3dfae2b30-f8b3a680; max_steps, on case cap-baa842f3dfae2b30-f8b3a680.
-2026-11-06T13-51-08-432933-00-00-6ef68ce91ee1a1dd
-digline: recorded .digline/acme/runs/triage/2026-11-06T13-51-08-432933-00-00-6ef68ce91ee1a1dd.json
+digline: recorded .digline/acme/runs/triage/2026-12-03T17-43-56-652183-00-00-6ef68ce91ee1a1dd.json
 digline: next: digline compare --suite eval/suite.toml --run latest  # says whether anything got worse
+2026-12-03T17-43-56-652183-00-00-6ef68ce91ee1a1dd
 ```
 
 ```console
 $ digline explain --suite eval/suite.toml --run latest
 What ran
-Checks on the steps contradicted a person on 1 reviewed answer: never, on case cap-baa842f3dfae2b30-f8b3a680; max_steps, on case cap-baa842f3dfae2b30-f8b3a680, and each fails: cap-baa842f3dfae2b30-f8b3a680 for never, failed where the person said yes; cap-baa842f3dfae2b30-f8b3a680 for max_steps, failed where the person said yes. They are counted in no aggregate, and the target was not asked for them.
+Checks on the steps contradicted a person on 1 reviewed answer: never, on case cap-baa842f3dfae2b30-f8b3a680; max_steps, on case cap-baa842f3dfae2b30-f8b3a680, and the case fails: cap-baa842f3dfae2b30-f8b3a680 for never, failed where the person said yes; cap-baa842f3dfae2b30-f8b3a680 for max_steps, failed where the person said yes. It is counted in no aggregate, and the target was not asked for it.
 5 cases ran.
-17 checks ran.
+20 checks ran.
 Every case could be judged.
 No case is suspended.
 The suite's checks are unchanged from the reference.
+The cases changed since the reference: 1 added (cap-baa842f3dfae2b30-f8b3a680). The cases both hold are compared as before.
+
+How the judge agrees with the person
+llm_rubric, held in: blind, 5 of 5 agree; after review, 5 of 5 agree.
+No reviewed answer is held out: the agreement above was measured on the answers the rubric was tuned on.
+Stability was read across 2 runs of this suite with these checks: every verdict held.
+This suite does not say what a yes means.
 
 What differed underneath
 Nothing in this group.
@@ -361,7 +380,8 @@ A yes on a turn is a yes to its steps too. Here the person vouched for a turn
 that called `lookup_order`, which the suite says is never called, and that
 took two model turns, past the placeholder `limit = 1`. Which of the two is
 wrong, the rule or the yes, is the person's to say.
-`digline compare --suite eval/suite.toml --run latest` exits `1`.
+`digline compare --suite eval/suite.toml --run latest` exits `1`, and so did
+`digline explain` above.
 
 ## What you get, and what stays out
 

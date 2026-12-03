@@ -406,18 +406,18 @@ RECORDED: dict[str, dict[str, str]] = {
         "the lesson; moving the number would claim a later pass audited it",
     },
     "docs/record-node.md": {
-        "7.56.0": (
-            "'measured with openai 7.56.0': the version of Node's openai SDK the "
+        "7.65.0": (
+            "'measured with openai 7.65.0': the version of Node's openai SDK the "
             "CI job through-the-proxy runs, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_record_node_page.py"
         ),
-        "1.8.0": (
-            "'@anthropic-ai/sdk 1.8.0': the version of Node's Anthropic SDK the "
+        "1.14.0": (
+            "'@anthropic-ai/sdk 1.14.0': the version of Node's Anthropic SDK the "
             "CI job through-the-proxy runs, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_record_node_page.py"
         ),
-        "3.1168.0": (
-            "'@aws-sdk/client-bedrock-runtime 3.1168.0': the version of Node's "
+        "3.1178.0": (
+            "'@aws-sdk/client-bedrock-runtime 3.1178.0': the version of Node's "
             "Bedrock client the CI job recorder-node runs, not a digline version, "
             "held equal to recorders/node/package.json by "
             "tests/test_record_node_page.py"
@@ -437,10 +437,11 @@ RECORDED: dict[str, dict[str, str]] = {
             "'digline-anthropic 0.9.1': what the install line put in place when it "
             "was run on 2026-11-12, told as history in the sentence that dates it"
         ),
-        "2.57.8": (
-            "'the SDK 2.57.8': the AWS SDK for Java v2 the story was run with, on "
-            "2026-11-06, not a digline version; written by hand, and no test "
-            "holds it equal to recorders/java/pom.xml"
+        "2.59.10": (
+            "'the SDK 2.59.10': the AWS SDK for Java v2 the story was run with, on "
+            "2026-12-03, not a digline version; written by hand, and no test "
+            "holds it equal to recorders/java/pom.xml or to the pom of "
+            "recorders/java/walkthrough/app"
         ),
         "1.0.0": (
             "'triage 1.0.0-SNAPSHOT': the version of the story's own Quarkus "
@@ -449,29 +450,29 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "docs/walkthroughs/python-three-prompts.md": {
-        "2.6.0": (
-            "'anthropic 2.6.0': the Python SDK for Anthropic the story was run "
-            "with, on 2026-11-07, not a digline version; written by hand, and no "
+        "2.14.0": (
+            "'anthropic 2.14.0': the Python SDK for Anthropic the story was run "
+            "with, on 2026-12-03, not a digline version; written by hand, and no "
             "test holds it"
         ),
     },
     "docs/walkthroughs/node.md": {
         "22.22.0": (
-            "'Node 22.22.0': the Node the story was run on, on 2026-11-16, not a "
+            "'Node 22.22.0': the Node the story was run on, on 2026-12-03, not a "
             "digline version"
         ),
-        "7.56.0": (
-            "'openai 7.56.0': the version of Node's openai SDK the story was run "
+        "7.65.0": (
+            "'openai 7.65.0': the version of Node's openai SDK the story was run "
             "with, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_story_node.py"
         ),
-        "1.8.0": (
-            "'@anthropic-ai/sdk 1.8.0': the version of Node's Anthropic SDK the "
+        "1.14.0": (
+            "'@anthropic-ai/sdk 1.14.0': the version of Node's Anthropic SDK the "
             "story was run with, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_story_node.py"
         ),
-        "3.1168.0": (
-            "'@aws-sdk/client-bedrock-runtime 3.1168.0': the version of Node's "
+        "3.1178.0": (
+            "'@aws-sdk/client-bedrock-runtime 3.1178.0': the version of Node's "
             "Bedrock client the story was run with, not a digline version, held "
             "equal to recorders/node/package.json by tests/test_story_node.py"
         ),
