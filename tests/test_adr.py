@@ -254,6 +254,14 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "exclusion in `src/store/promotion.py`, and §6's two facts in "
         "`compare`"
     ),
+    "0073-the-cost-of-a-series-of-runs": (
+        "proposed, and nothing of it is built: no `--series` and no "
+        "`--max-cost-series` exist in `src/`"
+    ),
+    "0074-reviewed-answers-after-a-setup-changed": (
+        "proposed, and nothing of it is built: `record import` has no "
+        "`--carry`, and no case's metadata is written `carried_from`"
+    ),
 }
 
 
