@@ -283,6 +283,10 @@ def compare_json(
             {"case_id": item.case_id, "by": item.by, "at": item.at}
             for item in comparison.excluded_at_promotion
         ]
+        # The excluded cases this run carries, which the suite still declares:
+        # named here and left out of `cases_changed.added`. An added key.
+        # (ADR 0072 §3)
+        payload["excluded_measured"] = list(comparison.excluded_measured)
         payload["accepted_contradictions"] = [
             accepted_json(item) for item in comparison.accepted_contradictions
         ]

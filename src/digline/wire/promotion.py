@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from digline.core.declared import NotPassing
 from digline.wire.contract import OUTPUT_VERSION
 
 __all__ = ["PromotionCheck", "promotion_check_json"]
@@ -30,6 +31,9 @@ class PromotionCheck:
       where it would not be written.
     - `refusal` is `(name, message)`: the exception's class, which is in
       `REFUSALS`, and its sentence. `None` where the promotion would write.
+    - `failing` is what the reference that would be written does not pass:
+      its cases that measure the system with their failed checks, and its
+      run-level checks. `None` where it would not be written (ADR 0072 §2).
     """
 
     tenant: str
@@ -44,6 +48,7 @@ class PromotionCheck:
     cases: int | None
     checks: int | None
     refusal: tuple[str, str] | None
+    failing: NotPassing | None = None
 
     @property
     def would_write(self) -> bool:
@@ -68,6 +73,19 @@ def promotion_check_json(check: PromotionCheck) -> dict[str, object]:
         "accepting_pins": list(check.accepting_pins),
         "accepting_contradictions": list(check.accepting_contradictions),
         "would_write": check.would_write,
+        # Said beside what would be written, never instead of it: a warning,
+        # and the exit stays the one `would_write` decides. (ADR 0072 §2)
+        "failing": (
+            None
+            if check.failing is None
+            else {
+                "cases": [
+                    {"case_id": case, "checks": list(checks)}
+                    for case, checks in check.failing.cases
+                ],
+                "run_level": list(check.failing.run_level),
+            }
+        ),
         "refusal": (
             None
             if check.refusal is None

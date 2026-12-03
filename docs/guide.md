@@ -1258,12 +1258,25 @@ Three things are refused, each by name, so an exclusion cannot become a way to
 make a red disappear:
 
 - a case the run does not carry, as a typo would be;
-- **a case the suite still declares.** Leaving it out would stop gating a case
-  the suite still asks about. To stop counting a case, remove it from the
-  suite, where the change is reviewed, then promote;
+- **a reviewed answer, a canary or a calibration case the suite still
+  declares.** These watch the judge and the model, not the system. A reviewed
+  answer's contradiction is accepted, where the judge could not hold its
+  verdict, with `--accept-contradiction`; the other two stop counting when they
+  are removed from the suite, where the change is reviewed;
 - any case of a run with run-level checks. An aggregate was computed over every
   case the run carries, the excluded one among them, and a reference must not
-  hold a figure its own cases did not produce. Run the suite again.
+  hold a figure its own cases did not produce. Run the suite again. So the
+  exclusion does not reach a suite with run-level checks, whatever the case.
+
+**A case the suite still declares can be left out too**, where it is one of
+the cases that measure the system: one you disagree with the judge about, say,
+and want measured but kept out of the reference. It stays in the suite, is run
+and measured every time, and leaves this reference only. Every `compare`
+against the reference names it, as *"…: disputed-case, by Ada Rossi, measured
+in this run and not in the reference."*, and never counts it among the cases
+added. The exclusion holds for this promotion alone: the next one takes the
+case in unless you exclude it again.
+([ADR 0072](adr/0072-promoting-a-case-that-does-not-pass.md) §3)
 
 `compare` says the other half too. Where the run and the reference hold
 different cases, the headline ends with *"The cases changed since the

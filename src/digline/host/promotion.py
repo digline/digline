@@ -21,7 +21,7 @@ from collections.abc import Collection
 
 from digline.core import CrossingRefusedError, Run
 from digline.core.compare import asked_samples
-from digline.core.declared import Declared
+from digline.core.declared import Declared, NotPassing, not_passing
 from digline.host.errors import UsageError
 from digline.host.loader import TARGET_ATTR, Loaded, load_target
 from digline.host.resolve import LATEST
@@ -58,6 +58,7 @@ __all__ = [
     "pricing_for",
     "promote",
     "promote_priced",
+    "not_passing_note",
     "promotion_notes",
     "promotion_refusal",
 ]
@@ -165,6 +166,50 @@ def promotion_notes(run: Run) -> tuple[str, ...]:
                 )
             )
     return tuple(notes)
+
+
+def not_passing_note(failing: NotPassing) -> str:
+    """The warning a person signing a reference is owed where it does not pass
+    its own checks: the cases that measure the system and the run-level checks
+    that failed, each by name, and that `compare` reads them as the norm from
+    then on. `""` where it passes everything it measured. (ADR 0072 §2)
+
+    **A warning and not a refusal**, as ADR 0072 §2 decides: a reference is a
+    measurement, and a judged suite below its threshold on its first day is an
+    honest one. On standard error, in English, like every line `promote`
+    prints.
+    """
+    if not failing:
+        return ""
+    names = [
+        phrase("en", "promote.not_passing.case", case=case, checks=", ".join(checks))
+        for case, checks in failing.cases
+    ]
+    if failing.run_level:
+        names.append(
+            phrase(
+                "en",
+                "promote.not_passing.aggregate",
+                names=", ".join(failing.run_level),
+            )
+        )
+    cases = len(failing.cases)
+    run_level = len(failing.run_level)
+    return phrase(
+        "en",
+        "promote.not_passing",
+        cases=phrase(
+            "en",
+            f"promote.not_passing.cases.{'one' if cases == 1 else 'many'}",
+            count=cases,
+        ),
+        run_level=phrase(
+            "en",
+            f"promote.not_passing.run_level.{'one' if run_level == 1 else 'many'}",
+            count=run_level,
+        ),
+        names="; ".join(names),
+    )
 
 
 def pricing_for(loaded: Loaded, target: str | None, suite_spec: str) -> str:
@@ -391,6 +436,7 @@ def _checked(
         accepting_pins=tuple(sorted(set(accepting_pins))),
         accepting_contradictions=tuple(sorted(set(accepting_contradictions))),
         cases=None if reference is None else len(reference.results),
+        failing=None if reference is None else not_passing(reference),
         checks=checks,
         refusal=refusal,
     )

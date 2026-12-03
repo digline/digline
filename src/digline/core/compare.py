@@ -459,6 +459,12 @@ class Comparison:
     #: is in force, beside `promoted_at`: it is not a movement, and it moves no
     #: exit code. (ADR 0065 §1)
     excluded_at_promotion: tuple[Exclusion, ...] = ()
+    #: The cases excluded at the reference's promotion that this run carries,
+    #: sorted: the suite still declares them and the run measured them, and
+    #: the reference does not hold them. Said in the exclusion's sentence and
+    #: never counted among `cases.added`, which would repeat on every
+    #: comparison about a case nobody added. (ADR 0072 §3)
+    excluded_measured: tuple[str, ...] = ()
     #: The contradictions a person accepted by name at the reference's
     #: promotion, read off the reference, in its order. Said while it is in
     #: force, as an exclusion is, and it moves no exit code: an acceptance
@@ -1673,6 +1679,12 @@ def compare(run: Run, baseline: Run) -> Comparison:
         for delta in deltas
     ]
 
+    # The cases the reference left out by name that this run carries: the
+    # suite still declares them, and they are said as excluded rather than as
+    # added. (ADR 0072 §3)
+    measured = frozenset(item.case_id for item in baseline.excluded_at_promotion) & {
+        case.case_id for case in run.results
+    }
     return Comparison(
         tenant=run.tenant,
         environment=run.environment,
@@ -1685,10 +1697,11 @@ def compare(run: Run, baseline: Run) -> Comparison:
         judge_config_deltas=config_deltas(run.judge_config, baseline.judge_config),
         reference_unreconciled=unreconciled(baseline),
         cases=cases_changed(
-            frozenset(case.case_id for case in baseline.results),
+            frozenset(case.case_id for case in baseline.results) | measured,
             frozenset(case.case_id for case in run.results),
         ),
         excluded_at_promotion=baseline.excluded_at_promotion,
+        excluded_measured=tuple(sorted(measured)),
         accepted_contradictions=baseline.accepted_contradictions,
         expectations_unread=expectations_unread(run, baseline),
         # Computed whatever `config_hash` says, rather than only when it moved.

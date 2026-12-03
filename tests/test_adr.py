@@ -248,8 +248,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "timed in `src/host/loader.py`, and every front end says it"
     ),
     "0072-promoting-a-case-that-does-not-pass": (
-        "proposed, and nothing of it is built: `promote` names no failing "
-        "case, and `refusal_for_exclusions` still refuses every declared case"
+        "accepted, and built in part in this tree, in no release tag: "
+        "`not_passing` and the warning in `src/host/promotion.py`, the widened "
+        "exclusion in `src/store/promotion.py`; §6's fact in `compare` waits "
+        "on its second pull request"
     ),
 }
 

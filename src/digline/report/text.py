@@ -445,6 +445,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{count} cases were excluded at promotion from the reference: {cases}."
         ),
         "fact.excluded.case": "{case}, by {by}",
+        # An excluded case the suite still declares, which this run measured:
+        # said here and not among the cases added. (ADR 0072 §3)
+        "fact.excluded.case.measured": (
+            "{case}, by {by}, measured in this run and not in the reference"
+        ),
         # The contradictions a person accepted by name at the reference's
         # promotion: said while it stands, moving no exit code. (ADR 0067 §6)
         "fact.accepted.one": "1 contradiction accepted at promotion: {cases}.",
@@ -1055,6 +1060,21 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{case} · {check}: {judged} of {asked} samples were judged, so the "
             "reference rests on fewer samples than the suite asked for"
         ),
+        # What `promote` says where the reference it signs does not pass its
+        # own checks: the cases that measure the system and the run-level
+        # checks, each by name. A warning, not a refusal, and on standard
+        # error. (ADR 0072 §2)
+        "promote.not_passing": (
+            "the reference does not pass {cases} and {run_level}: {names}. "
+            "From its promotion on, compare reads these failures as the norm: "
+            "a failure that stays a failure is not a movement"
+        ),
+        "promote.not_passing.cases.one": "1 case",
+        "promote.not_passing.cases.many": "{count} cases",
+        "promote.not_passing.run_level.one": "1 run-level check",
+        "promote.not_passing.run_level.many": "{count} run-level checks",
+        "promote.not_passing.case": "{case} ({checks})",
+        "promote.not_passing.aggregate": "run-level: {names}",
         "detail.within_noise": (
             "Score moved from {before} to {now} — inside the range of the "
             "reference's individual samples ({noise}); not counted as a "
@@ -2701,6 +2721,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{count} casi sono stati esclusi alla promozione dal riferimento: {cases}."
         ),
         "fact.excluded.case": "{case}, da {by}",
+        "fact.excluded.case.measured": (
+            "{case}, da {by}, misurato in questa esecuzione e non nel riferimento"
+        ),
         "fact.accepted.one": ("1 contraddizione accettata alla promozione: {cases}."),
         "fact.accepted.many": (
             "{count} contraddizioni accettate alla promozione: {cases}."
@@ -3275,6 +3298,17 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{case} · {check}: giudicati {judged} campioni su {asked}, quindi il "
             "riferimento poggia su meno campioni di quelli che la suite ha chiesto"
         ),
+        "promote.not_passing": (
+            "il riferimento non supera {cases} e {run_level}: {names}. Dalla "
+            "sua promozione in poi, compare legge questi fallimenti come la "
+            "norma: un fallimento che resta un fallimento non è un movimento"
+        ),
+        "promote.not_passing.cases.one": "1 caso",
+        "promote.not_passing.cases.many": "{count} casi",
+        "promote.not_passing.run_level.one": "1 controllo di run",
+        "promote.not_passing.run_level.many": "{count} controlli di run",
+        "promote.not_passing.case": "{case} ({checks})",
+        "promote.not_passing.aggregate": "di run: {names}",
         "detail.within_noise": (
             "Il punteggio si è spostato da {before} a {now} — dentro "
             "l'intervallo dei singoli campioni del riferimento ({noise}); non "

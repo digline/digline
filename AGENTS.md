@@ -220,7 +220,9 @@ A run that holds a case the suite no longer declares is refused by `promote`
 as `CasesChangedError`, and `--exclude CASE --by NAME` leaves that case out of
 the reference. `--by` is the name of the person who decided it, never yours
 and never read from git: put the case and the refusal in the evidence, and let
-the person type it. (ADR 0065)
+the person type it. (ADR 0065) The same flag leaves out a case the suite still
+declares, where it measures the system, and that is a person's decision for
+the same reason: never exclude a case to make a red disappear. (ADR 0072)
 
 A `run` or a `rejudge` whose baseline is at a schema this digline cannot read
 is refused before it spends, until the schema the refusal names is passed with

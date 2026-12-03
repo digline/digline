@@ -60,6 +60,7 @@ from digline.core.reconcile import unreconciled
 from digline.core.reviewed import Contradiction, contradicted
 from digline.core.run import (
     AcceptedContradiction,
+    CaseResult,
     CrossingRefusedError,
     Run,
     crossing_refusal,
@@ -113,6 +114,7 @@ def refusals_for(
     *,
     declared: Declared | None,
     accepted: Collection[tuple[str, str]] = (),
+    excluded: Collection[str] = (),
 ) -> tuple[PromotionRefusal, ...]:
     """Every refusal the document itself carries, in the order they are owed.
 
@@ -139,6 +141,10 @@ def refusals_for(
     Silent about conditions 1 and 7, which belong to the reading, and about 8,
     which belongs to the write. See this module's docstring for why that is
     three places and not one.
+
+    `excluded` names the cases the promotion leaves out by name, which `run`
+    no longer carries: condition 13 counts one the suite still declares as
+    accounted for, not as a declared case the run never ran. (ADR 0072 §3)
 
     The run is named by the key its own document claims —
     `key_of(run.created_at, run.config_hash)` — because that is the only key a
@@ -248,9 +254,13 @@ def refusals_for(
     # judged nothing says that first, and 10 already names a declared case
     # the run does not carry as absent. Nothing to read it against where there
     # is no declaration. (ADR 0065 §2)
+    # A case excluded by name that the suite still declares is accounted for:
+    # the run measured it and the person left it out. (ADR 0072 §3)
     if declared is not None:
         moved = cases_changed(
-            frozenset(case.case_id for case in run.results), declared.every
+            frozenset(case.case_id for case in run.results)
+            | (frozenset(excluded) & declared.every),
+            declared.every,
         )
         if moved:
             parts: list[str] = []
@@ -372,12 +382,19 @@ def refusal_for_exclusions(
     - no declaration to read it against: whether a case is still declared is
       the suite's to say, and `None` is a document with no suite behind it;
     - a case the run does not carry, as a typo would be;
-    - a case the suite still declares: excluding one would get round
-      conditions 3, 5 and 12 for a case the suite still asks about, and a
-      person who means it no longer counts removes it from the suite;
+    - a case the suite still declares as a reviewed answer, a canary or a
+      calibration case, each by name with its reason: these watch the judge
+      and the model, and a reviewed answer's contradiction is accepted only
+      where the judge could not hold its verdict (ADR 0067 §6), which an
+      exclusion would get round;
     - any case of a run with run-level verdicts: an aggregate was computed
       over every case the run carries, the excluded one among them, and a
       reference must not hold a figure its own cases did not produce.
+
+    **A case the suite still declares, of the kind that measures the system,
+    may be excluded** (ADR 0072 §3, amending ADR 0065 §1's second limit). It
+    stays declared, run and measured; it leaves this reference only, by name,
+    and every comparison against the reference says so.
     """
     if not excluding:
         return None
@@ -401,13 +418,24 @@ def refusal_for_exclusions(
             f"run {key} carries no case {', '.join(unknown)}: nothing was "
             "excluded. The cases it carries are the ones its results name"
         )
-    still = sorted(set(excluding) & declared.every)
-    if still:
+    watching = {
+        case.case_id: case
+        for case in run.results
+        if case.case_id in excluding and case.case_id in declared.watching
+    }
+    if watching:
+        said = "; ".join(
+            f"{case_id}, {_watching_kind(watching[case_id])}"
+            for case_id in sorted(watching)
+        )
         return ExclusionRefusedError(
-            f"run {key}: the suite still declares {', '.join(still)}, so "
-            "leaving it out of the reference would stop gating a case the suite "
-            "still asks about. To stop counting a case, remove it from the "
-            "suite, where that change is reviewed, then promote"
+            f"run {key}: the suite still declares {said}; a case that watches "
+            "the judge or the model is not left out of a reference. "
+            "A reviewed answer's contradiction is accepted, where the judge "
+            "could not hold its verdict, with --accept-contradiction CASE "
+            "--by NAME (ADR 0067 §6); a canary or a calibration case stops "
+            "counting when it is removed from the suite, where that change "
+            "is reviewed"
         )
     if run.aggregate:
         return ExclusionRefusedError(
@@ -417,6 +445,17 @@ def refusal_for_exclusions(
             "suite again"
         )
     return None
+
+
+def _watching_kind(case: CaseResult) -> str:
+    """The kind of a case that watches, as a refusal names it."""
+    if case.reviewed is not None:
+        return "a reviewed answer"
+    if case.canary:
+        return "a canary"
+    if case.calibration is not None:
+        return "a calibration case"
+    return "a case that watches the judge or the model"
 
 
 def refusal_for_acceptances(
