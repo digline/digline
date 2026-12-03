@@ -8,6 +8,19 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- **A series of runs has a ceiling.** `digline run --series NAME` names the
+  series a run belongs to, written in `Run.metadata` as `--meta series=NAME`
+  writes it. `--max-cost-series USD` adds up what the series' finished runs
+  spent before the first call: at or above `USD` the run is refused, exit
+  64, with what was spent, the ceiling and what is left, and nothing is
+  called; otherwise what is left is the run's own `--max-cost`, or the
+  `--max-cost` given where that is lower, said either way, and a stop during
+  the run is ADR 0064's, exit 2. A run that did not finish wrote no document
+  and is in no sum, and the sentence says so. MCP's `run` takes `series` and
+  `max_cost_series`, read before the count it asks for. A run without the
+  options is unchanged.
+  ([ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md))
+
 - **A reference that does not pass its own checks is said, at promotion and
   on every comparison.** `compare` reads movement, so a case that failed in
   the reference and fails again reads as unchanged, and *Nothing got worse.*
