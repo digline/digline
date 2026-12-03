@@ -457,21 +457,21 @@ RECORDED: dict[str, dict[str, str]] = {
     },
     "docs/walkthroughs/node.md": {
         "22.22.0": (
-            "'Node 22.22.0': the Node the story was run on, on 2026-11-16, not a "
+            "'Node 22.22.0': the Node the story was run on, on 2026-12-03, not a "
             "digline version"
         ),
-        "7.56.0": (
-            "'openai 7.56.0': the version of Node's openai SDK the story was run "
+        "7.65.0": (
+            "'openai 7.65.0': the version of Node's openai SDK the story was run "
             "with, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_story_node.py"
         ),
-        "1.8.0": (
-            "'@anthropic-ai/sdk 1.8.0': the version of Node's Anthropic SDK the "
+        "1.14.0": (
+            "'@anthropic-ai/sdk 1.14.0': the version of Node's Anthropic SDK the "
             "story was run with, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_story_node.py"
         ),
-        "3.1168.0": (
-            "'@aws-sdk/client-bedrock-runtime 3.1168.0': the version of Node's "
+        "3.1178.0": (
+            "'@aws-sdk/client-bedrock-runtime 3.1178.0': the version of Node's "
             "Bedrock client the story was run with, not a digline version, held "
             "equal to recorders/node/package.json by tests/test_story_node.py"
         ),
