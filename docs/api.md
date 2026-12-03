@@ -167,6 +167,20 @@ def target(case: Case) -> Response:
 
 Loading the suite only checks that `target` is callable, and calls nothing.
 
+*Arrives with digline 1.5.* A command that reads the suite and does not call
+the target says so when the import took more than five seconds, on standard
+error and never in a `--json` or a report. For example, with the duration
+measured:
+
+```text
+digline: suite.py took 41.3 s to import, and this command never calls the target; build it on first call (see https://digline.dev/product/api/#suitepy-runs-whenever-a-command-reads-the-suite)
+```
+
+The module `--target` names is timed the same way. `run` calls the target and
+says nothing. `digline-mcp` says it once per process, in its own log on
+standard error, and never in a tool's answer
+([ADR 0071](adr/0071-the-commands-that-do-not-measure-and-the-target.md)).
+
 ### `Suite.artifacts`: the files that are the thing under test
 
 The files that make the system are what is being evaluated — a prompt, or an

@@ -97,6 +97,7 @@ from digline.host import (
     resolve_key,
     revise,
     revise_file,
+    slow_import_notes,
     suggest_for,
     suggest_model,
     suggest_new,
@@ -3352,7 +3353,14 @@ def _command(argv: Sequence[str] | None, *, give_back: bool) -> int:
         # be remembered. After the parser, whose `--help` is digline's answer
         # on standard output. (ADR 0043 §8, amended 2026-10-18)
         with own_stdout(give_back=give_back):
-            return int(args.func(args))
+            code = int(args.func(args))
+        # After the command, on standard error and never in what it wrote: a
+        # command that does not call the target says so when the suite was slow
+        # to import. `run` calls it, and is the one that may. (ADR 0071)
+        if args.func is not cmd_run:
+            for note in slow_import_notes():
+                say(f"digline: {note}", err=True)
+        return code
     except UsageError as exc:
         say(f"digline: {exc}", err=True)
         return EXIT_USAGE

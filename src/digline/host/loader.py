@@ -31,6 +31,7 @@ import json
 import os
 import shlex
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib.machinery import (
@@ -60,6 +61,7 @@ if TYPE_CHECKING:
     from _typeshed import ReadableBuffer
 
 __all__ = [
+    "SLOW_IMPORT_SECONDS",
     "SUITE_ATTR",
     "TARGET_ATTR",
     "Loaded",
@@ -70,6 +72,7 @@ __all__ = [
     "load_suite",
     "load_target",
     "refused_exit",
+    "slow_import_notes",
 ]
 
 SUITE_ATTR = "suite"
@@ -127,6 +130,9 @@ class _Footprint:
     cached: list[str] = field(default_factory=list[str])
     #: The real paths added to `_scoped`.
     scoped: list[str] = field(default_factory=list[str])
+    #: Each module `_import` imported, as a person would name it, and how long
+    #: the import took in seconds. A duration, never a clock. (ADR 0071)
+    imported: list[tuple[str, float]] = field(default_factory=list[tuple[str, float]])
 
 
 _footprint = _Footprint()
@@ -244,7 +250,59 @@ def _split(spec: str) -> tuple[str, str | None]:
     return spec, None
 
 
+#: How long an import may take before a command that does not call the target
+#: says so. Five seconds: well above what importing an application and its SDKs
+#: costs, and well below an index read with a model of its own, which is the
+#: case the line exists for. (ADR 0071 §4, as ruled 2026-12-03)
+SLOW_IMPORT_SECONDS = 5.0
+
+#: Where the remedy is written.
+SLOW_IMPORT_PAGE = (
+    "https://digline.dev/product/api/#suitepy-runs-whenever-a-command-reads-the-suite"
+)
+
+
 def _import(module_part: str, spec: str) -> ModuleType:
+    """`_import_module`, timed with `perf_counter`: a duration, which cannot say
+    what time it is, so the rule on the clock is not touched. Only an import
+    that completed is recorded. (ADR 0071)"""
+    started = time.perf_counter()
+    module = _import_module(module_part, spec)
+    shown = (
+        Path(module_part).name
+        if module_part.endswith(".py") or "/" in module_part or "\\" in module_part
+        else module_part
+    )
+    _footprint.imported.append((shown, time.perf_counter() - started))
+    return module
+
+
+def slow_import_notes() -> tuple[str, ...]:
+    """The line for each module imported since the last `load_suite` that took
+    longer than `SLOW_IMPORT_SECONDS`: the suite, or the module `--target`
+    named.
+
+    For a front end to print, on standard error, after a command that **does
+    not call the target**. Whatever the module's top level builds, every
+    command that reads the suite builds, and only its author can move it to the
+    target's first call. The sentence names the module and the duration, never
+    what the module did, which digline cannot see. It never enters a document:
+    no `--json`, no report. (ADR 0071 §4)
+
+    Read once: the durations are taken out as they are read, so a front end
+    that serves several commands in one process never says one command's
+    import beside another's.
+    """
+    imported, _footprint.imported[:] = list(_footprint.imported), []
+    return tuple(
+        f"{name} took {seconds:.1f} s to import, and this command never calls "
+        f"the target; build it on first call (see {SLOW_IMPORT_PAGE})"
+        for name, seconds in imported
+        if seconds > SLOW_IMPORT_SECONDS
+    )
+
+
+def _import_module(module_part: str, spec: str) -> ModuleType:
     if module_part.endswith(".py") or "/" in module_part or "\\" in module_part:
         path = Path(module_part).resolve()
         if not path.is_file():

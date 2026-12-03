@@ -552,12 +552,20 @@ def _opened(
         read_run,
         refuse_unreadable_baseline,
         resolve_key,
+        slow_import_notes,
     )
-    from digline.report import config_changes, headline, scale_lost
+    from digline.report import config_changes, headline, scale_lost, visible
     from digline.store import FileResultStore
     from digline.wire import exit_code
 
     suite, loaded = load_suite(spec, root=root)
+    # A session that only compares reads the suite and never calls the
+    # target, so it says a slow import as the CLI does; one that runs first
+    # calls the target, and says nothing. (ADR 0071)
+    notes = slow_import_notes()
+    if not run_first:
+        for note in notes:
+            print(f"digline: {visible(note)}", file=sys.stderr)
     path = _path_of(spec)
     store = FileResultStore(str(root))
 

@@ -39,6 +39,12 @@ Three rules hold whatever the agent:
   judge, each check and each starting number, the calibration band, the
   counterexample. The diff is your review, and the commit is your signature.
 
+**A target the suite builds at import is built by every command.** A
+`suite.py` is imported by every command that reads it, `list` and `compare`
+included, so the agent writes a target that builds what is expensive, a model,
+an index, a client, at its first call and not at the module's top level
+([`suite.py` runs whenever a command reads the suite](api.md#suitepy-runs-whenever-a-command-reads-the-suite)).
+
 Its numbers are starting points. A threshold goes where the system
 measurably is, which takes several runs ([the guide](guide.md), chapters 4
 and 5), and a calibration band is yours to place

@@ -88,6 +88,15 @@ suite = Suite(
 )
 ```
 
+`support.py` calls `app` only inside the target: nothing expensive happens
+when the module is read. That matters because every
+command that reads a suite imports it, `list` and `compare` included, so
+whatever a suite builds at its top level, a model, an index, a client, every
+command builds. Build it at the target's first call instead
+([`suite.py` runs whenever a command reads the suite](api.md#suitepy-runs-whenever-a-command-reads-the-suite)).
+*Arrives with digline 1.5:* a command that does not call the target says so
+on standard error when the import took more than five seconds.
+
 ## 1. A baseline is a photograph
 
 Run the suite, then declare that this is what "working" looks like.

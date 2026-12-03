@@ -1,9 +1,10 @@
 # ADR 0071 — The commands that do not measure, and the target
 
-- Status: proposed 2026-12-03, by the session that wrote it, at Alessandro
-  Prandini's request (P-1760). Nothing here is ruled. The ways are set out
-  with what each costs, and one is recommended (§6). No code waits on it, and
-  none is written until it is accepted
+- Status: accepted 2026-12-03, by Alessandro Prandini, the way recommended
+  (§6): (c). Proposed the same day by the session that wrote it, at his
+  request (P-1760). The two questions *Not decided here* left to the code are
+  ruled there, dated, with the construction (P-1762). Built in one pull
+  request
 - Shipped: unreleased
 - Date: 2026-12-03
 - Opens: under the recommended way, **one line on standard error** where a
@@ -187,7 +188,13 @@ What changes is where a person meets the remedy, and when.
   paragraph of `docs/api.md`: `docs/guide.md`, where the first `suite.py` is
   shown, and `docs/proposing-a-suite.md` with the skill it describes, which
   writes suites for a person who does not know how.
-- **When**, the one piece of code. Loading a `suite.py` is timed, with a
+- **When**, the one piece of code. *Ruled 2026-12-03, with the
+  construction (P-1762):* every command that loads the suite and does not
+  call the target says it, `rejudge`, `promote` and `view` among them, and
+  the import of the module `--target` names is timed the same way. The line
+  reads *`suite.py took N s to import, and this command never calls the
+  target; build it on first call (see <the page>)`*, with the module's name
+  and the paragraph of `docs/api.md` as its address. Loading a `suite.py` is timed, with a
   duration and not a clock, as `latency_ms` is. Where the import took longer
   than a threshold the code fixes, on a command that does not call the
   target, the command says so on standard error, once. For example:
@@ -206,6 +213,8 @@ What changes is where a person meets the remedy, and when.
   on every call. Printed once per process, or not at all there, is for the
   code to say.
 - **pytest-digline:** the line beside the plan it already prints.
+  *Ruled 2026-12-03, with the construction (P-1762):* a session that only
+  compares says it; one with `--digline-run` calls the target and does not.
 - **Compatibility.** A patch: a line on standard error that 1.4 does not
   print. Nothing is refused, and no output a program reads moves.
 - **Does it spare the cost?** Only where the author applies the remedy, as
@@ -256,8 +265,16 @@ a reader can judge it.
 
 ## Not decided here
 
-- **The threshold** under (c), and whether the MCP server prints the line.
-  Both are the code's to fix and to say.
+- ~~**The threshold** under (c), and whether the MCP server prints the line.
+  Both are the code's to fix and to say.~~ *Ruled 2026-12-03, with the
+  construction (P-1762).* **Five seconds**, `SLOW_IMPORT_SECONDS` in
+  `src/digline/host/loader.py`: well above what importing an application
+  and its SDKs costs, and well below an index read with a model of its own,
+  which is the case the line exists for. **The MCP server prints it once per
+  process**, through its logger on standard error, which the client keeps
+  in its log, the first time a tool that does not call the target loads a
+  slow suite; never in a tool's answer. Every call reloads the suite (ADR
+  0052), and a line per call would repeat one fact into the log.
 - **A suite whose module must do expensive work at import for another
   reason**, a service it starts for its own target to talk to, as
   `examples/langchain4j/suite.py` does on purpose. The line under (c) would

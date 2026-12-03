@@ -80,6 +80,7 @@ from digline.host import (
     recorder_status,
     refuse_unreadable_baseline,
     resolve_key,
+    slow_import_notes,
     suggest_for,
     suggest_new,
     suite_runs,
@@ -314,7 +315,9 @@ def build_server(
     )
     store = FileResultStore(root)
 
-    def opened(spec: str) -> _Opened:
+    said_slow_import = False
+
+    def opened(spec: str, *, calls_target: bool = False) -> _Opened:
         """Resolve the spec and load it — **once**, whatever the caller needs.
 
         A suite is a `.py` this server executes, so loading it twice ran the
@@ -322,9 +325,21 @@ def build_server(
         call. `run` used to take the suite from here and then load the file
         again for the module, which is why this returns the whole `Loaded`
         rather than only the `Suite`.
+
+        **A slow import is said once per process**, on the server's standard
+        error, which the client keeps in its log, and only by a tool that does
+        not call the target: every tool loads the suite again (ADR 0052), so a
+        line per call would repeat the same fact into the log. Never in a
+        tool's answer. (ADR 0071 §4, as ruled 2026-12-03)
         """
+        nonlocal said_slow_import
         verified, path = within_root(spec)
         form = load_suite(verified, root=perimeter)[1]
+        notes = slow_import_notes()
+        if notes and not calls_target and not said_slow_import:
+            said_slow_import = True
+            for note in notes:
+                _LOG.warning("digline: %s", note)
         suite = form.suite
         if tenant is not None and tenant != suite.tenant:
             refuse(
@@ -666,7 +681,7 @@ def build_server(
     ) -> dict[str, Any]:
         # One `opened` for the whole tool: the plan below needs the suite and
         # the target needs the module, and they come from the same load.
-        open_ = opened(suite)
+        open_ = opened(suite, calls_target=True)
         loaded_suite = open_.loaded.suite
 
         # The clock and git are read here, once, and passed down as values, so

@@ -8,6 +8,17 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- **A command that does not call the target says when the suite was slow
+  to import.** Every command that reads a `suite.py` imports it, and
+  whatever its top level builds, every command builds: `list`, `compare`
+  and `explain` too. Where the import, or that of the module `--target`
+  names, took more than five seconds, a command other than `run` says so on
+  standard error, with the module, the duration and the page that shows how
+  to build the target at its first call. It is measured as a duration, and
+  never enters a `--json` or a report. Found on a hand-written multi-turn
+  agent in Python with a suite of its own, whose suite built an index at
+  import. ([ADR 0071](docs/adr/0071-the-commands-that-do-not-measure-and-the-target.md))
+
 - **`digline.toml` says where digline lives in a repository.** At the
   repository's top and committed, it declares each root, a directory that
   holds a `.digline/`, as `[[root]]` with a `path`. Every command finds it by
@@ -292,8 +303,21 @@ of the core.
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
+## digline-mcp — unreleased
+
+- **A slow suite is said once per process.** Every tool loads the suite
+  again, so the first tool that does not call the target and loads a suite
+  slower than five seconds to import says so in the server's log on standard
+  error, once, and never in a tool's answer. `run` says nothing. It needs
+  the core release after 1.4.0, and the floor rises to it at the cut.
+  ([ADR 0071](docs/adr/0071-the-commands-that-do-not-measure-and-the-target.md))
+
 ## pytest-digline — unreleased
 
+- **A session that only compares says when the suite was slow to import**,
+  on standard error, as the CLI does, where the import took more than five
+  seconds. A session with `--digline-run` calls the target and says nothing.
+  ([ADR 0071](docs/adr/0071-the-commands-that-do-not-measure-and-the-target.md))
 - **The root is chosen as the CLI chooses it.** Where a `digline.toml` sits
   at the repository's top, the plugin finds it by climbing from where pytest
   was started, to the first directory holding `.git`, and uses the root that
