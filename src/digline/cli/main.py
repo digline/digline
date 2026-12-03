@@ -165,6 +165,7 @@ from digline.run import (
 from digline.store import (
     FileResultStore,
     JournalRefusedError,
+    PathRefusedError,
     Pending,
     RemovedRun,
     ResultStore,
@@ -276,8 +277,8 @@ def _series_meta(args: argparse.Namespace) -> Mapping[str, object]:
     if isinstance(named, str):
         try:
             checked_series(named)
-        except RefusedError as exc:
-            raise UsageError(str(exc)) from exc
+        except PathRefusedError as exc:
+            raise UsageError(Written.of(exc, "", named=False)) from exc
     return metadata
 
 
@@ -301,7 +302,7 @@ def _series_ceiling(
             args.max_cost,
         )
     except RefusedError as exc:
-        raise UsageError(f"--max-cost-series: {exc}") from exc
+        raise UsageError(Written.of(exc, "--max-cost-series: ", named=False)) from exc
 
 
 def _check_perimeter(suite: Suite, tenant: str | None, environment: str | None) -> None:

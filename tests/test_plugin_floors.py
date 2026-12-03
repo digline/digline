@@ -84,6 +84,16 @@ INTRODUCED: dict[str, str] = {
     # 0071). digline-mcp says it once per process; its floor is owed at the
     # cut, in RELEASING.md's table.
     "slow_import_notes": "1.5.0",
+    # The same release: a series of runs and its ceiling (ADR 0073).
+    # digline-mcp's `run` reads them, imported inside the tool, and its floor
+    # is owed at the cut, in RELEASING.md's table.
+    "SERIES_KEY": "1.5.0",
+    "checked_series": "1.5.0",
+    "series_ceiling": "1.5.0",
+    # 1.3.0, ADR 0064's ceiling: in v1.3.0 (`git describe --contains` of the
+    # commit that added it reads `v1.3.0~14^2~2`). digline-mcp's `run`
+    # catches it where a series' remainder stops the run (ADR 0073).
+    "CostCeilingReached": "1.3.0",
     # 1.1.0, the release that carries `digline.recorder`: in its tag and not
     # in 1.0.3's, which has no `src/digline/recorder.py`. The three providers' maps
     # type their stream readings with it, imported for the type checker
@@ -540,6 +550,12 @@ UNDATED: dict[tuple[str, str, str], str] = {}
 #: number*). `test_plugin_calls.py` holds that every entry here is in no tag,
 #: so a name the cut forgot to move fails there rather than staying here.
 UNRELEASED: dict[tuple[str, str, str], str] = {
+    **{
+        ("digline.host.series", "SeriesCeiling", name): (
+            "ADR 0073: digline-mcp's run reads a series' ceiling"
+        )
+        for name in ("holds", "refusal", "sentence", "spent", "stopped")
+    },
     ("digline.host.layout", "ChosenRoot", "note"): (
         "ADR 0070: pytest-digline chooses its root from digline.toml"
     ),

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from digline.core.refused import RefusedError
 from digline.core.run import Run
 from digline.store.file_store import checked_name
-from digline.store.protocol import PathRefusedError, ResultStore, SupportsJournal
+from digline.store.protocol import ResultStore, SupportsJournal
 
 __all__ = [
     "SERIES_KEY",
@@ -46,13 +46,10 @@ SERIES_KEY = "series"
 
 
 def checked_series(name: str) -> str:
-    """`name`, where it is a name, or the refusal that says what one is: the
-    rule a tenant and a suite follow, so a series can be typed on any command
-    line and read back unchanged."""
-    try:
-        return checked_name(name, "series")
-    except PathRefusedError as exc:
-        raise RefusedError(str(exc)) from exc
+    """`name`, where it is a name, or `PathRefusedError` saying what one is:
+    the rule a tenant and a suite follow, so a series can be typed on any
+    command line and read back unchanged."""
+    return checked_name(name, "series")
 
 
 def series_named(metadata: Mapping[str, object]) -> str | None:
