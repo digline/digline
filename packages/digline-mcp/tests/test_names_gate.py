@@ -323,6 +323,15 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         # A judged verdict that is not firm, each beside the count (P-1685).
         "$.facts[].uncertain[].case_id": ("c", gate.case),
         "$.facts[].uncertain[].check": ("c", gate.check),
+        # What the reference does not pass, and the cases added that fail or
+        # excluded and measured: case ids and checks' names. The last two are
+        # reached by no fixture here, where every run holds the same cases.
+        # (ADR 0072 §3, §6)
+        "$.reference_failing.cases[].case_id": ("c", gate.case),
+        "$.reference_failing.cases[].checks[]": ("c", gate.check),
+        "$.reference_failing.run_level[]": ("c", gate.check),
+        "$.added_failing_cases[]": ("c", gate.case),
+        "$.excluded_measured[]": ("c", gate.case),
         "$.target_config_deltas[].field": ("a|c", gate.config_key),
         "$.target_config_deltas[].before": ("c", gate.token),
         "$.target_config_deltas[].after": ("c", gate.token),

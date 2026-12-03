@@ -8,6 +8,32 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- **A reference that does not pass its own checks is said, at promotion and
+  on every comparison.** `compare` reads movement, so a case that failed in
+  the reference and fails again reads as unchanged, and *Nothing got worse.*
+  with exit 0. `promote`, `promote --check` and `digline view` beside its
+  promote button now name the cases and run-level checks the reference does
+  not pass; `--check --json` carries them as `failing`. On every comparison
+  the headline says *"The reference itself does not pass N cases and M
+  run-level checks: …"*, naming the cases, and which of the cases added since
+  the reference this run fails. `explain`, the report in either language and
+  the state page say it too. `--json` and the MCP server's `compare` carry
+  `reference_failing_cases`, `reference_failing_checks` and `added_failing`,
+  and the names under `full`, as added keys under `OUTPUT_VERSION` 6. A
+  warning, never a refusal: no exit code moves.
+  ([ADR 0072](docs/adr/0072-promoting-a-case-that-does-not-pass.md))
+
+- **`promote --exclude` takes a case the suite still declares.** Where the
+  case measures the system, one a person disagrees with the judge about, it
+  stays declared, run and measured, and leaves that reference only, recorded
+  by name, person and time as any exclusion. `compare`, `explain` and the
+  report name it as measured in the run and not in the reference, never
+  among the cases added, and `compare --json full` carries
+  `excluded_measured`. A reviewed answer, a canary or a calibration case the
+  suite still declares is still refused, by name. A run with run-level
+  checks still excludes nothing. `SCHEMA_VERSION` does not move.
+  ([ADR 0072](docs/adr/0072-promoting-a-case-that-does-not-pass.md) §3)
+
 - **A command that does not call the target says when the suite was slow
   to import.** Every command that reads a `suite.py` imports it, and
   whatever its top level builds, every command builds: `list`, `compare`

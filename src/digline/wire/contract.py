@@ -2207,6 +2207,8 @@ _WHERE_ROOTS = "ADR 0070; where once per root digline.toml declares, 2026-12-02"
 #: ADR 0072's first pull request: what a reference does not pass, at promote
 #: --check, and an excluded case the suite still declares, at compare.
 _NOT_PASSING = "ADR 0072; promoting a case that does not pass, 2026-12-03"
+#: Its second: what the reference itself does not pass, at compare.
+_REFERENCE_FAILING = "ADR 0072 §6; what the reference does not pass, 2026-12-03"
 
 #: The shape of every document under `OUTPUT_VERSION = 6`: 5's base, what 5
 #: added after it was pinned, and what 6 moved. **It does not move** under
@@ -2351,6 +2353,25 @@ _ADDED: tuple[_AddedKey, ...] = (
         {"case_id": _STR, "checks": _STRINGS},
         _NOT_PASSING,
     ),
+    # What the reference itself does not pass, counted on the headline and
+    # named under `full` in `promote --check`'s shape, and the cases added
+    # since it that this run fails. (ADR 0072 §6)
+    *(
+        _AddedKey(shape, key, _INT, _REFERENCE_FAILING)
+        for shape in ("compare", "compare.full")
+        for key in (
+            "reference_failing_cases",
+            "reference_failing_checks",
+            "added_failing",
+        )
+    ),
+    _AddedKey(
+        "compare.full",
+        "reference_failing",
+        _k(_Obj("promote_check.failing")),
+        _REFERENCE_FAILING,
+    ),
+    _AddedKey("compare.full", "added_failing_cases", _STRINGS, _REFERENCE_FAILING),
 )
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,

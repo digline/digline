@@ -7,7 +7,10 @@
   *Consequences*: §2 and §3 in the first, §6 in the second. *Noted at the
   first, 2026-12-03:* §2's warning on `digline view`'s page, beside the
   promote button, is in neither pull request's brief and is not built; that
-  it is owed or dropped is for a ruling
+  it is owed or dropped is for a ruling. *Noted at the second, 2026-12-03:*
+  the ruling came with its brief (P-1766), and the page is built there, with
+  §6. Every way this record names is built, and §6 is built in the form that
+  brief dictated, noted in §6
 - Shipped: unreleased
 - Date: 2026-12-03
 - Opens: under the recommended way, **no `SCHEMA_VERSION` and no
@@ -325,6 +328,30 @@ reference itself does not pass, and whether this run passes them now:
 
 This is (a2) without the key and without the lifecycle: what the gate does
 not do, the comparison at least says, every time.
+
+*Noted 2026-12-03, at the build, in the form P-1766 dictated; the text above
+kept as written.*
+- **The sentence** is *"The reference itself does not pass N cases and M
+  run-level checks: bad (agrees); …"*. It names the cases and counts the
+  run-level checks, which it does not name. **The run-level checks reuse the
+  report's own paragraph**, `aggregates.failing_not_worse`, under its table of
+  run-level checks, which names each and already says why one below its bar
+  in both runs is not a regression. Naming them in the sentence as well would
+  have said it twice in one report. `--json full` names them, as
+  `reference_failing.run_level`.
+- **It does not say whether this run passes them now**, as the quotation
+  above proposed. Each case's movement is in the rows, and the sentence stays
+  a fact about the reference.
+- **The cases added that fail have a sentence of their own**, *"1 of the
+  cases added since the reference fails in this run: bad."*, after the *cases
+  changed* sentence, rather than a clause inside it.
+- **Keys**, added under `OUTPUT_VERSION` 6, on `compare` and on the MCP
+  server's `compare`: `reference_failing_cases`, `reference_failing_checks`
+  and `added_failing`, and under `full` `reference_failing`, in the shape of
+  `promote --check`'s `failing`, and `added_failing_cases`.
+- **Every front end the second bullet names** says it: `explain`'s terminal
+  reading, both sentences, and never its `--json`, as with every sentence it
+  says about the cases; and `digline view`'s state page, the first.
 
 ### 7. (c) Nothing: document suspension and the separate file
 

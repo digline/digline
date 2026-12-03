@@ -61,10 +61,12 @@ from digline.core import (
     uncertain_cases,
     unreconciled,
 )
+from digline.core.declared import not_passing
 from digline.report.render import (
     ABSENT,
     SECTIONS,
     accepted_fact,
+    added_failing_fact,
     agreement_lines,
     cases_changed_fact,
     contradicted_answers,
@@ -79,6 +81,7 @@ from digline.report.render import (
     fmt_score,
     fmt_value,
     on_the_line_count,
+    reference_failing_fact,
     rubric_lines,
     run_tally,
     uncertain_said,
@@ -1187,6 +1190,17 @@ def case_words(run: Run, baseline: Run | None, *, locale: Locale) -> tuple[str, 
     )
     lines = (
         cases_changed_fact(moved, locale),
+        # Which of the cases added this run fails, and what the reference
+        # itself does not pass: `compare`'s two sentences. (ADR 0072 §6)
+        added_failing_fact(
+            tuple(
+                case_id
+                for case_id, _checks in not_passing(run).cases
+                if case_id in moved.added
+            ),
+            locale,
+        ),
+        reference_failing_fact(not_passing(baseline), locale),
         excluded_fact(baseline.excluded_at_promotion, locale, measured=measured),
         accepted_fact(baseline.accepted_contradictions, locale),
     )

@@ -20,6 +20,7 @@ from digline.core import (
 )
 from digline.report import Headline, Shape, ShapeSide, shape
 from digline.wire.contract import OUTPUT_VERSION, exit_code
+from digline.wire.promotion import not_passing_json
 from digline.wire.text import neutralised
 
 
@@ -287,6 +288,11 @@ def compare_json(
         # named here and left out of `cases_changed.added`. An added key.
         # (ADR 0072 §3)
         payload["excluded_measured"] = list(comparison.excluded_measured)
+        # What the reference itself does not pass, the run-level checks named
+        # here and only counted in the sentence; and the cases added since it
+        # that this run fails. Added keys. (ADR 0072 §6)
+        payload["reference_failing"] = not_passing_json(comparison.reference_failing)
+        payload["added_failing_cases"] = list(comparison.added_failing)
         payload["accepted_contradictions"] = [
             accepted_json(item) for item in comparison.accepted_contradictions
         ]

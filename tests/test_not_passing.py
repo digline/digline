@@ -15,19 +15,30 @@ name it. Here, through the command line:
   it as measured in the run and not in the reference, never as added (§3);
 - a canary and a calibration case the suite still declares are refused by
   name; a reviewed answer's refusal is in `test_exclude_at_promotion.py`
-  (§3).
+  (§3);
+- `compare`, the report in both languages and `--json` say what the
+  reference itself does not pass, and which of the cases added since it this
+  run fails, each by name, and nothing where there is nothing to say; no exit
+  code moves (§6). The MCP server's `compare` is in
+  `packages/digline-mcp/tests/test_reference_failing.py`. `explain` says
+  both sentences as `compare` does, and the state page the first;
+- `digline view` says §2's warning beside the promote button, escaped.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
 import pytest
 from tests._helpers import cli
 
-from digline.cli import EXIT_OK, EXIT_USAGE, EXIT_WORSE
+from digline.cli import EXIT_OK, EXIT_USAGE, EXIT_WORSE, recorder_pages
 from digline.core import key_of
+from digline.host import load_suite, suite_state
+from digline.report import pages
+from digline.store import FileResultStore
 
 SUITE = """\
 from digline.core import Accuracy, Contains, JudgeReply, LlmRubric
@@ -307,3 +318,248 @@ def test_a_case_that_watches_is_refused_by_name(
     assert f"the suite still declares {case_id}, {kind}" in done.stderr
     assert "(ADR 0067 §6)" in done.stderr
     assert not (tmp_path / BASELINE).exists()
+
+
+# -- §6: what compare says of the reference ---------------------------------- #
+
+REFERENCE_FAILS = (
+    "The reference itself does not pass 2 cases and 1 run-level check: "
+    "bad (agrees); bad-two (agrees)."
+)
+
+
+def compared(root: Path, *extra: str):
+    return cli(root, "compare", "--suite", "suite.py", "--run", "latest", *extra)
+
+
+@pytest.fixture
+def failing_reference(tmp_path: Path) -> Path:
+    """A reference that fails two cases and its aggregate, and a run of the
+    same suite after it."""
+    write(tmp_path, OK, BAD, BAD_TWO, CANARY, aggregate=ACCURACY)
+    assert promote(tmp_path, ran(tmp_path)).returncode == EXIT_OK
+    ran(tmp_path)
+    return tmp_path
+
+
+def test_compare_says_what_the_reference_does_not_pass(
+    failing_reference: Path,
+) -> None:
+    done = compared(failing_reference)
+    # The failures did not move, so nothing got worse, and the exit says so.
+    assert done.returncode == EXIT_OK, done.stdout + done.stderr
+    assert "Nothing got worse" in done.stdout
+    assert REFERENCE_FAILS in done.stdout
+    # The run-level check is counted and not named: the clause ends at the
+    # cases. The canary watches the model and is in neither.
+    assert "bad-canary" not in done.stdout
+
+
+def test_compare_json_counts_it_and_full_names_it(failing_reference: Path) -> None:
+    head = json.loads(compared(failing_reference, "--json").stdout)
+    assert (
+        head["reference_failing_cases"],
+        head["reference_failing_checks"],
+        head["added_failing"],
+        head["exit_code"],
+    ) == (2, 1, 0, 0)
+    assert REFERENCE_FAILS in head["sentence"]
+    full = json.loads(compared(failing_reference, "--json", "full").stdout)
+    assert full["reference_failing"] == {
+        "cases": [
+            {"case_id": "bad", "checks": ["agrees"]},
+            {"case_id": "bad-two", "checks": ["agrees"]},
+        ],
+        "run_level": ["accuracy"],
+    }
+    assert full["added_failing_cases"] == []
+
+
+@pytest.mark.parametrize(
+    ("locale", "said"),
+    [
+        ("en", REFERENCE_FAILS),
+        (
+            "it",
+            "Il riferimento stesso non supera 2 casi e 1 controllo di run: "
+            "bad (agrees); bad-two (agrees).",
+        ),
+    ],
+)
+def test_the_report_says_it_once(
+    failing_reference: Path, locale: str, said: str
+) -> None:
+    """In both languages, and the run-level check once: the report's own
+    paragraph on measures below their bar is the one sentence about it."""
+    out = failing_reference / f"report-{locale}.html"
+    done = cli(
+        failing_reference,
+        "report",
+        *("--suite", "suite.py", "--run", "latest"),
+        *("--locale", locale, "--out", str(out)),
+    )
+    assert done.returncode == EXIT_OK, done.stderr
+    page = out.read_text("utf-8")
+    assert page.count(said) == 1
+    paragraph = {
+        "en": "Some measures are below their threshold",
+        "it": "Alcune misure sono sotto la loro soglia",
+    }[locale]
+    assert page.count(paragraph) == 1
+
+
+def test_a_reference_that_passes_says_nothing_of_it(tmp_path: Path) -> None:
+    """The control: a reference whose only failure is a canary's."""
+    write(tmp_path, OK, CANARY)
+    assert promote(tmp_path, ran(tmp_path)).returncode == EXIT_OK
+    ran(tmp_path)
+    done = compared(tmp_path)
+    assert "does not pass" not in done.stdout
+    head = json.loads(compared(tmp_path, "--json").stdout)
+    assert (head["reference_failing_cases"], head["reference_failing_checks"]) == (
+        0,
+        0,
+    )
+
+
+def test_the_cases_added_that_fail_are_named(tmp_path: Path) -> None:
+    """The mixed case: two cases added, one of which fails."""
+    write(tmp_path, OK)
+    assert promote(tmp_path, ran(tmp_path)).returncode == EXIT_OK
+    write(tmp_path, OK, BAD, 'Case(id="fine", label="positive")')
+    ran(tmp_path)
+    done = compared(tmp_path)
+    assert done.returncode == EXIT_OK, done.stdout + done.stderr
+    assert "The cases changed since the reference: 2 added (bad, fine)." in (
+        done.stdout
+    )
+    assert (
+        "1 of the cases added since the reference fails in this run: bad."
+        in done.stdout
+    )
+    full = json.loads(compared(tmp_path, "--json", "full").stdout)
+    assert (full["added_failing"], full["added_failing_cases"]) == (1, ["bad"])
+    assert "does not pass" not in full["sentence"]
+
+
+def test_cases_added_that_pass_are_not_named(tmp_path: Path) -> None:
+    write(tmp_path, OK)
+    assert promote(tmp_path, ran(tmp_path)).returncode == EXIT_OK
+    write(tmp_path, OK, 'Case(id="fine", label="positive")')
+    ran(tmp_path)
+    done = compared(tmp_path)
+    assert "1 added (fine)" in done.stdout
+    assert "added since the reference fail" not in done.stdout
+
+
+# -- §2 on digline view's page ----------------------------------------------- #
+
+
+def _page(root: Path, *, rename: str = "") -> str:
+    """The runs page for the suite's one run, with nothing promoted, so the
+    row carries the promote button. `rename` gives `bad` another id, to see
+    it escaped."""
+    store = FileResultStore(root)
+    [ref] = store.scan_runs("acme", "support").runs
+    run = store.read_run(ref)
+    if rename:
+        run = dataclasses.replace(
+            run,
+            results=tuple(
+                dataclasses.replace(case, case_id=rename)
+                if case.case_id == "bad"
+                else case
+                for case in run.results
+            ),
+        )
+    return pages.runs_page(
+        [(ref.key, run)],
+        baseline_key=None,
+        config_hash=run.config_hash,
+        locale="it",
+        suite="support",
+        allow_promote=True,
+        refused={},
+    )
+
+
+def test_the_page_says_the_warning_beside_the_button(tmp_path: Path) -> None:
+    write(tmp_path, OK, BAD, aggregate=ACCURACY)
+    ran(tmp_path)
+    page = _page(tmp_path)
+    button = page.index('action="/promote"')
+    said = page.index("il riferimento non supera 1 caso e 1 controllo di run")
+    # In the same cell, after the button.
+    assert button < said < page.index("</td>", button)
+    assert "bad (agrees); di run: accuracy" in page
+
+
+def test_the_page_escapes_the_names(tmp_path: Path) -> None:
+    write(tmp_path, OK, BAD)
+    ran(tmp_path)
+    page = _page(tmp_path, rename="<b>bad</b>")
+    assert "<b>bad</b>" not in page
+    assert "&lt;b&gt;bad&lt;/b&gt; (agrees)" in page
+
+
+def test_the_page_says_nothing_beside_a_clean_run(tmp_path: Path) -> None:
+    write(tmp_path, OK, CANARY)
+    ran(tmp_path)
+    page = _page(tmp_path)
+    assert 'action="/promote"' in page
+    assert "non supera" not in page
+
+
+def test_explain_says_both_as_compare_does(tmp_path: Path) -> None:
+    write(tmp_path, OK, BAD)
+    assert promote(tmp_path, ran(tmp_path)).returncode == EXIT_OK
+    write(tmp_path, OK, BAD, BAD_TWO)
+    ran(tmp_path)
+    done = cli(tmp_path, "explain", "--suite", "suite.py", "--run", "latest")
+    assert (
+        "The reference itself does not pass 1 case and 0 run-level checks: "
+        "bad (agrees)." in done.stdout
+    )
+    assert (
+        "1 of the cases added since the reference fails in this run: bad-two."
+        in done.stdout
+    )
+    # As every sentence of `explain`'s about the cases: the terminal alone.
+    assert (
+        "does not pass"
+        not in cli(
+            tmp_path, "explain", "--suite", "suite.py", "--run", "latest", "--json"
+        ).stdout
+    )
+
+
+def test_the_state_page_says_what_the_reference_does_not_pass(
+    failing_reference: Path,
+) -> None:
+    suite, found = load_suite(
+        str(failing_reference / "suite.py"), root=failing_reference
+    )
+    page = recorder_pages.state_page(
+        suite_state(failing_reference, suite, found.module),
+        suite="support",
+        suite_arg="suite.py",
+        root=[],
+        locale="en",
+    )
+    assert REFERENCE_FAILS in page
+
+
+def test_the_state_page_of_a_clean_reference_says_nothing_of_it(
+    tmp_path: Path,
+) -> None:
+    write(tmp_path, OK)
+    assert promote(tmp_path, ran(tmp_path)).returncode == EXIT_OK
+    suite, found = load_suite(str(tmp_path / "suite.py"), root=tmp_path)
+    page = recorder_pages.state_page(
+        suite_state(tmp_path, suite, found.module),
+        suite="support",
+        suite_arg="suite.py",
+        root=[],
+        locale="en",
+    )
+    assert "does not pass" not in page

@@ -16,7 +16,7 @@ from typing import Literal
 
 from digline.core.aggregate import split_grouped_name
 from digline.core.assertions import EXPECT_DIGEST
-from digline.core.declared import CasesChanged, cases_changed
+from digline.core.declared import CasesChanged, NotPassing, cases_changed, not_passing
 from digline.core.reconcile import unreconciled
 from digline.core.run import AcceptedContradiction, Exclusion, Run, SystemConfig
 from digline.core.types import ConfigValue, Verdict, at_precision, meets, within
@@ -465,6 +465,17 @@ class Comparison:
     #: never counted among `cases.added`, which would repeat on every
     #: comparison about a case nobody added. (ADR 0072 §3)
     excluded_measured: tuple[str, ...] = ()
+    #: What the reference itself does not pass: its cases that measure the
+    #: system, each with its failed checks, and its run-level checks. A fact
+    #: about the reference, said on every comparison against it, because a
+    #: failure that stays a failure is no movement and `compare` would say
+    #: nothing of it. It moves no exit code. (ADR 0072 §6)
+    reference_failing: NotPassing = NotPassing()
+    #: The cases this run has and the reference has not (`cases.added`) that
+    #: this run fails, sorted: no reference holds a verdict for them, so no
+    #: movement can be read, and they are said by name. Cases that measure the
+    #: system only, as `reference_failing`. It moves no exit code. (ADR 0072 §6)
+    added_failing: tuple[str, ...] = ()
     #: The contradictions a person accepted by name at the reference's
     #: promotion, read off the reference, in its order. Said while it is in
     #: force, as an exclusion is, and it moves no exit code: an acceptance
@@ -1685,6 +1696,10 @@ def compare(run: Run, baseline: Run) -> Comparison:
     measured = frozenset(item.case_id for item in baseline.excluded_at_promotion) & {
         case.case_id for case in run.results
     }
+    cases = cases_changed(
+        frozenset(case.case_id for case in baseline.results) | measured,
+        frozenset(case.case_id for case in run.results),
+    )
     return Comparison(
         tenant=run.tenant,
         environment=run.environment,
@@ -1696,12 +1711,15 @@ def compare(run: Run, baseline: Run) -> Comparison:
         target_config_deltas=config_deltas(run.target_config, baseline.target_config),
         judge_config_deltas=config_deltas(run.judge_config, baseline.judge_config),
         reference_unreconciled=unreconciled(baseline),
-        cases=cases_changed(
-            frozenset(case.case_id for case in baseline.results) | measured,
-            frozenset(case.case_id for case in run.results),
-        ),
+        cases=cases,
         excluded_at_promotion=baseline.excluded_at_promotion,
         excluded_measured=tuple(sorted(measured)),
+        reference_failing=not_passing(baseline),
+        added_failing=tuple(
+            case_id
+            for case_id, _checks in not_passing(run).cases
+            if case_id in cases.added
+        ),
         accepted_contradictions=baseline.accepted_contradictions,
         expectations_unread=expectations_unread(run, baseline),
         # Computed whatever `config_hash` says, rather than only when it moved.

@@ -70,7 +70,11 @@ from digline.report.pages import (
     state_address,
     where_address,
 )
-from digline.report.render import accepted_fact, excluded_fact
+from digline.report.render import (
+    accepted_fact,
+    excluded_fact,
+    reference_failing_fact,
+)
 from digline.wire.record_compare import (
     SHORT,
     ComparedCase,
@@ -1603,6 +1607,11 @@ def state_page(
         accepted = accepted_fact(state.accepted, locale)
         if accepted:
             body.append(_p(accepted))
+        # And what the reference itself does not pass, in the sentence
+        # `compare` says. (ADR 0072 §6)
+        failing = reference_failing_fact(state.reference_failing, locale)
+        if failing:
+            body.append(_p(failing))
     body.append(f"<h2>{escape(phrase(locale, 'view.state.recordings'))}</h2>\n")
     body.append(_waiting(state, tenant, locale))
     if to_review is not None:

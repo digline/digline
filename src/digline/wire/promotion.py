@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from digline.core.declared import NotPassing
 from digline.wire.contract import OUTPUT_VERSION
 
-__all__ = ["PromotionCheck", "promotion_check_json"]
+__all__ = ["PromotionCheck", "not_passing_json", "promotion_check_json"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,20 +75,23 @@ def promotion_check_json(check: PromotionCheck) -> dict[str, object]:
         "would_write": check.would_write,
         # Said beside what would be written, never instead of it: a warning,
         # and the exit stays the one `would_write` decides. (ADR 0072 §2)
-        "failing": (
-            None
-            if check.failing is None
-            else {
-                "cases": [
-                    {"case_id": case, "checks": list(checks)}
-                    for case, checks in check.failing.cases
-                ],
-                "run_level": list(check.failing.run_level),
-            }
-        ),
+        "failing": None if check.failing is None else not_passing_json(check.failing),
         "refusal": (
             None
             if check.refusal is None
             else {"name": check.refusal[0], "message": check.refusal[1]}
         ),
+    }
+
+
+def not_passing_json(failing: NotPassing) -> dict[str, object]:
+    """What a run does not pass, for a program: each case that measures the
+    system with its failed checks, and the run-level checks. One shape for
+    `promote --check`'s `failing` and `compare`'s `reference_failing`.
+    (ADR 0072 §2, §6)"""
+    return {
+        "cases": [
+            {"case_id": case, "checks": list(checks)} for case, checks in failing.cases
+        ],
+        "run_level": list(failing.run_level),
     }

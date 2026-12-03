@@ -74,6 +74,7 @@ from digline.core import (
     within,
 )
 from digline.core.compare import WIDTH_FIELD, asked_samples, denominator
+from digline.core.declared import NotPassing
 from digline.core.reviewed import Against
 from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
@@ -395,6 +396,15 @@ class Headline:
     #: check is the same, and its verdict is compared as before. (ADR 0069 §2)
     expectations_changed: int = 0
     expectations_unread: bool = False
+    #: How many cases that measure the system, and how many run-level checks,
+    #: the reference itself does not pass: the cases named in the sentence,
+    #: both named in `--json full`. A fact about the reference; it moves no
+    #: exit code. (ADR 0072 §6)
+    reference_failing_cases: int = 0
+    reference_failing_checks: int = 0
+    #: How many of the cases added since the reference this run fails, named
+    #: in the sentence. It moves no exit code. (ADR 0072 §6)
+    added_failing: int = 0
 
 
 def fmt_value(value: ConfigValue) -> str:
@@ -1314,6 +1324,10 @@ def headline(
         measured=comparison.excluded_measured,
     )
     accepted_text = accepted_fact(comparison.accepted_contradictions, locale)
+    reference_failing_text = reference_failing_fact(
+        comparison.reference_failing, locale
+    )
+    added_failing_text = added_failing_fact(comparison.added_failing, locale)
     # Before the configuration clause, because it qualifies what the numbers
     # *are* rather than how the system was set up: a replay did not ask the
     # target anything. The configuration clause still prints below it — it
@@ -1400,6 +1414,9 @@ def headline(
         cases_excluded=len(comparison.excluded_at_promotion),
         expectations_changed=len(comparison.expectations_changed),
         expectations_unread=comparison.expectations_unread,
+        reference_failing_cases=len(comparison.reference_failing.cases),
+        reference_failing_checks=len(comparison.reference_failing.run_level),
+        added_failing=len(comparison.added_failing),
         unjudged_causes=causes,
         # Config and artifacts last, because they modify the meaning of
         # everything before them: same rules, different prompt, different run.
@@ -1429,6 +1446,10 @@ def headline(
                 # promotion, beside it and for its reason: said while the
                 # reference stands, and moving no exit code. (ADR 0067 §6)
                 accepted_text,
+                # And what the reference itself does not pass, beside its other
+                # facts: every count below was measured against it, and a
+                # failure that stays a failure is not among them. (ADR 0072 §6)
+                reference_failing_text,
                 # First of all, before the counts and not only before the
                 # canary: every number after it was graded by a judge that put
                 # a known answer where it cannot be. (ADR 0024 §4.6)
@@ -1484,6 +1505,9 @@ def headline(
                 # checks did not, and the cases both share were compared.
                 # (ADR 0065 §2)
                 cases_text,
+                # Straight after the cases added, because it says which of them
+                # fail: no reference holds a verdict for them. (ADR 0072 §6)
+                added_failing_text,
                 # Beside the cases, because it says what else about them moved:
                 # what a case expects of a check, which the check reads by its
                 # key and so is compared as the same check. (ADR 0069 §2)
@@ -1623,6 +1647,91 @@ def _named(ids: Sequence[str], locale: Locale) -> str:
     if len(ids) <= NAMED_GAPS:
         return named
     return phrase(locale, "fact.names.more", names=named, count=len(ids) - NAMED_GAPS)
+
+
+def _named_items(items: Sequence[str], locale: Locale) -> str:
+    """`_named`'s cap, for items that carry commas of their own: joined with
+    a semicolon, so `a (x, y); b (z)` is read as two cases."""
+    named = "; ".join(items[:NAMED_GAPS])
+    if len(items) <= NAMED_GAPS:
+        return named
+    return phrase(locale, "fact.names.more", names=named, count=len(items) - NAMED_GAPS)
+
+
+def _counted(locale: Locale, key: str, count: int) -> str:
+    return phrase(locale, f"{key}.{'one' if count == 1 else 'many'}", count=count)
+
+
+def reference_failing_fact(failing: NotPassing, locale: Locale) -> str:
+    """*The reference itself does not pass N cases and M run-level checks*,
+    with the cases named and their failed checks, or nothing where the
+    reference passes everything it measured. (ADR 0072 §6)
+
+    **The run-level checks are counted and not named here.** The report names
+    them in its table of run-level checks, and where they are below the bar in
+    this run too it already says why that is not a regression, in
+    `aggregates.failing_not_worse`; naming them here would say it twice. A
+    program reads their names in `--json full`. (ADR 0072, noted 2026-12-03)
+    """
+    if not failing:
+        return ""
+    names = _named_items(
+        [f"{case} ({', '.join(checks)})" for case, checks in failing.cases], locale
+    )
+    return phrase(
+        locale,
+        "fact.reference_failing",
+        cases=_counted(locale, "fact.reference_failing.cases", len(failing.cases)),
+        run_level=_counted(
+            locale, "fact.reference_failing.run_level", len(failing.run_level)
+        ),
+        names=phrase(locale, "fact.reference_failing.names", names=names)
+        if failing.cases
+        else "",
+    )
+
+
+def added_failing_fact(cases: Sequence[str], locale: Locale) -> str:
+    """*K of the cases added since the reference fail in this run*, named, or
+    nothing where none does. (ADR 0072 §6)"""
+    if not cases:
+        return ""
+    return phrase(
+        locale,
+        f"fact.added_failing.{'one' if len(cases) == 1 else 'many'}",
+        count=len(cases),
+        names=_named(cases, locale),
+    )
+
+
+def not_passing_said(failing: NotPassing, locale: Locale) -> str:
+    """What `promote` says where the reference it signs does not pass its own
+    checks, and `digline view` beside the promote button: the cases that
+    measure the system with their failed checks, and the run-level checks,
+    each by name. `""` where everything passed. (ADR 0072 §2)"""
+    if not failing:
+        return ""
+    names = [
+        phrase(locale, "promote.not_passing.case", case=case, checks=", ".join(checks))
+        for case, checks in failing.cases
+    ]
+    if failing.run_level:
+        names.append(
+            phrase(
+                locale,
+                "promote.not_passing.aggregate",
+                names=", ".join(failing.run_level),
+            )
+        )
+    return phrase(
+        locale,
+        "promote.not_passing",
+        cases=_counted(locale, "promote.not_passing.cases", len(failing.cases)),
+        run_level=_counted(
+            locale, "promote.not_passing.run_level", len(failing.run_level)
+        ),
+        names="; ".join(names),
+    )
 
 
 def cases_changed_fact(cases: CasesChanged, locale: Locale) -> str:

@@ -466,6 +466,26 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "hold are compared as before."
         ),
         "fact.cases_changed.added": "{count} added ({names})",
+        # What the reference itself does not pass: a failure that stays a
+        # failure is no movement, so said as a fact on every comparison. The
+        # cases named; the run-level checks counted, and named by the report's
+        # own table. (ADR 0072 §6)
+        "fact.reference_failing": (
+            "The reference itself does not pass {cases} and {run_level}{names}."
+        ),
+        "fact.reference_failing.names": ": {names}",
+        "fact.reference_failing.cases.one": "1 case",
+        "fact.reference_failing.cases.many": "{count} cases",
+        "fact.reference_failing.run_level.one": "1 run-level check",
+        "fact.reference_failing.run_level.many": "{count} run-level checks",
+        # The cases added since the reference that this run fails: no
+        # reference holds a verdict for them. (ADR 0072 §6)
+        "fact.added_failing.one": (
+            "1 of the cases added since the reference fails in this run: {names}."
+        ),
+        "fact.added_failing.many": (
+            "{count} of the cases added since the reference fail in this run: {names}."
+        ),
         # What a case expects of a check that reads it by key, moved since the
         # other side: the same check, held to another text. (ADR 0069 §2)
         "fact.expectations_changed.reference.one": (
@@ -2739,6 +2759,22 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "presenti in entrambi sono confrontati come prima."
         ),
         "fact.cases_changed.added": "{count} aggiunti ({names})",
+        "fact.reference_failing": (
+            "Il riferimento stesso non supera {cases} e {run_level}{names}."
+        ),
+        "fact.reference_failing.names": ": {names}",
+        "fact.reference_failing.cases.one": "1 caso",
+        "fact.reference_failing.cases.many": "{count} casi",
+        "fact.reference_failing.run_level.one": "1 controllo di run",
+        "fact.reference_failing.run_level.many": "{count} controlli di run",
+        "fact.added_failing.one": (
+            "1 dei casi aggiunti dal riferimento non passa in questa esecuzione: "
+            "{names}."
+        ),
+        "fact.added_failing.many": (
+            "{count} dei casi aggiunti dal riferimento non passano in questa "
+            "esecuzione: {names}."
+        ),
         "fact.expectations_changed.reference.one": (
             "L'attesa del caso è cambiata rispetto al riferimento per 1 "
             "controllo: {names}. È confrontato come lo stesso controllo, che "
