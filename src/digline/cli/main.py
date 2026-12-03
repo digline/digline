@@ -66,11 +66,13 @@ from digline.host import (
     PromotionCheck,
     Resolved,
     UsageError,
+    carried_lines,
     check_promotion,
     explained,
     git_commit,
     history,
     hold_in,
+    import_carry,
     import_elect,
     import_listing,
     imported_since,
@@ -1983,6 +1985,16 @@ def cmd_record_import(args: argparse.Namespace) -> int:
             "person's, given by reading the answer, and a listing for a program "
             "has no answer in it to read. Leave out --json to write them"
         )
+    if args.carry and (
+        writes or args.json or args.held_out or args.whole or args.failing
+    ):
+        raise UsageError(
+            "--carry writes, for each question reviewed under an earlier setup, "
+            "the setup in force's answer awaiting a verdict, with the earlier "
+            "answer's held-out membership and form: it takes no --good, --bad, "
+            "--choose, --by, --held-out, --whole, --failing or --json "
+            "(ADR 0074 §3)"
+        )
     if "" in (args.good or ()) or "" in (args.bad or ()):
         raise UsageError(
             "--good and --bad take the id of an answer, as the listing prints "
@@ -1997,6 +2009,12 @@ def cmd_record_import(args: argparse.Namespace) -> int:
     found = import_listing(
         Path(args.root), suite, loaded.module, args.tenant, taken_from=args.taken_from
     )
+    if args.carry:
+        # The question and its held-out membership carried, never a verdict,
+        # and the counts beside them, on standard error. (ADR 0074 §3)
+        for line in carried_lines(found, import_carry(found)):
+            say(line, err=True)
+        return EXIT_OK
     if writes:
         written = import_elect(
             found,
@@ -3233,6 +3251,15 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "import only: write this recorded answer awaiting a person's "
             "verdict, to be judged first by the judge alone; once per answer"
+        ),
+    )
+    rec_p.add_argument(
+        "--carry",
+        action="store_true",
+        help=(
+            "import only: for each answer reviewed under an earlier setup, write "
+            "the setup in force's newest answer to the same question awaiting a "
+            "verdict, held out where it was; no verdict is carried"
         ),
     )
     rec_p.add_argument(

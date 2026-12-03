@@ -90,7 +90,14 @@ from digline.core.run import (
 from digline.core.types import OutputKind
 from digline.host.toml_suite import read_cases, within_perimeter
 from digline.recorder import UNASSIGNED
-from digline.run.suite import CaptureSource, Case, HeldIn, Revised, Suite
+from digline.run.suite import (
+    CaptureSource,
+    Case,
+    HeldIn,
+    ReviewedAnswer,
+    Revised,
+    Suite,
+)
 from digline.store.file_store import FileResultStore
 from digline.wire.recorder import SuiteRecordings
 from digline.wire.recordings import Listed, ListedGroup, Shape
@@ -110,6 +117,9 @@ __all__ = [
     "capture_file",
     "closing_lines",
     "group_line",
+    "Carried",
+    "carried_lines",
+    "import_carry",
     "import_elect",
     "import_listing",
     "imported_since",
@@ -232,6 +242,10 @@ class ImportAnswer:
     #: The person's verdict after review, where she revised it: what the gate
     #: holds, said beside the blind one. `None` where she did not. (ADR 0067 §2)
     revised: bool | None = None
+    #: The newest `recorded_at` among this answer's recordings under the setup
+    #: in force, or `None` where none of them is dated or under it: which of
+    #: several answers to one question `--carry` takes. (ADR 0074 §3)
+    newest_in_force: str | None = None
 
     @property
     def electable(self) -> bool:
@@ -667,6 +681,11 @@ def import_listing(
         )
         dated = [r.recorded_at for r in recordings if r.recorded_at is not None]
         setup = in_force[first.id is not None]
+        dated_in_force = [
+            r.recorded_at
+            for r in recordings
+            if r.recorded_at is not None and r.setup_digest == setup
+        ]
         groups.setdefault(_shape(first), []).append(
             ImportAnswer(
                 id=pair,
@@ -703,6 +722,9 @@ def import_listing(
                 or held.reviewed_answer is None
                 or held.reviewed_answer.revised is None
                 else held.reviewed_answer.revised.good,
+                newest_in_force=max(dated_in_force, key=instant_of)
+                if dated_in_force
+                else None,
             )
         )
     stamps = [r.recorded_at for r in split.recordings if r.recorded_at is not None]
@@ -1017,6 +1039,154 @@ def import_elect(
     if entries:
         _append(declaration.cases_file, entries)
     return (*filled, *(cast(str, entry["id"]) for entry in entries))
+
+
+@dataclass(frozen=True, slots=True)
+class Carried:
+    """What `record import --carry` did, by question: the answers written
+    awaiting a verdict, each with the reviewed answer it was carried from and
+    whether it is held out; the reviewed answers whose question has no answer
+    under the setup in force, with that setup; the questions already reviewed
+    under the setup in force; and the reviewed answers that record no setup,
+    which nothing can carry. (ADR 0074 §3)"""
+
+    carried: tuple[tuple[str, str, bool, int], ...]
+    unanswered: tuple[tuple[str, str | None], ...]
+    in_force: int
+    no_setup: int
+
+
+def _question(case_id: str) -> str:
+    """The question a reviewed answer's id names: its `capture_id`, the id
+    without the answer's digest the import appends. (`answer_id`)"""
+    return case_id.rsplit("-", 1)[0]
+
+
+def import_carry(found: ImportListing) -> Carried:
+    """Carry every reviewed answer the draft holds under an earlier setup to
+    the setup in force: for each question, the setup in force's newest answer
+    to it, matched by `capture_id`, written **awaiting a verdict** with
+    `metadata.carried_from` and the earlier answer's held-out membership.
+
+    What is never carried is a verdict: the new answer is judged by the judge
+    and reviewed blind (ADR 0067 §1 (a), (b)). What is imported is an answer
+    the setup in force gave, and no other (ADR 0059 §1, not amended). The
+    earlier reviewed answer stays in the file, unchanged. A question with no
+    answer under the setup in force is named and not carried; a draft with no
+    reviewed answer under an earlier setup is refused, with nothing written.
+    (ADR 0074 §3)"""
+    declaration = found.declaration
+    if declaration.repository == "public":
+        raise RefusedError(
+            f"suite {declaration.suite!r} declares repository = 'public': the "
+            "import writes no third-party text there, and a recorded answer is "
+            "that text (ADR 0023 §8)"
+        )
+    if found.samples < 2:
+        raise RefusedError(
+            f"suite {declaration.suite!r} samples {found.samples} time(s), and "
+            "a reviewed answer needs at least 2 (ADR 0059 §1)"
+        )
+    draft = _draft(declaration.cases_file)
+    reviewed = [case for case in draft.values() if case.reviewed_answer is not None]
+    no_setup = [case for case in reviewed if "setup_digest" not in case.metadata]
+
+    def form(case: Case) -> bool:
+        return cast(ReviewedAnswer, case.reviewed_answer).steps is not None
+
+    def in_force(case: Case) -> bool:
+        return case.metadata.get("setup_digest") == found.setups[form(case)]
+
+    current = {_question(case.id) for case in reviewed if in_force(case)}
+    earlier: dict[str, list[Case]] = {}
+    for case in reviewed:
+        if "setup_digest" in case.metadata and not in_force(case):
+            earlier.setdefault(_question(case.id), []).append(case)
+    to_carry = {q: cases for q, cases in earlier.items() if q not in current}
+    if not to_carry:
+        raise RefusedError(
+            f"nothing to carry in {declaration.shown}: no reviewed answer there "
+            "was given under an earlier setup and waits for the setup in force "
+            f"({_many(len(current), 'question')} already reviewed under it, "
+            f"{_many(len(no_setup), 'reviewed answer')} recording no setup). "
+            "Nothing was written"
+        )
+    candidates: dict[str, list[ImportAnswer]] = {}
+    for answer in found.answers:
+        if answer.refusal is None and not answer.awaiting:
+            candidates.setdefault(answer.case, []).append(answer)
+    carried: list[tuple[str, str, bool, int]] = []
+    unanswered: list[tuple[str, str | None]] = []
+    entries: list[dict[str, object]] = []
+    for question, cases in to_carry.items():
+        source = cases[-1]
+        answers = candidates.get(question, [])
+        if not answers:
+            unanswered.append((source.id, found.setups[form(source)]))
+            continue
+        # The newest, as the import's steps are read from the newest
+        # recording: dated before undated, and the later in the files' order
+        # among equal instants. (ADR 0059; ADR 0074 §3)
+        dated = [
+            (instant_of(answer.newest_in_force), index, answer)
+            for index, answer in enumerate(answers)
+            if answer.newest_in_force is not None
+        ]
+        newest = max(dated)[2] if dated else answers[-1]
+        # Held out where the person held any earlier answer to it out: the
+        # set is the person's decision about which questions the rubric is
+        # never tuned on, and it does not shrink by a setup change.
+        held = any(
+            cast(ReviewedAnswer, case.reviewed_answer).held_out for case in cases
+        )
+        whole = cast(ReviewedAnswer, source.reviewed_answer).check is None
+        entry = _reviewed(newest, None, found, None, _Shape(whole=whole, held_out=held))
+        cast(dict[str, object], entry["metadata"])["carried_from"] = source.id
+        entries.append(entry)
+        carried.append((newest.id, source.id, held, len(answers)))
+    if entries:
+        _append(declaration.cases_file, entries)
+    return Carried(
+        carried=tuple(carried),
+        unanswered=tuple(unanswered),
+        in_force=len(current),
+        no_setup=len(no_setup),
+    )
+
+
+def carried_lines(found: ImportListing, carried: Carried) -> list[str]:
+    """What `--carry` says: each answer written, with the one it was carried
+    from; each question with no answer under the setup in force; and the
+    counts. (ADR 0074 §3)"""
+    lines = [found.declaration.line()]
+    for new, source, held, among in carried.carried:
+        lines.append(
+            f"  carried {source} to {new}, awaiting a verdict"
+            + (", held out" if held else "")
+            + (f", the newest of {among} answers to it" if among > 1 else "")
+        )
+    for source, setup in carried.unanswered:
+        shown = "none" if setup is None else setup[:SHORT]
+        lines.append(
+            f"  {source}: no answer under the setup in force {shown}: record "
+            "it, then carry again"
+        )
+    lines.append(
+        f"{_many(len(carried.carried), 'question')} carried, "
+        f"{len(carried.unanswered)} with no answer under the setup in force, "
+        f"{carried.in_force} already reviewed under it"
+        + (
+            f"; {_many(carried.no_setup, 'reviewed answer')} recording no setup "
+            "left as written"
+            if carried.no_setup
+            else ""
+        )
+        + f". No verdict was carried: each answer written awaits one, judged "
+        f"by the judge first and by a person blind; the earlier reviewed "
+        f"answers stay in {found.declaration.shown} as they were; nothing was "
+        "committed, run or promoted (ADR 0074)"
+    )
+    return lines
 
 
 @dataclass(frozen=True, slots=True)

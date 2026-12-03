@@ -221,6 +221,14 @@ order that keeps the judge's verdict apart from the person's
   its verdict is in the stored run before the person's exists. An answer
   awaiting a verdict is in no gate and no aggregate; the headline, `explain`
   and `compare --json` (`awaiting`, `awaiting_unjudged`) say how many.
+- **After the setup changed, carry the questions.** *Arrives with digline
+  1.5.* `digline record import --carry` writes, for each answer reviewed
+  under an earlier setup, the setup in force's newest answer to the same
+  question awaiting a verdict, held out where the earlier one was. No verdict
+  is carried, so the agreement read after it is as blind as one on answers
+  chosen today, and the held-out set does not shrink with the change
+  ([record](record.md#choosing-first-judging-blind-revising-after);
+  [ADR 0074](adr/0074-reviewed-answers-after-a-setup-changed.md)).
 - **The person judges blind**, on the review page, which shows nothing of
   any run, under the suite's `review_rule`.
 - **Two verdicts are kept.** The blind one, `good`, and the one after

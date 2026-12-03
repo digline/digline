@@ -796,6 +796,37 @@ before yours exists ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.
    takes no verdict and no `--case`, and an answer already held in is
    refused, with nothing written.
 
+**After the setup changed.** *Arrives with digline 1.5.* The answers a suite
+holds as reviewed were given by the setup they were recorded under, and the
+import writes only answers the setup in force gave. Once the prompt or the
+model changes, carry the questions over instead of writing them again by
+hand:
+
+```sh
+digline record import --tenant acme --suite eval/suite.py --carry
+```
+
+For every reviewed answer in the cases file whose `setup_digest` is not the
+setup in force, it finds the setup in force's answer to the same question,
+matched by the question's identity as `where` matches it, and writes it
+**awaiting a verdict**, with `carried_from` naming the reviewed answer it
+came from. Where several answers of the setup in force answer that question,
+the newest is carried, and the line says how many there were. **No verdict
+is carried**: the new answer is judged by the judge first and by you blind,
+as any chosen answer, and the review page shows it alone, never beside the
+earlier one. **The held-out set is carried**: an answer carried from a
+held-out reviewed answer is held out, one carried from a held-in answer held
+in. The earlier reviewed answer stays in the file as it was, still a true
+question about the judge; remove it when you mean to. A question the setup
+in force never answered is named, *no answer under the setup in force: record
+it, then carry again*, and not carried: digline calls no target to make the
+answer. The command says, on standard error, how many questions were
+carried, how many have no answer, and how many were already reviewed under
+the setup in force; a cases file with no reviewed answer under an earlier
+setup is refused, exit 64, with nothing written. `--carry` takes no `--by`,
+`--held-out`, `--whole`, `--choose`, `--good`, `--bad` or `--json`.
+([ADR 0074](adr/0074-reviewed-answers-after-a-setup-changed.md))
+
 **About the whole answer.** `--whole` writes the
 verdict about the whole answer rather than about the source's check: every
 judged check of the suite runs on it, a yes expects each to pass, and a no

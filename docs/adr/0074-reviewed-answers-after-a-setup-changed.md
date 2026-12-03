@@ -1,11 +1,10 @@
 # ADR 0074 — Reviewed answers after a setup changed
 
-- Status: proposed 2026-12-03, by the session that wrote it, at Alessandro
-  Prandini's request (P-1767). Nothing here is ruled. The ways are set out
-  with what each costs, and one is recommended (§6). What the recommended way
-  proposes beyond the brief is marked *decided here*, for acceptance to take
-  or remove item by item. No code waits on it, and none is written until it
-  is accepted
+- Status: accepted 2026-12-03, by Alessandro Prandini, the way recommended
+  (§6): (a), with every item marked *decided here*. Proposed the same day by
+  the session that wrote it, at his request (P-1767), and accepted with the
+  brief of its pull request (P-1769). Built in one pull request, as §3's
+  *Cost* plans; what the code had to decide that §3 does not is noted in §3
 - Shipped: unreleased
 - Date: 2026-12-03
 - Opens: under the recommended way, **one option on `digline record
@@ -132,6 +131,25 @@ each, the setup in force's answer to the same question, matched by
   refused by name, exit 64, with nothing written.
 - **It takes no `--by`**: nothing is judged, and an answer awaiting a verdict
   carries no mark until its verdict brings one (ADR 0067 §1 (a)).
+
+  *Noted at the pull request, 2026-12-03:* built with what §3 leaves to the
+  code, each a reading of it. A question is **already in force**, and
+  carried by nobody, where the file holds a reviewed answer to it under the
+  setup in force, awaiting a verdict or not, so a second `--carry` writes
+  nothing for it; a second `--carry` that finds only questions with no new
+  answer names them again, exits 0 and writes nothing, since the refusal is
+  for a file with no reviewed answer under an earlier setup at all. Where
+  several earlier reviewed answers ask one question, the new one is held out
+  if any of them was, and the line names the newest of them. The form
+  carries as the membership does: an answer carried from one reviewed about
+  the whole answer is written about the whole answer. A reviewed answer that
+  records no `setup_digest`, written by hand, is carried by nobody and
+  counted apart. The import says, on standard error, how many questions were
+  carried, how many have no answer under the setup in force and how many
+  were already reviewed under it, as the brief asked. **No `--json`**: the
+  import's `--json` lists and writes nothing, and is refused beside
+  `--carry` as beside `--choose`, so no key is added; and the MCP server
+  does not import, as above.
 - **Blindness.** *Decided here:* the review page shows the new answer alone.
   Showing the earlier answer beside it, with or without the earlier verdict,
   would put in front of the person what they said about a neighbouring

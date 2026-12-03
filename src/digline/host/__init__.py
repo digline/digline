@@ -39,13 +39,16 @@ from digline.host.environment import (
 )
 from digline.host.errors import UsageError
 from digline.host.importing import (
+    Carried,
     Declaration,
     ImportAnswer,
     ImportGroup,
     ImportListing,
     Shape,
     answer_id,
+    carried_lines,
     hold_in,
+    import_carry,
     import_elect,
     import_listing,
     imported_since,
@@ -199,6 +202,9 @@ __all__ = [
     "around_target",
     "choose_root",
     "find_layout",
+    "Carried",
+    "carried_lines",
+    "import_carry",
     "import_elect",
     "hold_in",
     "revise",
