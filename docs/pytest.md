@@ -156,11 +156,13 @@ log; it prints the planned call count on stderr before the first call
 never be able to spend a hundred calls to the target, each of them one model
 call or an agent's several.
 
-Beside that count it names, as `digline run` does, the checks whose class
-declares no `KIND`, which `explain`'s shape reading leaves out, and each check
-whose tolerance holds every movement its score can make, which is reported only
-when it flips. Whoever writes a suite in pytest may never run `digline run`,
-and is the one these lines are for. Both are said and never refused, and
+Beside that count it names, as `digline run` does, the checks `explain`'s
+shape reading leaves out, each beside its remedy: a check whose class declares
+no `KIND`, and a wrapper whose instance should expose `judged=True` or
+`judged=False`. It also names each check whose tolerance holds every movement
+its score can make, which is reported only when it flips. Whoever writes a
+suite in pytest may never run `digline run`, and is the one these lines are
+for. Both are said and never refused, and
 neither moves an exit code. Until #396 the plugin printed neither, under a rule
 against raising its `digline` floor for a line on stderr; that rule was
 withdrawn on 2026-10-07. Read [the API reference](api.md#custom-assertions) and

@@ -340,3 +340,73 @@ def test_projected_the_lines_name_each_check_by_its_token(tmp_path: Path) -> Non
         assert name not in said, said
         assert project_check_name(name, mint) in said
     assert "declare no KIND" in said
+
+
+def test_projected_a_blind_note_names_each_check_as_its_run_serves_it() -> None:
+    """A per-case check is served under one `verdict_name` token minted from its
+    whole name, `[group=...]` and all, and an aggregate under
+    `project_check_name`, the family and the group apart. So the blind
+    tolerance note names each the way its verdict is served, and a per-case
+    check reads by the same token in the KIND notice and in its own blind
+    note. (#1106)"""
+    from dataclasses import dataclass
+
+    from digline.core import (
+        TEXT_ONLY,
+        AssertionBase,
+        Contains,
+        EvaluatorInputs,
+        OutputKind,
+        Precision,
+        Verdict,
+        project_check_name,
+        project_served,
+    )
+    from digline.run import Case, Response, Suite, execute
+
+    @dataclass(frozen=True, slots=True)
+    class Graded(AssertionBase):
+        name: str = "quality[group=retail]"
+        threshold: float = 0.5
+        tolerance: float = 0.5
+        accepts: frozenset[OutputKind] = TEXT_ONLY
+
+        def __call__(self, inputs: EvaluatorInputs) -> Verdict:
+            return self._binary(True, "fine")
+
+    suite = Suite(
+        tenant="t",
+        environment="staging",
+        name="served",
+        assertions=[Contains(needle="Rome"), Graded()],
+        run_assertions=[
+            Precision(over="contains", threshold=0.5, tolerance=0.5, by_group=True)
+        ],
+        cases=[Case(id="one", group="retail", label="positive")],
+    )
+    minted: dict[tuple[str, str], str] = {}
+
+    def mint(kind: str, text: str) -> str:
+        return minted.setdefault((kind, text), f"{len(minted):0>22}")
+
+    run = execute(
+        suite,
+        lambda case: Response(output="Rome", input="capital?"),
+        created_at="2026-01-01T00:00:00Z",
+    )
+    served = project_served(run, mint)
+    per_case = {v.name for v in served.results[0].verdicts}
+    aggregate = {v.score.name for v in served.aggregate}
+    graded = mint("verdict_name", "quality[group=retail]")
+    assert graded in per_case
+    # The control: the aggregate rule names this check by other tokens.
+    assert project_check_name("quality[group=retail]", mint) != graded
+
+    kind, *blind = suite_notes(suite, mint=mint)
+    assert f"{graded} declares no KIND" in kind
+    names = [project_check_name(c.name, mint) for c in suite.run_assertions]
+    assert set(names) == aggregate
+    assert len(blind) == 3
+    assert f"on '{graded}'" in blind[0]
+    for note, name in zip(blind[1:], names, strict=True):
+        assert f"on '{name}'" in note

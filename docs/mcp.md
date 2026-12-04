@@ -290,10 +290,11 @@ is `null`, because the metadata that names a series is not projected.
 ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 
 `run` also returns **`notes`**: the lines `digline run` prints on stderr before
-the first call. One names the checks whose class declares no `KIND`, which
-`explain`'s shape reading leaves out; one per check names a tolerance so wide
-the check is reported only when it flips. Each is a sentence for whoever wrote
-the suite, said and never refused. An empty list is a suite that was read and
+the first call. One names the checks `explain`'s shape reading leaves out,
+each beside its remedy: a check whose class declares no `KIND`, and a wrapper
+whose instance should expose `judged=True` or `judged=False`; one per check
+names a tolerance so wide the check is reported only when it flips. Each is a
+sentence for whoever wrote the suite, said and never refused. An empty list is a suite that was read and
 had nothing to say. After them, where a check contradicted a person about a
 reviewed answer, comes the line `digline run` prints beside its bill, *the
 judge contradicted a person on 1 reviewed answer*, with the check and the case
