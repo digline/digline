@@ -501,6 +501,25 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "0.11.1": (
+            "digline-mcp's patch, tagged digline-mcp-v0.11.1 after digline "
+            "1.5.1: its paragraph in the Status block and v1.5.1's, told as "
+            "history"
+        ),
+        "1.16.0": (
+            "not a digline version: digline-action's tag v1.16.0, cut for "
+            "digline 1.5.1, in v1.5.1's paragraph of the Status block: history"
+        ),
+        "3.5.9": (
+            "not a digline version: '3.5.9-1~deb13u1', the openssl the 1.5.1 "
+            "image carries, in v1.5.1's paragraph of the Status block, read "
+            "for Trivy's alerts: history"
+        ),
+        "3.5.10": (
+            "not a digline version: '3.5.10-1~deb13u1', the openssl Trivy's "
+            "alerts name as fixed, in v1.5.1's paragraph of the Status block: "
+            "history"
+        ),
         "1.5.0": (
             "the release before 1.5.1, told as history: its paragraph in the "
             "Status block, the floors raised after it in Owed at the cut, the "
@@ -1173,6 +1192,15 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "0.11.1": (
+            "the digline-mcp release that fixed GHSA-333p-3wrq-vcc9: a record "
+            "of which release fixed it"
+        ),
+        "1.5.0": (
+            "the release whose delta-pass found GHSA-333p-3wrq-vcc9, fixed in "
+            "digline-mcp 0.11.1: a record of which pass found it, not a claim "
+            "about the current release"
+        ),
         "1.2.0": (
             "the release that fixed the three advisories the delta-pass over "
             "1.1.1 found: a record of which release fixed them, not a claim "
