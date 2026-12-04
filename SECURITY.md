@@ -83,7 +83,10 @@ it is drawn in one place:
   [GHSA-mg7q-phfv-2g93](https://github.com/digline/digline/security/advisories/GHSA-mg7q-phfv-2g93)
   (medium, `digline record proxy` answering a web page), and
   [GHSA-v7r8-xg2j-wjx4](https://github.com/digline/digline/security/advisories/GHSA-v7r8-xg2j-wjx4)
-  (low, the recorder and the proxy writing or printing a credential).
+  (low, the recorder and the proxy writing or printing a credential); and
+  the delta-pass over 1.5.0, fixed in digline-mcp 0.11.1,
+  [GHSA-333p-3wrq-vcc9](https://github.com/digline/digline/security/advisories/GHSA-333p-3wrq-vcc9)
+  (low, `where` naming case ids under `--names project`).
 
   *Looking at whatever a sentence had to be precise about* — the denominator
   article, fixed across 0.15.1 to 0.15.3,

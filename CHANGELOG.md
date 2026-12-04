@@ -59,7 +59,8 @@ Found by the release delta-pass over 1.5.0's own new surface, before the
 announcement round.
 
 - **Security:** **a case id no longer crosses under `--names project` in
-  `where`.** 1.5.0 added `cases_added` and `cases_removed` to `where`, and the
+  `where`** (advisory [GHSA-333p-3wrq-vcc9](https://github.com/digline/digline/security/advisories/GHSA-333p-3wrq-vcc9)).
+  1.5.0 added `cases_added` and `cases_removed` to `where`, and the
   sentence in `next.say` that lists them, and under `project` they named the
   cases in clear: the name table was asked to mint nothing. They are the
   cases' tokens now, and the sentence is composed from them.
