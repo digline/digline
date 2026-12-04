@@ -424,7 +424,12 @@ the tag `digline-mcp-v0.11.0`.
   `series`, in clear, and `null` under `--names project`.
   ([ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md))
 
-## pytest-digline — unreleased
+## pytest-digline 0.7.0 — 2026-12-04
+
+A minor: a new behaviour where a `digline.toml` is found, and the floor
+rises to a new minor of the core, `digline>=1.5.0,<2`. Where no
+`digline.toml` is found nothing changes. Published by the tag
+`pytest-digline-v0.7.0`.
 
 - **A session that only compares says when the suite was slow to import**,
   on standard error, as the CLI does, where the import took more than five

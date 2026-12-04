@@ -1807,9 +1807,7 @@ _OWN_TAG_AFTER_1_3_0 = "released on its own tag after digline 1.3.0's"
 #: digline-bedrock after digline-anthropic's too, because it depends on it.
 #: Each plugin's release pull request deletes its own line.
 _OWN_TAG_AFTER_1_5_0 = "released on its own tag after digline 1.5.0's"
-UNRELEASED_ON_PURPOSE: dict[str, str] = {
-    "pytest-digline": _OWN_TAG_AFTER_1_5_0,
-}
+UNRELEASED_ON_PURPOSE: dict[str, str] = {}
 
 
 def heading_of(changelog: str, name: str | None, version: str) -> str | None:

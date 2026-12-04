@@ -5,9 +5,7 @@
   request (P-1760). The two questions *Not decided here* left to the code are
   ruled there, dated, with the construction (P-1762). Built in one pull
   request
-- Shipped: 1.5.0 — the core's part, and digline-mcp's in its 0.11.0: the
-  sentence pytest-digline says on a slow import rides its own release,
-  after the core's
+- Shipped: 1.5.0
 - Date: 2026-12-03
 - Opens: under the recommended way, **one line on standard error** where a
   `suite.py` is slow to load, and a pointer to it where a suite is first
