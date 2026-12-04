@@ -1796,7 +1796,24 @@ _OWN_TAG_AFTER_1_1_1 = "released on its own tag after digline 1.1.1's"
 #: digline-bedrock after digline-anthropic's too, because it depends on it.
 #: Each plugin's release pull request deletes its own line.
 _OWN_TAG_AFTER_1_3_0 = "released on its own tag after digline 1.3.0's"
-UNRELEASED_ON_PURPOSE: dict[str, str] = {}
+#:
+#: *1.5.0, by Alessandro Prandini's brief of 2026-12-04 (P-1771).* The five
+#: plugins whose headings say `— unreleased` keep them across the core's
+#: tag: the release pull request of 1.5.0 moves no plugin's version and
+#: raises no floor, so `tools/tag_names.py "digline 1.5.0"` names one
+#: package, and each is released in a pull request of its own after the
+#: core's, with its floor at `digline>=1.5.0,<2` once the index serves it
+#: (RELEASING.md, *Owed to the next version* and *Owed at the cut*).
+#: digline-bedrock after digline-anthropic's too, because it depends on it.
+#: Each plugin's release pull request deletes its own line.
+_OWN_TAG_AFTER_1_5_0 = "released on its own tag after digline 1.5.0's"
+UNRELEASED_ON_PURPOSE: dict[str, str] = {
+    "digline-anthropic": _OWN_TAG_AFTER_1_5_0,
+    "digline-bedrock": _OWN_TAG_AFTER_1_5_0 + " and after digline-anthropic's",
+    "digline-mcp": _OWN_TAG_AFTER_1_5_0,
+    "digline-openai": _OWN_TAG_AFTER_1_5_0,
+    "pytest-digline": _OWN_TAG_AFTER_1_5_0,
+}
 
 
 def heading_of(changelog: str, name: str | None, version: str) -> str | None:

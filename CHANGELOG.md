@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.5.0 — unreleased
+## 1.5.0 — 2026-12-04
 
 digline **1.5.0**, a minor: new arguments, options and public names, and no
 public name removed or renamed. A judge can be asked for its reason in a
@@ -342,6 +342,19 @@ after this one, with their floors at `digline>=1.5.0,<2`.
   reference stands, the comparison with it, read without the suite's file;
   `suites` in `--json`. *Nothing recorded yet* holds only for a tenant with
   no recording and no run. `digline view` without `--suite` says the same.
+
+### Seen working in a browser — both walkthroughs, run
+
+- **The walkthroughs for `digline view --allow-promote` and `digline view
+  --allow-record` ran before the tag, by Alessandro**, between 2026-12-03
+  18:04 UTC, when `main` reached `aa12e8ef`, and 2026-12-04 07:19 UTC, when
+  the brief that cut this release said so; the exact time was not kept. In
+  Google Chrome 158.0.8127.89 on macOS (arm64), one browser engine, on
+  `main` at `aa12e8ef`, the tree this release's two pull requests start
+  from, and whose `src/` they do not change. `--allow-promote`'s steps 0 to 6,
+  and `--allow-record`'s 1 to 13, the review's two presses among them, the
+  blind verdict and step 13, the revision after it. Every step went as its
+  walkthrough in `RELEASING.md` describes it.
 
 ## digline-anthropic — unreleased
 
