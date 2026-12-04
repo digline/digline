@@ -43,7 +43,7 @@ The reasoning in full is [ADR 0011](adr/0011-the-mcp-server.md).
 | `compare` | `suite`, `run` | did it get worse? |
 | `diff` | `suite`, `run1`, `run2` | should I switch? |
 | `explain` | `suite`, `run` | the same run read back as typed facts, with the exit code |
-| `run` | `suite`, `acknowledge_calls`, and `series` and `max_cost_series` (*Arrives with digline 1.5*) | measure it now |
+| `run` | `suite`, `acknowledge_calls`, and `series` and `max_cost_series` | measure it now |
 | `where` | `tenant`, `suite` | where the project is, and the command for the next step |
 | `record_status` | `tenant` | whether each tenant records, and how much |
 | `record_listing` | `suite` | the recorded answers, counted by the shape of the output |
@@ -140,7 +140,7 @@ included, loads the suite it is named under that root, and a `suite.py` is
 your project's code: a root implied by the directory a client happened to
 launch the server from is how the suite of the wrong directory gets run. That
 is why it became required, and why the server **reads no `digline.toml` to
-choose it** (*Arrives with digline 1.5*): a file that declares several roots
+choose it**: a file that declares several roots
 would leave the server to pick one, and a server started for one instance
 would answer for another. A repository with several roots is one server per
 root, each named. The server does read `digline.toml` for the files a root
@@ -275,7 +275,7 @@ because nothing in the core claims to know which assertions call a model.
 
 A suspended case is not counted, because it is never called.
 
-**A ceiling on a series of runs.** *Arrives with digline 1.5.* `series` names
+**A ceiling on a series of runs.** `series` names
 the series the run belongs to, as `digline run --series` does, and
 `max_cost_series` is a ceiling over it in USD. Both are read before the count
 is asked: a series whose finished runs already reached the ceiling is refused
