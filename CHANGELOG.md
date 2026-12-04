@@ -6,6 +6,12 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+- The shape notice now tells you which checks need a class `KIND` and which
+  need `judged=True` or `judged=False` on the instance. For a `Repeated`
+  check it names the outer check and points to the declaration on the inner one.
+
 ## 1.5.1 — 2026-12-04
 
 digline **1.5.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

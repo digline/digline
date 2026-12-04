@@ -100,6 +100,190 @@ def test_rejudge_says_them_too(repo: Path) -> None:
     assert f"digline: {KIND}\ndigline: {BLIND}\n" in done.stderr
 
 
+BARE_PAIRING = "A bare FromAutoevals keeps its pairing."
+IDENTITY_CAVEAT = (
+    "If setting judged changes a check's identity, verdicts with the same name on "
+    "the same case may not be compared because the reference and this run hold a "
+    "different check under that name. Compare can then exit 2."
+)
+
+
+ADAPTER_SUITE_PY = (
+    SUITE_PY
+    + """
+from dataclasses import replace
+from types import SimpleNamespace
+from digline.core import FromAutoevals, Repeated
+
+def scorer(output, expected):
+    return SimpleNamespace(name="local", score=1.0, metadata={})
+
+adapter = FromAutoevals(name="adapter", scorer=scorer, threshold=0.5, tolerance=0.1)
+outer = Repeated(inner=adapter, samples=2, min_agreement="2/2", name="outer")
+suite = replace(suite, assertions=[
+    outer, NoKind(), replace(adapter, name="yes", judged=True),
+    replace(adapter, name="no", judged=False),
+])
+"""
+)
+
+
+def test_mixed_cli_notice_names_the_remedy_for_each_check(repo: Path) -> None:
+    (repo / "suite_adapter.py").write_text(ADAPTER_SUITE_PY, encoding="utf-8")
+    done = cli(repo, "run", "--suite", "suite_adapter.py", "--json")
+    assert done.returncode == 0, done.stderr
+    notice = (
+        'The shape reading leaves out no_kind (declare KIND = "judged" or '
+        '"deterministic" on the check class) and outer (the innermost check '
+        "should expose "
+        "judged=True if the scorer asks a model, or judged=False otherwise). "
+        + IDENTITY_CAVEAT
+    )
+    assert json.loads(done.stdout)["notes"] == [notice]
+    assert f"digline: {notice}\n" in done.stderr
+
+
+def test_adapter_note_uses_projected_names_and_keeps_undeclared_order(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+
+    from digline.core import Repeated, project_served
+    from digline.host import load_suite
+    from digline.run import Response, execute, undeclared_kinds
+
+    path = tmp_path / "suite_adapter.py"
+    path.write_text(ADAPTER_SUITE_PY, encoding="utf-8")
+    suite = load_suite(str(path))[0]
+    assert undeclared_kinds(suite) == ("outer", "no_kind")
+
+    # Repeated already has a KIND. The author can change the class it wraps.
+    outer_check, ordinary_check = suite.assertions[:2]
+    assert isinstance(outer_check, Repeated)
+    wrapped_class = replace(outer_check, inner=ordinary_check, name="repeated_class")
+    for checks in ([wrapped_class], [wrapped_class, outer_check]):
+        (notice,) = suite_notes(replace(suite, assertions=checks))
+        assert "the innermost check in repeated_class" in notice
+        assert 'declare KIND = "judged" or "deterministic"' in notice
+
+    tokens: dict[tuple[str, str], str] = {}
+
+    def mint(kind: str, text: str) -> str:
+        return tokens.setdefault((kind, text), f"{len(tokens):0>22}")
+
+    suite = replace(
+        suite,
+        assertions=[replace(outer_check, name="quality[group=retail]"), ordinary_check],
+    )
+    run = execute(
+        suite,
+        lambda case: Response(output="Rome", input="capital?"),
+        created_at="2026-01-01T00:00:00Z",
+    )
+    projected = project_served(run, mint)
+    outer, ordinary = (verdict.name for verdict in projected.results[0].verdicts)
+    assert suite_notes(suite, mint=mint) == (
+        f'The shape reading leaves out {ordinary} (declare KIND = "judged" or '
+        f'"deterministic" on the check class) and {outer} (the innermost check '
+        "should expose "
+        "judged=True if the scorer asks a model, or judged=False otherwise). "
+        + IDENTITY_CAVEAT,
+    )
+    wrapped = suite.assertions[0]
+    assert isinstance(wrapped, Repeated)
+    assert suite_notes(replace(suite, assertions=[wrapped.inner])) == (
+        "The shape reading leaves out adapter (the check should expose judged=True "
+        "if the scorer asks a model, or judged=False otherwise). " + BARE_PAIRING,
+    )
+
+    # Only an undeclared bare adapter earns the promise, even in a mixed suite.
+    (mixed,) = suite_notes(replace(suite, assertions=[wrapped.inner, wrapped]))
+    assert mixed.endswith(f"{BARE_PAIRING} {IDENTITY_CAVEAT}")
+
+
+def test_a_custom_adapter_can_include_judged_in_its_identity(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from digline.core import FromAutoevals
+    from digline.host import load_suite
+
+    path = tmp_path / "suite_custom_adapter.py"
+    path.write_text(
+        ADAPTER_SUITE_PY
+        + """
+class CustomAdapter(FromAutoevals):
+    IDENTITY_EXCLUDED = FromAutoevals.IDENTITY_EXCLUDED - {"judged"}
+
+custom = CustomAdapter(name="custom", scorer=scorer, threshold=0.5, tolerance=0.1)
+suite = replace(suite, assertions=[custom])
+""",
+        encoding="utf-8",
+    )
+    suite, _ = load_suite(str(path))
+    custom = suite.assertions[0]
+    assert isinstance(custom, FromAutoevals)
+    assert custom.identity != replace(custom, judged=True).identity
+    (notice,) = suite_notes(suite)
+    assert notice.endswith(IDENTITY_CAVEAT)
+    assert BARE_PAIRING not in notice
+
+
+def test_a_wrapper_can_expose_judged_without_a_constructor_argument(
+    tmp_path: Path,
+) -> None:
+    from digline.host import load_suite
+
+    path = tmp_path / "suite_property.py"
+    path.write_text(
+        SUITE_PY
+        + """
+from dataclasses import replace
+class Derived(NoKind):
+    KIND = "wrapper"
+
+    @property
+    def judged(self):
+        return None
+
+suite = replace(suite, assertions=[Derived(name="derived")])
+""",
+        encoding="utf-8",
+    )
+    (notice,) = suite_notes(load_suite(str(path))[0])
+    assert (
+        "derived (the check should expose judged=True if the scorer asks a model"
+        in notice
+    )
+    assert "judged=False otherwise" in notice
+    assert notice.endswith(IDENTITY_CAVEAT)
+    assert BARE_PAIRING not in notice
+
+
+def test_a_wrapper_without_a_judged_field_needs_an_instance_declaration(
+    tmp_path: Path,
+) -> None:
+    from digline.host import load_suite
+
+    path = tmp_path / "suite_wrapper.py"
+    path.write_text(
+        SUITE_PY
+        + """
+from dataclasses import replace
+class OpaqueWrapper(NoKind):
+    KIND = "wrapper"
+
+suite = replace(suite, assertions=[OpaqueWrapper(name="opaque")])
+""",
+        encoding="utf-8",
+    )
+    (notice,) = suite_notes(load_suite(str(path))[0])
+    assert "opaque (the check should expose judged=True" in notice
+    assert "declare KIND" not in notice
+    assert notice.endswith(IDENTITY_CAVEAT)
+    assert "FromAutoevals" not in notice
+    assert "Repeated" not in notice
+
+
 def test_a_suite_with_nothing_to_say_has_an_empty_list(repo: Path) -> None:
     """The control, and why the key is always present: an empty list is a
     suite that was read, not a digline that did not look."""

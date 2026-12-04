@@ -501,6 +501,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.5.2": (
+            "the patch targeted for the shape notice in #1064, not the current "
+            "version; remove this allowance with its row at the release cut"
+        ),
         "0.11.1": (
             "digline-mcp's patch, tagged digline-mcp-v0.11.1 after digline "
             "1.5.1: its paragraph in the Status block and v1.5.1's, told as "
