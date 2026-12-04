@@ -2067,13 +2067,16 @@ unread**:
 **`FromAutoevals` is answered on the instance.** It declares `wrapper` and wraps a
 scorer, not an assertion, so there is no `KIND` to read through. Its `judged` field
 says whether the scorer asks a model: `True` makes it judged, `False` says it does
-not, and the default, `None`, is read as not judged and named by the line above on
-every run. That line's advice, to declare `KIND` on the class, does not fit this
-one: the answer is the field. The field is outside `identity`, so answering it moves no baseline.
+not, and the default, `None`, leaves the adapter out of the shape reading.
+The preflight notice uses the outer check's name. Pass `judged=True` or
+`judged=False` when constructing the adapter. A bare `FromAutoevals` keeps its identity
+when you set this field. A `Repeated` check includes the inner adapter's fields in
+its own identity, so a comparison with the previous baseline can report the
+outer check as both missing and new. Such an unpaired comparison can exit 2.
 *Until 2026-09-19 the adapter had no such field, and this paragraph said it was
 neither judged nor announced; the field has been there since that day.*
 
-It is a `ClassVar`, not a field, so it never enters `identity` or
+The class declaration `KIND` is a `ClassVar`, not a field, so it never enters `identity` or
 `config_hash`: declaring it, or changing it, leaves every stored baseline paired
 and promotable. `MaxWords` above works without it, and is announced.
 

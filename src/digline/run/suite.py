@@ -1700,7 +1700,7 @@ def _unwrapped(assertion: Assertion) -> Assertion:
 
 
 def undeclared_kinds(suite: Suite) -> tuple[str, ...]:
-    """The assertions whose class, read through `Repeated`, declares no `KIND`.
+    """Names of assertions whose kind is unknown, read through `Repeated`.
 
     The shape reading cannot know whether a model scores them, so it leaves
     them out — and says so where the author is, rather than guessing either
@@ -1710,12 +1710,14 @@ def undeclared_kinds(suite: Suite) -> tuple[str, ...]:
     §6.1, §6.4)
     """
     return tuple(
-        assertion.name for assertion in suite.assertions if _unresolved(assertion)
+        assertion.name
+        for assertion in suite.assertions
+        if _missing_kind_declaration(assertion) is not None
     )
 
 
-def _unresolved(assertion: Assertion) -> bool:
-    """Whether the reading can learn what kind of check this is.
+def _missing_kind_declaration(assertion: Assertion) -> Literal["KIND", "judged"] | None:
+    """The declaration that would tell the reading what kind of check this is.
 
     Two ways it cannot. The class declares **no** `KIND` — the original case.
     Or it declares `wrapper` and wraps something with no kind of its own, so
@@ -1728,8 +1730,10 @@ def _unresolved(assertion: Assertion) -> bool:
     inner = _unwrapped(assertion)
     kind = getattr(type(inner), "KIND", None)
     if kind is None:
-        return True
-    return kind == "wrapper" and not isinstance(getattr(inner, "judged", None), bool)
+        return "KIND"
+    if kind == "wrapper" and not isinstance(getattr(inner, "judged", None), bool):
+        return "judged"
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1893,9 +1897,24 @@ def suite_notes(suite: Suite, *, mint: Minter | None = None) -> tuple[str, ...]:
         return check if mint is None else project_check_name(check, mint)
 
     notes: list[str] = []
-    undeclared = undeclared_kinds(suite)
-    if undeclared:
-        notes.append(_undeclared_sentence([named(check) for check in undeclared]))
+    class_names: list[str] = []
+    instance_names: list[str] = []
+    repeated_names: list[str] = []
+    for check in suite.assertions:
+        declaration = _missing_kind_declaration(check)
+        if declaration is None:
+            continue
+        # These are per-case verdicts, even when a name contains "[group=...]".
+        name = check.name if mint is None else mint("verdict_name", check.name)
+        if declaration == "KIND":
+            if isinstance(check, Repeated):
+                name = f"the innermost check in {name}"
+            class_names.append(name)
+        else:
+            names = repeated_names if isinstance(check, Repeated) else instance_names
+            names.append(name)
+    if class_names or instance_names or repeated_names:
+        notes.append(_undeclared_sentence(class_names, instance_names, repeated_names))
     notes.extend(
         replace(blind, name=named(blind.name)).sentence()
         for blind in blind_tolerances(suite)
@@ -1921,9 +1940,35 @@ def _idle_sentence(names: Sequence[str]) -> str:
     )
 
 
-def _undeclared_sentence(names: Sequence[str]) -> str:
-    listed = ", ".join(names)
-    if len(names) == 1:
+def _undeclared_sentence(
+    class_names: Sequence[str],
+    instance_names: Sequence[str],
+    repeated_names: Sequence[str],
+) -> str:
+    listed = ", ".join(class_names)
+    if instance_names or repeated_names:
+        groups: list[str] = []
+        if class_names:
+            groups.append(
+                f'{listed} (declare KIND = "judged" or "deterministic" '
+                "on the check class)"
+            )
+        remedy = (
+            "should expose judged=True if the scorer asks a model, "
+            "or judged=False otherwise"
+        )
+        if instance_names:
+            groups.append(f"{', '.join(instance_names)} (the check {remedy})")
+        if repeated_names:
+            groups.append(f"{', '.join(repeated_names)} (the innermost check {remedy})")
+        return (
+            "The shape reading leaves out "
+            + " and ".join(groups)
+            + ". A bare FromAutoevals keeps its pairing. If changing judged changes "
+            "a Repeated or custom check's identity, verdicts on the same case can "
+            "be unpaired (missing and new), and compare can exit 2."
+        )
+    if len(class_names) == 1:
         return (
             f"{listed} declares no KIND, so the shape reading leaves it out; "
             'declare KIND = "judged" or "deterministic" on its class to have it read'
