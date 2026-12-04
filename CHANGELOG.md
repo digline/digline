@@ -356,7 +356,12 @@ after this one, with their floors at `digline>=1.5.0,<2`.
   blind verdict and step 13, the revision after it. Every step went as its
   walkthrough in `RELEASING.md` describes it.
 
-## digline-anthropic — unreleased
+## digline-anthropic 0.11.0 — 2026-12-04
+
+A minor: the judges take a new argument, and the floor rises to a new minor
+of the core, `digline>=1.5.0,<2`. Published by the tag
+`digline-bedrock-v0.10.0`, with digline-bedrock 0.10.0, whose range of this
+package it moves.
 
 - **The judges send no prefill to a model that refuses one.** They put `{`
   in the model's mouth by default, and every current model but Claude Haiku
@@ -387,10 +392,12 @@ of the core.
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
-## digline-bedrock 0.10.0 — unreleased
+## digline-bedrock 0.10.0 — 2026-12-04
 
 A minor: the judges take a new argument, and the floor rises to a new minor
-of the core.
+of the core, `digline>=1.5.0,<2`. It requires `digline-anthropic>=0.11.0,<0.12`,
+released with it on the tag `digline-bedrock-v0.10.0`: 0.9.1's `<0.11` would
+have refused digline-anthropic 0.11.0 beside it.
 
 - **The judges take `language=`**, passed to `JudgeBase`, which asks for
   the reason in that language and records it (ADR 0068 §1, as amended
