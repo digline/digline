@@ -405,7 +405,11 @@ have refused digline-anthropic 0.11.0 beside it.
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
-## digline-mcp — unreleased
+## digline-mcp 0.11.0 — 2026-12-04
+
+A minor: `run` takes two parameters more, and the floor rises to a new minor
+of the core, `digline>=1.5.0,<2`. No tool is added or removed. Published by
+the tag `digline-mcp-v0.11.0`.
 
 - **A slow suite is said once per process.** Every tool loads the suite
   again, so the first tool that does not call the target and loads a suite
@@ -413,6 +417,12 @@ have refused digline-anthropic 0.11.0 beside it.
   error, once, and never in a tool's answer. `run` says nothing. It needs
   the core release after 1.4.0, and the floor rises to it at the cut.
   ([ADR 0071](docs/adr/0071-the-commands-that-do-not-measure-and-the-target.md))
+- **`run` takes `series` and `max_cost_series`**, read before the count it
+  asks for: a series already spent is refused there, and otherwise the
+  probe's refusal says what the series has spent and what it leaves, and
+  the run stops once it has measured more. `where` and `explain` carry
+  `series`, in clear, and `null` under `--names project`.
+  ([ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md))
 
 ## pytest-digline — unreleased
 

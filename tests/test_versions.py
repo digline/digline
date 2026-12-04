@@ -1808,7 +1808,6 @@ _OWN_TAG_AFTER_1_3_0 = "released on its own tag after digline 1.3.0's"
 #: Each plugin's release pull request deletes its own line.
 _OWN_TAG_AFTER_1_5_0 = "released on its own tag after digline 1.5.0's"
 UNRELEASED_ON_PURPOSE: dict[str, str] = {
-    "digline-mcp": _OWN_TAG_AFTER_1_5_0,
     "pytest-digline": _OWN_TAG_AFTER_1_5_0,
 }
 
