@@ -6,7 +6,26 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.5.0 — unreleased
+## 1.5.0 — 2026-12-04
+
+digline **1.5.0**, a minor: new arguments, options and public names, and no
+public name removed or renamed. A judge can be asked for its reason in a
+language (`JudgeBase(language=…)`, a fifth key of a judge's table in a
+`suite.toml`), and the digest of an instruction that declares one moves. A
+case can say what it expects of a check, by name (ADR 0069). A
+`digline.toml` says where digline lives in a repository and which files a
+root shares (ADR 0070). A command that does not call the target says when
+the suite was slow to import (ADR 0071). A reference that does not pass its
+own checks is said at promotion and on every comparison, and `promote
+--exclude` takes a case the suite still declares (ADR 0072). A series of runs
+is named, read and capped (ADR 0073), and reviewed answers carry over a
+setup change as questions (ADR 0074). `where` gains the states and keys
+below, and `--json` the keys below, all added under `OUTPUT_VERSION` 6.
+`SCHEMA_VERSION` stays 25, so nothing needs migrating. A store of your own
+implements what the `ResultStore` protocol gains, below. This tag
+publishes digline alone. digline-anthropic, digline-openai, digline-bedrock,
+digline-mcp and pytest-digline, below, are released each on its own tag
+after this one, with their floors at `digline>=1.5.0,<2`.
 
 - **Reviewed answers carry over a setup change, as questions.** `digline
   record import --carry` writes, for every answer the cases file holds as
@@ -323,6 +342,19 @@ notes under them are this file, verbatim.
   reference stands, the comparison with it, read without the suite's file;
   `suites` in `--json`. *Nothing recorded yet* holds only for a tenant with
   no recording and no run. `digline view` without `--suite` says the same.
+
+### Seen working in a browser — both walkthroughs, run
+
+- **The walkthroughs for `digline view --allow-promote` and `digline view
+  --allow-record` ran before the tag, by Alessandro**, between 2026-12-03
+  18:04 UTC, when `main` reached `aa12e8ef`, and 2026-12-04 07:19 UTC, when
+  the brief that cut this release said so; the exact time was not kept. In
+  Google Chrome 158.0.8127.89 on macOS (arm64), one browser engine, on
+  `main` at `aa12e8ef`, the tree this release's two pull requests start
+  from, and whose `src/` they do not change. `--allow-promote`'s steps 0 to 6,
+  and `--allow-record`'s 1 to 13, the review's two presses among them, the
+  blind verdict and step 13, the revision after it. Every step went as its
+  walkthrough in `RELEASING.md` describes it.
 
 ## digline-anthropic — unreleased
 
