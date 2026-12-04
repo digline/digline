@@ -522,6 +522,15 @@ RECORDED: dict[str, dict[str, str]] = {
             "not a digline version: digline-action's tag v1.14.0, cut for "
             "digline 1.4.0, in v1.4.0's paragraph of the Status block: history"
         ),
+        "1.15.0": (
+            "not a digline version: digline-action's tag v1.15.0, cut for "
+            "digline 1.5.0, in v1.5.0's paragraph of the Status block: history"
+        ),
+        "1.5.7": (
+            "not a digline version: '1.5.7+dfsg-1', the libzstd1 the 1.5.0 "
+            "image carries, in v1.5.0's paragraph of the Status block, read "
+            "for Trivy's alert 246: history"
+        ),
         "1.1.1": (
             "the release before 1.2.0, told as history: its paragraph in the "
             "Status block and the named tags of its plugins, the floors and "
