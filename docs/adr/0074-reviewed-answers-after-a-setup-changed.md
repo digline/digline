@@ -5,7 +5,7 @@
   the session that wrote it, at his request (P-1767), and accepted with the
   brief of its pull request (P-1769). Built in one pull request, as §3's
   *Cost* plans; what the code had to decide that §3 does not is noted in §3
-- Shipped: unreleased
+- Shipped: 1.5.0
 - Date: 2026-12-03
 - Opens: under the recommended way, **one option on `digline record
   import`**, `--carry`, and one key in a case's `metadata` in the cases

@@ -6,7 +6,7 @@
   construction are noted where they land, dated: §2 point 2, §2 point 3 and
   §5. Built in two pull requests: the core first, then the `suite.toml` form
   and the docs
-- Shipped: unreleased
+- Shipped: 1.5.0
 - Date: 2026-12-01
 - Opens: under the recommended way, **one key per check and one field on
   `EvaluatorInputs`**. No `SCHEMA_VERSION` and no `OUTPUT_VERSION` move; no
