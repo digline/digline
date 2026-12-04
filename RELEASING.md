@@ -489,14 +489,16 @@ tag.
 
 | Package | Owed because | Raise to | Then |
 |---|---|---|---|
-| `pytest-digline` | *Added 2026-12-02 (P-1756).* It chooses its root with `digline.host.layout.choose_root` and `find_layout`, a module first in the core release after 1.4.0; against 1.4.0 every session fails at the import. A floor may not name a release that does not exist yet. | `1.5.0` | the release pull request of the core's 1.5.0 raises the floor to `digline>=1.5.0,<2` beside this package's number, both on the tag that publishes the core, and deletes this row |
 
 *Noted 2026-12-04 (P-1771), the rows above kept as written:* 1.5.0's tag
 publishes the core alone, by Alessandro Prandini's brief of that day, so no
 floor is raised in its release pull request. Each of the five is raised in
 that package's own release pull request, after the index serves 1.5.0, as
 digline-mcp's floor was raised after 1.3.0 (P-1694), and that pull request
-deletes the row.
+deletes the row. *Done 2026-12-04 (P-1773, P-1774):* raised in #1094
+(digline-anthropic 0.11.0 and digline-bedrock 0.10.0), #1095
+(digline-openai 0.9.0), #1096 (digline-mcp 0.11.0) and the release pull
+request of pytest-digline 0.7.0, each of which deleted its row.
 
 **An empty table is the normal state.** `test_plugin_floors.py` refuses a
 package whose `pyproject.toml` says *Owed at the cut* while this table has no
@@ -607,7 +609,6 @@ after the tag, on the site, and its *Then* says so.
 | Package | What it carries | What the number must reflect | Then |
 |---|---|---|---|
 | `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. | 1.1.1 | a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
-| `pytest-digline` | *Added 2026-12-02 (P-1756).* The section `## pytest-digline — unreleased` of `CHANGELOG.md`: the root is chosen from `digline.toml` as the CLI chooses it, and a shared file is recorded as the CLI records it; a session that only compares says a slow import of the suite (P-1762). Where no `digline.toml` is found nothing changes. In no release: on PyPI the newest is 0.6.2. *Noted 2026-12-04 (P-1771):* 1.5.0's tag publishes the core alone, so this package is released in a pull request of its own after it, its floor raised there once the index serves 1.5.0. | a minor, the next after 0.6.2: a new behaviour where the file is found, and the floor rises to a new minor of the core, owed at the cut in the table of floors above | the release pull request of 1.5.0 moves the version to that minor, dates the heading, and deletes this row; the tag publishes it beside the core |
 
 Empty is the normal state here too. A row left after its package's release is a
 row nobody finished.
