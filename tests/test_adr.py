@@ -231,40 +231,6 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "no step in `_STEPS` transforms a shape; the gate its §6 owes is "
         "`tests/test_migration_steps.py`, run on a transforming step built there"
     ),
-    "0069-an-expectation-per-case": (
-        "accepted and built in this tree, both pull requests, in no release "
-        "tag: `Case.expect`, `needle_from` and the sentence `compare` says "
-        "when a case's expectation changed are in `src/` and in no tag"
-    ),
-    "0070-the-perimeter-and-the-root": (
-        "accepted and built in this tree, its three pull requests, in no "
-        "release tag: `digline.toml`, the root it chooses and the shared files "
-        "are in `src/host/layout.py`, their key and the read in "
-        "`src/host/artifacts.py`, pytest-digline chooses its root the same way, "
-        "and `docs/repository.md` is the page"
-    ),
-    "0071-the-commands-that-do-not-measure-and-the-target": (
-        "accepted and built in this tree, in no release tag: the import is "
-        "timed in `src/host/loader.py`, and every front end says it"
-    ),
-    "0072-promoting-a-case-that-does-not-pass": (
-        "accepted and built in this tree, both pull requests, in no release "
-        "tag: `not_passing` in `src/core/declared.py`, the warning in "
-        "`src/report/render.py` and every front end that says it, the widened "
-        "exclusion in `src/store/promotion.py`, and §6's two facts in "
-        "`compare`"
-    ),
-    "0073-the-cost-of-a-series-of-runs": (
-        "accepted and built in this tree, both pull requests, in no release "
-        "tag: `--series` and `--max-cost-series` on `run`, read in "
-        "`src/host/series.py`, and the reading in `where`, `explain` and the "
-        "state page, rendered by `src/wire/series.py`"
-    ),
-    "0074-reviewed-answers-after-a-setup-changed": (
-        "accepted and built in this tree, in no release tag: `record import "
-        "--carry`, `import_carry` in `src/host/importing.py`, which writes "
-        "`carried_from`"
-    ),
 }
 
 

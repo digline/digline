@@ -24,6 +24,7 @@ from digline.core import (
     Declared,
     Disclosure,
     Faithfulness,
+    FromAutoevals,
     Label,
     LlmRubric,
     MaxSteps,
@@ -1900,6 +1901,8 @@ def suite_notes(suite: Suite, *, mint: Minter | None = None) -> tuple[str, ...]:
     class_names: list[str] = []
     instance_names: list[str] = []
     repeated_names: list[str] = []
+    has_bare_adapter = False
+    has_other_wrapper = False
     for check in suite.assertions:
         declaration = _missing_kind_declaration(check)
         if declaration is None:
@@ -1913,8 +1916,20 @@ def suite_notes(suite: Suite, *, mint: Minter | None = None) -> tuple[str, ...]:
         else:
             names = repeated_names if isinstance(check, Repeated) else instance_names
             names.append(name)
+            if type(check) is FromAutoevals:
+                has_bare_adapter = True
+            else:
+                has_other_wrapper = True
     if class_names or instance_names or repeated_names:
-        notes.append(_undeclared_sentence(class_names, instance_names, repeated_names))
+        notes.append(
+            _undeclared_sentence(
+                class_names,
+                instance_names,
+                repeated_names,
+                has_bare_adapter=has_bare_adapter,
+                has_other_wrapper=has_other_wrapper,
+            )
+        )
     notes.extend(
         replace(blind, name=named(blind.name)).sentence()
         for blind in blind_tolerances(suite)
@@ -1944,6 +1959,9 @@ def _undeclared_sentence(
     class_names: Sequence[str],
     instance_names: Sequence[str],
     repeated_names: Sequence[str],
+    *,
+    has_bare_adapter: bool,
+    has_other_wrapper: bool,
 ) -> str:
     listed = ", ".join(class_names)
     if instance_names or repeated_names:
@@ -1961,13 +1979,17 @@ def _undeclared_sentence(
             groups.append(f"{', '.join(instance_names)} (the check {remedy})")
         if repeated_names:
             groups.append(f"{', '.join(repeated_names)} (the innermost check {remedy})")
-        return (
-            "The shape reading leaves out "
-            + " and ".join(groups)
-            + ". A bare FromAutoevals keeps its pairing. If changing judged changes "
-            "a Repeated or custom check's identity, verdicts on the same case can "
-            "be unpaired (missing and new), and compare can exit 2."
-        )
+        notice = "The shape reading leaves out " + " and ".join(groups) + "."
+        if has_bare_adapter:
+            notice += " A bare FromAutoevals keeps its pairing."
+        if has_other_wrapper:
+            notice += (
+                " If setting judged changes a check's identity, verdicts with the "
+                "same name on the same case may not be compared because the reference "
+                "and this run hold a different check under that name. Compare can then "
+                "exit 2."
+            )
+        return notice
     if len(class_names) == 1:
         return (
             f"{listed} declares no KIND, so the shape reading leaves it out; "

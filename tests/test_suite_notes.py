@@ -100,10 +100,11 @@ def test_rejudge_says_them_too(repo: Path) -> None:
     assert f"digline: {KIND}\ndigline: {BLIND}\n" in done.stderr
 
 
-PAIRING = (
-    "A bare FromAutoevals keeps its pairing. If changing judged changes a Repeated "
-    "or custom check's identity, verdicts on the same case can be unpaired "
-    "(missing and new), and compare can exit 2."
+BARE_PAIRING = "A bare FromAutoevals keeps its pairing."
+IDENTITY_CAVEAT = (
+    "If setting judged changes a check's identity, verdicts with the same name on "
+    "the same case may not be compared because the reference and this run hold a "
+    "different check under that name. Compare can then exit 2."
 )
 
 
@@ -135,7 +136,8 @@ def test_mixed_cli_notice_names_the_remedy_for_each_check(repo: Path) -> None:
         'The shape reading leaves out no_kind (declare KIND = "judged" or '
         '"deterministic" on the check class) and outer (the innermost check '
         "should expose "
-        "judged=True if the scorer asks a model, or judged=False otherwise). " + PAIRING
+        "judged=True if the scorer asks a model, or judged=False otherwise). "
+        + IDENTITY_CAVEAT
     )
     assert json.loads(done.stdout)["notes"] == [notice]
     assert f"digline: {notice}\n" in done.stderr
@@ -185,14 +187,45 @@ def test_adapter_note_uses_projected_names_and_keeps_undeclared_order(
         f'"deterministic" on the check class) and {outer} (the innermost check '
         "should expose "
         "judged=True if the scorer asks a model, or judged=False otherwise). "
-        + PAIRING,
+        + IDENTITY_CAVEAT,
     )
     wrapped = suite.assertions[0]
     assert isinstance(wrapped, Repeated)
     assert suite_notes(replace(suite, assertions=[wrapped.inner])) == (
         "The shape reading leaves out adapter (the check should expose judged=True "
-        "if the scorer asks a model, or judged=False otherwise). " + PAIRING,
+        "if the scorer asks a model, or judged=False otherwise). " + BARE_PAIRING,
     )
+
+    # Only an undeclared bare adapter earns the promise, even in a mixed suite.
+    (mixed,) = suite_notes(replace(suite, assertions=[wrapped.inner, wrapped]))
+    assert mixed.endswith(f"{BARE_PAIRING} {IDENTITY_CAVEAT}")
+
+
+def test_a_custom_adapter_can_include_judged_in_its_identity(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from digline.core import FromAutoevals
+    from digline.host import load_suite
+
+    path = tmp_path / "suite_custom_adapter.py"
+    path.write_text(
+        ADAPTER_SUITE_PY
+        + """
+class CustomAdapter(FromAutoevals):
+    IDENTITY_EXCLUDED = FromAutoevals.IDENTITY_EXCLUDED - {"judged"}
+
+custom = CustomAdapter(name="custom", scorer=scorer, threshold=0.5, tolerance=0.1)
+suite = replace(suite, assertions=[custom])
+""",
+        encoding="utf-8",
+    )
+    suite, _ = load_suite(str(path))
+    custom = suite.assertions[0]
+    assert isinstance(custom, FromAutoevals)
+    assert custom.identity != replace(custom, judged=True).identity
+    (notice,) = suite_notes(suite)
+    assert notice.endswith(IDENTITY_CAVEAT)
+    assert BARE_PAIRING not in notice
 
 
 def test_a_wrapper_can_expose_judged_without_a_constructor_argument(
@@ -222,6 +255,8 @@ suite = replace(suite, assertions=[Derived(name="derived")])
         in notice
     )
     assert "judged=False otherwise" in notice
+    assert notice.endswith(IDENTITY_CAVEAT)
+    assert BARE_PAIRING not in notice
 
 
 def test_a_wrapper_without_a_judged_field_needs_an_instance_declaration(
@@ -244,6 +279,9 @@ suite = replace(suite, assertions=[OpaqueWrapper(name="opaque")])
     (notice,) = suite_notes(load_suite(str(path))[0])
     assert "opaque (the check should expose judged=True" in notice
     assert "declare KIND" not in notice
+    assert notice.endswith(IDENTITY_CAVEAT)
+    assert "FromAutoevals" not in notice
+    assert "Repeated" not in notice
 
 
 def test_a_suite_with_nothing_to_say_has_an_empty_list(repo: Path) -> None:

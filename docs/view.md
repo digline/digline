@@ -25,12 +25,12 @@ that opens the address it prints, and that address works once. See [below](#prom
 runs `view` serves and the state `digline where` reads are kept. Without it,
 the root is the working directory, or, where a `digline.toml` at the
 repository's top declares roots, the declared root the command was started in,
-or the only one the file declares (*Arrives with digline 1.5*; [where digline
+or the only one the file declares ([where digline
 lives in a repository](repository.md)).
 
 Started outside every root of a file that declares several, `digline where`
 answers once per root instead of refusing, and in `--json` with one document,
-`where_roots`, for all of them (*Arrives with digline 1.5*).
+`where_roots`, for all of them.
 
 ## The screens
 
@@ -116,7 +116,7 @@ that command calls, so the page and the command cannot say two things:
 | the cases the suite declares, each with the checks a run asks of it | no command prints it case by case: it is the dispatch `digline run` follows; the checks no case is asked are `digline where --json`'s `idle_checks` |
 | the answers a person reviewed, good and bad | the counts `digline suggest --assist` sends |
 | the newest run, its key and exit code | `digline where --json`, `run_key` and `run_exit_code` |
-| the series the newest run names, its runs and what they spent (*Arrives with digline 1.5*) | `digline where --json`'s `series` ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md)) |
+| the series the newest run names, its runs and what they spent | `digline where --json`'s `series` ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md)) |
 | the reference in force, when it was promoted, and the cases excluded at its promotion, each with who | the run list's sentence, and `digline compare` ([ADR 0065](adr/0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md)) |
 | the contradictions accepted at its promotion, each with its check, the judgements against the person, and who | the run list's sentence, and `digline compare` ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.md) §6) |
 | the recordings since the last import, and those under an earlier setup | `digline record status --suite` |
@@ -234,7 +234,7 @@ the newest run's key and exit code where the state read one, the last import,
 state (a list, empty where every check has a case or no suite was given;
 the text says them on a line of their own), `series`, the series the newest
 run names with `name`, `runs`, `usd`, `every_cost_known` and
-`unfinished_runs`, or `null` (*Arrives with digline 1.5*; the text says it on
+`unfinished_runs`, or `null` (the text says it on
 a line of its own), the next step's command and the pages. The MCP server's `where` returns it,
 equal field for field ([digline over MCP](mcp.md)). It exits 0 whenever it
 could read the store: it is a reading, not a gate.

@@ -1157,6 +1157,27 @@ def test_the_perimeter_leaves_out_a_curated_report_and_prompt_first(
     assert "classifier" in finding.said and "prompt-first" in finding.said
 
 
+def test_a_dirty_reference_in_the_headline_does_not_curate_a_report(
+    tmp_path: Path,
+) -> None:
+    """From 1.5.0 a report's headline names the reference's commit, and a
+    reference made from a dirty tree carries `-dirty` there. The signature is
+    the report's own *Code version*: a clean one is inside the perimeter and
+    read, whatever the headline names. (P-1776)"""
+    root = reports(tmp_path, langgraph=RENDERED)
+    path = root / "examples" / "rag" / "report.html"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        f"<p>The two runs were made at different commits ({STALE[:12]}-dirty "
+        f"→ {RENDERED[:12]}).</p>"
+        f"<dl><dt>Code version</dt><dd>{RENDERED}</dd></dl>",
+        encoding="utf-8",
+    )
+    inside, curated, _held = followup.report_perimeter(root)
+    assert curated == []
+    assert inside == {"langgraph": RENDERED, "rag": RENDERED}
+
+
 def test_a_tree_with_no_report_in_the_perimeter_does_not_pass(tmp_path: Path) -> None:
     root = reports(tmp_path, prompt_first=STALE)
     finding = followup.reports_finding(root, "0.34.0", frozenset({RENDERED}))

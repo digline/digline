@@ -19,8 +19,7 @@ in [ADR 0008](adr/0008-the-two-run-report.md).
 **`--root`** names the root, the directory that holds `.digline/`, where the
 two runs are read from. Without it, the root is the working directory, or,
 where a `digline.toml` at the repository's top declares roots, the declared
-root the command was started in, or the only one the file declares (*Arrives
-with digline 1.5*; [where digline lives in a repository](repository.md)).
+root the command was started in, or the only one the file declares ([where digline lives in a repository](repository.md)).
 
 ## Using it
 

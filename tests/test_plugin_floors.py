@@ -460,6 +460,8 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.core.types", "Verdict", "assertion_id"): "0.1.0",
     ("digline.core.types", "Verdict", "reason"): "0.1.0",
     ("digline.core.types", "Verdict", "status"): "0.1.0",
+    ("digline.host.layout", "ChosenRoot", "note"): "1.5.0",
+    ("digline.host.layout", "ChosenRoot", "root"): "1.5.0",
     ("digline.host.listing", "SuiteRuns", "baseline_key"): "0.25.2",
     ("digline.host.listing", "SuiteRuns", "baseline_refused"): "0.25.2",
     ("digline.host.listing", "SuiteRuns", "listing"): "0.25.2",
@@ -492,10 +494,16 @@ CALLED: dict[tuple[str, str, str], str] = {
     # attribute, and RELEASING.md records it beside the widened signature.
     ("digline.host.reading", "Explained", "reading"): "0.13.0",
     ("digline.host.reading", "Explained", "run"): "0.13.0",
+    ("digline.host.reading", "Explained", "series"): "1.5.0",
     ("digline.host.resolve", "Resolved", "key"): "0.6.0",
     ("digline.host.resolve", "Resolved", "note"): "0.6.0",
     # digline-mcp's `suggest` returns the facts standard error is rendered
     # from, and writes nothing. (ADR 0011 §1, as noted 2026-11-06)
+    ("digline.host.series", "SeriesCeiling", "holds"): "1.5.0",
+    ("digline.host.series", "SeriesCeiling", "refusal"): "1.5.0",
+    ("digline.host.series", "SeriesCeiling", "sentence"): "1.5.0",
+    ("digline.host.series", "SeriesCeiling", "spent"): "1.5.0",
+    ("digline.host.series", "SeriesCeiling", "stopped"): "1.5.0",
     ("digline.host.suggest", "Suggested", "facts"): "1.1.0",
     # digline-bedrock hands each InvokeModel stream chunk to the Messages
     # reading `digline-anthropic` gives it, typed as the core's StreamReading.
@@ -537,6 +545,8 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.targets.pricing", "Pricing", "why_unpriced"): "0.35.0",
     ("digline.targets.provider", "ProviderTarget", "config"): "0.2.0",
     ("digline.targets.provider", "ProviderTarget", "prefill"): "0.10.0",
+    ("digline.wire.where", "Where", "added"): "1.5.0",
+    ("digline.wire.where", "Where", "removed"): "1.5.0",
 }
 
 #: The entries the history does not date, each with the reason, never a guess
@@ -549,23 +559,7 @@ UNDATED: dict[tuple[str, str, str], str] = {}
 #: the release that carries it (RELEASING.md, *Before the tag: moving the
 #: number*). `test_plugin_calls.py` holds that every entry here is in no tag,
 #: so a name the cut forgot to move fails there rather than staying here.
-UNRELEASED: dict[tuple[str, str, str], str] = {
-    **{
-        ("digline.host.series", "SeriesCeiling", name): (
-            "ADR 0073: digline-mcp's run reads a series' ceiling"
-        )
-        for name in ("holds", "refusal", "sentence", "spent", "stopped")
-    },
-    ("digline.host.reading", "Explained", "series"): (
-        "ADR 0073: digline-mcp's explain carries a series in clear"
-    ),
-    ("digline.host.layout", "ChosenRoot", "note"): (
-        "ADR 0070: pytest-digline chooses its root from digline.toml"
-    ),
-    ("digline.host.layout", "ChosenRoot", "root"): (
-        "ADR 0070: pytest-digline chooses its root from digline.toml"
-    ),
-}
+UNRELEASED: dict[tuple[str, str, str], str] = {}
 
 
 def plugins() -> list[Path]:

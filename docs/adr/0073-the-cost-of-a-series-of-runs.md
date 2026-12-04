@@ -11,7 +11,7 @@
   page, and the documentation, in the second. *Noted at the second,
   2026-12-03:* every way this record names is built, in the form noted in
   §3
-- Shipped: unreleased
+- Shipped: 1.5.0
 - Date: 2026-12-03
 - Opens: under the recommended way, **two options on `digline run`**,
   `--series NAME` and `--max-cost-series USD`, and a reading of a series'

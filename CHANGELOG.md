@@ -8,6 +8,94 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- The shape notice now tells you which checks need a class `KIND` and which
+  need `judged=True` or `judged=False` on the instance. For a `Repeated`
+  check it names the outer check and points to the declaration on the inner one.
+
+## 1.5.1 — 2026-12-04
+
+digline **1.5.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** two security repairs, nothing added. No public name is added,
+removed or renamed, no option or exit code changes, `SCHEMA_VERSION` stays 25
+and `OUTPUT_VERSION` stays 6. This tag publishes digline alone: digline-mcp's
+repair, below it, is released as 0.11.1 on a tag of its own.
+
+**The surface, measured against `v1.5.0`** on `main` at `51503b6b`: the
+derived JSON contract (`tools/contract_diff.py`) prints nothing, and its
+control, `v1.4.0..v1.5.0`, prints 62 lines. In `src/` two files moved,
+`host/layout.py` and `wire/promotion.py`, and the one function added is
+private.
+
+Both repairs were found by the release delta-pass over 1.5.0's own new
+surface, before the announcement round.
+
+- **Security:** **`promote --check --json` writes a hostile name escaped.**
+  It was the one document of `digline.wire` built without `neutralised()`. A
+  case id, a check name or an exclusion holding a right-to-left override
+  (U+202E) came back raw out of a JSON parser, and one holding a tag character
+  (U+E0041) made output a JSON parser refuses. It is now escaped as every
+  other `--json` document is.
+- **Security:** **a shared file is refused under a root spelled in another
+  case.** A path in `digline.toml`'s `shared` that named a root's directory in
+  another case, `Inst/B/notes.md` beside the root `inst/b`, passed the rule
+  that a shared file belongs to no root on a filesystem that folds case, as
+  macOS's and Windows's do by default: the check compared the text alone. It
+  asks the filesystem now, for that rule and for a root declared inside
+  another. ([ADR 0070](docs/adr/0070-the-perimeter-and-the-root.md) §2)
+
+### Seen working in a browser — not owed
+
+- **Neither walkthrough was owed for 1.5.1, and neither ran.** Nothing in
+  the launch key, the hand-over or the promote form of `digline view
+  --allow-promote`, and nothing in the key, the forms or the lines under the
+  buttons of `digline view --allow-record`, changed since 1.5.0, the last
+  release that ran both. Between `v1.5.0` and `17077979`, the tree this
+  release is cut from, `src/` moves in two files, `host/layout.py` and
+  `wire/promotion.py`, measured on 2026-12-04; the second builds `promote
+  --check --json`, which neither page calls.
+
+## digline-mcp 0.11.1 — 2026-12-04
+
+A patch: the repair of an advisory and a log line, no tool, parameter or key
+moved. The floor stays `digline>=1.5.0,<2`: the repair needs no change in
+the core, and works beside any digline it admits. Published by the tag
+`digline-mcp-v0.11.1`.
+
+Found by the release delta-pass over 1.5.0's own new surface, before the
+announcement round.
+
+- **Security:** **a case id no longer crosses under `--names project` in
+  `where`** (advisory [GHSA-333p-3wrq-vcc9](https://github.com/digline/digline/security/advisories/GHSA-333p-3wrq-vcc9)).
+  1.5.0 added `cases_added` and `cases_removed` to `where`, and the
+  sentence in `next.say` that lists them, and under `project` they named the
+  cases in clear: the name table was asked to mint nothing. They are the
+  cases' tokens now, and the sentence is composed from them.
+  ([ADR 0054](docs/adr/0054-the-names-a-server-lets-out.md) §7, §8)
+- **The server's log shows a control character in a suite's file name**
+  rather than obeying it, in the note on a slow import and in the one on a
+  directory git does not ignore.
+
+## 1.5.0 — 2026-12-04
+
+digline **1.5.0**, a minor: new arguments, options and public names, and no
+public name removed or renamed. A judge can be asked for its reason in a
+language (`JudgeBase(language=…)`, a fifth key of a judge's table in a
+`suite.toml`), and the digest of an instruction that declares one moves. A
+case can say what it expects of a check, by name (ADR 0069). A
+`digline.toml` says where digline lives in a repository and which files a
+root shares (ADR 0070). A command that does not call the target says when
+the suite was slow to import (ADR 0071). A reference that does not pass its
+own checks is said at promotion and on every comparison, and `promote
+--exclude` takes a case the suite still declares (ADR 0072). A series of runs
+is named, read and capped (ADR 0073), and reviewed answers carry over a
+setup change as questions (ADR 0074). `where` gains the states and keys
+below, and `--json` the keys below, all added under `OUTPUT_VERSION` 6.
+`SCHEMA_VERSION` stays 25, so nothing needs migrating. A store of your own
+implements what the `ResultStore` protocol gains, below. This tag
+publishes digline alone. digline-anthropic, digline-openai, digline-bedrock,
+digline-mcp and pytest-digline, below, are released each on its own tag
+after this one, with their floors at `digline>=1.5.0,<2`.
+
 - **Reviewed answers carry over a setup change, as questions.** `digline
   record import --carry` writes, for every answer the cases file holds as
   reviewed under an earlier setup, the setup in force's newest answer to the
@@ -324,7 +412,25 @@ notes under them are this file, verbatim.
   `suites` in `--json`. *Nothing recorded yet* holds only for a tenant with
   no recording and no run. `digline view` without `--suite` says the same.
 
-## digline-anthropic — unreleased
+### Seen working in a browser — both walkthroughs, run
+
+- **The walkthroughs for `digline view --allow-promote` and `digline view
+  --allow-record` ran before the tag, by Alessandro**, between 2026-12-03
+  18:04 UTC, when `main` reached `aa12e8ef`, and 2026-12-04 07:19 UTC, when
+  the brief that cut this release said so; the exact time was not kept. In
+  Google Chrome 158.0.8127.89 on macOS (arm64), one browser engine, on
+  `main` at `aa12e8ef`, the tree this release's two pull requests start
+  from, and whose `src/` they do not change. `--allow-promote`'s steps 0 to 6,
+  and `--allow-record`'s 1 to 13, the review's two presses among them, the
+  blind verdict and step 13, the revision after it. Every step went as its
+  walkthrough in `RELEASING.md` describes it.
+
+## digline-anthropic 0.11.0 — 2026-12-04
+
+A minor: the judges take a new argument, and the floor rises to a new minor
+of the core, `digline>=1.5.0,<2`. Published by the tag
+`digline-bedrock-v0.10.0`, with digline-bedrock 0.10.0, whose range of this
+package it moves.
 
 - **The judges send no prefill to a model that refuses one.** They put `{`
   in the model's mouth by default, and every current model but Claude Haiku
@@ -345,27 +451,34 @@ notes under them are this file, verbatim.
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
-## digline-openai 0.9.0 — unreleased
+## digline-openai 0.9.0 — 2026-12-04
 
 A minor: the judges take a new argument, and the floor rises to a new minor
-of the core.
+of the core, `digline>=1.5.0,<2`. Published by the tag
+`digline-openai-v0.9.0`.
 
 - **The judges take `language=`**, passed to `JudgeBase`, which asks for
   the reason in that language and records it (ADR 0068 §1, as amended
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
-## digline-bedrock 0.10.0 — unreleased
+## digline-bedrock 0.10.0 — 2026-12-04
 
 A minor: the judges take a new argument, and the floor rises to a new minor
-of the core.
+of the core, `digline>=1.5.0,<2`. It requires `digline-anthropic>=0.11.0,<0.12`,
+released with it on the tag `digline-bedrock-v0.10.0`: 0.9.1's `<0.11` would
+have refused digline-anthropic 0.11.0 beside it.
 
 - **The judges take `language=`**, passed to `JudgeBase`, which asks for
   the reason in that language and records it (ADR 0068 §1, as amended
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
-## digline-mcp — unreleased
+## digline-mcp 0.11.0 — 2026-12-04
+
+A minor: `run` takes two parameters more, and the floor rises to a new minor
+of the core, `digline>=1.5.0,<2`. No tool is added or removed. Published by
+the tag `digline-mcp-v0.11.0`.
 
 - **A slow suite is said once per process.** Every tool loads the suite
   again, so the first tool that does not call the target and loads a suite
@@ -373,8 +486,19 @@ of the core.
   error, once, and never in a tool's answer. `run` says nothing. It needs
   the core release after 1.4.0, and the floor rises to it at the cut.
   ([ADR 0071](docs/adr/0071-the-commands-that-do-not-measure-and-the-target.md))
+- **`run` takes `series` and `max_cost_series`**, read before the count it
+  asks for: a series already spent is refused there, and otherwise the
+  probe's refusal says what the series has spent and what it leaves, and
+  the run stops once it has measured more. `where` and `explain` carry
+  `series`, in clear, and `null` under `--names project`.
+  ([ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md))
 
-## pytest-digline — unreleased
+## pytest-digline 0.7.0 — 2026-12-04
+
+A minor: a new behaviour where a `digline.toml` is found, and the floor
+rises to a new minor of the core, `digline>=1.5.0,<2`. Where no
+`digline.toml` is found nothing changes. Published by the tag
+`pytest-digline-v0.7.0`.
 
 - **A session that only compares says when the suite was slow to import**,
   on standard error, as the CLI does, where the import took more than five

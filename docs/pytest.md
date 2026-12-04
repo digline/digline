@@ -191,8 +191,7 @@ holding `.digline/`. Without it the root is pytest's rootdir, unless a
 chooses as the CLI does, by the same climb from where pytest was started and
 the same rules, and `--digline-root` given wins and says so. Several roots,
 with pytest started inside none, stop the session with exit 4, each root
-named (*Arrives with digline 1.5*,
-[where digline lives in a repository](repository.md)).
+named ([where digline lives in a repository](repository.md)).
 
 Each suite is named once. Two specs that resolve to the same suite —
 `./eval/suite.py` and `eval/suite.py`, or `eval/suite.py` and

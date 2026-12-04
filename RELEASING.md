@@ -489,11 +489,16 @@ tag.
 
 | Package | Owed because | Raise to | Then |
 |---|---|---|---|
-| `digline-anthropic` | *Added 2026-12-01 (P-1744), by Alessandro Prandini's decision of that day.* Its judges pass `language=` to `JudgeBase.__init__`, an argument first in the core release after 1.4.0; against 1.4.0 building any of its judges raises `TypeError`. The gate cannot see a widened signature (above), and a floor may not name a release that does not exist yet. | `1.5.0` | the release pull request of the core's 1.5.0 raises the floor to `digline>=1.5.0,<2` beside this package's number, both on the tag that publishes the core, and deletes this row |
-| `digline-openai` | *Added 2026-12-01 (P-1744), by Alessandro Prandini's decision of that day.* Its judges pass `language=` to `JudgeBase.__init__`, an argument first in the core release after 1.4.0; against 1.4.0 building any of its judges raises `TypeError`. The gate cannot see a widened signature (above), and a floor may not name a release that does not exist yet. | `1.5.0` | the release pull request of the core's 1.5.0 raises the floor to `digline>=1.5.0,<2` beside this package's number, both on the tag that publishes the core, and deletes this row |
-| `digline-bedrock` | *Added 2026-12-01 (P-1744), by Alessandro Prandini's decision of that day.* Its judges pass `language=` to `JudgeBase.__init__`, an argument first in the core release after 1.4.0; against 1.4.0 building any of its judges raises `TypeError`. The gate cannot see a widened signature (above), and a floor may not name a release that does not exist yet. | `1.5.0` | the release pull request of the core's 1.5.0 raises the floor to `digline>=1.5.0,<2` beside this package's number, both on the tag that publishes the core, and deletes this row |
-| `digline-mcp` | *Added 2026-12-03 (P-1762).* It says a slow import of the suite with `digline.host.slow_import_notes`, first in the core release after 1.4.0; against 1.4.0 `server.core_missing` refuses to start, naming the core to install, and `NEEDS_CORE` already says 1.5.0. *Extended 2026-12-03 (P-1769).* Its `run` also reads a series' ceiling with `digline.host.SERIES_KEY`, `checked_series` and `series_ceiling`, and its `explain` passes `Explained.series` to `explain_json`, all first in the same release ([ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md)); the series' three names are imported inside `run`, so against 1.4.0 the server still starts far enough for `core_missing` to refuse it by name. A floor may not name a release that does not exist yet. | `1.5.0` | the release pull request of the core's 1.5.0 raises the floor to `digline>=1.5.0,<2` beside this package's number, both on the tag that publishes the core, and deletes this row |
-| `pytest-digline` | *Added 2026-12-02 (P-1756).* It chooses its root with `digline.host.layout.choose_root` and `find_layout`, a module first in the core release after 1.4.0; against 1.4.0 every session fails at the import. A floor may not name a release that does not exist yet. | `1.5.0` | the release pull request of the core's 1.5.0 raises the floor to `digline>=1.5.0,<2` beside this package's number, both on the tag that publishes the core, and deletes this row |
+
+*Noted 2026-12-04 (P-1771), the rows above kept as written:* 1.5.0's tag
+publishes the core alone, by Alessandro Prandini's brief of that day, so no
+floor is raised in its release pull request. Each of the five is raised in
+that package's own release pull request, after the index serves 1.5.0, as
+digline-mcp's floor was raised after 1.3.0 (P-1694), and that pull request
+deletes the row. *Done 2026-12-04 (P-1773, P-1774):* raised in #1094
+(digline-anthropic 0.11.0 and digline-bedrock 0.10.0), #1095
+(digline-openai 0.9.0), #1096 (digline-mcp 0.11.0) and the release pull
+request of pytest-digline 0.7.0, each of which deleted its row.
 
 **An empty table is the normal state.** `test_plugin_floors.py` refuses a
 package whose `pyproject.toml` says *Owed at the cut* while this table has no
@@ -603,15 +608,8 @@ after the tag, on the site, and its *Then* says so.
 
 | Package | What it carries | What the number must reflect | Then |
 |---|---|---|---|
-| `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. | 1.1.1 | a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
-| `digline` | *Added 2026-11-30 (P-1734).* The section `## digline — unreleased` of `CHANGELOG.md`: `where` gains a state, `no_reference`, and `--json` two keys, `cases_added` and `cases_removed`, added under `OUTPUT_VERSION` 6; `compare`, `diff`, `promote`, `run` and the report print lines 1.4.0 does not; no public name is removed, and no document moves. | the next number after 1.4.0, which the cut chooses by *Choosing the version*: an output a user reads changed, and nothing stops working | the release: the cut chooses the number, dates the heading, and deletes this row |
-| `digline-anthropic` | *Added 2026-11-30 (P-1734).* The section `## digline-anthropic — unreleased` of `CHANGELOG.md`: the judges' default prefill follows `NO_PREFILL`, and a refused prefill raises `PrefillRefusedError`. The judges' recorded configuration does not move. In no release: on PyPI the newest is 0.10.2. | a patch, the next after 0.10.2: a default that failed every call now succeeds, and no recorded configuration moves. *Since 2026-12-01 (P-1744):* a minor, the next after 0.10.2, because the judges take `language=` and the floor rises to a new minor of the core, owed at the cut in the table of floors above | the release that publishes it moves the version to that minor, dates the heading, and deletes this row |
-| `digline` | *Added 2026-12-01 (P-1744).* The section `## digline — unreleased` of `CHANGELOG.md`: `JudgeBase` takes `language=`, a judge's table in a `suite.toml` a fifth key, `language`, and `digline.targets` exports `LANGUAGE_LINE`; `judge_config` records `language` where one is declared, and the digest of an instruction that declares one moves. No public name is removed, and nothing that loads today is refused. The floors of three plugins, owed at the cut above, name 1.5.0. | 1.5.0, a minor: a new argument and a new public name, and three floors owed at the cut name it | the release: the cut dates the heading and deletes this row |
-| `digline-openai` | *Added 2026-12-01 (P-1744), by Alessandro Prandini's decision.* The section `## digline-openai 0.9.0 — unreleased` of `CHANGELOG.md`: the judges take `language=`. In no release: on PyPI the newest is 0.8.0. | 0.9.0, a minor: a new argument, and the floor rises to a new minor of the core | the release pull request of 1.5.0 moves the version to 0.9.0, dates the heading, and deletes this row; the tag publishes it beside the core |
-| `digline-bedrock` | *Added 2026-12-01 (P-1744), by Alessandro Prandini's decision.* The section `## digline-bedrock 0.10.0 — unreleased` of `CHANGELOG.md`: the judges take `language=`. In no release: on PyPI the newest is 0.9.1. | 0.10.0, a minor: a new argument, and the floor rises to a new minor of the core | the release pull request of 1.5.0 moves the version to 0.10.0, dates the heading, and deletes this row; the tag publishes it beside the core |
-| `digline-mcp` | *Added 2026-12-03 (P-1762).* The section `## digline-mcp — unreleased` of `CHANGELOG.md`: a tool that does not call the target says, once per process on the server's standard error, that the suite was slow to import. No tool's answer changes. In no release: on PyPI the newest is 0.10.0. | a minor, the next after 0.10.0: the floor rises to a new minor of the core, owed at the cut in the table of floors above | the release pull request of 1.5.0 moves the version to that minor, dates the heading, and deletes this row; the tag publishes it beside the core |
-| `pytest-digline` | *Added 2026-12-02 (P-1756).* The section `## pytest-digline — unreleased` of `CHANGELOG.md`: the root is chosen from `digline.toml` as the CLI chooses it, and a shared file is recorded as the CLI records it; a session that only compares says a slow import of the suite (P-1762). Where no `digline.toml` is found nothing changes. In no release: on PyPI the newest is 0.6.2. | a minor, the next after 0.6.2: a new behaviour where the file is found, and the floor rises to a new minor of the core, owed at the cut in the table of floors above | the release pull request of 1.5.0 moves the version to that minor, dates the heading, and deletes this row; the tag publishes it beside the core |
-| `digline` | *Added 2026-11-30 (P-1735).* `docs/assets/home/home.json`, what digline.dev's home shows, was captured before digline#1061 and carries `run`'s single `next` line where digline#1061 prints `report` before it. | `tools/home_capture.py` run against the tree being tagged, and `--check` green on it | the release: the capture regenerated before the tag, as *Bumping the version* already asks, and this row deleted |
+| `digline` | The shape notice names the missing class or instance declaration for each check (#1064). | 1.5.2 (patch): a change to the notice every front end prints. | At the cut, the release folds the entry into its notes and removes this row. |
+| `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. *Changed 2026-12-04 (P-1778), by Alessandro's ruling:* the *Then* said *"a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row"*. The Handbook is six pages per language, which are not done at a cut. | 1.1.1 | by hand, no release attached: a session runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
 
 Empty is the normal state here too. A row left after its package's release is a
 row nobody finished.
@@ -2599,6 +2597,196 @@ This is the part that changes from release to release. Step 4 of *After the
 tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
+
+- **digline-mcp-v0.11.1 — a named tag after the core, one package, its
+  registry entry, and the fix of an advisory.** #1103 merged at 13:33:27Z as
+  `9ff05994`; `tools/tag_names.py "digline-mcp 0.11.1"` on that commit named
+  one package, exit 0. The tag object is `3fd75ada`, its tagger date
+  13:33:57Z. `publish` (`47345028163`) read `success`; `digline-mcp on the
+  MCP registry` among its jobs ended at 13:38:24Z, its log reading
+  *Server dev.digline/digline-mcp version 0.11.1*.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 13:36:55Z, the `PyPI` job read
+    `waiting` at 13:37:04Z, and it started at 13:37:30Z, after Alessandro's
+    click, and ended at 13:38:12Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`; `imported 6`, in the
+    TestPyPI install and again after PyPI. Uploads at 13:37:45Z and
+    13:37:46Z; the wait served `digline-mcp==0.11.1` after 10s.
+  - **Read from outside**: 404 at 13:37:38Z, while the `PyPI` job ran, and
+    404 again at 13:38:35Z, after the registry's job had read the page
+    served at 13:38:22Z; 200 at 13:38:48Z with the cache bypassed. The
+    second 404 was a cached answer to the first, not the index.
+  - **The advisory**: GHSA-333p-3wrq-vcc9, published at 13:46:26Z, low,
+    CWE-200, names digline-mcp `0.11.0` as affected and `0.11.1` as patched.
+    It carries no CVE, read at 13:48Z; *SECURITY.md* holds that one is
+    requested for every advisory, and requesting it is the maintainer's.
+
+- **v1.5.1 — a patch, the core alone on its tag, and digline-mcp 0.11.1
+  after it on a tag of its own.** Cut in two pull requests, as *The bump and
+  the release are two pull requests* asks: #1100, the bump, merged at
+  12:46:25Z as `17077979`; #1101, the release, merged at 13:03:07Z as
+  `54f21c10`. `tools/tag_names.py "digline 1.5.1"` on `54f21c10` named one
+  package, exit 0. The tag object is `b417380b`, its tagger date 13:03:34Z,
+  and `publish` (`47340059095`) started at 13:03:38Z, attempt 1. It read
+  `success`, every job green, the GitHub Release, the site's rebuild and the
+  MCP registry's job among them; the last ended at 13:09:58Z. Neither
+  browser walkthrough was owed, said in the entry.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 13:06:44Z, the `PyPI` job read
+    `waiting` at 13:07:03Z, and it started at 13:08:04Z, after Alessandro's
+    click, and ended at 13:09:36Z.
+  - **Counts**: 12 `PASSED`, a wheel and an sdist for each of six packages;
+    2 `publish`, 10 `skip` on PyPI's selection; `imported 6`, in the
+    TestPyPI install and again after PyPI; the quickstart's run, 3 calls.
+  - **The index**: uploads at 13:08:21Z and 13:08:23Z; the wait saw
+    `digline==1.5.1` after 10s, and `/pypi/digline/1.5.1/json` answered 200
+    at the fifth read, after 40s. Read from outside at 13:15:04Z: 200.
+  - **`docker-publish` (`47340059067`, step 2)** read `success`, its scan of
+    the published image included (`image-scan`, `47341950103`, `success`).
+    Its install read `served` for the four pins and installed digline 1.5.1,
+    digline-anthropic 0.11.0, digline-openai 0.9.0 and digline-bedrock
+    0.10.0. The quickstart job's wait served digline 1.5.1 after 300s: it
+    began at the tag, and the index served the version once the `PyPI` job
+    ran. The amd64 leg was `CACHED`, install included, so it proves nothing;
+    arm64 ran. `1.5.1`, `1.5` and `latest` read one digest at 13:50:46Z,
+    `sha256:f6985d085394b1fd9f3ae202de97cb702303d857108e821d9cce1148ecabc071`,
+    and `1.5.1-does-not-exist` is not found.
+  - **The image's alerts**: built on the pinned base
+    `python:3.12-slim@sha256:5b5fe805…`, to which the tag still resolved at
+    13:48Z. The 40 Trivy alerts open before the tag are open on the new
+    digest, read at 13:48:26Z: 13 openssl CVEs in `libssl3t64`, `openssl`
+    and `openssl-provider-legacy` at `3.5.9-1~deb13u1`, fixed in
+    `3.5.10-1~deb13u1`, and alert 246, `libzstd1` at `1.5.7+dfsg-1`, fixed
+    in `1.5.7+dfsg-1+deb13u1`. None was closed by hand. They go with the
+    first image built on a base that carries the fixed packages.
+  - **The capture (step 6)**: the capture ran, and the pair was present for
+    digline in both builds. In the quickstart's build `wait` and `pip` both
+    read serial 44583504; in the arm64 leg `wait` read 44572586, the index
+    before the upload, at 13:12:00Z, then 44583504, and `pip` read 44583504.
+    In `publish`'s wait, the read at 13:08:25Z saw serial 44572586 and the
+    wait served 1.5.1 after 10s. It agreed once served, and the race was the
+    wait's.
+  - **The examples (steps 3 and 5)**: the seven locks moved to digline 1.5.1
+    with `--upgrade-package digline`, written by uv 0.13.7 with `revision =
+    5` kept. No lock names digline-mcp: `operator`, which depends on it,
+    keeps none, and its `digline-mcp>=0.7,<0.12` admits 0.11.1. No schema
+    moved, so no floor moved. Ten reports were rendered against the
+    published 1.5.1, each run from a clean tree in a chain from `b9fb1eb3`,
+    each naming a commit `HEAD` reaches; `prompt-first` is held by
+    judgement, as a live measurement. The step-5 rule as corrected for
+    1.5.0 reads ten inside and none curated. `rag`'s `digline report` exits
+    1, because the comparison it renders says six checks got worse, as its
+    1.5.0 report did. The dispatch of `ci.yml` waits for this pull
+    request's merge.
+  - **The action (step 7)**: digline-action #35 moved the default to 1.5.1
+    and merged at 13:52:26Z as `16790bbf`; no fixture moved, since 1.5.1
+    reads schema 25 as 1.5.0 does. `v1.16.0` points there, its tag object
+    `b733caa4`. `v1` is moved by Alessandro; read at 13:52:39Z it still
+    points at `02dd6fe4`, the merge that defaults to 1.5.0.
+  - **The plugins**: none moved. Every plugin PyPI serves admits digline
+    1.5.1, the line release-followup ticked on #1102.
+
+- **pytest-digline-v0.7.0 — a named tag after the core, one package.** #1097
+  merged at 09:54:03Z as `ce0c9d46`; `tools/tag_names.py "pytest-digline
+  0.7.0"` on that commit named one package, exit 0. The tag object is
+  `302a5fd1`, pushed at 09:54:40Z. `publish` (`47310935048`) read `success`.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 09:56:55Z, the `PyPI` job read
+    `waiting` until Alessandro's click, and it started at 09:57:04Z and
+    ended at 09:58:36Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`. Uploads at 09:57:25Z
+    and 09:57:27Z. Read from outside at 09:58:53Z: 200.
+
+- **digline-mcp-v0.11.0 — a named tag after the core, one package, and its
+  registry entry.** #1096 merged at 09:34:10Z as `3e229d88`; `tools/tag_names.py
+  "digline-mcp 0.11.0"` on that commit named one package, exit 0. The tag
+  object is `e8050ae4`, pushed at 09:34:37Z. `publish` (`47307809674`) read
+  `success`, `digline-mcp on the MCP registry` among its jobs, ended at
+  09:38:45Z.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 09:36:55Z, and the `PyPI` job
+    started at 09:37:05Z and ended at 09:38:33Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`. Uploads at 09:37:23Z
+    and 09:37:24Z. Read from outside at 09:39:00Z: 200.
+
+- **digline-openai-v0.9.0 — a named tag after the core, one package.** #1095
+  merged at 09:11:32Z as `3eaeafcb`; `tools/tag_names.py "digline-openai
+  0.9.0"` on that commit named one package, exit 0. The tag object is
+  `3e9a0edb`, pushed at 09:12:10Z. `publish` (`47304315045`) read `success`.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 09:15:00Z, and started at 09:17:45Z and
+    ended at 09:19:08Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`. Uploads at 09:18:00Z
+    and 09:18:01Z. Read from outside at 09:19:19Z: 200.
+
+- **digline-bedrock-v0.10.0 — one named tag, two packages: digline-anthropic
+  0.11.0 and digline-bedrock 0.10.0.** One tag for the two because
+  digline-bedrock 0.9.1 required `digline-anthropic<0.11`, and the install
+  after TestPyPI would have refused 0.11.0 alone, as it refused 0.10.0. #1094
+  merged at 08:50:05Z as `a490e94f`; `tools/tag_names.py "digline-anthropic
+  0.11.0, digline-bedrock 0.10.0"` on that commit named the two, exit 0.
+  The tag object is `c1738e9d`, pushed at 08:50:45Z. `publish`
+  (`47301093659`) read `success`.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 08:53:59Z, and started at 08:54:29Z and
+    ended at 08:55:51Z.
+  - **Counts**: 12 `PASSED`; 4 `publish`, 8 `skip`. Uploads from 08:54:49Z
+    to 08:54:52Z. Read from outside at 08:58:32Z: 200 for both.
+
+- **v1.5.0 — a minor, the core alone on its tag, and five plugins after it,
+  on four tags.** Cut in two pull requests, as *The bump and the release are
+  two pull requests* asks: #1091, the bump, merged at 07:45:27Z as
+  `3fe92fdd`; #1092, the release, merged at 07:58:00Z as `b59a46b5`.
+  `tools/tag_names.py "digline 1.5.0"` on `b59a46b5` named one package,
+  exit 0. The tag object is `7309ee09`, its tagger date 07:58:32Z, and
+  `publish` (`47293549283`) started at 07:58:36Z, attempt 1. It read
+  `success`, every job green, the GitHub Release, the site's rebuild and the
+  MCP registry's job among them; the last ended at 08:08:34Z.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 08:02:10Z, and started at 08:06:43Z,
+    after Alessandro's click, and ended at 08:08:11Z.
+  - **Counts**: 12 `PASSED`, a wheel and an sdist for each of six packages;
+    2 `publish`, 10 `skip` on PyPI's selection; `imported 6`, in the
+    TestPyPI install and again after PyPI; the quickstart's run, 3 calls.
+  - **The index**: uploads at 08:07:00Z and 08:07:02Z; the wait saw
+    `digline==1.5.0` after 10s, and `/pypi/digline/1.5.0/json` answered 200
+    at the fifth read, after 40s. Read from outside at 08:17:43Z: 200.
+  - **`docker-publish` (`47293549391`, step 2)** read `success`, its scan of
+    the published image included. Its install read `served` for the four
+    pins and installed digline 1.5.0, digline-anthropic 0.10.2,
+    digline-bedrock 0.9.1 and digline-openai 0.8.0, the plugins the
+    Dockerfile pinned at the tag; the plugins released after it reach an
+    image with the next `v*` tag. The wait for digline 1.5.0 served it at
+    once. The amd64 leg was `CACHED`, install included, so it proves
+    nothing; arm64 ran. `1.5.0`, `1.5` and `latest` read one digest at
+    10:12Z,
+    `sha256:4ed9fabbfc5b1e275dfe948e782f3679318db507be18034c49d85d660fddba9a`,
+    whose `libzstd1` is still `1.5.7+dfsg-1`, so Trivy's alert 246 stays.
+  - **The capture (step 6)**: the capture ran, and the pair was present for
+    digline. In the image's build `wait` and `pip` both read serial
+    44572586. In `publish`'s wait, the read at 08:07:05Z saw serial
+    44368739, the index before the upload, and the wait served 1.5.0 after
+    10s. It agreed once served, and the race was the wait's.
+  - **The examples (steps 3 and 5)**: the seven locks moved to digline 1.5.0
+    with `--upgrade-package digline`, written by uv 0.13.7 with `revision =
+    5` kept; the three that name digline-anthropic were locked with
+    `--upgrade-package digline-anthropic` too, and moved to 0.11.0. No
+    schema moved, so no floor moved. Ten reports were rendered against the
+    published 1.5.0, each run from a clean tree in a chain from `29e42985`,
+    each naming a commit `HEAD` reaches; `prompt-first` is held by
+    judgement, as a live measurement. **Seven of the ten read as curated to
+    the step-5 rule**, which looks for `-dirty` anywhere in the file: 1.5.0's
+    headline names the two runs' commits, and the reference's carries its
+    own `-dirty`. The reports' Code version is clean in every one. The
+    dispatch of `ci.yml` waits for this pull request's merge.
+  - **The action (step 7)**: digline-action #34 moved the default to 1.5.0
+    and merged at 10:15Z as `02dd6fe4`; no fixture moved, since 1.5.0 reads
+    schema 25 as 1.4.0 does. `v1.15.0` points there, its tag object
+    `841e20d9`. `v1` is moved by Alessandro; read at 10:16Z it still points
+    at `a7cf7287`, the merge that defaults to 1.4.0.
+  - **The plugins**: each released after the core, its floor raised to
+    `digline>=1.5.0,<2` in its own pull request once the index served 1.5.0,
+    in the entries above.
 
 - **digline-anthropic-v0.10.2 — a named tag after the core, one package.**
   #1058 merged at 11:27:11Z as `4dd8292f`, after `main` was merged into it
@@ -6237,11 +6425,20 @@ names.
 
    ```sh
    for f in examples/*/report.html; do
-     grep -q -- '-dirty' "$f" && continue          # curated: see the rule below
-     c=$(grep -oE '\b[0-9a-f]{40}\b' "$f" | head -1)
+     c=$(grep -oE 'Code version</dt><dd>[^<]*' "$f" | sed 's/.*<dd>//')
+     case "$c" in *-dirty) continue;; esac          # curated: see the rule below
      git merge-base --is-ancestor "$c" HEAD || echo "unreachable: $f ($c)"
    done
    ```
+
+   *Corrected 2026-12-04 (P-1776), after the follow-up of 1.5.0.* The loop
+   read `-dirty` and the commit anywhere in the file: *"`grep -q -- '-dirty'
+   "$f" && continue`"* and *"`c=$(grep -oE '\b[0-9a-f]{40}\b' "$f" | head
+   -1)`"*. That was the report's own commit until 1.5.0, whose headline names
+   the reference's commit too, with `-dirty` where the reference was made
+   from a dirty tree: seven of 1.5.0's ten clean reports read as curated, and
+   the loop skipped them. Both read the report's *Code version* now, as
+   `.github/release_followup.py` does.
 
    The `-dirty` skip is not tidiness: a curated report names a commit that is on
    no branch **on purpose** — checked on v0.21.2, `examples/classifier`'s
@@ -6272,8 +6469,10 @@ names.
    is now an input, `CLASSIFIER_SEED`, and its report is the run with seed `2`
    against its baseline, rendered from a clean tree like the others (below).
 
-   **Read the signature, do not keep a list.** `grep -l -- '-dirty' examples/*/
-   report.html` is the whole rule, and it is the rule rather than a list of
+   **Read the signature, do not keep a list.** `-dirty` at the end of a
+   report's *Code version* is the whole rule (the loop above reads it there,
+   and not in the headline, which names the reference's commit too), and it
+   is the rule rather than a list of
    names for the reason this file has learned twice over — a count said `nine`
    while eleven legs ran, and a sentence named three locks while six existed. A
    name written here goes stale the day somebody curates a second report; the

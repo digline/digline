@@ -226,13 +226,15 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
+        "1.5.0": "NEEDS_CORE, the oldest core the server reads, and the "
+        "comments that name the delta-pass over 1.5.0 as what found F1 and F4: "
+        "a floor and history, not a claim of the current release",
         "1.3.0": "the comment on NEEDS_CORE, which names the core that first "
         "carried `where`'s `idle_checks`, the name the alarm read until "
         "2026-12-03: history, not a claim of the current release",
-        "1.5.0": "NEEDS_CORE, the first core that carries what the server "
-        "reads, `slow_import_notes`: the floor owed at the cut, held to "
-        "RELEASING.md's table by test_core_needed, not a claim of the current "
-        "release (ADR 0071)",
+        "1.4.0": "the comment on NEEDS_CORE: the release after which the "
+        "core first carries `slow_import_notes`, the name the alarm reads "
+        "(ADR 0071): history, not a claim of the current release",
     },
     "packages/digline-mcp/src/digline_mcp/errors.py": {
         "0.18.0": (
@@ -267,6 +269,14 @@ RECORDED: dict[str, dict[str, str]] = {
             "proven. Moving the number would claim a later pass audited its "
             "own output"
         ),
+    },
+    "src/digline/host/layout.py": {
+        "1.5.0": "'(The delta-pass over 1.5.0, F3)': the pass that found the "
+        "repair, told as history",
+    },
+    "src/digline/wire/promotion.py": {
+        "1.5.0": "'(The delta-pass over 1.5.0, F2)': the pass that found the "
+        "repair, told as history",
     },
     "src/digline/host/measure.py": {
         "0.11.0": "'the delta-pass over 0.11.0 found it missing' — which "
@@ -491,10 +501,41 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.5.2": (
+            "the patch targeted for the shape notice in #1064, not the current "
+            "version; remove this allowance with its row at the release cut"
+        ),
+        "0.11.1": (
+            "digline-mcp's patch, tagged digline-mcp-v0.11.1 after digline "
+            "1.5.1: its paragraph in the Status block and v1.5.1's, told as "
+            "history"
+        ),
+        "1.16.0": (
+            "not a digline version: digline-action's tag v1.16.0, cut for "
+            "digline 1.5.1, in v1.5.1's paragraph of the Status block: history"
+        ),
+        "3.5.9": (
+            "not a digline version: '3.5.9-1~deb13u1', the openssl the 1.5.1 "
+            "image carries, in v1.5.1's paragraph of the Status block, read "
+            "for Trivy's alerts: history"
+        ),
+        "3.5.10": (
+            "not a digline version: '3.5.10-1~deb13u1', the openssl Trivy's "
+            "alerts name as fixed, in v1.5.1's paragraph of the Status block: "
+            "history"
+        ),
         "1.5.0": (
-            "not a release yet: the core number three plugins' floors owed at "
-            "the cut name, decided 2026-12-01 (P-1744), in their rows of floors "
-            "owed at the cut and in the release rows of the next version"
+            "the release before 1.5.1, told as history: its paragraph in the "
+            "Status block, the floors raised after it in Owed at the cut, the "
+            "correction of step 5's loop that names its reports, and the rows "
+            "of Owed to the next version that name the delta-pass over it"
+        ),
+        "1.4.0": (
+            "the release before 1.5.0, told as history: its paragraph in the "
+            "Status block, with the tags, the index, the image, the examples "
+            "and the action it moved, the walkthrough's step 13 from its tag "
+            "on, and the rows of the owed tables that name what changed since "
+            "it"
         ),
         "1.3.0": (
             "the release before 1.4.0, told as history: its paragraph in the "
@@ -520,6 +561,15 @@ RECORDED: dict[str, dict[str, str]] = {
         "1.14.0": (
             "not a digline version: digline-action's tag v1.14.0, cut for "
             "digline 1.4.0, in v1.4.0's paragraph of the Status block: history"
+        ),
+        "1.15.0": (
+            "not a digline version: digline-action's tag v1.15.0, cut for "
+            "digline 1.5.0, in v1.5.0's paragraph of the Status block: history"
+        ),
+        "1.5.7": (
+            "not a digline version: '1.5.7+dfsg-1', the libzstd1 the 1.5.0 "
+            "image carries, in v1.5.0's paragraph of the Status block, read "
+            "for Trivy's alert 246: history"
         ),
         "1.1.1": (
             "the release before 1.2.0, told as history: its paragraph in the "
@@ -1107,6 +1157,8 @@ RECORDED: dict[str, dict[str, str]] = {
         "that also records, dated, what it used to promise instead",
     },
     "docs/guide.md": {
+        "1.5.0": "'Before 1.5.0, how it went was not said at all': the "
+        "release that first said it, told as history",
         "0.15.3": "'has since `0.15.3` closed GHSA-8c38-f965-cgww' — the release "
         "that closed the fifth advisory, told as history in chapter 6 where a "
         "hand-computed median meets the same denominator",
@@ -1144,6 +1196,15 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "0.11.1": (
+            "the digline-mcp release that fixed GHSA-333p-3wrq-vcc9: a record "
+            "of which release fixed it"
+        ),
+        "1.5.0": (
+            "the release whose delta-pass found GHSA-333p-3wrq-vcc9, fixed in "
+            "digline-mcp 0.11.1: a record of which pass found it, not a claim "
+            "about the current release"
+        ),
         "1.2.0": (
             "the release that fixed the three advisories the delta-pass over "
             "1.1.1 found: a record of which release fixed them, not a claim "
@@ -1298,6 +1359,8 @@ RECORDED: dict[str, dict[str, str]] = {
         # "1.4.0", langchain beside it, left this table at the bump of
         # digline to 1.4.0 (ADR 0067): a record may not name the current
         # version, and the sweep accepts it as that. It is still langchain's.
+        "1.4.0": "'langchain 1.4.0': the langchain the example was tested "
+        "against, not a digline version",
     },
     "examples/llamaindex/README.md": {
         "0.14.24": "the llama-index-core version the example was run against, "
@@ -1309,6 +1372,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
         "kind of floor",
+        "1.4.0": "'under a `digline>=1.4.0,<2` pin': the floor the example's "
+        "pyproject pins, which rises after each tag with the example locks "
+        "(RELEASING.md, After the tag), not a claim of the current release",
         "0.19.1": "the release that shipped tools_path, tool_calls_path and "
         "usage_path, named in the section admitting no example exercised any "
         "of them until this one did. History, and the sentence needs the "
@@ -1323,11 +1389,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.2.3": "a pandas pin in the same example",
     },
     "docker/Dockerfile": {
-        "0.8.0": "digline-openai's version, pinned to its own pyproject by "
+        "0.9.0": "digline-openai's version, pinned to its own pyproject by "
         "tests/test_docker.py",
-        "0.9.1": "digline-bedrock's version, pinned to its own pyproject by "
+        "0.10.0": "digline-bedrock's version, pinned to its own pyproject by "
         "tests/test_docker.py",
-        "0.10.2": "digline-anthropic's version, pinned to its own pyproject by "
+        "0.11.0": "digline-anthropic's version, pinned to its own pyproject by "
         "tests/test_docker.py",
         "25.0.1": "the pip the python:3.12-slim base bundled on a dated day, "
         "not a digline version",
@@ -1573,6 +1639,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "which a replay of an honest zero-call run stopped being refused",
     },
     "packages/digline-anthropic/src/digline_anthropic/client.py": {
+        "1.5.0": "not a digline version: the `anthropic` SDK the workspace "
+        "pinned on 2026-09-20, when `_thinking`'s note on the SDK floor was "
+        "written (c948bf9f)",
         "2.3.0": "not a digline version: the `anthropic` the lock pins, read on "
         "2026-11-03, whose `usage.inference_geo` is `Optional[str]` and names no "
         'value, so `"not_available"` stands on an observation and not on the SDK',
@@ -1580,9 +1649,6 @@ RECORDED: dict[str, dict[str, str]] = {
         "admits, whose `Usage` has two fields and no `output_tokens_details`. "
         "Installed and read on 2026-09-20, so the old-SDK branch of `_thinking` "
         "is a measurement and not a hypothesis (ADR 0026 §1)",
-        "1.5.0": "not a digline version either: the `anthropic` this workspace "
-        "pins, where the container exists and is `None` on a reply that "
-        "reported no split. The other half of the same measurement",
         "1.0.0": "not a digline version: the `anthropic` SDK release whose "
         "`Messages.create` first has no `temperature`. It left this table "
         "while digline was 1.0.0 itself, and is registered again at 1.0.1",
@@ -1793,6 +1859,17 @@ _OWN_TAG_AFTER_1_1_1 = "released on its own tag after digline 1.1.1's"
 #: digline-bedrock after digline-anthropic's too, because it depends on it.
 #: Each plugin's release pull request deletes its own line.
 _OWN_TAG_AFTER_1_3_0 = "released on its own tag after digline 1.3.0's"
+#:
+#: *1.5.0, by Alessandro Prandini's brief of 2026-12-04 (P-1771).* The five
+#: plugins whose headings say `— unreleased` keep them across the core's
+#: tag: the release pull request of 1.5.0 moves no plugin's version and
+#: raises no floor, so `tools/tag_names.py "digline 1.5.0"` names one
+#: package, and each is released in a pull request of its own after the
+#: core's, with its floor at `digline>=1.5.0,<2` once the index serves it
+#: (RELEASING.md, *Owed to the next version* and *Owed at the cut*).
+#: digline-bedrock after digline-anthropic's too, because it depends on it.
+#: Each plugin's release pull request deletes its own line.
+_OWN_TAG_AFTER_1_5_0 = "released on its own tag after digline 1.5.0's"
 UNRELEASED_ON_PURPOSE: dict[str, str] = {}
 
 
