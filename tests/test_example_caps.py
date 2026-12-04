@@ -241,6 +241,8 @@ RELEASED: dict[str, int] = {
     # Schema 25: a reviewed answer's record in its new shape, awaiting, about
     # the whole answer, revised, held out (ADR 0067), additive.
     "1.4.0": 25,
+    # No schema step: 1.5.0 writes schema 25.
+    "1.5.0": 25,
 }
 
 #: `digline>=0.4,<0.5` → the `0.5`. Only the upper bound: the floor is a

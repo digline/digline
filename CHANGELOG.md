@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.5.0 — unreleased
 
 - **Reviewed answers carry over a setup change, as questions.** `digline
   record import --carry` writes, for every answer the cases file holds as
