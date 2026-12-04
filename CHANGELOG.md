@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.5.1 — unreleased
+## 1.5.1 — 2026-12-04
 
 digline **1.5.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** two security repairs, nothing added. No public name is added,
@@ -36,6 +36,17 @@ surface, before the announcement round.
   macOS's and Windows's do by default: the check compared the text alone. It
   asks the filesystem now, for that rule and for a root declared inside
   another. ([ADR 0070](docs/adr/0070-the-perimeter-and-the-root.md) §2)
+
+### Seen working in a browser — not owed
+
+- **Neither walkthrough was owed for 1.5.1, and neither ran.** Nothing in
+  the launch key, the hand-over or the promote form of `digline view
+  --allow-promote`, and nothing in the key, the forms or the lines under the
+  buttons of `digline view --allow-record`, changed since 1.5.0, the last
+  release that ran both. Between `v1.5.0` and `17077979`, the tree this
+  release is cut from, `src/` moves in two files, `host/layout.py` and
+  `wire/promotion.py`, measured on 2026-12-04; the second builds `promote
+  --check --json`, which neither page calls.
 
 ## digline-mcp — unreleased
 
