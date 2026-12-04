@@ -382,10 +382,11 @@ package it moves.
   2026-12-01). It needs digline 1.5.0, and the floor rises to
   `digline>=1.5.0,<2` at the cut.
 
-## digline-openai 0.9.0 — unreleased
+## digline-openai 0.9.0 — 2026-12-04
 
 A minor: the judges take a new argument, and the floor rises to a new minor
-of the core.
+of the core, `digline>=1.5.0,<2`. Published by the tag
+`digline-openai-v0.9.0`.
 
 - **The judges take `language=`**, passed to `JudgeBase`, which asks for
   the reason in that language and records it (ADR 0068 §1, as amended
