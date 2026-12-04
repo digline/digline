@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from digline.core.declared import NotPassing
 from digline.wire.contract import OUTPUT_VERSION
+from digline.wire.text import neutralised
 
 __all__ = ["PromotionCheck", "not_passing_json", "promotion_check_json"]
 
@@ -58,30 +59,38 @@ class PromotionCheck:
 def promotion_check_json(check: PromotionCheck) -> dict[str, object]:
     """The check for a program: the keys of a `promote --json` to come, plus
     `would_write`. A refusal is `{"name", "message"}`, `null` where there is
-    none."""
-    return {
-        "output_version": OUTPUT_VERSION,
-        "tenant": check.tenant,
-        "suite": check.suite,
-        "run": check.run,
-        "replacing": check.replacing,
-        "cases": check.cases,
-        "checks": check.checks,
-        "config_hash": check.config_hash,
-        "run_config_hash": check.run_config_hash,
-        "excluding": list(check.excluding),
-        "accepting_pins": list(check.accepting_pins),
-        "accepting_contradictions": list(check.accepting_contradictions),
-        "would_write": check.would_write,
-        # Said beside what would be written, never instead of it: a warning,
-        # and the exit stays the one `would_write` decides. (ADR 0072 §2)
-        "failing": None if check.failing is None else not_passing_json(check.failing),
-        "refusal": (
-            None
-            if check.refusal is None
-            else {"name": check.refusal[0], "message": check.refusal[1]}
-        ),
-    }
+    none.
+
+    Neutralised whole, as every other document of this package is: a case id
+    or a check name with a control or an invisible character reaches a
+    program escaped, never raw. (The delta-pass over 1.5.0, F2)"""
+    return neutralised(
+        {
+            "output_version": OUTPUT_VERSION,
+            "tenant": check.tenant,
+            "suite": check.suite,
+            "run": check.run,
+            "replacing": check.replacing,
+            "cases": check.cases,
+            "checks": check.checks,
+            "config_hash": check.config_hash,
+            "run_config_hash": check.run_config_hash,
+            "excluding": list(check.excluding),
+            "accepting_pins": list(check.accepting_pins),
+            "accepting_contradictions": list(check.accepting_contradictions),
+            "would_write": check.would_write,
+            # Said beside what would be written, never instead of it: a warning,
+            # and the exit stays the one `would_write` decides. (ADR 0072 §2)
+            "failing": None
+            if check.failing is None
+            else not_passing_json(check.failing),
+            "refusal": (
+                None
+                if check.refusal is None
+                else {"name": check.refusal[0], "message": check.refusal[1]}
+            ),
+        }
+    )
 
 
 def not_passing_json(failing: NotPassing) -> dict[str, object]:

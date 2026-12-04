@@ -204,7 +204,7 @@ def read_layout(file: Path) -> Layout:
         roots.append(_read_root(file, top, index, entry))
     for one in roots:
         for other in roots:
-            if one is not other and one.path.is_relative_to(other.path):
+            if one is not other and _inside(one.path, other.path):
                 raise UsageError(
                     f"{file} declares the root {one.declared!r} inside the root "
                     f"{other.declared!r}: a directory belongs to one root"
@@ -222,6 +222,32 @@ def read_layout(file: Path) -> Layout:
         )
     ]
     return Layout(file=file, roots=tuple(roots))
+
+
+def _inside(path: Path, directory: Path) -> bool:
+    """Whether `path` is `directory` or under it, as the filesystem compares
+    them.
+
+    Both are resolved already, and `is_relative_to` compares their text,
+    which is the filesystem's answer only where the filesystem compares by
+    text. Where it does not, on a filesystem that folds case or normalises
+    names (macOS's and Windows's by default), `Inst/B` and `inst/b` are one
+    directory under two spellings, and a check on text alone let a shared file
+    or a root through under the second. So where the text differs, each
+    ancestor of `path` that exists is asked whether it is `directory`, by the
+    filesystem itself. (The delta-pass over 1.5.0, F3)
+    """
+    if path.is_relative_to(directory):
+        return True
+    if not directory.exists():
+        return False
+    for ancestor in (path, *path.parents):
+        try:
+            if ancestor.exists() and os.path.samefile(ancestor, directory):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def _read_root(file: Path, top: Path, index: int, entry: object) -> DeclaredRoot:
@@ -293,7 +319,7 @@ def _read_shared(
                 "file is a file of the repository the file is at the top of"
             )
         for root in roots:
-            if path.is_relative_to(root.path):
+            if _inside(path, root.path):
                 raise UsageError(
                     f"{where} shares {declared!r}, which is under the root "
                     f"{root.declared!r}: a file inside a root is that root's, "

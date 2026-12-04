@@ -6,6 +6,40 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+Found by the release delta-pass over 1.5.0's own new surface, before the
+announcement round.
+
+- **Security:** **`promote --check --json` writes a hostile name escaped.**
+  It was the one document of `digline.wire` built without `neutralised()`. A
+  case id, a check name or an exclusion holding a right-to-left override
+  (U+202E) came back raw out of a JSON parser, and one holding a tag character
+  (U+E0041) made output a JSON parser refuses. It is now escaped as every
+  other `--json` document is.
+- **Security:** **a shared file is refused under a root spelled in another
+  case.** A path in `digline.toml`'s `shared` that named a root's directory in
+  another case, `Inst/B/notes.md` beside the root `inst/b`, passed the rule
+  that a shared file belongs to no root on a filesystem that folds case, as
+  macOS's and Windows's do by default: the check compared the text alone. It
+  asks the filesystem now, for that rule and for a root declared inside
+  another. ([ADR 0070](docs/adr/0070-the-perimeter-and-the-root.md) §2)
+
+## digline-mcp — unreleased
+
+Found by the release delta-pass over 1.5.0's own new surface, before the
+announcement round.
+
+- **Security:** **a case id no longer crosses under `--names project` in
+  `where`.** 1.5.0 added `cases_added` and `cases_removed` to `where`, and the
+  sentence in `next.say` that lists them, and under `project` they named the
+  cases in clear: the name table was asked to mint nothing. They are the
+  cases' tokens now, and the sentence is composed from them.
+  ([ADR 0054](docs/adr/0054-the-names-a-server-lets-out.md) §7, §8)
+- **The server's log shows a control character in a suite's file name**
+  rather than obeying it, in the note on a slow import and in the one on a
+  directory git does not ignore.
+
 ## 1.5.0 — 2026-12-04
 
 digline **1.5.0**, a minor: new arguments, options and public names, and no

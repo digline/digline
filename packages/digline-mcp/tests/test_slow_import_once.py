@@ -85,3 +85,20 @@ def test_run_says_nothing(slow: Path, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.WARNING, logger="digline_mcp")
     _calls(slow, ("run", {"suite": str(slow / "suite.py"), "acknowledge_calls": 1}))
     assert _said(caplog) == []
+
+
+def test_the_note_shows_a_control_character_in_the_file_s_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The note names the suite's file, and a name is text the person who
+    wrote it chose: an escape in it is shown in the log, never obeyed by the
+    terminal that reads it. (The delta-pass over 1.5.0, F4)"""
+    name = "s\x1b[31mRED\x1b[0m.py"
+    (tmp_path / name).write_text(SUITE, encoding="utf-8")
+    monkeypatch.setattr(loader_module, "SLOW_IMPORT_SECONDS", 0.05)
+    caplog.set_level(logging.WARNING, logger="digline_mcp")
+    _calls(tmp_path, ("list_runs", {"suite": str(tmp_path / name)}))
+    said = [r.getMessage() for r in caplog.records if "took " in r.getMessage()]
+    assert len(said) == 1, said
+    assert "\x1b" not in said[0]
+    assert "RED" in said[0]

@@ -545,6 +545,8 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.targets.pricing", "Pricing", "why_unpriced"): "0.35.0",
     ("digline.targets.provider", "ProviderTarget", "config"): "0.2.0",
     ("digline.targets.provider", "ProviderTarget", "prefill"): "0.10.0",
+    ("digline.wire.where", "Where", "added"): "1.5.0",
+    ("digline.wire.where", "Where", "removed"): "1.5.0",
 }
 
 #: The entries the history does not date, each with the reason, never a guess

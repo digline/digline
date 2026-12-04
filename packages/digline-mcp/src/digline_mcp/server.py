@@ -89,7 +89,7 @@ from digline.host import (
     where,
 )
 from digline.report import diff as diff_report
-from digline.report import errored_verdicts, headline
+from digline.report import errored_verdicts, headline, visible
 from digline.run import CallPlan, CostCeilingReached, Suite, suite_notes
 from digline.store import FileResultStore, checked_name
 from digline.wire import (
@@ -347,8 +347,11 @@ def build_server(
         notes = slow_import_notes()
         if notes and not calls_target and not said_slow_import:
             said_slow_import = True
+            # Shown and not obeyed: the note quotes the suite file's name, and
+            # a control character in it would rewrite the terminal that reads
+            # this log. (The delta-pass over 1.5.0, F4)
             for note in notes:
-                _LOG.warning("digline: %s", note)
+                _LOG.warning("digline: %s", visible(note))
         suite = form.suite
         if tenant is not None and tenant != suite.tenant:
             refuse(
@@ -578,9 +581,19 @@ def build_server(
                 module=open_.loaded.module,
                 suite_file=open_.path,
             )
-        return where_answer(
-            where_json(found, suite_arg=suite, root=[]), mint=answering()
-        )
+        # Under `project`, the cases that moved are named by their tokens
+        # before the document is composed, so `cases_added`, `cases_removed`
+        # and the sentence in `next.say` are made from tokens and never from a
+        # case id: the fields first, the sentence after, as `_plan_named` does
+        # for `run`. (ADR 0054 §8; the delta-pass over 1.5.0, F1)
+        table_ = answering()
+        if table_ is not None:
+            found = replace(
+                found,
+                added=tuple(table_("case_id", case) for case in found.added),
+                removed=tuple(table_("case_id", case) for case in found.removed),
+            )
+        return where_answer(where_json(found, suite_arg=suite, root=[]), mint=table_)
 
     @answered
     def record_status(tenant: str | None = None) -> dict[str, Any]:
@@ -824,7 +837,7 @@ def build_server(
         for note in unignored_notes(
             loaded_suite.tenant, unignored(perimeter, loaded_suite.tenant)
         ):
-            _LOG.warning("digline: %s", note)
+            _LOG.warning("digline: %s", visible(note))
         # `usage=` as the CLI passes it: what the run consumed is one fact, and
         # a caller must not have to know which front end it asked. The parity
         # test in this package is what noticed it was missing. (ADR 0011 §6)

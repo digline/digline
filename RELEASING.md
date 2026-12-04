@@ -609,6 +609,8 @@ after the tag, on the site, and its *Then* says so.
 | Package | What it carries | What the number must reflect | Then |
 |---|---|---|---|
 | `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. | 1.1.1 | a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
+| `digline` | *Added 2026-12-04 (P-1776).* The section `## digline — unreleased` of `CHANGELOG.md`: two security fixes found by the delta-pass over 1.5.0, `promote --check --json` neutralised and a shared file refused under a root spelled in another case. No public name, no key and no document moves. | 1.5.1, a patch: two repairs, nothing added | the release: the cut chooses the number by *Choosing the version*, dates the heading, and deletes this row |
+| `digline-mcp` | *Added 2026-12-04 (P-1776).* The section `## digline-mcp — unreleased` of `CHANGELOG.md`: `where` under `--names project` names the cases that moved by their tokens, the fix of an advisory, and the log shows a control character in a suite's file name. No tool, parameter or key moves. In no release: on PyPI the newest is 0.11.0. | 0.11.1, a patch | the release pull request of 1.5.1 moves the version to 0.11.1, dates the heading, and deletes this row; whether it rides the core's tag or a named tag of its own is the cut's |
 
 Empty is the normal state here too. A row left after its package's release is a
 row nobody finished.
@@ -6336,11 +6338,20 @@ names.
 
    ```sh
    for f in examples/*/report.html; do
-     grep -q -- '-dirty' "$f" && continue          # curated: see the rule below
-     c=$(grep -oE '\b[0-9a-f]{40}\b' "$f" | head -1)
+     c=$(grep -oE 'Code version</dt><dd>[^<]*' "$f" | sed 's/.*<dd>//')
+     case "$c" in *-dirty) continue;; esac          # curated: see the rule below
      git merge-base --is-ancestor "$c" HEAD || echo "unreachable: $f ($c)"
    done
    ```
+
+   *Corrected 2026-12-04 (P-1776), after the follow-up of 1.5.0.* The loop
+   read `-dirty` and the commit anywhere in the file: *"`grep -q -- '-dirty'
+   "$f" && continue`"* and *"`c=$(grep -oE '\b[0-9a-f]{40}\b' "$f" | head
+   -1)`"*. That was the report's own commit until 1.5.0, whose headline names
+   the reference's commit too, with `-dirty` where the reference was made
+   from a dirty tree: seven of 1.5.0's ten clean reports read as curated, and
+   the loop skipped them. Both read the report's *Code version* now, as
+   `.github/release_followup.py` does.
 
    The `-dirty` skip is not tidiness: a curated report names a commit that is on
    no branch **on purpose** — checked on v0.21.2, `examples/classifier`'s
@@ -6371,8 +6382,10 @@ names.
    is now an input, `CLASSIFIER_SEED`, and its report is the run with seed `2`
    against its baseline, rendered from a clean tree like the others (below).
 
-   **Read the signature, do not keep a list.** `grep -l -- '-dirty' examples/*/
-   report.html` is the whole rule, and it is the rule rather than a list of
+   **Read the signature, do not keep a list.** `-dirty` at the end of a
+   report's *Code version* is the whole rule (the loop above reads it there,
+   and not in the headline, which names the reference's commit too), and it
+   is the rule rather than a list of
    names for the reason this file has learned twice over — a count said `nine`
    while eleven legs ran, and a sentence named three locks while six existed. A
    name written here goes stale the day somebody curates a second report; the

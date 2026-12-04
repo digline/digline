@@ -218,6 +218,25 @@ def test_a_shared_file_is_refused_by_what_is_wrong(
     assert said in done.stderr
 
 
+def test_a_root_spelled_in_another_case_is_still_the_root(repo: Path) -> None:
+    """A shared path that names a root's directory in another case is under
+    that root wherever the filesystem says the two spellings are one
+    directory, as macOS's and Windows's do by default. The check compared the
+    text alone, and `Instances/B/notes.md` passed beside the root
+    `instances/b`. Where the filesystem tells the two apart, as Linux's does,
+    the spelling names no file, and that is the refusal. (The delta-pass over
+    1.5.0, F3)"""
+    (repo / "instances" / "b" / "notes.md").write_text("b's\n", encoding="utf-8")
+    (repo / "digline.toml").write_text(
+        LAYOUT.replace('["agent/instructions.md"]', '["Instances/B/notes.md"]'),
+        encoding="utf-8",
+    )
+    folds_case = (repo / "INSTANCES").exists()
+    said = "which is under the root 'instances/b'" if folds_case else "not a file"
+    with pytest.raises(UsageError, match=said):
+        read_layout(repo / "digline.toml")
+
+
 def test_no_file_found_shares_nothing(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     assert shared_files(tmp_path) is None
