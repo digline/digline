@@ -47,10 +47,20 @@ it is drawn in one place:
   **The CVE has no exception, and severity is not one.** It is what puts the
   advisory in front of somebody who depends on the package and never reads
   this repository, because a dependency scanner matches on it. An advisory
-  without one is seen only by whoever comes looking. **An advisory published
-  without a CVE is a mistake to repair**: request one afterwards, with `POST
-  /repos/{owner}/{repo}/security-advisories/{ghsa_id}/cve`, which accepts an
-  advisory that is already published.
+  without one is seen only by whoever comes looking. **The CVE is requested
+  when the advisory is published. Assigning it is GitHub's, and an assignment
+  may never arrive.** A request missed at publication is made afterwards, with
+  `POST /repos/{owner}/{repo}/security-advisories/{ghsa_id}/cve`, which
+  accepts an advisory that is already published. Whether a CVE was assigned
+  is read from the advisory, not from this page.
+
+  *Changed 2026-12-04 (P-1783).* This paragraph said *"An advisory published
+  without a CVE is a mistake to repair: request one afterwards"*, which made
+  an assignment GitHub never gave read as our omission.
+  [GHSA-g25g-q7j3-jcgp](https://github.com/digline/digline/security/advisories/GHSA-g25g-q7j3-jcgp)
+  had its CVE requested on 2026-10-02, as the next paragraph records, and on
+  2026-12-04 it still had none. Read from the API that day, none of this
+  repository's published advisories carried a CVE.
 
   *Written 2026-10-02, replacing "with a CVE where one applies".* That clause
   named no case where a CVE does not apply, and the eight advisories published
