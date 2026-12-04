@@ -226,6 +226,9 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
+        "1.5.0": "NEEDS_CORE, the oldest core the server reads, and the "
+        "comments that name the delta-pass over 1.5.0 as what found F1 and F4: "
+        "a floor and history, not a claim of the current release",
         "1.3.0": "the comment on NEEDS_CORE, which names the core that first "
         "carried `where`'s `idle_checks`, the name the alarm read until "
         "2026-12-03: history, not a claim of the current release",
@@ -266,6 +269,14 @@ RECORDED: dict[str, dict[str, str]] = {
             "proven. Moving the number would claim a later pass audited its "
             "own output"
         ),
+    },
+    "src/digline/host/layout.py": {
+        "1.5.0": "'(The delta-pass over 1.5.0, F3)': the pass that found the "
+        "repair, told as history",
+    },
+    "src/digline/wire/promotion.py": {
+        "1.5.0": "'(The delta-pass over 1.5.0, F2)': the pass that found the "
+        "repair, told as history",
     },
     "src/digline/host/measure.py": {
         "0.11.0": "'the delta-pass over 0.11.0 found it missing' — which "
@@ -490,10 +501,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
-        "1.5.1": (
-            "not a release yet: the patch the delta-pass over 1.5.0's fixes are "
-            "owed to, decided 2026-12-04 (P-1776), in the rows of Owed to the "
-            "next version"
+        "1.5.0": (
+            "the release before 1.5.1, told as history: its paragraph in the "
+            "Status block, the floors raised after it in Owed at the cut, the "
+            "correction of step 5's loop that names its reports, and the rows "
+            "of Owed to the next version that name the delta-pass over it"
         ),
         "0.11.1": (
             "not a release yet: digline-mcp's patch for the advisory the "
@@ -1127,6 +1139,8 @@ RECORDED: dict[str, dict[str, str]] = {
         "that also records, dated, what it used to promise instead",
     },
     "docs/guide.md": {
+        "1.5.0": "'Before 1.5.0, how it went was not said at all': the "
+        "release that first said it, told as history",
         "0.15.3": "'has since `0.15.3` closed GHSA-8c38-f965-cgww' — the release "
         "that closed the fifth advisory, told as history in chapter 6 where a "
         "hand-computed median meets the same denominator",
@@ -1598,6 +1612,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "which a replay of an honest zero-call run stopped being refused",
     },
     "packages/digline-anthropic/src/digline_anthropic/client.py": {
+        "1.5.0": "not a digline version: the `anthropic` SDK the workspace "
+        "pinned on 2026-09-20, when `_thinking`'s note on the SDK floor was "
+        "written (c948bf9f)",
         "2.3.0": "not a digline version: the `anthropic` the lock pins, read on "
         "2026-11-03, whose `usage.inference_geo` is `Optional[str]` and names no "
         'value, so `"not_available"` stands on an observation and not on the SDK',

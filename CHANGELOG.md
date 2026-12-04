@@ -6,10 +6,22 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.5.1 — unreleased
 
-Found by the release delta-pass over 1.5.0's own new surface, before the
-announcement round.
+digline **1.5.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** two security repairs, nothing added. No public name is added,
+removed or renamed, no option or exit code changes, `SCHEMA_VERSION` stays 25
+and `OUTPUT_VERSION` stays 6. This tag publishes digline alone: digline-mcp's
+repair, below it, is released as 0.11.1 on a tag of its own.
+
+**The surface, measured against `v1.5.0`** on `main` at `51503b6b`: the
+derived JSON contract (`tools/contract_diff.py`) prints nothing, and its
+control, `v1.4.0..v1.5.0`, prints 62 lines. In `src/` two files moved,
+`host/layout.py` and `wire/promotion.py`, and the one function added is
+private.
+
+Both repairs were found by the release delta-pass over 1.5.0's own new
+surface, before the announcement round.
 
 - **Security:** **`promote --check --json` writes a hostile name escaped.**
   It was the one document of `digline.wire` built without `neutralised()`. A
