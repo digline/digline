@@ -48,7 +48,12 @@ surface, before the announcement round.
   `wire/promotion.py`, measured on 2026-12-04; the second builds `promote
   --check --json`, which neither page calls.
 
-## digline-mcp — unreleased
+## digline-mcp 0.11.1 — 2026-12-04
+
+A patch: the repair of an advisory and a log line, no tool, parameter or key
+moved. The floor stays `digline>=1.5.0,<2`: the repair needs no change in
+the core, and works beside any digline it admits. Published by the tag
+`digline-mcp-v0.11.1`.
 
 Found by the release delta-pass over 1.5.0's own new surface, before the
 announcement round.
