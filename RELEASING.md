@@ -2597,6 +2597,108 @@ tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
 
+- **pytest-digline-v0.7.0 — a named tag after the core, one package.** #1097
+  merged at 09:54:03Z as `ce0c9d46`; `tools/tag_names.py "pytest-digline
+  0.7.0"` on that commit named one package, exit 0. The tag object is
+  `302a5fd1`, pushed at 09:54:40Z. `publish` (`47310935048`) read `success`.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 09:56:55Z, the `PyPI` job read
+    `waiting` until Alessandro's click, and it started at 09:57:04Z and
+    ended at 09:58:36Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`. Uploads at 09:57:25Z
+    and 09:57:27Z. Read from outside at 09:58:53Z: 200.
+
+- **digline-mcp-v0.11.0 — a named tag after the core, one package, and its
+  registry entry.** #1096 merged at 09:34:10Z as `3e229d88`; `tools/tag_names.py
+  "digline-mcp 0.11.0"` on that commit named one package, exit 0. The tag
+  object is `e8050ae4`, pushed at 09:34:37Z. `publish` (`47307809674`) read
+  `success`, `digline-mcp on the MCP registry` among its jobs, ended at
+  09:38:45Z.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 09:36:55Z, and the `PyPI` job
+    started at 09:37:05Z and ended at 09:38:33Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`. Uploads at 09:37:23Z
+    and 09:37:24Z. Read from outside at 09:39:00Z: 200.
+
+- **digline-openai-v0.9.0 — a named tag after the core, one package.** #1095
+  merged at 09:11:32Z as `3eaeafcb`; `tools/tag_names.py "digline-openai
+  0.9.0"` on that commit named one package, exit 0. The tag object is
+  `3e9a0edb`, pushed at 09:12:10Z. `publish` (`47304315045`) read `success`.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 09:15:00Z, and started at 09:17:45Z and
+    ended at 09:19:08Z.
+  - **Counts**: 12 `PASSED`; 2 `publish`, 10 `skip`. Uploads at 09:18:00Z
+    and 09:18:01Z. Read from outside at 09:19:19Z: 200.
+
+- **digline-bedrock-v0.10.0 — one named tag, two packages: digline-anthropic
+  0.11.0 and digline-bedrock 0.10.0.** One tag for the two because
+  digline-bedrock 0.9.1 required `digline-anthropic<0.11`, and the install
+  after TestPyPI would have refused 0.11.0 alone, as it refused 0.10.0. #1094
+  merged at 08:50:05Z as `a490e94f`; `tools/tag_names.py "digline-anthropic
+  0.11.0, digline-bedrock 0.10.0"` on that commit named the two, exit 0.
+  The tag object is `c1738e9d`, pushed at 08:50:45Z. `publish`
+  (`47301093659`) read `success`.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 08:53:59Z, and started at 08:54:29Z and
+    ended at 08:55:51Z.
+  - **Counts**: 12 `PASSED`; 4 `publish`, 8 `skip`. Uploads from 08:54:49Z
+    to 08:54:52Z. Read from outside at 08:58:32Z: 200 for both.
+
+- **v1.5.0 — a minor, the core alone on its tag, and five plugins after it,
+  on four tags.** Cut in two pull requests, as *The bump and the release are
+  two pull requests* asks: #1091, the bump, merged at 07:45:27Z as
+  `3fe92fdd`; #1092, the release, merged at 07:58:00Z as `b59a46b5`.
+  `tools/tag_names.py "digline 1.5.0"` on `b59a46b5` named one package,
+  exit 0. The tag object is `7309ee09`, its tagger date 07:58:32Z, and
+  `publish` (`47293549283`) started at 07:58:36Z, attempt 1. It read
+  `success`, every job green, the GitHub Release, the site's rebuild and the
+  MCP registry's job among them; the last ended at 08:08:34Z.
+  - **The gate.** This session did not read the run's `approvals` record.
+    The `PyPI` job read `waiting` at 08:02:10Z, and started at 08:06:43Z,
+    after Alessandro's click, and ended at 08:08:11Z.
+  - **Counts**: 12 `PASSED`, a wheel and an sdist for each of six packages;
+    2 `publish`, 10 `skip` on PyPI's selection; `imported 6`, in the
+    TestPyPI install and again after PyPI; the quickstart's run, 3 calls.
+  - **The index**: uploads at 08:07:00Z and 08:07:02Z; the wait saw
+    `digline==1.5.0` after 10s, and `/pypi/digline/1.5.0/json` answered 200
+    at the fifth read, after 40s. Read from outside at 08:17:43Z: 200.
+  - **`docker-publish` (`47293549391`, step 2)** read `success`, its scan of
+    the published image included. Its install read `served` for the four
+    pins and installed digline 1.5.0, digline-anthropic 0.10.2,
+    digline-bedrock 0.9.1 and digline-openai 0.8.0, the plugins the
+    Dockerfile pinned at the tag; the plugins released after it reach an
+    image with the next `v*` tag. The wait for digline 1.5.0 served it at
+    once. The amd64 leg was `CACHED`, install included, so it proves
+    nothing; arm64 ran. `1.5.0`, `1.5` and `latest` read one digest at
+    10:12Z,
+    `sha256:4ed9fabbfc5b1e275dfe948e782f3679318db507be18034c49d85d660fddba9a`,
+    whose `libzstd1` is still `1.5.7+dfsg-1`, so Trivy's alert 246 stays.
+  - **The capture (step 6)**: the capture ran, and the pair was present for
+    digline. In the image's build `wait` and `pip` both read serial
+    44572586. In `publish`'s wait, the read at 08:07:05Z saw serial
+    44368739, the index before the upload, and the wait served 1.5.0 after
+    10s. It agreed once served, and the race was the wait's.
+  - **The examples (steps 3 and 5)**: the seven locks moved to digline 1.5.0
+    with `--upgrade-package digline`, written by uv 0.13.7 with `revision =
+    5` kept; the three that name digline-anthropic were locked with
+    `--upgrade-package digline-anthropic` too, and moved to 0.11.0. No
+    schema moved, so no floor moved. Ten reports were rendered against the
+    published 1.5.0, each run from a clean tree in a chain from `29e42985`,
+    each naming a commit `HEAD` reaches; `prompt-first` is held by
+    judgement, as a live measurement. **Seven of the ten read as curated to
+    the step-5 rule**, which looks for `-dirty` anywhere in the file: 1.5.0's
+    headline names the two runs' commits, and the reference's carries its
+    own `-dirty`. The reports' Code version is clean in every one. The
+    dispatch of `ci.yml` waits for this pull request's merge.
+  - **The action (step 7)**: digline-action #34 moved the default to 1.5.0
+    and merged at 10:15Z as `02dd6fe4`; no fixture moved, since 1.5.0 reads
+    schema 25 as 1.4.0 does. `v1.15.0` points there, its tag object
+    `841e20d9`. `v1` is moved by Alessandro; read at 10:16Z it still points
+    at `a7cf7287`, the merge that defaults to 1.4.0.
+  - **The plugins**: each released after the core, its floor raised to
+    `digline>=1.5.0,<2` in its own pull request once the index served 1.5.0,
+    in the entries above.
+
 - **digline-anthropic-v0.10.2 — a named tag after the core, one package.**
   #1058 merged at 11:27:11Z as `4dd8292f`, after `main` was merged into it
   with one conflict, in *Owed to the next version*: each side had deleted a
