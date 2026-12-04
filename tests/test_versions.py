@@ -507,11 +507,6 @@ RECORDED: dict[str, dict[str, str]] = {
             "correction of step 5's loop that names its reports, and the rows "
             "of Owed to the next version that name the delta-pass over it"
         ),
-        "0.11.1": (
-            "not a release yet: digline-mcp's patch for the advisory the "
-            "delta-pass over 1.5.0 found, decided 2026-12-04 (P-1776), in its "
-            "row of Owed to the next version"
-        ),
         "1.4.0": (
             "the release before 1.5.0, told as history: its paragraph in the "
             "Status block, with the tags, the index, the image, the examples "
