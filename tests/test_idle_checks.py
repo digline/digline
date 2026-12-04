@@ -131,3 +131,41 @@ def test_where_without_a_suite_names_none(root: Path) -> None:
     done = cli(root, "where", "--tenant", "acme", "--json")
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout)["idle_checks"] == []
+
+
+def test_a_per_case_check_is_named_by_the_token_its_verdict_is_served_under() -> None:
+    """A per-case check is served under one `verdict_name` token minted from
+    its whole name, `[group=...]` and all, so the idle note names it by that
+    token, as the KIND notice and the blind-tolerance note do, and never by
+    the aggregate rule, the family and the group apart. (#1106, #1107)"""
+    from dataclasses import replace
+
+    from digline.core import Contains, project_check_name, project_served
+    from digline.run import Response, Suite
+
+    idle = Suite(
+        tenant="t",
+        environment="staging",
+        name="idle",
+        assertions=[Contains(needle="Rome", name="quality[group=retail]")],
+        cases=[Case(id="one", suspended="under review")],
+    )
+    minted: dict[tuple[str, str], str] = {}
+
+    def mint(kind: str, text: str) -> str:
+        return minted.setdefault((kind, text), f"{len(minted):0>22}")
+
+    assert idle_checks(idle) == ("quality[group=retail]",)
+    # The token the check's verdict carries where a case asks it.
+    asked = replace(idle, cases=[Case(id="one")])
+    run = execute(
+        asked,
+        lambda case: Response(output="Rome", input="capital?"),
+        created_at=CREATED,
+    )
+    [served] = [v.name for v in project_served(run, mint).results[0].verdicts]
+    # The control: the aggregate rule names this check by other tokens.
+    assert project_check_name("quality[group=retail]", mint) != served
+
+    [note] = [n for n in suite_notes(idle, mint=mint) if "judges no case" in n]
+    assert note.startswith(f"{served} judges no case: "), note

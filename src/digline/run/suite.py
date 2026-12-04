@@ -1952,7 +1952,9 @@ def suite_notes(suite: Suite, *, mint: Minter | None = None) -> tuple[str, ...]:
     )
     idle = idle_checks(suite)
     if idle:
-        notes.append(_idle_sentence([named(check) for check in idle]))
+        # `idle_checks` reads `suite.assertions` alone: every name is a
+        # per-case check's.
+        notes.append(_idle_sentence([per_case(check) for check in idle]))
     return tuple(notes)
 
 

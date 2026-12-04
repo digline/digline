@@ -16,6 +16,9 @@ notes under them are this file, verbatim.
   as the shape notice does. It named a per-case check whose name holds
   `[group=…]` by the rule for an aggregate, so the two notes named one check
   by two different tokens. An aggregate is named as before. (#1106)
+- The note about a check that judges no case names it the same way under
+  `--names project`: by the token its served verdict carries, never by the
+  rule for an aggregate.
 - `docs/mcp.md` and `docs/pytest.md` say that the shape notice also names a
   wrapper that should expose `judged=True` or `judged=False`.
 
