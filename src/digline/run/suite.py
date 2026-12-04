@@ -1775,7 +1775,14 @@ def blind_tolerances(suite: Suite) -> tuple[BlindTolerance, ...]:
     move, scores on a grid, the noise floor, a threshold that moved — and
     `tolerance_is_blind` names each one.
     """
-    checks: list[Assertion | RunAssertion] = [*suite.assertions, *suite.run_assertions]
+    return (*_blind(suite.assertions), *_blind(suite.run_assertions))
+
+
+def _blind(
+    checks: Sequence[Assertion] | Sequence[RunAssertion],
+) -> tuple[BlindTolerance, ...]:
+    """`blind_tolerances` over one kind of check, so that `suite_notes` can
+    name a per-case check and an aggregate each by its own rule. (#1106)"""
     return tuple(
         BlindTolerance(check.name, float(check.threshold), float(check.tolerance))
         for check in checks
@@ -1897,6 +1904,12 @@ def suite_notes(suite: Suite, *, mint: Minter | None = None) -> tuple[str, ...]:
     def named(check: str) -> str:
         return check if mint is None else project_check_name(check, mint)
 
+    # A per-case verdict is served under one token minted from its whole name,
+    # even when that name contains "[group=...]"; `named` is the rule for an
+    # aggregate's. (#1106)
+    def per_case(check: str) -> str:
+        return check if mint is None else mint("verdict_name", check)
+
     notes: list[str] = []
     class_names: list[str] = []
     instance_names: list[str] = []
@@ -1907,8 +1920,7 @@ def suite_notes(suite: Suite, *, mint: Minter | None = None) -> tuple[str, ...]:
         declaration = _missing_kind_declaration(check)
         if declaration is None:
             continue
-        # These are per-case verdicts, even when a name contains "[group=...]".
-        name = check.name if mint is None else mint("verdict_name", check.name)
+        name = per_case(check.name)
         if declaration == "KIND":
             if isinstance(check, Repeated):
                 name = f"the innermost check in {name}"
@@ -1931,8 +1943,12 @@ def suite_notes(suite: Suite, *, mint: Minter | None = None) -> tuple[str, ...]:
             )
         )
     notes.extend(
+        replace(blind, name=per_case(blind.name)).sentence()
+        for blind in _blind(suite.assertions)
+    )
+    notes.extend(
         replace(blind, name=named(blind.name)).sentence()
-        for blind in blind_tolerances(suite)
+        for blind in _blind(suite.run_assertions)
     )
     idle = idle_checks(suite)
     if idle:

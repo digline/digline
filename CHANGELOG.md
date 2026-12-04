@@ -11,6 +11,13 @@ notes under them are this file, verbatim.
 - The shape notice now tells you which checks need a class `KIND` and which
   need `judged=True` or `judged=False` on the instance. For a `Repeated`
   check it names the outer check and points to the declaration on the inner one.
+- Under `--names project`, the note about a tolerance that covers every
+  movement names a per-case check by the token its served verdict carries,
+  as the shape notice does. It named a per-case check whose name holds
+  `[group=…]` by the rule for an aggregate, so the two notes named one check
+  by two different tokens. An aggregate is named as before. (#1106)
+- `docs/mcp.md` and `docs/pytest.md` say that the shape notice also names a
+  wrapper that should expose `judged=True` or `judged=False`.
 
 ## 1.5.1 — 2026-12-04
 
