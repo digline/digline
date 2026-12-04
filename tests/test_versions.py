@@ -490,6 +490,16 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.5.1": (
+            "not a release yet: the patch the delta-pass over 1.5.0's fixes are "
+            "owed to, decided 2026-12-04 (P-1776), in the rows of Owed to the "
+            "next version"
+        ),
+        "0.11.1": (
+            "not a release yet: digline-mcp's patch for the advisory the "
+            "delta-pass over 1.5.0 found, decided 2026-12-04 (P-1776), in its "
+            "row of Owed to the next version"
+        ),
         "1.4.0": (
             "the release before 1.5.0, told as history: its paragraph in the "
             "Status block, with the tags, the index, the image, the examples "
