@@ -167,7 +167,7 @@ def target(case: Case) -> Response:
 
 Loading the suite only checks that `target` is callable, and calls nothing.
 
-*Arrives with digline 1.5.* A command that reads the suite and does not call
+A command that reads the suite and does not call
 the target says so when the import took more than five seconds, on standard
 error and never in a `--json` or a report. For example, with the duration
 measured:
@@ -513,7 +513,7 @@ aggregate; there is no implicit "ungrouped" bucket. An empty string is refused,
 because `None` already spells "no group". See
 [ADR 0010](adr/0010-per-group-aggregates.md).
 
-*Arrives with digline 1.5.* `expect` is what the case expects of the checks
+`expect` is what the case expects of the checks
 that read it, by name: `{"must": "order 4821", "must_not": "refund"}`. A check
 declared with `needle_from="must"` reads `expect["must"]` of each case, so one
 `Contains` holds every case to its own needle
@@ -709,7 +709,7 @@ reads. What `default_mapper` puts in each field:
 | `latency_ms` | `float \| None` | `None` | `Response.latency_ms` |
 | `metadata` | `Mapping[str, object]` | `{}` | `{"case": Case.metadata, "response": Response.metadata}`, two keys so that neither overwrites the other |
 | `unpriced` | `str \| None` | `None` | `Response.unpriced`, why a cost is `None` though the counts were read |
-| `expect` | `Mapping[str, str]` | `{}` | `Case.expect`, or `{}` where the case declares none (*Arrives with digline 1.5*) |
+| `expect` | `Mapping[str, str]` | `{}` | `Case.expect`, or `{}` where the case declares none |
 
 `Response.usage` has no field here: a check reads the counts a target also
 copies into `Response.metadata`, as `ProviderTarget` does under
@@ -900,7 +900,7 @@ an estimate read from the suite's newest stored run, `digline.host.estimate`,
 and never compares the two.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
-**A ceiling on a series of runs.** *Arrives with digline 1.5.* A run's series
+**A ceiling on a series of runs.** A run's series
 is the string `Run.metadata["series"]`, written by `digline run --series NAME`
 or `--meta series=NAME` and held to the rule a suite's name follows
 (`digline.host.checked_series`). `digline.host.series_spent(store, tenant,
@@ -1340,8 +1340,7 @@ what it reads**, and a case that does not is not asked it. Most checks read
 nothing of the case, so they hold for every case. One declared with
 `needle_from`, `affix_from` or `rubric_from` reads a key of the case's
 `expect`, and is asked only of the cases that declare that key
-([below](#an-expectation-per-case-needle_from-affix_from-rubric_from);
-*Arrives with digline 1.5*).
+([below](#an-expectation-per-case-needle_from-affix_from-rubric_from)).
 
 | Assertion | Parameters | Threshold | Accepts |
 |---|---|---|---|
@@ -1386,7 +1385,7 @@ runs.
 
 ### An expectation per case: `needle_from`, `affix_from`, `rubric_from`
 
-*Arrives with digline 1.5.* When each case expects something of its own, the
+When each case expects something of its own, the
 check reads it from the case, by the name of a key in `Case.expect`:
 
 ```python
@@ -2467,7 +2466,7 @@ whose case ids are not the ones the suite declares now is refused as
 `CasesChangedError`, and a case the suite no longer declares can be named in
 `excluding`: the reference is written without it and records it, with the
 person and `promoted_at`, in `Run.excluded_at_promotion`, a tuple of
-`Exclusion`; the run is not touched. *Arrives with digline 1.5:* so can a case
+`Exclusion`; the run is not touched. So can a case
 the suite still declares, where it measures the system: it stays declared and measured, and leaves this
 reference only
 ([ADR 0072](adr/0072-promoting-a-case-that-does-not-pass.md) §3). A case the
@@ -2949,7 +2948,7 @@ It refuses every condition `digline promote` refuses, because it is what
 plus the moved reference from ADR 0031. The last one checked is
 `BaselineMovedError`, raised when the baseline changed after `compare` read it.
 
-*Arrives with digline 1.5.* **A reference that does not pass its own checks
+**A reference that does not pass its own checks
 is written all the same.** A reference is a measurement, and a failure in it is
 one; but from then on `compare` reads that failure as the norm, since a failure
 that stays a failure is no movement. So it is said, never refused, and no exit

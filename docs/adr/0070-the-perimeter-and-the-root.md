@@ -10,7 +10,9 @@
   in §2, *The exit boundary*, *The read boundary* and *pytest-digline*. The
   third (P-1757) wrote the page, `docs/repository.md`, and the two lines in
   `CLAUDE.md`'s fixed section this record's *Touches* names
-- Shipped: unreleased
+- Shipped: 1.5.0 — the core's part: pytest-digline
+  choosing its root from `digline.toml` rides pytest-digline's own release,
+  after the core's
 - Date: 2026-12-02
 - Opens: under the recommended way, **one versioned file at the repository's
   top, `digline.toml`**, read by every front end, and one new form of

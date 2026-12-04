@@ -38,7 +38,7 @@ Java has [a page of its own](record-java.md).
 switch and the recordings are kept. Without it, the root is the working
 directory, or, where a `digline.toml` at the repository's top declares roots,
 the declared root the command was started in, or the only one the file
-declares (*Arrives with digline 1.5*; [where digline lives in a
+declares ([where digline lives in a
 repository](repository.md)).
 
 ## Wrapping the client
@@ -796,7 +796,7 @@ before yours exists ([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.
    takes no verdict and no `--case`, and an answer already held in is
    refused, with nothing written.
 
-**After the setup changed.** *Arrives with digline 1.5.* The answers a suite
+**After the setup changed.** The answers a suite
 holds as reviewed were given by the setup they were recorded under, and the
 import writes only answers the setup in force gave. Once the prompt or the
 model changes, carry the questions over instead of writing them again by

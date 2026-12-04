@@ -15,8 +15,7 @@ nothing is filed under 2026-10-07T07-00-58-179965-00-00-c8a84850c6fd7289 in suit
 **`--root`** names the root, the directory that holds `.digline/`, where the
 run is removed from. Without it, the root is the working directory, or, where
 a `digline.toml` at the repository's top declares roots, the declared root the
-command was started in, or the only one the file declares (*Arrives with
-digline 1.5*; [where digline lives in a repository](repository.md)).
+command was started in, or the only one the file declares ([where digline lives in a repository](repository.md)).
 
 ## What it takes and what it answers
 

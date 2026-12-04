@@ -65,8 +65,7 @@ far to trust it, and so where to put both numbers, is
 A case is a JSON object whose keys are `Case`'s fields, so the file needs no
 schema of its own: `id`, `vars`, `expected`, `label`, `group`, `context`,
 `metadata`, `suspended`, `canary`, `calibration`, `reviewed_answer`, `expect`
-(*Arrives with digline 1.5*,
-[below](#each-case-its-own-expectation-needle_from)). Name one
+([below](#each-case-its-own-expectation-needle_from)). Name one
 that does not exist and the loader lists the ones that do. `calibration` and
 `reviewed_answer` are the two fields that are objects, and their own keys are
 refused by name the same way:
@@ -135,8 +134,8 @@ The same names as `Suite`'s own fields, the same defaults, the same refusals.
 | `cases` | mandatory. The cases file, always a file, or an array of files read in order: `["cases.json", "captured.json"]` |
 | `samples` | how many times to ask the target per case. Default 1 |
 | `min_agreement` | mandatory as soon as `samples > 1`. Written as a count: `"2/3"` |
-| `artifacts` | files that *are* the thing under test — a prompt above all. Each path is written from the suite's directory, and must resolve inside the root, or be a file the root's entry in `digline.toml` lists in `shared` (*Arrives with digline 1.5*): a shared file is recorded under `repo:/<path from the top>`, as in `../../agent/instructions.md` recorded as `repo:/agent/instructions.md` ([where digline lives in a repository](repository.md)) |
-| `pinned` | files among `artifacts` that must not drift: a run whose pinned file changed is not promoted without `--accepting-pin`. The same paths, held to the same perimeter, a shared file included, which is pinned under its `repo:/` key (*Arrives with digline 1.5*) |
+| `artifacts` | files that *are* the thing under test — a prompt above all. Each path is written from the suite's directory, and must resolve inside the root, or be a file the root's entry in `digline.toml` lists in `shared`: a shared file is recorded under `repo:/<path from the top>`, as in `../../agent/instructions.md` recorded as `repo:/agent/instructions.md` ([where digline lives in a repository](repository.md)) |
+| `pinned` | files among `artifacts` that must not drift: a run whose pinned file changed is not promoted without `--accepting-pin`. The same paths, held to the same perimeter, a shared file included, which is pinned under its `repo:/` key |
 | `record_responses` | `true` to keep what the target answered in the run, one entry per sample, so `digline rejudge` can judge it again. Default `false`. It is written inside the perimeter and never crosses it. It governs the answers and not the judge's words: where a judged check's samples disagree, what each said is kept in the run either way. Outside `config_hash` |
 | `deterministic_output` | `true` where the same input gives the same answer. Default `false`, never deduced from the checks. Read only by `digline record import`, where a yes then also writes the answer as an `expected`. Outside `config_hash` |
 | `review_rule` | What a person's yes means for this suite's reviewed answers, in your words: the [review page](view.md#the-review-one-answer-at-a-time) shows it above every verdict. Outside `config_hash` |
@@ -234,7 +233,7 @@ so if you have read the output you can write the file.
 
 ### Each case its own expectation: `needle_from`
 
-*Arrives with digline 1.5.* A check holds for every case that declares what it
+A check holds for every case that declares what it
 reads. When each case expects something of its own, the check names a key,
 and each case says its value under `expect` in the cases file:
 
@@ -384,7 +383,7 @@ run's cases times its samples, and
 cases once what it has measured is above 0.50 USD, exit 2, with the `--resume`
 command that finishes it. The ceiling is the command line's, not the file's:
 a suite does not declare one. ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
-So is a ceiling over several runs: *Arrives with digline 1.5*, `--series NAME
+So is a ceiling over several runs: `--series NAME
 --max-cost-series USD` adds up the finished runs that name the series before
 the first call, refuses the run with 64 where they reached the ceiling, and
 otherwise gives it what is left as its `--max-cost`.

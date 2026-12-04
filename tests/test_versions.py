@@ -229,10 +229,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "1.3.0": "the comment on NEEDS_CORE, which names the core that first "
         "carried `where`'s `idle_checks`, the name the alarm read until "
         "2026-12-03: history, not a claim of the current release",
-        "1.5.0": "NEEDS_CORE, the first core that carries what the server "
-        "reads, `slow_import_notes`: the floor owed at the cut, held to "
-        "RELEASING.md's table by test_core_needed, not a claim of the current "
-        "release (ADR 0071)",
+        "1.4.0": "the comment on NEEDS_CORE: the release after which the "
+        "core first carries `slow_import_notes`, the name the alarm reads "
+        "(ADR 0071): history, not a claim of the current release",
     },
     "packages/digline-mcp/src/digline_mcp/errors.py": {
         "0.18.0": (
@@ -491,10 +490,12 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
-        "1.5.0": (
-            "not a release yet: the core number three plugins' floors owed at "
-            "the cut name, decided 2026-12-01 (P-1744), in their rows of floors "
-            "owed at the cut and in the release rows of the next version"
+        "1.4.0": (
+            "the release before 1.5.0, told as history: its paragraph in the "
+            "Status block, with the tags, the index, the image, the examples "
+            "and the action it moved, the walkthrough's step 13 from its tag "
+            "on, and the rows of the owed tables that name what changed since "
+            "it"
         ),
         "1.3.0": (
             "the release before 1.4.0, told as history: its paragraph in the "
@@ -1298,6 +1299,8 @@ RECORDED: dict[str, dict[str, str]] = {
         # "1.4.0", langchain beside it, left this table at the bump of
         # digline to 1.4.0 (ADR 0067): a record may not name the current
         # version, and the sweep accepts it as that. It is still langchain's.
+        "1.4.0": "'langchain 1.4.0': the langchain the example was tested "
+        "against, not a digline version",
     },
     "examples/llamaindex/README.md": {
         "0.14.24": "the llama-index-core version the example was run against, "
@@ -1309,6 +1312,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
         "kind of floor",
+        "1.4.0": "'under a `digline>=1.4.0,<2` pin': the floor the example's "
+        "pyproject pins, which rises after each tag with the example locks "
+        "(RELEASING.md, After the tag), not a claim of the current release",
         "0.19.1": "the release that shipped tools_path, tool_calls_path and "
         "usage_path, named in the section admitting no example exercised any "
         "of them until this one did. History, and the sentence needs the "
@@ -1580,9 +1586,6 @@ RECORDED: dict[str, dict[str, str]] = {
         "admits, whose `Usage` has two fields and no `output_tokens_details`. "
         "Installed and read on 2026-09-20, so the old-SDK branch of `_thinking` "
         "is a measurement and not a hypothesis (ADR 0026 §1)",
-        "1.5.0": "not a digline version either: the `anthropic` this workspace "
-        "pins, where the container exists and is `None` on a reply that "
-        "reported no split. The other half of the same measurement",
         "1.0.0": "not a digline version: the `anthropic` SDK release whose "
         "`Messages.create` first has no `temperature`. It left this table "
         "while digline was 1.0.0 itself, and is registered again at 1.0.1",

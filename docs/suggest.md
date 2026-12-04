@@ -13,7 +13,7 @@ The reasoning is [ADR 0063](adr/0063-suggest-a-first-suite-proposed-and-never-ma
 recordings and the runs are read from. Without it, the root is the working
 directory, or, where a `digline.toml` at the repository's top declares roots,
 the declared root the command was started in, or the only one the file
-declares (*Arrives with digline 1.5*; [where digline lives in a
+declares ([where digline lives in a
 repository](repository.md)).
 
 ## Running it

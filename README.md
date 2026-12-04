@@ -377,7 +377,7 @@ without the MCP server or the hook, taken from `main` rather than a release.
 
 **`--root`, on every command, is the root.** It names the directory that holds
 `.digline/`. Without it, the root is the working directory where no
-`digline.toml` is found. *Arrives with digline 1.5:* a `digline.toml` at the
+`digline.toml` is found. A `digline.toml` at the
 repository's top declares the roots, and a command uses the one it was started
 in, or the only one the file declares; started outside several, it is refused
 with each named, and `--root` given wins and says so
@@ -390,8 +390,7 @@ reads into its record. A file a suite declares as an artifact, in any suite
 format, that resolves outside the root is refused before it is read: nothing is
 recorded and the command exits 64. A `suite.toml` is held to the root for every
 file it names, its cases included. A `.py` suite can open any file itself, but
-digline will not record one from outside the root. *Arrives with digline 1.5:*
-the files a root's entry in `digline.toml` lists in `shared` are inside its
+digline will not record one from outside the root. The files a root's entry in `digline.toml` lists in `shared` are inside its
 perimeter, as artifacts and pins in either format, and are recorded under
 `repo:/<path from the top>`.
 
@@ -452,7 +451,7 @@ actually arrives with. Every one runs with no API key, carries its committed
 
 ## Status
 
-`1.4.0`. The offline cycle — write the suite, run, compare, promote,
+`1.5.0`. The offline cycle — write the suite, run, compare, promote,
 report, and commit what a person decided — is complete, covered by tests, and
 used daily on a real project, and
 since 0.5.0 the suite may be written as data as well as in Python. From 1.0.0 a

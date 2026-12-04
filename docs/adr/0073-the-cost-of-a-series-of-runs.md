@@ -11,7 +11,9 @@
   page, and the documentation, in the second. *Noted at the second,
   2026-12-03:* every way this record names is built, in the form noted in
   §3
-- Shipped: unreleased
+- Shipped: 1.5.0 — the core's part: MCP's `run`
+  with `series` and `max_cost_series`, and its `explain`'s `series`, ride
+  digline-mcp's own release, after the core's
 - Date: 2026-12-03
 - Opens: under the recommended way, **two options on `digline run`**,
   `--series NAME` and `--max-cost-series USD`, and a reading of a series'

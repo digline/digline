@@ -23,7 +23,7 @@ for the purpose and marked as judgment.
 run and the baseline are read from. Without it, the root is the working
 directory, or, where a `digline.toml` at the repository's top declares roots,
 the declared root the command was started in, or the only one the file
-declares (*Arrives with digline 1.5*; [where digline lives in a
+declares ([where digline lives in a
 repository](repository.md)).
 
 ## Using it
@@ -316,8 +316,7 @@ there only where `reading` is `comparison`: where it is `run`, no reference was 
 its finished runs spent: `name`, `runs`, `usd`, `every_cost_known` and
 `unfinished_runs`, the runs of the suite that did not finish and are in no
 sum. `null` here, because this run names none; the text says it on a line of
-its own after the facts. *Arrives with digline 1.5.*
-([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
+its own after the facts. ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 
 Three shapes, and you discriminate on `about` first and then on `kind`: two of
 them have a kind called `within_noise` and they mean different things — one

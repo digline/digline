@@ -11,7 +11,7 @@
   the ruling came with its brief (P-1766), and the page is built there, with
   §6. Every way this record names is built, and §6 is built in the form that
   brief dictated, noted in §6
-- Shipped: unreleased
+- Shipped: 1.5.0
 - Date: 2026-12-03
 - Opens: under the recommended way, **no `SCHEMA_VERSION` and no
   `OUTPUT_VERSION`**: a warning at `promote`, one fact `compare` reads from

@@ -94,7 +94,7 @@ command that reads a suite imports it, `list` and `compare` included, so
 whatever a suite builds at its top level, a model, an index, a client, every
 command builds. Build it at the target's first call instead
 ([`suite.py` runs whenever a command reads the suite](api.md#suitepy-runs-whenever-a-command-reads-the-suite)).
-*Arrives with digline 1.5:* a command that does not call the target says so
+A command that does not call the target says so
 on standard error when the import took more than five seconds.
 
 ## 1. A baseline is a photograph
@@ -369,7 +369,7 @@ are kept. A call whose cost is not known adds nothing, so the ceiling reads at
 least what was spent, and the run can go one case past it.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
-**A ceiling on a series of runs.** *Arrives with digline 1.5.* Reaching one
+**A ceiling on a series of runs.** Reaching one
 comparison where nothing got worse can take several runs, each under its own
 `--max-cost`, and nothing above adds them up. Name the runs that belong
 together, and give the series a ceiling:
@@ -1299,7 +1299,7 @@ make a red disappear:
   hold a figure its own cases did not produce. Run the suite again. So the
   exclusion does not reach a suite with run-level checks, whatever the case.
 
-*Arrives with digline 1.5.* **A case the suite still declares can be left out
+**A case the suite still declares can be left out
 too**, where it is one of
 the cases that measure the system: one you disagree with the judge about, say,
 and want measured but kept out of the reference. It stays in the suite, is run
@@ -1320,7 +1320,7 @@ the judge said about that case.
 
 ### When the reference does not pass its own checks
 
-*Arrives with digline 1.5.* `compare` reads movement. A case that failed in the
+`compare` reads movement. A case that failed in the
 reference and fails again has not moved, so *Nothing got worse.* is true of it,
 and the exit is 0. That is the right answer to the question `compare` asks, and
 it is why a reference promoted from a run with failures in it makes those
@@ -1574,8 +1574,8 @@ computed from.
 
 And there is the trap, in the other silence. The case you just added, the one
 that reproduces the customer's complaint, is named in the last two sentences:
-that it arrived, and that this run fails it. *Arrives with digline 1.5:* before
-it, how it went was not said at all. **That is all `compare` says of it.** It
+that it arrived, and that this run fails it. Before
+1.5.0, how it went was not said at all. **That is all `compare` says of it.** It
 is `new`, not `regressed`: there is nothing in the baseline to compare it with,
 so its failure moves no exit code, and which check failed, and by how much, is
 not in the headline. On the day a case is added, the run is what you read. An aggregate the suite declares, an accuracy or a precision,
@@ -1697,7 +1697,7 @@ takes.
 
 ### When the new case expects something of its own
 
-*Arrives with digline 1.5.* `Levenshtein` above asked every case for an
+`Levenshtein` above asked every case for an
 `expected`, because a check holds for every case it is asked. Often what the
 reported case needs is narrower: its answer must say *30 days of delivery*,
 and no other case's has to. Ask that of this case alone by giving it an

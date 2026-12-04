@@ -1,7 +1,5 @@
 # Where digline lives in a repository
 
-*Arrives with digline 1.5.*
-
 digline keeps everything under a **root**: the directory that holds
 `.digline/`. By default the root is the directory a command is started in. A
 repository can hold more than one: an agent written once, with several
