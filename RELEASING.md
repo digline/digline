@@ -6336,11 +6336,20 @@ names.
 
    ```sh
    for f in examples/*/report.html; do
-     grep -q -- '-dirty' "$f" && continue          # curated: see the rule below
-     c=$(grep -oE '\b[0-9a-f]{40}\b' "$f" | head -1)
+     c=$(grep -oE 'Code version</dt><dd>[^<]*' "$f" | sed 's/.*<dd>//')
+     case "$c" in *-dirty) continue;; esac          # curated: see the rule below
      git merge-base --is-ancestor "$c" HEAD || echo "unreachable: $f ($c)"
    done
    ```
+
+   *Corrected 2026-12-04 (P-1776), after the follow-up of 1.5.0.* The loop
+   read `-dirty` and the commit anywhere in the file: *"`grep -q -- '-dirty'
+   "$f" && continue`"* and *"`c=$(grep -oE '\b[0-9a-f]{40}\b' "$f" | head
+   -1)`"*. That was the report's own commit until 1.5.0, whose headline names
+   the reference's commit too, with `-dirty` where the reference was made
+   from a dirty tree: seven of 1.5.0's ten clean reports read as curated, and
+   the loop skipped them. Both read the report's *Code version* now, as
+   `.github/release_followup.py` does.
 
    The `-dirty` skip is not tidiness: a curated report names a commit that is on
    no branch **on purpose** — checked on v0.21.2, `examples/classifier`'s
@@ -6371,8 +6380,10 @@ names.
    is now an input, `CLASSIFIER_SEED`, and its report is the run with seed `2`
    against its baseline, rendered from a clean tree like the others (below).
 
-   **Read the signature, do not keep a list.** `grep -l -- '-dirty' examples/*/
-   report.html` is the whole rule, and it is the rule rather than a list of
+   **Read the signature, do not keep a list.** `-dirty` at the end of a
+   report's *Code version* is the whole rule (the loop above reads it there,
+   and not in the headline, which names the reference's commit too), and it
+   is the rule rather than a list of
    names for the reason this file has learned twice over — a count said `nine`
    while eleven legs ran, and a sentence named three locks while six existed. A
    name written here goes stale the day somebody curates a second report; the

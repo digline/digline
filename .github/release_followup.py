@@ -498,8 +498,12 @@ def digests_finding(
 HELD_BY_JUDGEMENT = ("prompt-first",)
 
 #: What a committed report records as its code version: the commit the run was
-#: made at, and `-dirty` after it when the tree held uncommitted changes. The
-#: same first-match reading `RELEASING.md`'s step 5 check uses.
+#: made at, and `-dirty` after it when the tree held uncommitted changes. Read
+#: in the report's *Code version* field alone, as `RELEASING.md`'s step 5 check
+#: reads it: from 1.5.0 the headline names the reference's commit too, and a
+#: reference made from a dirty tree carries `-dirty` there, so a match over the
+#: whole file read a clean report as curated. (P-1776)
+_CODE_VERSION = re.compile(r"Code version</dt><dd>([^<]*)</dd>")
 _COMMIT = re.compile(r"\b[0-9a-f]{40}\b")
 
 
@@ -516,14 +520,15 @@ def report_perimeter(root: Path) -> tuple[dict[str, str | None], list[str], list
     held: list[str] = []
     for path in sorted(root.glob("examples/*/report.html")):
         example = path.parent.name
-        text = path.read_text(encoding="utf-8")
-        if "-dirty" in text:
+        field = _CODE_VERSION.search(path.read_text(encoding="utf-8"))
+        code_version = field.group(1).strip() if field else ""
+        if code_version.endswith("-dirty"):
             curated.append(example)
             continue
         if example in HELD_BY_JUDGEMENT:
             held.append(example)
             continue
-        match = _COMMIT.search(text)
+        match = _COMMIT.fullmatch(code_version)
         inside[example] = match.group(0) if match else None
     return inside, curated, held
 
