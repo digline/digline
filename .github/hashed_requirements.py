@@ -40,8 +40,10 @@ declared in a served version and not in the workspace at this tag: read it,
 do not loosen the file.
 
 **The index digests are waited for**, as `release_bundles.py` waits: the JSON
-page answered 404 behind `/simple/` on v0.22.0 and v0.23.0. A version no index
-serves by the last read is refused (exit 1); an index that never answered is
+page answered 404 behind `/simple/` on v0.22.0 and v0.23.0. They are waited
+for only until one index serves the version, and the others are read once in
+that round (`first_served` says why). A version no index serves by the last
+read is refused (exit 1); with none serving, an index that never answered is
 not judged (exit 2), and the remedy is a re-run.
 
 Standard library only, plus `uv` on the PATH: it runs under the runner's bare
@@ -56,10 +58,18 @@ import os
 import pathlib
 import subprocess
 import sys
+import time
 import tomllib
 from collections.abc import Callable, Iterable
 
-from release_bundles import Index, NotJudged, Refused
+from release_bundles import (
+    ABSENT,
+    UNREAD,
+    NotJudged,
+    Reading,
+    Refused,
+    _get_once,  # pyright: ignore[reportPrivateUsage]
+)
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -234,19 +244,75 @@ def local(wheel: pathlib.Path, export: Exporter = uv_export) -> str:
 Digests = Callable[[str, str], list[str] | None]
 
 
-def index_digests(indexes: list[str], wait: Index) -> Digests:
-    """Every sha256 the indexes list for one version, or `None` if none serves it."""
+def first_served(
+    urls: list[str],
+    *,
+    timeout: float,
+    interval: float,
+    get: Callable[[str], Reading] = _get_once,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, Reading]:
+    """Each url read once a round, until a round in which one of them serves a
+    page, or until `timeout`; the last reading of each.
+
+    **It waits only for a version no index serves yet**, and only until one
+    does. The indexes a step names are not equal: in `testpypi`, the version
+    the tag built is on TestPyPI and cannot be on PyPI until the `pypi` job,
+    which comes after it. Waiting on each index in turn waited out PyPI's
+    whole `TIMEOUT` for a version only TestPyPI could serve, ten minutes on
+    v1.5.2 (`publish` run 47514834329). So the round in which one index serves
+    the version ends the wait, and every other index has been read once in that
+    round, which is the one read it gets. A version both indexes already serve,
+    a plugin this tag did not move, is read in one round."""
+    deadline = clock() + timeout
+    count = 0
+    while True:
+        got = {url: get(url) for url in urls}
+        count += 1
+        if any(isinstance(reading, bytes) for reading in got.values()):
+            if count > 1:
+                print(f"served   {' | '.join(urls)}  (read {count})")
+            return got
+        if clock() >= deadline:
+            return got
+        said = ", ".join(
+            "404" if reading == ABSENT else "no answer" for reading in got.values()
+        )
+        print(f"waiting  {' | '.join(urls)}  — {said}, read {count}")
+        sleep(interval)
+
+
+def index_digests(
+    indexes: list[str],
+    *,
+    timeout: float,
+    interval: float,
+    get: Callable[[str], Reading] = _get_once,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Digests:
+    """Every sha256 the indexes serving one version list for it, or `None` if
+    no index serves it by the last read. An index that never answered, with
+    none serving, is not judged: nothing was learned about the version."""
 
     def read(name: str, version: str) -> list[str] | None:
-        found: list[str] = []
-        served = False
-        for base in indexes:
-            page = wait.answer(f"{base.rstrip('/')}/pypi/{name}/{version}/json")
-            if page is None:
-                continue
-            served = True
-            found.extend(f["digests"]["sha256"] for f in json.loads(page)["urls"])
-        return found if served else None
+        urls = [f"{base.rstrip('/')}/pypi/{name}/{version}/json" for base in indexes]
+        got = first_served(
+            urls, timeout=timeout, interval=interval, get=get, clock=clock, sleep=sleep
+        )
+        pages = [reading for reading in got.values() if isinstance(reading, bytes)]
+        if not pages:
+            if any(reading == UNREAD for reading in got.values()):
+                raise NotJudged(
+                    f"{name} {version}: no index served it, and "
+                    f"{', '.join(u for u, r in got.items() if r == UNREAD)} did not "
+                    f"answer in {timeout:.0f}s. Nothing is refused: re-run the job"
+                )
+            return None
+        return [
+            f["digests"]["sha256"] for page in pages for f in json.loads(page)["urls"]
+        ]
 
     return read
 
@@ -285,11 +351,12 @@ def main(argv: list[str]) -> int:
             raise Refused(
                 f"{argv[2]} holds no pin, so this would pass by installing nothing"
             )
-        wait = Index(
+        digests = index_digests(
+            argv[3:],
             timeout=float(os.environ.get("TIMEOUT", "600")),
             interval=float(os.environ.get("INTERVAL", "10")),
         )
-        text = from_index(pins, index_digests(argv[3:], wait))
+        text = from_index(pins, digests)
     else:
         print(__doc__, file=sys.stderr)
         return 64
