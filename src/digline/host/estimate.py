@@ -16,11 +16,13 @@ is never compared with this. (ADR 0064 §1)
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
-from digline.core.run import Run, key_of
+from digline.core.run import SCHEMA_VERSION, Run, key_of
+from digline.host.series import series_named
 from digline.run.suite import CallPlan, Suite
-from digline.store.protocol import ResultStore
+from digline.store.protocol import ResultStore, skipped_advice
 
 __all__ = ["Estimate", "estimate"]
 
@@ -51,6 +53,16 @@ class Estimate:
     #: `False` where that run did not price every call, `None` where it did
     #: not record whether it did.
     every_cost_known: bool | None = True
+    #: The series that run names, and the one this run asks for, `None` for
+    #: none: said where they differ, since a series is a person's way of
+    #: saying which runs are alike, and the newest run of the suite can be of
+    #: another, a different size. Which run is read does not move: the
+    #: suite's newest (ADR 0064 §1, unchanged by ADR 0073).
+    read_series: str | None = None
+    series: str | None = None
+    #: That run's configuration hash, and this run's.
+    read_config_hash: str = ""
+    config_hash: str = ""
 
     def sentence(self) -> str:
         """The line `digline run` prints before the first call."""
@@ -70,8 +82,9 @@ class Estimate:
             samples = self.measured_samples
             over = f"{cases} × {samples} sample{'' if samples == 1 else 's'}"
             scaled = f"{self.planned_cases} × {self.planned_samples}"
+        of = "" if self.read_series is None else f", of series {self.read_series}"
         text = (
-            f"estimated from run {self.key}: {self.usd:.4f} USD, its "
+            f"estimated from run {self.key}{of}: {self.usd:.4f} USD, its "
             f"{self.spent_usd:.4f} USD over {over} scaled to {scaled}; an "
             "estimate, not a ceiling"
         )
@@ -80,8 +93,14 @@ class Estimate:
                 "; that run's bill does not say how many samples a case asked "
                 f"for, so the figure is not scaled to this run's {self.planned_samples}"
             )
+        if self.series is not None and self.read_series != self.series:
+            text += f"; this run is of series {self.series}, that run of " + (
+                "none" if self.read_series is None else self.read_series
+            )
         if not self.same_config:
             text += "; that run was made under another configuration"
+            if self.read_config_hash and self.config_hash:
+                text += f", {self.read_config_hash}, not this run's {self.config_hash}"
         if self.every_cost_known is False:
             text += "; that run did not price every call, so the figure is low"
         elif self.every_cost_known is None:
@@ -90,16 +109,26 @@ class Estimate:
 
 
 def estimate(
-    store: ResultStore, suite: Suite, plan: CallPlan, config_hash: str
+    store: ResultStore,
+    suite: Suite,
+    plan: CallPlan,
+    config_hash: str,
+    *,
+    series: str | None = None,
 ) -> Estimate:
     """The estimate for a run of `suite` about to make `plan`, under
-    `config_hash`, read from the newest readable run of the suite."""
+    `config_hash`, read from the newest readable run of the suite. `series`
+    is the series this run asks for, which the sentence names where that run
+    is of another."""
     listing = store.scan_runs(suite.tenant, suite.name)
     if not listing.runs:
+        if listing.skipped:
+            return Estimate(key=None, why=_unread(listing.skipped))
         return Estimate(key=None)
     newest: Run = max(
         (store.read_run(ref) for ref in listing.runs), key=lambda r: r.created_at
     )
+    read_series = series_named(newest.metadata)
     key = key_of(newest.created_at, newest.config_hash)
     measured = sum(1 for case in newest.results if case.suspended is None)
     if measured == 0:
@@ -128,4 +157,25 @@ def estimate(
         planned_samples=plan.samples,
         same_config=newest.config_hash == config_hash,
         every_cost_known=every_cost_known,
+        read_series=read_series,
+        series=series,
+        read_config_hash=newest.config_hash,
+        config_hash=config_hash,
+    )
+
+
+def _unread(skipped: Mapping[int, int]) -> str:
+    """Why there is no figure where the suite has runs and none at a schema
+    this version reads: they are there, at which schema, and what reads them.
+    *No stored run* would send a person who has seventy of them looking for
+    a store that is not missing. (ADR 0014 §5)"""
+    held = ", ".join(
+        f"{count} at schema {version}" for version, count in sorted(skipped.items())
+    )
+    total = sum(skipped.values())
+    runs = "run" if total == 1 else "runs"
+    are = "is" if total == 1 else "are"
+    return (
+        f"this suite's stored {runs} ({held}) {are} not at the schema this "
+        f"version reads, {SCHEMA_VERSION}: {'; '.join(skipped_advice(skipped))}"
     )

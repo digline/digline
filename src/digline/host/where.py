@@ -28,7 +28,10 @@ The states, in the order they are asked, and the predicate each one is:
    (`shape_counts`), which needs no declaration.
 5. `to_import`: the suite declares a capture source and has recordings made
    after the last import, or was never imported.
-6. `never_run`: the suite has never run.
+6. `never_run`: the suite has never run. Asked first, before
+   `nothing_recorded`, where the suite has runs and this version reads none
+   of them: still `never_run`, with those runs counted by schema in
+   `unread`, since nothing here read a run and `migrate` reads them.
 7. `cases_changed`: the newest run's case ids are not the ones the suite
    declares now: it holds a case the suite dropped, or lacks one the suite
    added and no answer under a new setup accounts for (those are
@@ -195,8 +198,14 @@ def where(
         return found
     store = FileResultStore(root)
     runs = runs_of(store, tenant, suite)
+    newest = runs[-1][1] if runs else None
+    replayed_from = None if newest is None else newest.rejudged_from
     return replace(
         found,
+        replayed_from=replayed_from,
+        measured=(
+            None if replayed_from is None else _newest_measured(store, suite, runs)
+        ),
         idle_checks=idle_checks(suite),
         series=series_of_newest(store, tenant, runs[-1][1] if runs else None),
     )
@@ -216,6 +225,19 @@ def _state(
     everything, _unreadable = read_recordings(store, tenant)
     named = sorted({r.suite for r in everything} - {UNASSIGNED})
     runs = runs_of(store, tenant, suite)
+    # Runs the suite has and this version does not read: before every state
+    # that would say it never ran, which is false of it, and before the
+    # recordings, because what reads them is one command away.
+    if suite is not None and not runs:
+        skipped = suite_runs(store, tenant, suite.name, mint=None).skipped
+        if skipped:
+            return Where(
+                "never_run",
+                tenant,
+                count=sum(skipped.values()),
+                suite=suite.name,
+                unread=tuple(sorted(skipped.items())),
+            )
 
     if not everything and not runs:
         ran = () if suite is not None else _suites_ran(store, tenant)
@@ -369,6 +391,23 @@ def _state(
         exit_code=code,
         compared_exit_code=compared,
     )
+
+
+def _newest_measured(
+    store: FileResultStore, suite: Suite, runs: list[tuple[str, Run]]
+) -> tuple[str, int, bool] | None:
+    """The newest run that asked the target, its exit code, and whether that
+    code is the one compared with the reference, `digline compare`'s, or the
+    run's alone where no reference stands. `None` where every run is a
+    replay."""
+    measured = [(key, run) for key, run in runs if run.rejudged_from is None]
+    if not measured:
+        return None
+    key, run = measured[-1]
+    reference = store.read_baseline(suite.tenant, suite.name)
+    if reference is None:
+        return key, run_exit_code(run, declared=suite.declared()), False
+    return key, _compared(run, reference, suite)[0], True
 
 
 def _compared(run: Run, reference: Run, suite: Suite | None) -> tuple[int, int]:

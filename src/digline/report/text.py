@@ -1053,6 +1053,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "in the reference, so {before} and {now} are not a movement of one "
             "another."
         ),
+        "detail.incomparable.unjudged": (
+            " The difference is cases the judge could not judge: {now} here, "
+            "{before} in the reference."
+        ),
         "noise.interval": "{low}–{high} across {count} samples",
         # A floor from the mean, printed with what it was computed from: a
         # declared width cannot be checked by eye otherwise. (ADR 0050)
@@ -1406,6 +1410,37 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "them, and name the answers you would say yes or no to."
         ),
         "view.where.never_run.title": "The suite has never run",
+        "view.where.never_run.unread.title": (
+            "The suite's runs are not at this version's schema"
+        ),
+        "view.where.never_run.unread.say": (
+            "Suite {suite} has {count} stored run(s), {held}, and this version "
+            "reads schema {schema}, so none of them is read here."
+        ),
+        "view.where.unread.held": "{count} at schema {version}",
+        "compare.config_moved": (
+            "latest is {run}, made under configuration {run_hash}; the suite "
+            "in force here, with its own target, is {now}. Its figures were "
+            "measured under other checks, judge or prices than these: digline "
+            "run measures under these."
+        ),
+        "view.where.unread.older": (
+            "digline migrate brings the older ones up to date."
+        ),
+        "view.where.unread.newer": "A newer digline reads the newer ones.",
+        "view.where.replay": (
+            "The newest run is a replay of {source}, which asked the target "
+            "nothing; the newest run that did, {measured}, exits {exit_code}."
+        ),
+        "view.where.replay.compared": (
+            "The newest run is a replay of {source}, which asked the target "
+            "nothing; the newest run that did, {measured}, exits {exit_code} "
+            "compared with the reference."
+        ),
+        "view.where.replay.alone": (
+            "The newest run is a replay of {source}, which asked the target "
+            "nothing, and no run of this suite that did is read here."
+        ),
         "view.where.never_run.say": (
             "Suite {suite} holds {count} reviewed answer(s) and no run. Run it "
             "to read what its checks say: this page shows the command and never "
@@ -1477,6 +1512,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{count} case(s), the newest run exits 0, and the last import read "
             "the recordings up to {last_import}. Come back when the application "
             "changes."
+        ),
+        "view.where.nothing_to_do.never_imported": (
+            "{count} case(s), and the newest run exits 0. Come back when the "
+            "application changes."
         ),
         "view.where.last_run_red.title": "The newest run exits {exit_code}",
         "view.where.last_run_red.say": (
@@ -1849,7 +1888,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "explain.judge.answer.one": "the answer:",
         "explain.judge.answer.sample": "the answer in sample {sample}:",
         "explain.judge.answer.more": (
-            "… ({count} chars more; the whole answer: digline report --run {run})"
+            "… ({count} chars more; the whole answer: {command})"
         ),
         "explain.judge.answer.unrecorded": (
             "the answer is not recorded; run with record_responses to read it here"
@@ -2041,6 +2080,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "explain.uncertain.and": "; and ",
         "section.uncertain": "Uncertain verdicts",
+        "section.unfailed": "What passing every sample does not rule out",
+        "unfailed.run": (
+            "{total} of {total} samples passed: that does not rule out a "
+            "per-sample failure rate up to {rate} % at 95 %."
+        ),
+        "unfailed.cases.one": (
+            "{cases} passed {samples} of {samples} sample(s): that does not rule "
+            "out a per-sample failure rate up to {rate} % at 95 % for it."
+        ),
+        "unfailed.cases.many": (
+            "{count} cases passed {samples} of {samples} sample(s) each ({cases}): "
+            "for any one of them that does not rule out a per-sample failure "
+            "rate up to {rate} % at 95 %."
+        ),
         "explain.tally.denominator_moved.one": (
             "1 run-level check was measured over a different number of cases "
             "than the reference it is set beside, so the two are not the same "
@@ -3338,6 +3391,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "riferimento: {before} e {now} non sono un movimento l'uno "
             "dell'altro."
         ),
+        "detail.incomparable.unjudged": (
+            " La differenza sono i casi che il giudice non ha potuto giudicare: "
+            "{now} qui, {before} nel riferimento."
+        ),
         "noise.interval": "{low}–{high} su {count} campioni",
         "noise.mean": (
             "{low}–{high}, {width} errori standard del movimento attorno al "
@@ -3694,6 +3751,40 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "ancora letto. Elencale, e nomina le risposte a cui diresti sì o no."
         ),
         "view.where.never_run.title": "La suite non ha mai girato",
+        "view.where.never_run.unread.title": (
+            "Le esecuzioni della suite non sono allo schema di questa versione"
+        ),
+        "view.where.never_run.unread.say": (
+            "La suite {suite} ha {count} esecuzione/i registrata/e, {held}, e "
+            "questa versione legge lo schema {schema}, quindi qui non ne è letta "
+            "nessuna."
+        ),
+        "view.where.unread.held": "{count} allo schema {version}",
+        "compare.config_moved": (
+            "latest è {run}, fatta sotto la configurazione {run_hash}; la suite "
+            "in vigore qui, con il suo target, è {now}. Le sue cifre sono "
+            "misurate con controlli, giudice o prezzi diversi da questi: "
+            "digline run misura con questi."
+        ),
+        "view.where.unread.older": (
+            "digline migrate porta allo schema attuale quelle più vecchie."
+        ),
+        "view.where.unread.newer": "Quelle più nuove le legge un digline più nuovo.",
+        "view.where.replay": (
+            "L'esecuzione più recente è un ripasso di {source}, che non ha "
+            "chiesto niente al target; la più recente che l'ha fatto, "
+            "{measured}, esce {exit_code}."
+        ),
+        "view.where.replay.compared": (
+            "L'esecuzione più recente è un ripasso di {source}, che non ha "
+            "chiesto niente al target; la più recente che l'ha fatto, "
+            "{measured}, esce {exit_code} rispetto al riferimento."
+        ),
+        "view.where.replay.alone": (
+            "L'esecuzione più recente è un ripasso di {source}, che non ha "
+            "chiesto niente al target, e qui non è letta nessuna esecuzione "
+            "della suite che l'abbia fatto."
+        ),
         "view.where.never_run.say": (
             "La suite {suite} tiene {count} risposta/e rivista/e e nessuna "
             "esecuzione. Falla girare per leggere che cosa dicono i suoi "
@@ -3770,6 +3861,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.where.nothing_to_do.say": (
             "{count} caso/i, l'esecuzione più recente esce 0, e l'ultimo import "
             "ha letto le registrazioni fino a {last_import}. Torna quando "
+            "l'applicazione cambia."
+        ),
+        "view.where.nothing_to_do.never_imported": (
+            "{count} caso/i, e l'esecuzione più recente esce 0. Torna quando "
             "l'applicazione cambia."
         ),
         "view.where.last_run_red.title": "L'esecuzione più recente esce {exit_code}",
@@ -4150,8 +4245,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "explain.judge.answer.one": "la risposta:",
         "explain.judge.answer.sample": "la risposta nel campione {sample}:",
         "explain.judge.answer.more": (
-            "… (altri {count} caratteri; la risposta intera: "
-            "digline report --run {run})"
+            "… (altri {count} caratteri; la risposta intera: {command})"
         ),
         "explain.judge.answer.unrecorded": (
             "la risposta non è registrata; esegui con record_responses per leggerla qui"
@@ -4341,6 +4435,21 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "explain.uncertain.and": "; e ",
         "section.uncertain": "Verdetti incerti",
+        "section.unfailed": "Che cosa non esclude un passaggio in ogni campione",
+        "unfailed.run": (
+            "{total} campioni su {total} passati: non esclude un tasso di "
+            "fallimento per campione fino al {rate} % al 95 %."
+        ),
+        "unfailed.cases.one": (
+            "{cases} ha passato {samples} campione/i su {samples}: per questo "
+            "caso non esclude un tasso di fallimento per campione fino al "
+            "{rate} % al 95 %."
+        ),
+        "unfailed.cases.many": (
+            "{count} casi hanno passato {samples} campione/i su {samples} "
+            "ciascuno ({cases}): per ciascuno di loro non esclude un tasso di "
+            "fallimento per campione fino al {rate} % al 95 %."
+        ),
         "explain.tally.denominator_moved.one": (
             "1 controllo di esecuzione è stato misurato su un numero di casi "
             "diverso da quello del riferimento accanto: le due non sono la "

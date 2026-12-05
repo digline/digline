@@ -6,6 +6,69 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+Read off a hand-written, multi-turn agent with a suite of its own: what its
+author met on the way, said where it was met. Each line below changes what a
+command says, and none changes an exit code, an option, a public name, a
+`--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION`.
+
+- **`explain` names the whole `report` command** where it cuts an answer.
+  It printed `digline report --run <key>`, which `report` refuses without a
+  suite and a locale. The line now names `--suite`, the key, `--locale` and
+  `--out`, and the root or tenant the reading was given, as `run`'s next line
+  names `report`.
+- **`where` says nothing of an import on a suite never imported.** *Nothing
+  to do* read *the last import read the recordings up to no import yet*, in
+  both languages. Without an import the sentence names the cases and the
+  newest run's exit code and stops.
+- **Runs at another schema are counted, not called missing.** `run`'s cost
+  estimate said *this suite has no stored run* and `where` said *this suite
+  has never run* over a suite whose every run was at the schema before. The
+  estimate now says how many runs, at which schema, and that `digline migrate`
+  makes them readable. `where` stays in `never_run`, with its own title and
+  sentence, and its command is `digline migrate`. Its `--json` carries the
+  same `state`, with that sentence in `next.say` and that command in
+  `next.command`.
+- **`where` says when the newest run is a replay.** After a `rejudge`, the
+  replay is the newest run, and `where` could read *nothing to do* while the
+  newest run that asked the target got worse. The sentence now says the run
+  is a replay of which run, and what the newest run that measured exits,
+  compared with the reference where one stands. The state is still read from
+  the replay, as `--run latest` reads it (ADR 0015 §8).
+- **`compare --run latest` names a run made under another configuration.**
+  One line on standard error, in the locale asked for, gives `latest`'s
+  configuration hash and the suite's in force. The comparison and its exit
+  code do not move. A key typed out is not warned about.
+- **The cost estimate says which series and configuration it read.** It still
+  reads the suite's newest run (ADR 0064 §1). It now says that run's series,
+  and where this run asks for another, both series. Where the two
+  configurations differ, it gives both hashes.
+- **A denominator moved by the judge says so.** Where two run-level figures
+  counted a different number of cases only because the judge could not
+  judge a different number on each side, the line after *are not a movement
+  of one another* says that the difference is those cases, with the two
+  counts. It is said in `compare`, `explain` and the report. Without it, the
+  line read as a suite that had grown.
+- **What passing every sample does not rule out.** In the report, in both
+  languages, and in `promote --check`, before its closing line. Where every
+  measured case passed every check in every sample, *N of N samples passed*
+  comes with the per-sample failure rate that does not exclude at 95 %. The
+  cases that did come in a line of their own, grouped by their sample count.
+  The bound is the exact one for no failure seen, `1 - 0.05^(1/N)`. The rule
+  of three, `3/N`, approximates it, and is above it for every `N`.
+- **`promote -h` says that `--exclude` is refused on a run with run-level
+  checks.** `docs/guide.md` and `docs/api.md` already said it, and the help
+  did not.
+- **Documentation.**
+  - `docs/rejudge.md`: a structured answer or a conversation is held in the
+    run file as JSON text inside `output`, beside its `kind`.
+  - `docs/metrics.md`:
+    - a different threshold per group takes a suite per group;
+    - a classifier with more than two classes is read with `PassRate` and
+      `by_group=True`, with an example and no confusion matrix.
+  - `docs/explain.md` quotes the new form of the cut line.
+
 ## 1.5.2 — 2026-12-05
 
 digline **1.5.2**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

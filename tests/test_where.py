@@ -12,6 +12,7 @@ on a store where something else holds.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -20,13 +21,14 @@ from tests._helpers import cli
 
 from digline.cli import EXIT_OK
 from digline.core.recording import Recording, setup_digest_of
-from digline.core.run import RecordedResponse
+from digline.core.run import SCHEMA_VERSION, RecordedResponse
 from digline.host import import_elect, import_listing, load_suite, where
 from digline.host.importing import Shape, answer_id
 from digline.host.recording import switch_off, switch_on
 from digline.host.where import STATES, Where
 from digline.recorder import UNASSIGNED
 from digline.store.file_store import FileResultStore, RecordingWriter
+from digline.wire.where import where_command, where_said
 
 TENANT = "acme"
 SETUP_1: dict[str, object] = {"model": "m", "system": "Be brief."}
@@ -473,3 +475,120 @@ def test_a_red_run_no_state_above_names(root: Path) -> None:
     run(root, exits=2)  # the one measured case could not be judged
     found = read(root)
     assert (found.state, found.exit_code) == ("last_run_red", 2)
+
+
+# P-1790 ------------------------------------------------------------------- #
+
+
+def test_nothing_to_do_on_a_suite_never_imported_says_no_import(root: Path) -> None:
+    """A project that does not record has no import to read the recordings up
+    to, and the sentence said *up to no import yet*, in both languages."""
+    write_suite(root, capture=False, scores={"fine": 0.0})
+    run(root)
+    write_suite(root, capture=False)
+    run(root)
+    promote(root)
+    found = read(root)
+    assert (found.state, found.last_import) == ("nothing_to_do", None)
+    assert where_said(found, suite_named=True, locale="en") == (
+        "1 case(s), and the newest run exits 0. Come back when the application changes."
+    )
+    assert where_said(found, suite_named=True, locale="it") == (
+        "1 caso/i, e l'esecuzione più recente esce 0. Torna quando "
+        "l'applicazione cambia."
+    )
+
+
+def test_nothing_to_do_after_an_import_still_names_it(root: Path) -> None:
+    """The control: where an import read the recordings, the sentence says
+    up to when."""
+    write_suite(root, scores={"nine to five": 0.0})
+    record(root, *EARLY)
+    elect(root, good=[REFUND_ID], bad=[HOURS_ID])
+    run(root)
+    promote(root)
+    said = where_said(read(root), suite_named=True, locale="en")
+    assert "read the recordings up to 2026-11-03T08:02:00+00:00" in said
+
+
+def test_runs_at_an_older_schema_are_counted_and_migrate_is_the_step(
+    root: Path,
+) -> None:
+    """A suite whose every run is at an older schema has run: *never run* sent
+    a person with seventy of them to run it. The runs are counted by schema
+    and `migrate` is the command. The older document is made by rewriting
+    the version a run declares, which is what a store written by the
+    release before looks like to this one's scan."""
+    write_suite(root, capture=False)
+    run(root)
+    [written] = (root / ".digline" / TENANT / "runs" / "triage").glob("*.json")
+    document = json.loads(written.read_text(encoding="utf-8"))
+    document["schema_version"] = SCHEMA_VERSION - 1
+    written.write_text(json.dumps(document), encoding="utf-8")
+    found = read(root)
+    assert (found.state, found.unread) == ("never_run", ((SCHEMA_VERSION - 1, 1),))
+    assert where_command(found, "suites/suite.py", ()) == [
+        "digline",
+        "migrate",
+        "--suite",
+        "suites/suite.py",
+    ]
+    said = where_said(found, suite_named=True, locale="en")
+    assert said == (
+        f"Suite triage has 1 stored run(s), 1 at schema {SCHEMA_VERSION - 1}, "
+        f"and this version reads schema {SCHEMA_VERSION}, so none of them is "
+        "read here. digline migrate brings the older ones up to date."
+    )
+    shown = cli(root, "where", "--tenant", TENANT, "--suite", "suites/suite.py")
+    assert shown.returncode == EXIT_OK, shown.stderr
+    assert shown.stdout.splitlines()[0] == (
+        "The suite's runs are not at this version's schema"
+    )
+    # The control: the same store migrated is past it.
+    migrated = cli(root, "migrate", "--suite", "suites/suite.py")
+    assert migrated.returncode == EXIT_OK, migrated.stderr
+    assert read(root).unread == ()
+
+
+def test_a_replay_newest_says_what_the_newest_measurement_exits(root: Path) -> None:
+    """A red run, then `rejudge` of it under a judge that passes: the replay
+    is the newest run and reads *nothing to do*. The sentence says beside it
+    that the replay asked the target nothing and what the newest run that
+    did exits against the reference."""
+    path = root / "suites" / "suite.py"
+    recording = "record_responses=True,"
+
+    def suite_with(scores: dict[str, float | None]) -> None:
+        path.write_text(
+            SUITE.format(scores=scores, say="fine", capture=recording),
+            encoding="utf-8",
+        )
+
+    suite_with({})
+    run(root)
+    promote(root)
+    suite_with({"fine": 0.0})
+    red = cli(root, "run", "--suite", "suites/suite.py")
+    assert red.returncode in (0, 1), red.stderr
+    red_key = red.stdout.strip()
+    suite_with({})
+    replayed = cli(root, "rejudge", "--suite", "suites/suite.py", "--run", red_key)
+    assert replayed.returncode == EXIT_OK, replayed.stderr
+    found = read(root)
+    assert found.state == "nothing_to_do"
+    assert (found.replayed_from, found.measured) == (red_key, (red_key, 1, True))
+    said = where_said(found, suite_named=True, locale="en")
+    assert said.endswith(
+        f"The newest run is a replay of {red_key}, which asked the target "
+        f"nothing; the newest run that did, {red_key}, exits 1 compared with "
+        "the reference."
+    )
+
+
+def test_no_replay_says_nothing_of_one(root: Path) -> None:
+    """The control: a newest run that measured carries no replay sentence."""
+    write_suite(root, capture=False)
+    run(root)
+    found = read(root)
+    assert (found.replayed_from, found.measured) == (None, None)
+    assert "replay" not in where_said(found, suite_named=True, locale="en")

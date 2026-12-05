@@ -16,6 +16,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from digline.core.run import SCHEMA_VERSION
 from digline.report.text import Locale, phrase
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.recordings import Shape, shape_json
@@ -144,6 +145,24 @@ class Where:
     #: beside whichever state holds; `None` where there is no run, or it
     #: names no series. (ADR 0073 §3)
     series: Series | None = None
+    #: In `never_run` alone: the suite's stored runs this version does not
+    #: read, as `(schema, count)` by schema, where it reads none of them.
+    #: The state is still `never_run`, since nothing here read a run, and
+    #: the sentence says they are there and what reads them: *never run*
+    #: over seventy runs at an older schema sent a person to run a suite
+    #: that had run. Off the wire: `next.say` and `next.command` carry it.
+    unread: tuple[tuple[int, int], ...] = ()
+    #: Where the newest run is a replay, `digline rejudge`'s, which measured
+    #: nothing: the run it replayed, and the newest run that did measure with
+    #: its exit code, or `None` for each where there is none. The state is
+    #: read from the replay, as `--run latest` reads it (ADR 0015 §8), and
+    #: the sentence says beside it what the newest measurement exits: a green
+    #: replay over a red measurement read as *nothing to do*. Off the wire.
+    replayed_from: str | None = None
+    #: The newest run that measured: its key, its exit code, and whether
+    #: that code is `digline compare`'s against the reference (`True`) or
+    #: the run's alone, where none stands.
+    measured: tuple[str, int, bool] | None = None
 
 
 #: Where the documentation is read, on the site that publishes `docs/`.
@@ -198,6 +217,12 @@ def where_command(
         "worse_than_reference": ["compare", *suite, "--run", "latest"],
         "last_run_red": ["explain", *suite, "--run", "latest"],
     }
+    if found.unread:
+        # An older schema is what `migrate` brings up; a newer one only a
+        # newer digline reads, and installing it is not a digline command.
+        if not any(version < SCHEMA_VERSION for version, _ in found.unread):
+            return []
+        return ["digline", "migrate", *suite, *root]
     if found.state not in words:
         return []
     return ["digline", *words[found.state], *root]
@@ -217,9 +242,15 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
         "compared_exit_code": found.compared_exit_code,
         "last_import": found.last_import or phrase(locale, "view.where.never"),
     }
+    if found.unread:
+        return _unread_said(found, locale)
     key = (
         "view.where.nothing_recorded.tenant"
         if found.state == "nothing_recorded" and not suite_named
+        # A suite never imported has no import to read the recordings up
+        # to, and the sentence said *up to no import yet*.
+        else "view.where.nothing_to_do.never_imported"
+        if found.state == "nothing_to_do" and found.last_import is None
         else f"view.where.{found.state}.say"
     )
     said = " ".join(
@@ -227,6 +258,7 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
             phrase(locale, key, **values),
             *where_cases(found, locale),
             *where_suites(found, locale),
+            *where_replay(found, locale),
         ]
     )
     if found.state == "no_suite_yet" and found.proposal is not None:
@@ -234,6 +266,58 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
             locale, "view.where.no_suite_yet.proposal", proposal=found.proposal
         )
     return said
+
+
+def _unread_said(found: Where, locale: Locale) -> str:
+    """`never_run`'s sentence where the suite has runs this version does not
+    read: how many, at which schema, and what reads them."""
+    held = ", ".join(
+        phrase(locale, "view.where.unread.held", count=count, version=version)
+        for version, count in found.unread
+    )
+    said = [
+        phrase(
+            locale,
+            "view.where.never_run.unread.say",
+            suite=found.suite or "",
+            count=sum(count for _, count in found.unread),
+            held=held,
+            schema=SCHEMA_VERSION,
+        )
+    ]
+    if any(version < SCHEMA_VERSION for version, _ in found.unread):
+        said.append(phrase(locale, "view.where.unread.older"))
+    if any(version > SCHEMA_VERSION for version, _ in found.unread):
+        said.append(phrase(locale, "view.where.unread.newer"))
+    return " ".join(said)
+
+
+def where_title(found: Where) -> str:
+    """The text key of the state's title: `never_run` over runs this version
+    does not read has its own, since *never run* is false of it."""
+    if found.unread:
+        return "view.where.never_run.unread.title"
+    return f"view.where.{found.state}.title"
+
+
+def where_replay(found: Where, locale: Locale) -> list[str]:
+    """Where the newest run is a replay: that it measured nothing, which run
+    it replayed, and what the newest run that measured exits. Empty
+    otherwise. `where_said` and the view's page both say it."""
+    if found.replayed_from is None:
+        return []
+    if found.measured is None:
+        return [phrase(locale, "view.where.replay.alone", source=found.replayed_from)]
+    key, code, compared = found.measured
+    return [
+        phrase(
+            locale,
+            "view.where.replay.compared" if compared else "view.where.replay",
+            source=found.replayed_from,
+            measured=key,
+            exit_code=code,
+        )
+    ]
 
 
 def where_cases(found: Where, locale: Locale) -> list[str]:

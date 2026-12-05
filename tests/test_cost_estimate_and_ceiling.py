@@ -26,6 +26,7 @@ from tests._helpers import cli
 
 from digline.core import Contains
 from digline.core.refused import RefusedError
+from digline.core.run import SCHEMA_VERSION
 from digline.run import Case, CostCeilingReached, Suite, execute
 
 SUITE_PY = """\
@@ -132,10 +133,15 @@ def test_the_estimate_scales_on_the_samples_this_run_asks_for(root: Path) -> Non
     )
     second = cli(root, "run", "--suite", "suite.py")
     assert second.returncode == 0, second.stderr
+    now = second.stdout.strip().rsplit("-", 1)[1]
+    # Which configuration, both of them: the key's suffix is its hash, and
+    # a reader asked to find the two in two keys is asked to diff by eye.
+    # (P-1790)
     assert (
         f"digline: estimated from run {key}: 0.7200 USD, its 0.2400 USD over 3 "
         "cases × 2 samples scaled to 3 × 6; an estimate, not a ceiling; that run "
-        "was made under another configuration\n"
+        f"was made under another configuration, {key.rsplit('-', 1)[1]}, not "
+        f"this run's {now}\n"
     ) in second.stderr
 
 
@@ -229,3 +235,44 @@ def test_a_bill_that_does_not_divide_is_not_read_as_samples() -> None:
         "many samples a case asked for, so the figure is not scaled to this "
         "run's 3"
     )
+
+
+def test_runs_at_an_older_schema_are_named_not_called_missing(root: Path) -> None:
+    """*No stored run* sent a person with seventy runs at the schema before
+    looking for a store that was there. The sentence says how many, at which
+    schema, and what reads them. The older run is made by rewriting the
+    version it declares, as a store from the release before reads here.
+    (P-1790)"""
+    first = cli(root, "run", "--suite", "suite.py")
+    assert first.returncode == 0, first.stderr
+    [written] = (root / ".digline" / "acme" / "runs" / "support").glob("*.json")
+    document = json.loads(written.read_text(encoding="utf-8"))
+    document["schema_version"] = SCHEMA_VERSION - 1
+    written.write_text(json.dumps(document), encoding="utf-8")
+    second = cli(root, "run", "--suite", "suite.py")
+    assert second.returncode == 0, second.stderr
+    assert (
+        "digline: no cost estimate: this suite's stored run "
+        f"(1 at schema {SCHEMA_VERSION - 1}) is not at the schema this version "
+        f"reads, {SCHEMA_VERSION}: run `digline migrate` to bring them up to "
+        "date, and nothing before the first call can say what a run will cost\n"
+    ) in second.stderr
+
+
+def test_the_estimate_names_the_series_of_the_run_it_read(root: Path) -> None:
+    """The figure is the suite's newest run's, whatever its series (ADR 0064
+    §1), and the sentence says which series that run is of where this run
+    asks for another. (P-1790)"""
+    first = cli(root, "run", "--suite", "suite.py", "--series", "small")
+    assert first.returncode == 0, first.stderr
+    key = first.stdout.strip()
+    second = cli(root, "run", "--suite", "suite.py", "--series", "big")
+    assert second.returncode == 0, second.stderr
+    assert (
+        f"digline: estimated from run {key}, of series small: 0.2400 USD, its "
+        "0.2400 USD over 3 cases × 2 samples scaled to 3 × 2; an estimate, not a "
+        "ceiling; this run is of series big, that run of small\n"
+    ) in second.stderr
+    third = cli(root, "run", "--suite", "suite.py", "--series", "big")
+    assert third.returncode == 0, third.stderr
+    assert "this run is of series" not in third.stderr

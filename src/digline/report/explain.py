@@ -14,6 +14,7 @@ makes fixed decision 9's boundary something a caller cannot get wrong here
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, assert_never, cast
@@ -85,6 +86,7 @@ from digline.report.render import (
     rubric_lines,
     run_tally,
     uncertain_said,
+    unjudged_counts,
     unjudged_sentence,
 )
 from digline.report.shape import Shape, ShapeSide, shape
@@ -309,6 +311,11 @@ class CheckFact:
     #: disagree; `None` everywhere else, which is what every other check has.
     considered: int | None = None
     reference_considered: int | None = None
+    #: Where the judge's errors are the whole of the difference between those
+    #: two numbers, how many cases it could not judge here and in the
+    #: reference (`render.unjudged_counts`); `None` everywhere else. Off the
+    #: wire, like the two numbers above it. (P-1790)
+    unjudged: tuple[int, int] | None = None
     #: What this run's aggregate counted and what it left out, by name, for the
     #: sentence that says "43 of 50 cases counted; 7 could not be judged" after
     #: the figure. Only on a run-level check, where there is a denominator to
@@ -846,6 +853,11 @@ def _check_fact(delta: AssertionDelta) -> CheckFact:
             else None
         ),
         counted=_counted(delta),
+        unjudged=(
+            unjudged_counts(now, before)
+            if delta.denominator_moved and now is not None and before is not None
+            else None
+        ),
     )
 
 
@@ -983,7 +995,11 @@ def _band_left(item: ScaleLost, locale: Locale) -> str:
 
 
 def judge_words(
-    run: Run, *, locale: Locale, answer_chars: int = 600
+    run: Run,
+    *,
+    locale: Locale,
+    answer_chars: int = 600,
+    report: Sequence[str] = (),
 ) -> tuple[str, ...]:
     """What the judge said, case by case under each check, where its samples
     did not reach the same verdict or one of them could not judge: the reason
@@ -997,6 +1013,12 @@ def judge_words(
     remain and the command that shows the whole answer. A structured answer is
     shown as the compact JSON the run recorded it as.
 
+    `report` is that command's words as the front end that prints this
+    builds them, with the suite, the locale and where to look, as `run`'s
+    next line names them. Without it the command is `digline report --run`
+    and the run's key, which no shell completes on its own: `report` needs
+    the suite and the locale too.
+
     **Not a fact, and read beside them.** No fact carries a reason or an
     answer (§4), so this reads the run, and only `digline explain`'s terminal
     reading prints it, after the facts; `explain --json` and the MCP `explain`
@@ -1009,6 +1031,7 @@ def judge_words(
     if run.redacted:
         return ()
     key = key_of(run.created_at, run.config_hash)
+    command = shlex.join(report or ("digline", "report", "--run", key))
     torn: list[str] = []
     failed: list[str] = []
     for case in run.results:
@@ -1026,7 +1049,11 @@ def judge_words(
                 torn.append(f"  {verdict.reason}")
                 torn.extend(
                     _disagreeing_answers(
-                        case, verdict, key=key, locale=locale, limit=answer_chars
+                        case,
+                        verdict,
+                        command=command,
+                        locale=locale,
+                        limit=answer_chars,
                     )
                 )
             elif verdict.status == "fail" and case.responses:
@@ -1039,7 +1066,7 @@ def judge_words(
                     _answer_lines(
                         case.responses[0],
                         label=_label(locale, case, 0),
-                        key=key,
+                        command=command,
                         locale=locale,
                         limit=answer_chars,
                     )
@@ -1055,7 +1082,7 @@ def judge_words(
 
 
 def _disagreeing_answers(
-    case: CaseResult, verdict: Verdict, *, key: str, locale: Locale, limit: int
+    case: CaseResult, verdict: Verdict, *, command: str, locale: Locale, limit: int
 ) -> list[str]:
     """The answers under a check whose samples disagreed, in the four cases
     P-1742 ruled.
@@ -1077,7 +1104,7 @@ def _disagreeing_answers(
         return _answer_lines(
             responses[0],
             label=_label(locale, case, 0),
-            key=key,
+            command=command,
             locale=locale,
             limit=limit,
         )
@@ -1112,7 +1139,7 @@ def _disagreeing_answers(
             _answer_lines(
                 responses[index],
                 label=_label(locale, case, index),
-                key=key,
+                command=command,
                 locale=locale,
                 limit=limit,
             )
@@ -1129,7 +1156,12 @@ def _label(locale: Locale, case: CaseResult, index: int) -> str:
 
 
 def _answer_lines(
-    response: RecordedResponse, *, label: str, key: str, locale: Locale, limit: int
+    response: RecordedResponse,
+    *,
+    label: str,
+    command: str,
+    locale: Locale,
+    limit: int,
 ) -> list[str]:
     """One recorded answer, under its label, cut at `limit` characters."""
     if response.output is None:
@@ -1142,7 +1174,10 @@ def _answer_lines(
         lines.append(
             "    "
             + phrase(
-                locale, "explain.judge.answer.more", count=len(text) - limit, run=key
+                locale,
+                "explain.judge.answer.more",
+                count=len(text) - limit,
+                command=command,
             )
         )
     return lines
@@ -1633,7 +1668,7 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
     # saying the two were not the same measurement. (ADR 0012 §3; the delta-pass
     # over 0.15.1)
     if fact.denominator_moved:
-        return phrase(
+        said = phrase(
             locale,
             "explain.check.incomparable",
             where=where,
@@ -1641,6 +1676,12 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
             now=now,
             considered=fact.considered,
             reference_considered=fact.reference_considered,
+        )
+        if fact.unjudged is None:
+            return said
+        here, there = fact.unjudged
+        return said + phrase(
+            locale, "detail.incomparable.unjudged", now=here, before=there
         )
 
     match fact.kind:

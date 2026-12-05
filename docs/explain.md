@@ -615,8 +615,11 @@ t-07 · llm_rubric
   the samples did not agree: …
   the answer in sample 2:
     The order ships on Tuesday, and the refund follows within
-    … (412 chars more; the whole answer: digline report --run 2026-12-01T09-00-00-00-00-3f2a9c41d07be65a)
+    … (412 chars more; the whole answer: digline report --suite suite.py --run 2026-12-01T09-00-00-00-00-3f2a9c41d07be65a --locale en --out report.html)
 ```
+
+The command is the whole of it, with the suite, the locale and the root or
+tenant this `explain` was given, as `run`'s next line names `report`.
 
 A structured answer is shown as the compact JSON the run holds it as. Where
 the run recorded no answer, the case says *the answer is not recorded; run

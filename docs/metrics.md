@@ -619,6 +619,13 @@ there is no `Precision(group="x")`, because the class that degrades is the one
 you were not watching. It costs a `group` on the cases and nothing else
 ([ADR 0010](adr/0010-per-group-aggregates.md)).
 
+**A different threshold per group is a suite per group.** Every group inherits
+the aggregate's one threshold, and there is no way to name a group in an
+aggregate, so a class held to `9/10` beside one held to `3/5` is two suites,
+each declaring that class's cases and its own aggregate. Two thresholds over
+the *same* cases are two aggregates with two names, in one suite
+([api.md](api.md#per-class-by_group)).
+
 ### `Precision`
 
 **Use it when** false positives are what your users see: the item that should
@@ -707,7 +714,39 @@ name a check of your own that combines them, since digline ships none, or
 declare one `PassRate` per check.
 
 **`by_group`** — the share per class, beside the whole run, as on the other
-four.
+four. It is also how a classifier with **more than two classes** is read:
+the four above count a matrix with one positive class, and `PassRate` counts
+none, so a router that picks one of several queues is held to the right queue
+per class with `Equals` and a `group` on each case, and nothing to choose as
+positive:
+
+```python
+from digline.core import Equals, PassRate
+from digline.run import Case, Suite
+
+suite = Suite(
+    tenant="acme",
+    environment="staging",
+    name="router",
+    assertions=[Equals()],
+    run_assertions=[
+        PassRate(over="equals", threshold="9/10", tolerance="1/21", by_group=True)
+    ],
+    cases=[
+        Case(id="t-01", expected="refund", group="refund"),
+        Case(id="t-02", expected="refund", group="refund"),
+        Case(id="t-03", expected="billing", group="billing"),
+        Case(id="t-04", expected="other", group="other"),
+    ],
+)
+```
+
+That is four verdicts: `pass_rate` over the run, and `pass_rate[group=refund]`,
+`pass_rate[group=billing]` and `pass_rate[group=other]`, each the share of its
+class routed right. No confusion matrix: a case routed to `billing` that
+should have gone to `refund` counts against `refund`, and nothing counts it
+for `billing`. Where you need to know where the misrouted cases went, that is
+in each case's `equals` verdict, not in an aggregate.
 
 ---
 
