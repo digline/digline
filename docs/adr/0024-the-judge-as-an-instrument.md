@@ -133,6 +133,14 @@
   why. `spread_absence` gains the word. Under a contract rule ruled the same
   day, a new word in a map's closed key vocabulary is an added key, so this is
   no bump (#402)
+- Amended: 2026-12-05 — §6.4, **the exclusion of `judged` holds at every
+  depth** (#1105). A wrapper that holds a check, `Repeated` or one of the
+  author's own, fingerprints that check with `judged` kept out as the check
+  itself keeps it out, at today's fingerprint of an undeclared `judged`, so
+  `None`, `True` and `False` give the identity `None` gives now. A reference
+  promoted with `judged` set on a wrapper's inner check is re-promoted once,
+  and the changelog says so. The inner check's threshold and tolerance still
+  reach the wrapper. It arrives in 1.6.0
 - Assumes: [ADR 0001](0001-verdict-not-score.md) §1 (three states, and an error
   is neither green nor a regression);
   [ADR 0005](0005-the-configuration-of-the-system-under-test.md) §4 (a judge
@@ -1406,6 +1414,118 @@ false by design. It becomes two: an undeclared adapter **is** named, and a
 declared one is judged and is not named. The hole was pinned so that closing it
 would be a decision someone makes; this is that decision, and the test records
 it instead of the hole.
+
+##### Amendment, 2026-12-05: the exclusion holds at every depth
+
+*Ruled in #1105, before any code. It arrives in 1.6.0, a minor and not a
+patch, because it moves an identity that some stored references carry. This
+section is also the brief for the change that builds it, and is written to be
+enough on its own.*
+
+**What the 2026-09-19 amendment left open.** It kept `judged` out of
+`FromAutoevals`'s identity, and the bare adapter does keep it out. A check that
+holds the adapter does not. `Repeated.identity` fingerprints `inner` whole,
+with only `floor_standard_errors` and `at_least` left out of it (ADR 0050;
+ADR 0067 §7). A check of one's own that holds the adapter in a field derives
+its identity through `AssertionBase.identity`, and `canonical` reduces the
+field to every declared field of the adapter. So `judged` comes back in
+through the wrapper. Measured on `main` at `88e9215c`, with an adapter over a
+local scorer, `judged` set to `None`, `True` and `False`:
+
+| | identities |
+|---|---|
+| `FromAutoevals` alone | one |
+| `Repeated` over it | three |
+| a dataclass check of one's own over it | three |
+
+#1105 carries the reproduction through the command line. A suite whose
+`Repeated` adapter is run with `judged` left unset and promoted, then run
+again with `judged=True`, gives *"2 checks were not compared, because the
+reference and this run hold a different check under each name"*, and
+`compare` exits `2`. The bare adapter, in the same steps, gives *"The suite's
+checks are unchanged from the reference."* and exits `0`. The preflight notice
+tells the author of such a check to declare `judged`, so the advice is what
+unpairs the reference.
+
+**The rule: `judged` stays out at every depth.** A wrapper reads `judged` on
+the check it holds the way that check declares it: out of identity. It does
+not take back in what the check keeps out of its own identity for this
+section's reason. The reason is the 2026-09-19 one, unchanged: whether a
+scorer asks a model says who produces the number, not which number is
+produced, and a declaration that changes no number must not cost anyone a
+reference. It holds for `Repeated`, for a check of one's own that derives its
+identity through `AssertionBase.identity`, and at every depth, a `Repeated`
+inside a `Repeated` included. A check of one's own that writes its own
+`identity` is its author's to keep.
+
+**What it does not reach: threshold and tolerance.** They are in the inner
+check's `IDENTITY_EXCLUDED` too, for a reason of their own, and they keep
+reaching the wrapper's identity as they do today. `Repeated.identity` says so
+(ADR 0050), and a moved threshold inside a `Repeated` is reported as an
+unpaired check (#642). Taking them out would move the identity of every
+`Repeated` ever stored, and this amendment does not decide that. So the rule
+covers `judged` alone, the one field excluded for this section's reason. A
+later field excluded for the same reason joins it by being named in code. It
+is never inferred from membership of `IDENTITY_EXCLUDED`, which holds fields
+excluded for other reasons.
+
+**The migration: today's undeclared fingerprint, for all three declarations.**
+A wrapper fingerprints the check it holds as if that check's `judged` were
+`None`. It does not omit `judged`. Omitting it gives a fourth identity,
+measured at `88e9215c`: `5fb6d312f7236f44`, where the `Repeated` over the
+undeclared adapter is `c479d0194bc1619c`. A fourth identity would unpair every
+reference, those that never declared `judged` included. Kept at `None`:
+
+- **`judged` never declared on the inner check:** the identity is today's,
+  and every reference pairs as before. Nothing to do.
+- **`judged=True` or `judged=False` declared on the inner check before the
+  change:** the wrapper's identity moves once, to the undeclared one, and
+  `config_hash` with it. The next `compare` against that reference reports
+  the check as unpaired and exits `2`, which is the step #1105 measured, read
+  in the other direction. Re-promoting once ends it. The 1.6.0
+  entry in `CHANGELOG.md` says so, the way it says when the judge changed.
+- **A bare `FromAutoevals`:** nothing moves, as before.
+
+No document gains, loses or renames a key, so neither `SCHEMA_VERSION` nor
+`OUTPUT_VERSION` moves. What moves is the value of an identity in the one
+case above.
+
+**What the change that builds it owes.**
+
+- **Where it lives.** `Repeated.identity` (`src/digline/core/sampling.py`),
+  `dataclass_identity` and `_without` (`src/digline/core/assertions.py`), and
+  the reduction of a dataclass held in a field, `canonical` and
+  `declared_fields` (`src/digline/core/types.py`). `FromAutoevals` declares
+  `judged` in `src/digline/core/adapters.py`. **The trap:** adding `judged`
+  to `Repeated`'s `nested` set is the omission above, because `_without`
+  leaves a key out instead of holding it at `None`.
+- **Tests, written before the code.**
+  1. **`compare` against runs saved before the change, for the three
+     declarations.** The run documents are written by digline before the
+     change and committed as fixtures. A reference saved with `judged` unset
+     on a `Repeated`'s inner adapter pairs with a run made after the change
+     under each of `None`, `True` and `False`: the suite is unchanged, and
+     the exit is `0`. A reference saved with `True`, and one saved with
+     `False`, do not pair with a run made after the change, and each exits
+     `2`.
+     That is the once-only cost, pinned so that it is stated rather than
+     found.
+  2. **The control: a threshold edit still moves the identity.** On the same
+     fixtures, the inner check's threshold changed, and separately its
+     tolerance, moves the wrapper's identity after the change exactly as
+     before it. This is what keeps test 1 from passing by making identity
+     blind.
+  3. **The identity itself.** A `Repeated` over the adapter has one identity
+     for the three declarations, equal to the value the undeclared case has
+     before the change, written as a literal taken before the change. The
+     same holds for a dataclass check of one's own that holds the adapter,
+     and for a `Repeated` inside a `Repeated`.
+  4. **Believed by mutation**, as `CONTRIBUTING.md` asks: with the change
+     reverted, tests 1 and 3 fail.
+- **The text it changes.** The paragraph of `docs/api.md` that says a
+  `Repeated` check includes the inner adapter's fields in its own identity,
+  and may exit `2` when `judged` is set on the inner check. Plus a line under
+  the unreleased entry of `CHANGELOG.md` that names the re-promotion.
 
 #### 6.5 Amendment, 2026-09-17: the stamp, its key, and its three answers
 
