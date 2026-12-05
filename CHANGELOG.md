@@ -6,7 +6,21 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.5.2 — unreleased
+
+digline **1.5.2**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** notes that say more, a refusal of a count nobody can produce,
+and the release itself pinned and attested. No public name is added, removed
+or renamed, no option or exit code changes, `SCHEMA_VERSION` stays 25 and
+`OUTPUT_VERSION` stays 6. This tag publishes digline alone.
+
+**The surface, measured against `v1.5.1`** on `main` at `98ebb11a`: the
+derived JSON contract (`tools/contract_diff.py`) prints nothing, and its
+control, `v1.4.0..v1.5.0`, prints 62 lines. In `src/` two files moved,
+`core/ratio.py` and `run/suite.py`; the functions added are private, and the
+one constant, `COUNT_DIGITS` in `digline.core.ratio`, is in no `__all__`.
+The one input this release refuses that 1.5.1 accepted is an `at_least`
+count written with more than six digits, below.
 
 - The shape notice now tells you which checks need a class `KIND` and which
   need `judged=True` or `judged=False` on the instance. For a `Repeated`
