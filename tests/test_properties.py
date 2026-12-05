@@ -148,8 +148,20 @@ class Table:
         return grouped_name(self._texts[family], self._texts[group])
 
 
+#: A family as a suite may declare one: `Suite` refuses a name that forges the
+#: marker.
+FAMILIES = st.text().filter(lambda t: "[group=" not in t)
+
+#: Check names in both shapes. Grouped ones are built, because arbitrary text
+#: almost never spells `family[group=…]` and the grouped half of the
+#: projection would go untested: a mutation that dropped the group passed
+#: against `st.text()` alone (P-1787). Arbitrary text stays, for every name
+#: that only looks grouped.
+NAMES = st.one_of(st.text(), st.builds(grouped_name, FAMILIES, st.text()))
+
+
 @QUIET
-@given(st.lists(st.text(), min_size=1, max_size=8, unique=True))
+@given(st.lists(NAMES, min_size=1, max_size=8, unique=True))
 def test_a_projected_name_reads_back_as_the_name(names: list[str]) -> None:
     table = Table()
     projected = [project_check_name(name, table.mint) for name in names]
@@ -159,7 +171,7 @@ def test_a_projected_name_reads_back_as_the_name(names: list[str]) -> None:
 
 
 @QUIET
-@given(st.text().filter(lambda t: "[group=" not in t), st.text())
+@given(FAMILIES, st.text())
 def test_a_grouped_name_splits_back_into_its_two_parts(family: str, group: str) -> None:
     assert split_grouped_name(grouped_name(family, group)) == (family, group)
 
