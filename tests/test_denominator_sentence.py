@@ -15,7 +15,9 @@ zeros on every line of a clean suite.
 
 from __future__ import annotations
 
+import json
 import re
+from html import escape
 
 import pytest
 
@@ -355,3 +357,57 @@ def test_a_verdict_with_no_recorded_matrix_gets_no_invented_count() -> None:
     document = render_run_html(run, locale="en")
     assert "<td>—</td>" in document
     assert "0 counted" not in document
+
+
+# --------------------------------------------------------------------------- #
+# Why the two counts differ, where the judge's errors are the whole of it
+# --------------------------------------------------------------------------- #
+
+UNJUDGED = (
+    " The difference is cases the judge could not judge: 7 here, 0 in the reference."
+)
+
+
+def test_a_denominator_moved_by_the_judge_alone_says_so() -> None:
+    """The same fifty cases on both sides, seven the judge could not judge
+    here: *measured over 43 cases here and 50 in the reference* read as a
+    suite that had changed. The clause says what moved it, in `compare`'s
+    line, the report and the reading. (P-1790)"""
+    reference, run = fifty(errored=0), fifty(errored=7)
+    comparison = compare(run, reference)
+    [delta] = comparison.incomparable
+    lines = summary_lines(comparison, run, reference, locale="en")
+    assert any(UNJUDGED in line for line in lines), lines
+    assert escape(UNJUDGED.strip()) in render_html(
+        comparison, run, reference, locale="en", declared=None
+    )
+    reading = explain_text(facts(run, comparison), locale="en")
+    assert any(UNJUDGED in line for line in reading), reading
+    wire = explain_json(facts(run, comparison), reading="comparison", exit_code=2)
+    assert "could not judge" not in json.dumps(wire)
+    assert delta.scope == "run"
+
+
+def test_a_suite_that_grew_carries_no_such_clause() -> None:
+    """The control: forty cases in the reference, fifty here, none errored.
+    The counts differ for another reason, and nothing says it is the judge."""
+    reference = run_of(*(outcome(f"c{i:02}", "pass") for i in range(40)), when=CREATED)
+    run = fifty(errored=0)
+    comparison = compare(run, reference)
+    assert comparison.incomparable
+    for line in (
+        *summary_lines(comparison, run, reference, locale="en"),
+        *explain_text(facts(run, comparison), locale="en"),
+    ):
+        assert "could not judge" not in line, line
+
+
+def test_the_clause_in_italian() -> None:
+    reference, run = fifty(errored=0), fifty(errored=7)
+    comparison = compare(run, reference)
+    lines = summary_lines(comparison, run, reference, locale="it")
+    assert any(
+        "La differenza sono i casi che il giudice non ha potuto giudicare: 7 qui, "
+        "0 nel riferimento." in line
+        for line in lines
+    ), lines

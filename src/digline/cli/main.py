@@ -152,6 +152,7 @@ from digline.report.render import (
     commits_fact,
     nothing_judged_text,
     tolerance_fraction_lines,
+    unfailed_lines,
 )
 from digline.run import (
     CostCeilingReached,
@@ -212,6 +213,7 @@ from digline.wire.where import (
     where_json,
     where_roots_json,
     where_said,
+    where_title,
 )
 
 __all__ = [
@@ -461,7 +463,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     # And what it is likely to cost, read from the suite's newest stored run,
     # or the sentence that says there is no figure: an estimate, never a
     # bound, and never compared with --max-cost. (ADR 0064 §1)
-    guessed = estimate(store, suite, prepared.plan, prepared.header.config_hash)
+    # The series is read here as well as below: the estimate names it where
+    # the run it reads is of another. (ADR 0073)
+    metadata = _series_meta(args)
+    named = metadata.get(SERIES_KEY)
+    guessed = estimate(
+        store,
+        suite,
+        prepared.plan,
+        prepared.header.config_hash,
+        series=named if isinstance(named, str) else None,
+    )
     say(f"digline: {guessed.sentence()}", err=True)
     # The series this run belongs to, and its ceiling where one is given: the
     # finished runs that name the series added up, read before the first
@@ -469,7 +481,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     # otherwise the remainder is this run's --max-cost, or the --max-cost
     # given where that is lower, and the stop during the run is ADR 0064's,
     # exit 2. (ADR 0073 §3)
-    metadata = _series_meta(args)
     ceiling = _series_ceiling(args, store, suite, metadata)
     max_cost: float | None = args.max_cost
     if ceiling is not None:
@@ -962,7 +973,7 @@ SUMMARY_LIMIT = 20
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
-    suite, _loaded, store = _load(args)
+    suite, loaded, store = _load(args)
     resolved = _resolved(store, suite, args.run)
     run = read_run(store, suite, resolved.key)
     baseline = need_baseline(store, suite)
@@ -977,6 +988,23 @@ def cmd_compare(args: argparse.Namespace) -> int:
     # because it qualifies the one number a gate reads. (P-1734)
     for line in tolerance_fraction_lines(suite.run_assertions, run, args.locale):
         say(f"digline: {line}", err=True)
+    # `latest` is the newest run, whatever it was made under: one made before
+    # the suite's checks, judge or price moved is compared without a word,
+    # and its figures read as the suite's in force. Said beside the other
+    # warnings, and only for `latest`, the run nobody named. (P-1790)
+    if args.run == LATEST:
+        in_force = suite.config_hash(
+            pricing=pricing_for(loaded, None, f"suite {suite.name!r}")
+        )
+        if in_force != run.config_hash:
+            said = phrase(
+                args.locale,
+                "compare.config_moved",
+                run=resolved.key,
+                run_hash=run.config_hash,
+                now=in_force,
+            )
+            say(f"digline: {said}", err=True)
 
     if args.json:
         payload = compare_json(
@@ -1318,7 +1346,15 @@ def _promote_check(
             )
         )
     else:
-        for line in _promote_check_lines(checked, by=args.by or ""):
+        lines = _promote_check_lines(checked, by=args.by or "")
+        # What a run that passed everywhere does not rule out, where it would
+        # become the reference: the figure a reader is about to hold later
+        # runs to, and *N of N* is not a failure rate of zero. Before the
+        # closing line, in English, as every line here is. (P-1790)
+        if checked.would_write:
+            run = read_run(store, loaded.suite, key)
+            lines[-1:-1] = unfailed_lines(run, "en")
+        for line in lines:
             say(line)
         # The same warning `promote` would give, on standard error beside the
         # answer; in the JSON it is the key `failing`. (ADR 0072 §2)
@@ -1687,7 +1723,14 @@ def cmd_explain(args: argparse.Namespace) -> int:
     # The judge's words, after the facts and in the terminal alone: read off
     # the run, never a fact, never in --json. (ADR 0012 §4, as amended
     # 2026-11-12)
-    words = judge_words(read.run, locale=args.locale)
+    # The cut names the whole command, as `run`'s next line does: `report`
+    # needs the suite and the locale too, and a key alone is not a command.
+    key = key_of(read.run.created_at, read.run.config_hash)
+    report = ["digline", "report", "--suite", args.suite, "--run", key]
+    report += ["--locale", args.locale, "--out", "report.html"]
+    words = judge_words(
+        read.run, locale=args.locale, report=[*report, *_where(args, target=False)]
+    )
     if words:
         say()
         for line in words:
@@ -2326,7 +2369,7 @@ def _where_at(args: argparse.Namespace, root_arg: str) -> int:
         "exit_code": found.exit_code,
         "last_import": found.last_import or phrase(args.locale, "view.where.never"),
     }
-    say(phrase(args.locale, f"view.where.{found.state}.title", **values))
+    say(phrase(args.locale, where_title(found), **values))
     # The sentence `--json` carries as `next.say`, from the same function.
     say(where_said(found, suite_named=suite_named, locale=args.locale))
     for shape, count in found.shapes:
@@ -2962,7 +3005,10 @@ def build_parser() -> argparse.ArgumentParser:
             "run carries, which the suite no longer declares or still declares "
             "as a case of its own, never a reviewed answer, a canary or a "
             "calibration case; the reference records it with --by and the "
-            "time, and the run is not touched"
+            "time, and the run is not touched. Refused for every case of a run "
+            "with run-level checks: an aggregate counted the case, and a "
+            "reference holds no figure its own cases did not produce; run the "
+            "suite again"
         ),
     )
     prom_p.add_argument(

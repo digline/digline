@@ -90,7 +90,10 @@ from digline.wire.where import (
     docs_url,
     where_cases,
     where_command,
+    where_replay,
+    where_said,
     where_suites,
+    where_title,
 )
 
 __all__ = [
@@ -1097,15 +1100,24 @@ def where_page(
         "compared_exit_code": found.compared_exit_code,
         "last_import": found.last_import or phrase(locale, "view.where.never"),
     }
-    heading = phrase(locale, f"view.where.{found.state}.title", **values)
+    heading = phrase(locale, where_title(found), **values)
     said = (
         "view.where.nothing_recorded.tenant"
         if found.state == "nothing_recorded" and suite is None
+        # As `where_said` chooses it: no import, no *up to*.
+        else "view.where.nothing_to_do.never_imported"
+        if found.state == "nothing_to_do" and found.last_import is None
         else f"view.where.{found.state}.say"
     )
-    body = [f"<h1>{escape(heading)}</h1>\n", _p(phrase(locale, said, **values))]
+    first = (
+        where_said(found, suite_named=suite is not None, locale=locale)
+        if found.unread
+        else phrase(locale, said, **values)
+    )
+    body = [f"<h1>{escape(heading)}</h1>\n", _p(first)]
     body += [_p(sentence) for sentence in where_cases(found, locale)]
     body += [_p(sentence) for sentence in where_suites(found, locale)]
+    body += [_p(sentence) for sentence in where_replay(found, locale)]
     if found.state == "nothing_recorded":
         body.append(_languages(found.tenant, suite, locale))
     if found.state == "no_suite_yet" and found.shapes:
@@ -1636,7 +1648,7 @@ def state_page(
         "exit_code": state.where.exit_code,
         "last_import": state.where.last_import or phrase(locale, "view.where.never"),
     }
-    body.append(_p(phrase(locale, f"view.where.{state.where.state}.title", **values)))
+    body.append(_p(phrase(locale, where_title(state.where), **values)))
     command = where_command(state.where, suite_arg, root)
     if command:
         body.append(f'<pre class="snippet">{escape(shlex.join(command))}</pre>\n')

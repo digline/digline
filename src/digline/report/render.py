@@ -9,6 +9,7 @@ shows are the ones the runs recorded.
 from __future__ import annotations
 
 import difflib
+import math
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from html import escape as _html_escape
@@ -2496,6 +2497,110 @@ def _uncertain_block(run: Run, locale: Locale) -> str:
     )
 
 
+def _unfailed_block(run: Run, locale: Locale) -> str:
+    """`unfailed_lines` as a section, or nothing where no measured case
+    passed in every sample. A heading and its lines, never folded: it is
+    a sentence or two about the run, not a list of verdicts to open."""
+    found = unfailed_lines(run, locale)
+    if not found:
+        return ""
+    title = escape(phrase(locale, "section.unfailed"))
+    items = "".join(f"<li>{escape(line)}</li>" for line in found)
+    return f'<section class="unfailed"><h2>{title}</h2><ul>{items}</ul></section>\n'
+
+
+#: The confidence the bound below is stated at.
+_CONFIDENCE = 0.95
+
+
+def failure_bound(samples: int) -> float:
+    """The highest per-sample failure rate that `samples` passes out of
+    `samples` do not rule out at 95 %: `1 - 0.05 ** (1 / n)`, the exact
+    one-sided bound for no failure seen, of which the rule of three, `3 / n`,
+    is the approximation for large `n`. The exact one, because the
+    approximation is above it for every `n` and a sentence saying a rate
+    between the two is *not ruled out* would be false. (P-1790)"""
+    if samples < 1:
+        raise ValueError(f"samples is {samples}: it is at least 1")
+    return 1 - (1 - _CONFIDENCE) ** (1 / samples)
+
+
+def _samples_passed(case: CaseResult) -> tuple[int, bool]:
+    """How many samples `case` asked for, and whether every check passed in
+    every one of them: a folded verdict that passed with every sample
+    agreeing and none errored. A pass whose samples split passed on the
+    mean, and some sample failed."""
+    samples = 1
+    every = True
+    for verdict in case.verdicts:
+        asked = verdict.score.metadata.get("samples")
+        several = False
+        if isinstance(asked, int) and not isinstance(asked, bool) and asked >= 2:
+            several = True
+            samples = max(samples, asked)
+        split = several and (
+            verdict.score.metadata.get("agreement") != 1
+            or bool(verdict.score.metadata.get("errored_samples"))
+        )
+        if verdict.status != "pass" or split:
+            every = False
+    return samples, every
+
+
+def unfailed_lines(run: Run, locale: Locale) -> tuple[str, ...]:
+    """What passing in every sample does not rule out, for the run and by
+    case: *N of N passed* is no evidence of a failure rate of zero, and the
+    sentence states the rate it does not exclude at 95 % (`failure_bound`).
+    The run's line where every measured case passed in every sample, then
+    one line per sample count for the cases that did, named. Empty where no
+    measured case did. A measured case is one that measured the system: not
+    suspended, not a canary, a calibration case or a reviewed answer, as the
+    aggregates count them. (P-1790)"""
+    measured = [
+        case
+        for case in run.results
+        if case.suspended is None
+        and not case.canary
+        and case.calibration is None
+        and case.reviewed is None
+        and case.verdicts
+    ]
+    read = [(case.case_id, *_samples_passed(case)) for case in measured]
+    passed = [(case_id, samples) for case_id, samples, every in read if every]
+    if not passed:
+        return ()
+    lines: list[str] = []
+    if len(passed) == len(read):
+        total = sum(samples for _, samples in passed)
+        lines.append(
+            phrase(
+                locale,
+                "unfailed.run",
+                total=total,
+                rate=_percent(failure_bound(total)),
+            )
+        )
+    for samples in sorted({samples for _, samples in passed}):
+        named = [case_id for case_id, n in passed if n == samples]
+        lines.append(
+            phrase(
+                locale,
+                "unfailed.cases.one" if len(named) == 1 else "unfailed.cases.many",
+                count=len(named),
+                samples=samples,
+                cases=", ".join(named),
+                rate=_percent(failure_bound(samples)),
+            )
+        )
+    return tuple(lines)
+
+
+def _percent(rate: float) -> str:
+    """A rate as a percentage to one decimal, rounded up: the bound is a
+    ceiling, and rounding it down would state a smaller one than measured."""
+    return f"{math.ceil(rate * 1000) / 10:.1f}"
+
+
 def _calibration_block(
     run: Run,
     locale: Locale,
@@ -2749,7 +2854,7 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
             now=is_now,
             considered=counted_cases(now),
             reference_considered=counted_cases(before),
-        )
+        ) + unjudged_clause(now, before, locale)
 
     if now.status != before.status:
         key = (
@@ -3873,6 +3978,7 @@ def render_html(
             )
         }"
         f"{_uncertain_block(run, locale)}"
+        f"{_unfailed_block(run, locale)}"
         "</body>\n"
         "</html>\n"
     )
@@ -4285,7 +4391,46 @@ def render_run_html(
             )
         }"
         f"{_uncertain_block(run, locale)}"
+        f"{_unfailed_block(run, locale)}"
         f"{_recorded_answers(run, locale)}\n"
         "</body>\n"
         "</html>\n"
     )
+
+
+def unjudged_clause(now: Verdict, before: Verdict, locale: Locale) -> str:
+    """The clause `unjudged_counts` gives the numbers of, or `""`."""
+    counts = unjudged_counts(now, before)
+    if counts is None:
+        return ""
+    return phrase(
+        locale, "detail.incomparable.unjudged", now=counts[0], before=counts[1]
+    )
+
+
+def unjudged_counts(now: Verdict, before: Verdict) -> tuple[int, int] | None:
+    """Where two aggregates counted a different number of cases only because
+    the judge could not judge a different number on each side, how many it
+    could not judge here and in the reference; `None` otherwise. *Measured
+    over 3 cases here and 5 in the reference* read as a suite that had
+    changed, when the cases were the same and two had errored. Read from the
+    two verdicts' counts: what they counted plus what they left out for an
+    error is the same on both sides, and the errors differ. Recomputing the
+    figure over the cases both sides judged is not this function's; it would
+    be a decision of its own. (P-1790)
+    """
+    here, there = counted_cases(now), counted_cases(before)
+    err_here = _count(now.score.metadata.get("errored_excluded"))
+    err_there = _count(before.score.metadata.get("errored_excluded"))
+    if here is None or there is None or err_here is None or err_there is None:
+        return None
+    if here + err_here != there + err_there or err_here == err_there:
+        return None
+    return err_here, err_there
+
+
+def _count(value: object) -> int | None:
+    """A count from a verdict's metadata, or `None` where it is not one."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value

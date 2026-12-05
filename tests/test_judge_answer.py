@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import shlex
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -74,9 +75,9 @@ def suite(
     )
 
 
-def lines_of(s: Suite, target: Target, **kwargs: int) -> tuple[str, ...]:
+def lines_of(s: Suite, target: Target, *, answer_chars: int = 600) -> tuple[str, ...]:
     run = execute(s, target, created_at=CREATED)
-    return judge_words(run, locale="en", **kwargs)
+    return judge_words(run, locale="en", answer_chars=answer_chars)
 
 
 def test_one_answer_recorded_is_shown_under_the_judges_words() -> None:
@@ -258,3 +259,76 @@ def test_explain_prints_the_answer_and_json_does_not_carry_it(root: Path) -> Non
     json.loads(parsed.stdout)
     for mark in ("MARK-ANSWER", "the answer"):
         assert mark not in parsed.stdout
+
+
+LONG_PY = """\
+from digline.core import JudgeReply, LlmRubric
+from digline.run import Case, Response, Suite
+
+
+def judge(prompt):
+    return JudgeReply(score=0.0, reason="wrong")
+
+
+def target(case):
+    return Response(output="x" * 700, cost_usd=0.0)
+
+
+suite = Suite(
+    tenant="acme", environment="dev", name="support",
+    assertions=[
+        LlmRubric(rubric="right?", judge=judge, threshold=0.5, tolerance=0.05)
+    ],
+    cases=[Case(id="long")],
+    record_responses=True,
+)
+"""
+
+
+def test_the_cut_names_the_whole_report_command(tmp_path: Path) -> None:
+    """`report --run <key>` is not a command a shell completes: `report`
+    needs the suite and the locale too. The cut names it as `run`'s next
+    line names `report`, with the suite, the key, the locale this reading
+    is in, and the root it looked under. (P-1790)"""
+    (tmp_path / "suite.py").write_text(LONG_PY, encoding="utf-8")
+    done = cli(tmp_path, "run", "--suite", "suite.py")
+    assert done.returncode == 0, done.stderr
+    key = done.stdout.strip()
+    said = cli(tmp_path, "explain", "--suite", "suite.py", "--run", "latest")
+    assert said.returncode == 0, said.stderr
+    assert (
+        "    … (100 chars more; the whole answer: digline report --suite suite.py "
+        f"--run {key} --locale en --out report.html)"
+    ) in said.stdout.splitlines()
+    italian = cli(
+        tmp_path.parent,
+        "explain",
+        "--suite",
+        str(tmp_path / "suite.py"),
+        "--run",
+        "latest",
+        "--locale",
+        "it",
+        "--root",
+        str(tmp_path),
+    )
+    assert italian.returncode == 0, italian.stderr
+    expected = shlex.join(
+        [
+            "digline",
+            "report",
+            "--suite",
+            str(tmp_path / "suite.py"),
+            "--run",
+            key,
+            "--locale",
+            "it",
+            "--out",
+            "report.html",
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert (
+        f"    … (altri 100 caratteri; la risposta intera: {expected})"
+    ) in italian.stdout.splitlines()
