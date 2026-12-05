@@ -2428,7 +2428,7 @@ slsa-verifier verify-artifact digline-<version>-py3-none-any.whl \
 a 40-character commit (`tools/actions.py`). The generator must be called at
 `@vX.Y.Z`: `slsa-verifier` verifies a provenance by the tag of the generator
 that wrote it, and the build fails at a shorter tag (the generator's README,
-*Referencing SLSA builders and generators*, at v2.1.0). A commit pin would be
+*Referencing SLSA builders and generators*, at the tag `publish.yml` calls). A commit pin would be
 a provenance nobody can verify. `tools/actions.py` takes that repository at an exact version tag and
 nothing else, and `tests/test_actions_pinned.py` holds the exception to it.
 The cost, accepted when the job was added: OpenSSF Scorecard's
