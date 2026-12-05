@@ -27,6 +27,14 @@ notes under them are this file, verbatim.
   to verify it with `slsa-verifier`.
 - The official image upgrades its `pip` from a file that names the sha256 of
   the wheel, so the build refuses any other file under that version.
+- When a tag is published, the checks that install what it built take every
+  third-party dependency at the version and hashes `uv.lock` holds, under
+  `pip install --require-hashes`, and no longer the newest the index serves.
+  The newest are still installed on every pull request. `RELEASING.md`,
+  *Every install in `publish.yml` is pinned to its bytes*.
+- `at_least` refuses a count written with more than six digits in either
+  number. One with more than 4300 digits raised Python's own `ValueError`
+  instead of digline's refusal.
 
 ## 1.5.1 — 2026-12-04
 

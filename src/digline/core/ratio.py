@@ -42,6 +42,10 @@ def as_ratio(value: Ratio, *, field: str) -> float:
     return float(value)
 
 
+#: The most digits either number of a count may be written with. (`as_count`)
+COUNT_DIGITS = 6
+
+
 def as_count(value: object, *, field: str) -> tuple[int, int]:
     """`"k/n"` as `(k, n)`: at least k of n judgements. (ADR 0067 §7)
 
@@ -53,6 +57,15 @@ def as_count(value: object, *, field: str) -> tuple[int, int]:
     `n` is at least 2, as `Repeated.samples` is: at least k of one judgement
     is the threshold itself. `k` is at least 1, because *at least none* passes
     every answer, the vacuous green of fixed decision 3, and at most `n`.
+
+    **Each number is written with at most `COUNT_DIGITS` (6) digits**, so n
+    is at most 999 999 judgements of one answer, far past any suite that can
+    be paid for. The limit is there so a longer one is refused like any other
+    malformed count: past 4300 digits Python's `int` raises a `ValueError` of
+    its own, which reached the person as a traceback instead of a refusal
+    (found writing the property in `tests/test_properties.py`, which now
+    holds that input as a fixed example; P-1787). A number padded with
+    zeros past six digits is refused too; it is written, not read.
     """
     if not isinstance(value, str):
         raise RefusedError(
@@ -65,6 +78,13 @@ def as_count(value: object, *, field: str) -> tuple[int, int]:
         raise RefusedError(
             f'{field} is {value!r}, which is not a count like "2/3": at least '
             "k of n judgements, two whole numbers"
+        )
+    if max(len(head), len(tail)) > COUNT_DIGITS:
+        # The length, not the value: a value this long is no message.
+        raise RefusedError(
+            f"{field} is a count written with {max(len(head), len(tail))} "
+            f"digits in one number: at_least counts at most "
+            f"{10**COUNT_DIGITS - 1} judgements, {COUNT_DIGITS} digits"
         )
     k, n = int(head), int(tail)
     if n < 2:

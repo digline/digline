@@ -34,7 +34,7 @@ from random import Random
 from types import SimpleNamespace
 from typing import cast
 
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from digline.core import (
@@ -46,7 +46,7 @@ from digline.core import (
     project_check_name,
     split_grouped_name,
 )
-from digline.core.ratio import as_count
+from digline.core.ratio import COUNT_DIGITS, as_count
 from digline.core.tokens import TokenKind
 from digline.wire.text import neutralised
 
@@ -183,7 +183,8 @@ def test_a_grouped_name_splits_back_into_its_two_parts(family: str, group: str) 
 
 @st.composite
 def counts(draw: st.DrawFn) -> tuple[str, int, int]:
-    n = draw(st.integers(2, 10**6))
+    # Up to `COUNT_DIGITS` digits, the most a count may be written with.
+    n = draw(st.integers(2, 10**COUNT_DIGITS - 1))
     k = draw(st.integers(1, n))
     pad = st.sampled_from(["", " ", "  ", "\t"])
     return f"{draw(pad)}{k}{draw(pad)}/{draw(pad)}{n}{draw(pad)}", k, n
@@ -196,8 +197,18 @@ def test_a_well_formed_count_is_read_as_written(drawn: tuple[str, int, int]) -> 
     assert as_count(text, field="at_least") == (k, n)
 
 
+#: Past 4300 digits Python's `int` raises a `ValueError` of its own, which
+#: `as_count` let through until it refused a count longer than `COUNT_DIGITS`.
+#: Found writing this property (P-1787), and no draw reaches it, so it is held
+#: here as written, in `n` and in `k`.
+TOO_LONG = ("1/" + "9" * 4301, "9" * 4301 + "/2", "1/" + "9" * (COUNT_DIGITS + 1))
+
+
 @QUIET
-@given(st.one_of(st.text(), st.from_regex(r"\A-?[0-9]{0,6}/-?[0-9]{0,6}\Z")))
+@given(st.one_of(st.text(), st.from_regex(r"\A-?[0-9]{0,8}/-?[0-9]{0,8}\Z")))
+@example(TOO_LONG[0])
+@example(TOO_LONG[1])
+@example(TOO_LONG[2])
 def test_any_other_text_is_read_or_refused_and_nothing_else(text: str) -> None:
     try:
         k, n = as_count(text, field="at_least")
