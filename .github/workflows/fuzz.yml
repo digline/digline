@@ -1,0 +1,74 @@
+name: fuzz
+
+# The property tests of `tests/test_properties.py`, driven by Atheris for a
+# minute each: `fuzz/fuzz_properties.py` says how, and why a target finds a
+# defect only where a property of the suite is false. The suite runs the same
+# properties on every pull request with Hypothesis's own budget; this runs
+# them longer, guided by coverage of digline.
+#
+# **Not a required check, and not on every pull request.** Weekly, by hand,
+# and on a pull request only when it changes the targets or a file they import:
+# `fuzz/`, the properties, this file, the dependencies, and the five packages
+# of `src/digline/` that importing the properties loads (`core`, `wire`,
+# `report`, `run`, `store`, measured on 2026-12-05 from `sys.modules`). A
+# property found false is a red here and a defect to report, never a property
+# to loosen.
+#
+# Linux on x86_64, because Atheris ships wheels for nothing else, and so it is
+# installed from the `fuzz` dependency group, which nothing else installs.
+on:
+  schedule:
+    # Monday, 07:40 UTC: after `ci.yml` (07:00) and `scorecard.yml` (07:20).
+    - cron: "40 7 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "fuzz/**"
+      - "tests/test_properties.py"
+      - ".github/workflows/fuzz.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "src/digline/__init__.py"
+      - "src/digline/core/**"
+      - "src/digline/wire/**"
+      - "src/digline/report/**"
+      - "src/digline/run/**"
+      - "src/digline/store/**"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: "Fuzz: ${{ matrix.target }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # Every target reports, whichever fails first.
+      fail-fast: false
+      matrix:
+        target:
+          - identity
+          - floor-width
+          - hash-order
+          - adapter-judged
+          - projection
+          - grouped-name
+          - count
+          - any-count
+          - neutralised
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.7"
+      - name: Install digline and the fuzz group, from the lock
+        run: uv sync --frozen --no-default-groups --group fuzz --python 3.12
+      - name: Fuzz for sixty seconds
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          uv run --frozen --no-sync python fuzz/fuzz_properties.py "$TARGET" \
+            -max_total_time=60 -rss_limit_mb=4096

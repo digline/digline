@@ -21,6 +21,19 @@ Refused:
 A local action (`uses: ./…`) and a container (`uses: docker://…`) are not
 pinned this way and are left alone.
 
+**One declared exception: the SLSA generator, at an exact version tag.**
+`slsa-framework/slsa-github-generator`'s reusable workflows must be called at
+`@vX.Y.Z`: `slsa-verifier` verifies a provenance by the tag of the generator
+that wrote it, and the build fails at a shorter tag (the generator's README,
+*Referencing SLSA builders and generators*, at v2.1.0). So a commit pin here is
+not a stricter pin: it is a provenance nobody can verify. So a `uses:` of
+that repository passes at an exact `vX.Y.Z` and at nothing else: `@v2`,
+`@main`, a branch and every other repository's tag are refused as before.
+`publish.yml`'s `provenance` job is the one caller (RELEASING.md, *Provenance
+on the GitHub release*). OpenSSF Scorecard's Pinned-Dependencies counts it as
+unpinned for as long as that release is not immutable, which was accepted when
+the job was added.
+
 `tests/test_actions_pinned.py` runs this over this repository and over each
 way it must fail. digline.dev has the same gate, as `tools/check-actions.py`,
 and RUNBOOK.md there has the procedure for updating a pin.
@@ -38,6 +51,9 @@ SHA = re.compile(r"\A[0-9a-f]{40}\Z")
 VERSION = re.compile(r"\A#\s*v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?\s*$")
 LOCAL = ("./", "docker://")
 WORKFLOWS = Path(".github/workflows")
+#: The repository whose workflows are called at an exact tag, and the tag.
+TAG_PINNED = "slsa-framework/slsa-github-generator/"
+EXACT_TAG = re.compile(r"\Av\d+\.\d+\.\d+\Z")
 
 
 def workflows(root: Path) -> list[Path]:
@@ -60,6 +76,8 @@ def problems(root: Path) -> list[str]:
             if ref.startswith(LOCAL):
                 continue
             action, _, version = ref.partition("@")
+            if action.startswith(TAG_PINNED) and EXACT_TAG.match(version):
+                continue
             if not SHA.match(version):
                 at = f"{version!r}" if version else "nothing"
                 found.append(

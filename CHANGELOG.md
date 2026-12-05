@@ -21,6 +21,12 @@ notes under them are this file, verbatim.
   rule for an aggregate.
 - `docs/mcp.md` and `docs/pytest.md` say that the shape notice also names a
   wrapper that should expose `judged=True` or `judged=False`.
+- The GitHub release of this version carries `v<version>.intoto.jsonl`, a
+  SLSA provenance of the files the tag put on PyPI, beside the signatures it
+  already carried. `RELEASING.md`, *Provenance on the GitHub release*, says how
+  to verify it with `slsa-verifier`.
+- The official image upgrades its `pip` from a file that names the sha256 of
+  the wheel, so the build refuses any other file under that version.
 
 ## 1.5.1 — 2026-12-04
 

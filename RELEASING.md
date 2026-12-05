@@ -2393,6 +2393,84 @@ Not covered: a plugin released on its own tag has no GitHub release, so no
 signature there; and Scorecard's 10 needs a SLSA `.intoto.jsonl`. Renaming a
 bundle to that suffix would pass a check that reads names only, and is not
 done.
+*Added 2026-12-05 (P-1787):* the `.intoto.jsonl` now comes from a generator
+that writes one, from the first workspace release after 1.5.1. See the next
+section.
+
+## Provenance on the GitHub release
+
+From the first workspace release after 1.5.1, `publish.yml`'s `provenance` job
+attaches **`<tag>.intoto.jsonl`** to the release: a SLSA provenance, signed
+with this run's identity, that names the files the tag put on PyPI by digest
+and says which workflow, at which commit, built them. **It is generated, never
+renamed**: the file is the output of
+`slsa-framework/slsa-github-generator`'s generic generator, and no bundle or
+other file is ever given that suffix.
+
+**Its subjects are the bytes PyPI serves.** `github-release` downloads every
+file this tag put on PyPI, verifies each against PyPI's signature, attaches
+the signatures, and then hashes those same downloaded files. A file with no
+signature attached stops the job before anything is attested. `dist/` is never
+read for the digests, for the reason in the section above: a rebuild can
+differ from what was uploaded.
+
+**Verify it** with [`slsa-verifier`](https://github.com/slsa-framework/slsa-verifier),
+against a file downloaded from PyPI:
+
+```sh
+slsa-verifier verify-artifact digline-<version>-py3-none-any.whl \
+  --provenance-path v<version>.intoto.jsonl \
+  --source-uri github.com/digline/digline \
+  --source-tag v<version>
+```
+
+**Why at a tag and not at a commit.** Every other `uses:` in the workflows is
+a 40-character commit (`tools/actions.py`). The generator must be called at
+`@vX.Y.Z`: `slsa-verifier` verifies a provenance by the tag of the generator
+that wrote it, and the build fails at a shorter tag (the generator's README,
+*Referencing SLSA builders and generators*, at v2.1.0). A commit pin would be
+a provenance nobody can verify. `tools/actions.py` takes that repository at an exact version tag and
+nothing else, and `tests/test_actions_pinned.py` holds the exception to it.
+The cost, accepted when the job was added: OpenSSF Scorecard's
+Pinned-Dependencies counts the call as unpinned while that release is not
+immutable, which took the check from 10 to 9.
+
+**Its permissions are its own.** `actions: read`, `id-token: write` and
+`contents: write`, on that job alone, which is what the generator asks of its
+caller. No other job gains anything.
+
+**What it moves, and how slowly.** Scorecard's Signed-Releases scores each of
+the last five releases, 10 with provenance and 8 with signatures alone, and
+takes the floor of their mean. The releases before this job keep their 8, so
+the check reads 8, 8, 9, 9 and then 10 across the next five workspace
+releases.
+
+**A re-run.** The generator attaches the file under the same name. Whether it
+replaces an asset already there has not been tried; if a re-run of
+`provenance` refuses because the file exists, delete that one asset from the
+release and re-run the job.
+
+**Not covered:** a plugin released on its own tag has no GitHub release, as
+above, so no provenance either.
+
+## Every install in `publish.yml` is pinned to its bytes
+
+*Added 2026-12-05 (P-1787).* The four installs that verify a tag (each wheel
+on its own and each plugin beside the core, in `build`; the roster from
+TestPyPI and from PyPI) run under `pip install --require-hashes`, from a file
+`.github/hashed_requirements.py` writes. It pins:
+- the workspace wheels to the digest of the file this run built;
+- the roster to every digest the index lists for that version;
+- every third-party package to the version and hashes `uv.lock` holds.
+
+Its docstring says why the closure of each package, and nothing wider, is
+installed. Two consequences to know when reading a red:
+- **The third-party versions are the lock's**, not the newest the index
+  serves. The newest are what `ci.yml` installs on every pull request.
+- **A requirement the lock does not hold fails the install.** pip names it
+  under *Hashes are required in --require-hashes mode*. In `pypi`, that and a
+  digest that does not match stop the retries at once, with their own error,
+  because a re-run gives the same answer.
 
 ## The index race
 
