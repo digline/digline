@@ -501,6 +501,15 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "2.7.1": (
+            "not a digline version: the slsa-verifier release that verified "
+            "v1.5.2's provenance, in v1.5.2's paragraph of the Status block: "
+            "history"
+        ),
+        "1.17.0": (
+            "not a digline version: digline-action's tag v1.17.0, cut for "
+            "digline 1.5.2, in v1.5.2's paragraph of the Status block: history"
+        ),
         "1.5.1": (
             "the release before 1.5.2, told as history: its paragraph in the "
             "Status block, and the two lines that date the provenance job from "

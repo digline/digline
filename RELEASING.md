@@ -2675,6 +2675,79 @@ tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
 
+- **v1.5.2 — a patch, the core alone on its tag, and the first release with
+  a SLSA provenance on its GitHub Release.** Cut in two pull requests, as
+  *The bump and the release are two pull requests* asks: #1111, the bump,
+  merged at 11:11:47Z as `400db600`; #1112, the release, merged at 11:30:12Z
+  as `4d3d5ce4`. `tools/tag_names.py "digline 1.5.2"` on `4d3d5ce4` named one
+  package, exit 0. The tag object is `4a554a25`, its tagger date 11:30:41Z,
+  and `publish` (`47514834329`) was created at 11:30:45Z, attempt 1. It read
+  `success`, every job green, the GitHub Release, the site's rebuild, the MCP
+  registry's job and the four jobs of the provenance among them; the last
+  ended at 12:31:20Z. Neither browser walkthrough was owed, said in the
+  entry.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 11:44:49Z, the `PyPI` job read
+    `waiting` at 11:44:58Z, and it started at 12:28:43Z, after Alessandro's
+    click, and ended at 12:30:16Z.
+  - **Counts**: 12 `PASSED`, a wheel and an sdist for each of six packages;
+    2 `publish`, 10 `skip` on PyPI's selection; `imported 6`, in the
+    TestPyPI install and again after PyPI; the quickstart's run, 3 calls.
+  - **The installs, pinned to their bytes** (the first release under
+    `--require-hashes`, from #1110): in `build`, ten installs, each wheel on
+    its own and each plugin beside the core, 100 to 333 hashes a file; in
+    `testpypi` and in `pypi`, the roster from the index, 438 hashes, each on
+    the first try. The `testpypi` step waited for
+    `https://pypi.org/pypi/digline/1.5.2/json` through its whole `TIMEOUT`,
+    60 reads, for a version only TestPyPI could serve at that point: about
+    ten of the step's eleven minutes. The follow-up's pull request repairs
+    it, so that an index is waited for only until one serves the version.
+  - **The index**: uploads at 12:29:04Z and 12:29:06Z; the wait saw
+    `digline==1.5.2` after 10s, and `/pypi/digline/1.5.2/json` answered 200
+    at the fifth read, after 40s. Read from outside at 12:31:59Z: 200.
+  - **The provenance**: the release carries `v1.5.2.intoto.jsonl`, 22247
+    bytes, beside the two `.sigstore.json`. `slsa-verifier` v2.7.1, its
+    binary matching the sha256 its repository publishes (`39abfcf5…`),
+    verified both files PyPI serves against it with `--source-uri
+    github.com/digline/digline --source-tag v1.5.2`: `PASSED`, exit 0, each.
+    The control, `--source-tag v1.5.1`, failed: *expected tag 'v1.5.1', got
+    'v1.5.2'*, exit 1.
+  - **`docker-publish` (`47514834032`, step 2)** read `success`. Its install
+    read `served` for the four pins and installed digline 1.5.2,
+    digline-anthropic 0.11.0, digline-openai 0.9.0 and digline-bedrock
+    0.10.0. The quickstart job's wait served digline 1.5.2 after 0s at
+    12:29:32Z: the job started at 12:29:28Z, after the upload. The amd64 leg
+    was `CACHED`, install included, so it proves nothing; arm64 ran. `1.5.2`,
+    `1.5` and `latest` read one digest at 12:35:54Z,
+    `sha256:0fae3f8a94dca5d78336033f8fddb38e08bbf2e0deb2b73adfe5598305210181`,
+    and `1.5.2-does-not-exist` is not found.
+  - **The image's scan**: `docker-publish`'s last job dispatched
+    `image-scan` (`47520473274`, `success`), which read that digest on both
+    architectures: 368 found, critical 0, high 75, 50 with a fixed version;
+    none of nltk, pyjwt or digline-mcp among the 52 Python packages. The 40
+    Trivy alerts open before the tag are open on the new digest, read at
+    12:36Z, and none was closed by hand.
+  - **The capture (step 6)**: the capture ran, and the pair was present for
+    digline in both builds. In the quickstart's build `wait` and `pip` both
+    read serial 44632159, and in the arm64 leg both read 44632159. Both
+    builds began after the upload, so it had nothing to explain.
+  - **The examples (steps 3 and 5)**: the seven locks moved to digline 1.5.2
+    with `--upgrade-package digline`, written by uv 0.13.7 with `revision =
+    5` kept. No plugin moved, so no other package is named, and no schema
+    moved, so no floor moved. Ten reports were rendered against the
+    published 1.5.2, each run from a clean tree in a chain from `9ba25119`,
+    each naming a commit `HEAD` reaches; `prompt-first` is held by
+    judgement, as a live measurement. `rag`'s `digline report` exits 1,
+    because the comparison it renders says six checks got worse, as its 1.5.1
+    report did. The dispatch of `ci.yml` waits for this pull request's merge.
+  - **The action (step 7)**: digline-action #36 moved the default to 1.5.2
+    and merged at 12:43:40Z as `e138928f`; no fixture moved, since 1.5.2
+    reads schema 25 as 1.5.1 does. `v1.17.0` points there, its tag object
+    `250773b9`. `v1` is moved by Alessandro; read at 12:43:53Z it still
+    points at `16790bbf`, the merge that defaults to 1.5.1.
+  - **The plugins**: none moved. Every plugin PyPI serves admits digline
+    1.5.2, the line release-followup ticked on #1113.
+
 - **digline-mcp-v0.11.1 — a named tag after the core, one package, its
   registry entry, and the fix of an advisory.** #1103 merged at 13:33:27Z as
   `9ff05994`; `tools/tag_names.py "digline-mcp 0.11.1"` on that commit named
