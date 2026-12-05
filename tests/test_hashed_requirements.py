@@ -20,6 +20,7 @@ tag.
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -28,13 +29,15 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".github"))
 from hashed_requirements import (  # noqa: E402
+    Digests,
     blocks,
     from_index,
+    index_digests,
     local,
     merged,
     render,
 )
-from release_bundles import Refused  # noqa: E402
+from release_bundles import ABSENT, UNREAD, NotJudged, Reading, Refused  # noqa: E402
 
 HASH_A = "a" * 64
 HASH_B = "b" * 64
@@ -174,3 +177,88 @@ def test_one_pin_with_two_sets_of_hashes_is_refused() -> None:
     other = ("x==1 \\", f"--hash=sha256:{HASH_B}")
     with pytest.raises(Refused, match="two pins"):
         merged(one, other)
+
+
+# --------------------------------------------------------------------------- #
+# Reading the indexes: wait only until one serves
+# --------------------------------------------------------------------------- #
+
+TEST = "https://test.pypi.org"
+REAL = "https://pypi.org"
+
+
+class Indexes:
+    """Two indexes on a clock that moves only when the reader sleeps. Each url
+    answers from its script, one reading per read, and the last reading holds."""
+
+    def __init__(self, scripts: dict[str, list[Reading]]) -> None:
+        self.scripts = scripts
+        self.reads: dict[str, int] = {url: 0 for url in scripts}
+        self.now = 0.0
+        self.sleeps = 0
+
+    def get(self, url: str) -> Reading:
+        script = self.scripts[url]
+        reading = script[min(self.reads[url], len(script) - 1)]
+        self.reads[url] += 1
+        return reading
+
+    def clock(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps += 1
+        self.now += seconds
+
+    def digests(self, timeout: float = 600.0) -> Digests:
+        return index_digests(
+            [TEST, REAL],
+            timeout=timeout,
+            interval=10.0,
+            get=self.get,
+            clock=self.clock,
+            sleep=self.sleep,
+        )
+
+
+def page(*digests: str) -> bytes:
+    return json.dumps({"urls": [{"digests": {"sha256": d}} for d in digests]}).encode()
+
+
+def url(base: str, version: str = "1.5.2") -> str:
+    return f"{base}/pypi/digline/{version}/json"
+
+
+def test_a_version_only_testpypi_serves_ends_the_wait_when_it_does() -> None:
+    """v1.5.2's `testpypi` step: the version is on TestPyPI, after a lag, and
+    cannot be on PyPI yet. The wait ends in the round TestPyPI serves it; PyPI
+    is read once in each round and never waited on alone."""
+    fake = Indexes({url(TEST): [ABSENT, ABSENT, page(HASH_A)], url(REAL): [ABSENT]})
+    read = fake.digests()
+    assert read("digline", "1.5.2") == [HASH_A]
+    assert fake.reads == {url(TEST): 3, url(REAL): 3}
+    assert fake.sleeps == 2
+
+
+def test_a_version_both_serve_is_read_in_one_round_with_every_digest() -> None:
+    fake = Indexes({url(TEST): [page(HASH_A)], url(REAL): [page(HASH_A, HASH_B)]})
+    read = fake.digests()
+    found = read("digline", "1.5.2")
+    assert found is not None
+    assert sorted(found) == [HASH_A, HASH_A, HASH_B]
+    assert fake.reads == {url(TEST): 1, url(REAL): 1}
+    assert fake.sleeps == 0
+
+
+def test_a_version_no_index_serves_is_refused_after_the_timeout() -> None:
+    fake = Indexes({url(TEST): [ABSENT], url(REAL): [ABSENT]})
+    with pytest.raises(Refused, match="no index serves digline 1.5.2"):
+        from_index(["digline==1.5.2"], fake.digests(timeout=30.0), exported)
+    # 30 seconds at 10 a round: the reads at 0, 10, 20 and 30.
+    assert fake.reads == {url(TEST): 4, url(REAL): 4}
+
+
+def test_no_index_answering_is_not_judged_rather_than_refused() -> None:
+    fake = Indexes({url(TEST): [UNREAD], url(REAL): [ABSENT]})
+    with pytest.raises(NotJudged, match="did not answer"):
+        fake.digests(timeout=10.0)("digline", "1.5.2")
