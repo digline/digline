@@ -245,6 +245,8 @@ RELEASED: dict[str, int] = {
     "1.5.0": 25,
     # No schema step: 1.5.1 writes schema 25.
     "1.5.1": 25,
+    # No schema step: 1.5.2 writes schema 25.
+    "1.5.2": 25,
 }
 
 #: `digline>=0.4,<0.5` → the `0.5`. Only the upper bound: the floor is a
