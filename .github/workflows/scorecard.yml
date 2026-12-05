@@ -14,7 +14,9 @@ name: scorecard
 #
 # This is the one workflow here that is *about* the workflows: most of what it
 # grades — token permissions, pinning, who may push to `main` — lives in the
-# other eight files and in the repository's settings, not in this one.
+# other eleven files and in the repository's settings, not in this one.
+# *Counted 2026-12-05, when `fuzz.yml` made twelve:* it said "eight", and there
+# were already eleven in all before that file.
 on:
   # A change to who may push to `main` changes the answer to one of the checks,
   # so it re-runs when that changes rather than waiting for Monday.

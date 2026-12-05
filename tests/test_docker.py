@@ -420,7 +420,7 @@ def test_the_image_upgrades_pip_to_a_version_it_pins_before_it_installs() -> Non
         f"docker/Dockerfile pins PIP_VERSION={version}: the image would carry "
         "whichever pip the index served on the day it was built"
     )
-    upgrade = 'pip install --no-cache-dir --upgrade "pip==${PIP_VERSION}"'
+    upgrade = "pip install --no-cache-dir --require-hashes --upgrade -r /tmp/pip.txt"
     text = dockerfile()
     assert upgrade in text, (
         "the image never upgrades pip, so it ships the base's own, which the "
@@ -429,6 +429,33 @@ def test_the_image_upgrades_pip_to_a_version_it_pins_before_it_installs() -> Non
     assert text.index(upgrade) < text.index(install_step()), (
         "pip is upgraded after digline is installed, so the install that "
         "matters runs with the old one"
+    )
+
+
+def test_the_pip_upgrade_is_pinned_to_the_bytes_of_its_version() -> None:
+    """An exact version is not an exact file: the index could serve other
+    bytes under it. The upgrade installs from a one-line requirements file
+    that names the version and the sha256 of its wheel, under
+    `--require-hashes`, so any other file is refused. That is also the form
+    OpenSSF Scorecard's Pinned-Dependencies counts as pinned. Read from the
+    Dockerfile, not the network: the digest's agreement with PyPI is proved by
+    the image build, which fails on a digest that does not match."""
+    digest = pinned("PIP_SHA256")
+    assert digest is not None and re.fullmatch(r"[0-9a-f]{64}", digest), (
+        f"docker/Dockerfile pins PIP_SHA256={digest}: not a sha256, so pip's "
+        "bytes are whatever the index served"
+    )
+    text = dockerfile()
+    written = (
+        'printf \'pip==%s --hash=sha256:%s\\n\' "${PIP_VERSION}" "${PIP_SHA256}"'
+        " > /tmp/pip.txt"
+    )
+    assert written in text, (
+        "the requirements file the upgrade reads is not written from the two "
+        "pinned arguments"
+    )
+    assert text.index(written) < text.index(
+        "--require-hashes --upgrade -r /tmp/pip.txt"
     )
 
 

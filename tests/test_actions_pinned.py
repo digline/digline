@@ -42,10 +42,21 @@ def test_this_repository_passes() -> None:
     assert problems(ROOT) == []
 
 
+#: The one `uses:` the gate takes at a tag, and why is in `tools/actions.py`.
+SLSA = (
+    "slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml"
+)
+
+
 def test_this_repository_uses_actions_and_every_one_is_a_commit() -> None:
+    """Every one but the SLSA generator, which is called at an exact tag, and
+    only from `publish.yml`'s `provenance` job."""
     refs = used(ROOT)
     assert len(refs) > 20
-    assert all("@" in ref and len(ref.split("@")[1]) == 40 for ref in refs), refs
+    tagged = [ref for ref in refs if ref.startswith(f"{SLSA}@")]
+    assert tagged == [f"{SLSA}@v2.1.0"], tagged
+    others = [ref for ref in refs if ref not in tagged]
+    assert all("@" in ref and len(ref.split("@")[1]) == 40 for ref in others), others
 
 
 def test_every_workflow_is_read() -> None:
@@ -67,6 +78,24 @@ def test_a_prerelease_after_the_patch_is_a_version(tmp_path: Path) -> None:
 
 def test_a_local_action_is_not_pinned_this_way(tmp_path: Path) -> None:
     assert problems(_repo(tmp_path, _step("./.github/actions/thing"))) == []
+
+
+def test_the_slsa_generator_passes_at_an_exact_tag(tmp_path: Path) -> None:
+    assert problems(_repo(tmp_path, _step(f"{SLSA}@v2.1.0"))) == []
+
+
+def test_the_slsa_generator_at_a_major_fails(tmp_path: Path) -> None:
+    assert "is used at 'v2'" in _refusal(tmp_path, _step(f"{SLSA}@v2"))
+
+
+def test_the_slsa_generator_at_a_branch_fails(tmp_path: Path) -> None:
+    assert "is used at 'main'" in _refusal(tmp_path, _step(f"{SLSA}@main"))
+
+
+def test_another_repository_at_an_exact_tag_still_fails(tmp_path: Path) -> None:
+    """The exception names one repository, not a shape of ref."""
+    found = _refusal(tmp_path, _step("actions/checkout@v7.0.1", "v7.0.1"))
+    assert "is used at 'v7.0.1'" in found
 
 
 def test_a_command_that_merely_says_uses_is_not_an_action(tmp_path: Path) -> None:

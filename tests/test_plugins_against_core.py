@@ -733,7 +733,11 @@ def test_the_testpypi_install_is_pinned_and_leaves_out_the_same_exclusion() -> N
     assert 'dist_manifest.py /tmp/manifest --classification "$CLASSIFIED"' in run
     assert "plugins_against_core.py" not in run
     assert steps.index(classifying_step()) < at
-    assert "-r /tmp/manifest/pins.txt" in run
+    # The pins, pinned to bytes: the file pip reads is written from them by
+    # `hashed_requirements.py`, and nothing else is installed (P-1787).
+    assert "/tmp/manifest/hashed.txt /tmp/manifest/pins.txt" in run
+    assert "--require-hashes" in run
+    assert "-r /tmp/manifest/hashed.txt" in run
     assert "names.txt" not in run
 
 

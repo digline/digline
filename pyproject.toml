@@ -71,6 +71,17 @@ dev = [
     # it — `create_agent` moved there in v1 — and the pin above is satisfied by
     # the version it wants, so the two examples share one resolution.
     "langgraph>=1.2.11,<2",
+    # For the property tests in `tests/test_properties.py`, which the suite
+    # runs and `fuzz/` drives under Atheris.
+    "hypothesis>=6.170.28",
+]
+# The fuzz job's environment, and never the default one: Atheris ships wheels
+# for Linux on x86_64 alone, so the marker keeps the lock resolvable everywhere
+# and installs it only there. Hypothesis again, because the job installs this
+# group without `dev`. `.github/workflows/fuzz.yml` installs it.
+fuzz = [
+    "atheris==3.1.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "hypothesis>=6.170.28",
 ]
 
 [tool.uv]

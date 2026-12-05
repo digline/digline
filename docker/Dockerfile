@@ -75,8 +75,17 @@ RUN apt-get update \
 # published image: if this version ages into an advisory with a fix, trivy
 # reports it there; if it ages without one, it does not matter. Moving it is
 # by hand, and `tests/test_docker.py` holds it to an exact version.
+#
+# **And to the bytes of that version**: `PIP_SHA256` is the sha256 of the
+# `py3-none-any` wheel PyPI serves for it, read from
+# `https://pypi.org/pypi/pip/<version>/json`, and `--require-hashes` refuses any
+# other file. Moving the version means moving the digest in the same commit; a
+# version moved alone fails the build on the hash, which is the point.
 ARG PIP_VERSION=26.2.2
-RUN pip install --no-cache-dir --upgrade "pip==${PIP_VERSION}"
+ARG PIP_SHA256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70
+RUN printf 'pip==%s --hash=sha256:%s\n' "${PIP_VERSION}" "${PIP_SHA256}" > /tmp/pip.txt \
+ && pip install --no-cache-dir --require-hashes --upgrade -r /tmp/pip.txt \
+ && rm /tmp/pip.txt
 
 # How long to wait, from inside this build, for the index to serve the four
 # pins below. **0 — the default — waits for nothing**, so a local
