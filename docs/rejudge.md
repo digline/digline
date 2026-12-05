@@ -55,7 +55,14 @@ stored answer with no stored question cannot be judged again.
 To tell whether a stored run recorded, look at its cases. There is no flag
 restating what the data already shows: a case that recorded carries a
 `responses` list, one entry per sample, each with its `output`, and a run that
-recorded nothing has no `responses` key at all. A redacted document of a run
+recorded nothing has no `responses` key at all.
+
+`output` is always a string, and `kind` beside it says which: `text` is the
+answer as it was, while a `structured` answer or a `conversation` is stored as
+**JSON text** inside that string, compact and with sorted keys, so the same
+answer always gives the same bytes. A program reading the file decodes it once
+more, with `json.loads`, as digline does when it replays the run; a string that
+reads as `{"total":3}` is a structured answer only where `kind` says so. A redacted document of a run
 that did record keeps one `{"withheld": true}` per sample, so the count
 survives. `{"oversize": true}` is an answer the recorder refused over the
 ceiling described below.
