@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.5.2 — unreleased
+## 1.5.2 — 2026-12-05
 
 digline **1.5.2**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** notes that say more, a refusal of a count nobody can produce,
@@ -49,6 +49,17 @@ count written with more than six digits, below.
 - `at_least` refuses a count written with more than six digits in either
   number. One with more than 4300 digits raised Python's own `ValueError`
   instead of digline's refusal.
+
+### Seen working in a browser — not owed
+
+- **Neither walkthrough was owed for 1.5.2, and neither ran.** Nothing in
+  the launch key, the hand-over or the promote form of `digline view
+  --allow-promote`, and nothing in the key, the forms or the lines under the
+  buttons of `digline view --allow-record`, changed since 1.5.0, the last
+  release that ran both. Between `v1.5.1` and `400db600`, the tree this
+  release is cut from, `src/` moves in two files, `core/ratio.py` and
+  `run/suite.py`, measured on 2026-12-05; neither builds a page of `digline
+  view`.
 
 ## 1.5.1 — 2026-12-04
 
