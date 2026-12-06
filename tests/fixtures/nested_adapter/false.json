@@ -1,0 +1,70 @@
+{
+  "aggregate": [],
+  "artifacts": {},
+  "config_hash": "668d664f8541015a",
+  "created_at": "2026-10-26T10:00:00+00:00",
+  "digline_version": "1.5.2",
+  "environment": "dev",
+  "git_commit": null,
+  "judge_config": {},
+  "metadata": {},
+  "projected": false,
+  "redacted": false,
+  "results": [
+    {
+      "case_id": "one",
+      "suspended": false,
+      "verdicts": [
+        {
+          "assertion": "r",
+          "assertion_id": "c10133959415b291",
+          "check_type": "from_autoevals",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 2,
+            "judgements": 2,
+            "samples": 2,
+            "scores": [
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "scorer 'local': 1.000000",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 0.5,
+          "tolerance": 0.1
+        }
+      ]
+    }
+  ],
+  "schema_version": 25,
+  "suite": "qa",
+  "target_config": {},
+  "tenant": "acme",
+  "usage": {
+    "judge": {
+      "calls": 0,
+      "counted": 0,
+      "every_call_seen": true,
+      "every_cost_known": true,
+      "spent_usd": 0.0
+    },
+    "target": {
+      "calls": 1,
+      "counted": 0,
+      "every_call_seen": true,
+      "every_cost_known": false,
+      "spent_usd": 0.0
+    }
+  }
+}

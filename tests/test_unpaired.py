@@ -23,25 +23,35 @@ computation, and a test that wrote the ids would test nothing.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from digline.core import (
     Assertion,
+    FromAutoevals,
     JudgeReply,
     LlmRubric,
     Repeated,
     Run,
+    ToolCalledWith,
     causes_of_two,
     compare,
     key_of,
 )
+from digline.core.assertions import AssertionBase
+from digline.core.run import run_from_dict
+from digline.core.types import OMITTED_WHILE_NONE, canonical, declared_fields
 from digline.host import entry_for, promote_priced
 from digline.report import Headline, headline
 from digline.report.text import LOCALES, Locale, phrase
 from digline.run import Case, Response, Suite, execute
 from digline.store import FileResultStore
+from digline.store.migrate import upgrade_document
 from digline.wire import EXIT_OK, EXIT_UNJUDGED, compare_json, exit_code
 
 REFERENCE_AT = "2026-10-26T10:00:00+00:00"
@@ -516,3 +526,260 @@ def test_the_rebaseline_after_a_moved_bar_is_not_refused(tmp_path: Path) -> None
     )
 
     assert key_of(promoted.created_at, promoted.config_hash) == run_key
+
+
+# ADR 0024 §6.4. The saved runs and the identity literals come from 38a3e42,
+# before a wrapper learned to keep the inner adapter's declaration out.
+ADAPTER_REFERENCES = Path(__file__).parent / "fixtures" / "nested_adapter"
+
+
+def saved_adapter_reference(name: str) -> Run:
+    raw = json.loads((ADAPTER_REFERENCES / f"{name}.json").read_text(encoding="utf-8"))
+    return run_from_dict(upgrade_document(raw))
+
+
+def local_score(
+    output: object, expected: object = None, **kwargs: object
+) -> SimpleNamespace:
+    return SimpleNamespace(name="local", score=1.0, metadata={})
+
+
+def adapter(judged: bool | None) -> FromAutoevals:
+    return FromAutoevals(
+        name="a", scorer=local_score, threshold=0.5, tolerance=0.1, judged=judged
+    )
+
+
+def repeat(inner: Assertion) -> Repeated:
+    return Repeated(inner=inner, samples=2, min_agreement="2/2", name="r")
+
+
+@dataclass(frozen=True)
+class HoldsAdapter(AssertionBase):
+    inner: FromAutoevals
+
+
+@pytest.mark.parametrize("judged", [None, True, False])
+def test_nested_adapter_keeps_the_prechange_unset_identity(judged: bool | None) -> None:
+    inner = adapter(judged)
+    assert inner.identity == "4482e7b4c8fee4ca"
+    assert repeat(inner).identity == "c479d0194bc1619c"
+    assert HoldsAdapter(inner).identity == "8e0769098cf9aa6e"
+    assert repeat(repeat(inner)).identity == "c4eda19bc7eee513"
+    assert declared_fields(inner)["judged"] is judged
+    wire = canonical(inner)
+    assert isinstance(wire, dict) and wire["judged"] is judged
+
+
+@pytest.mark.parametrize("judged", [None, True, False])
+@pytest.mark.parametrize("saved", ["unset", "true", "false"])
+def test_compare_with_prechange_adapter_reference(
+    saved: str, judged: bool | None
+) -> None:
+    reference = saved_adapter_reference(saved)
+    check = repeat(adapter(judged))
+    run = measured(check, RUN_AT)
+    result = headline(
+        compare(run, reference),
+        run,
+        reference,
+        locale="en",
+        declared=suite(check).declared(),
+    )
+    paired = saved == "unset"
+    assert (reference.config_hash == run.config_hash) is paired
+    assert result.counts["unchanged"] == (1 if paired else 0)
+    assert result.unpaired == (0 if paired else 1)
+    assert exit_code(result) == (EXIT_OK if paired else EXIT_UNJUDGED)
+
+
+@pytest.mark.parametrize("threshold,tolerance", [(0.7, 0.1), (0.5, 0.2)])
+def test_prechange_adapter_reference_detects_changed_bar(
+    threshold: float, tolerance: float
+) -> None:
+    reference = saved_adapter_reference("unset")
+    check = repeat(replace(adapter(None), threshold=threshold, tolerance=tolerance))
+    run = measured(check, RUN_AT)
+    result = headline(
+        compare(run, reference),
+        run,
+        reference,
+        locale="en",
+        declared=suite(check).declared(),
+    )
+    assert run.config_hash != reference.config_hash
+    assert result.unpaired == 1
+    assert exit_code(result) == EXIT_UNJUDGED
+
+
+def test_only_adapter_declarations_are_neutral_inside_containers() -> None:
+    @dataclass(frozen=True)
+    class Group(AssertionBase):
+        checks: dict[str, tuple[FromAutoevals, ...]]
+        judged: bool
+
+    group = Group({"checks": (adapter(None),)}, judged=False)
+    assert (
+        group.identity == replace(group, checks={"checks": (adapter(True),)}).identity
+    )
+    assert group.identity != replace(group, judged=True).identity
+
+
+@pytest.mark.parametrize("omit_unset", [False, True])
+def test_an_adapter_can_redeclare_judged_and_inherit_its_identity_rule(
+    omit_unset: bool,
+) -> None:
+    @dataclass(frozen=True)
+    class JudgedByDefault(FromAutoevals):
+        judged: bool | None = field(
+            default=True, metadata={OMITTED_WHILE_NONE: omit_unset}
+        )
+
+    inner = JudgedByDefault(scorer=local_score, threshold=0.5, tolerance=0.1)
+    for value in (None, False, True):
+        other = replace(inner, judged=value)
+        assert other.identity == inner.identity
+        assert repeat(other).identity == repeat(inner).identity
+        assert HoldsAdapter(other).identity == HoldsAdapter(inner).identity
+        wire = declared_fields(other)
+        if omit_unset and value is None:
+            assert "judged" not in wire
+        else:
+            assert wire["judged"] is value
+
+
+def test_a_nested_adapter_can_explicitly_keep_judged_in_its_identity() -> None:
+    class DistinctAdapter(FromAutoevals):
+        IDENTITY_EXCLUDED = FromAutoevals.IDENTITY_EXCLUDED - {"judged"}
+
+    inner = DistinctAdapter(name="a", scorer=local_score, threshold=0.5, tolerance=0.1)
+    assert (
+        len({repeat(replace(inner, judged=v)).identity for v in (None, False, True)})
+        == 3
+    )
+    assert repeat(adapter(True)).identity == repeat(adapter(False)).identity
+
+
+def test_adapter_mapping_keys_keep_their_string_encoding() -> None:
+    @dataclass(frozen=True)
+    class Weighted(AssertionBase):
+        weights: dict[FromAutoevals | str, int]
+
+    unset, declared = adapter(None), adapter(True)
+    weights = Weighted({unset: 1, declared: 2})
+    assert weights.identity == Weighted({str(unset): 1, str(declared): 2}).identity
+    assert weights.identity != Weighted({unset: 2, declared: 1}).identity
+
+
+def test_a_mapping_adapter_supplies_its_own_fingerprint() -> None:
+    class MappingAdapter(FromAutoevals, Mapping[str, object]):
+        def __iter__(self) -> Iterator[str]:
+            return iter(("grade_source",))
+
+        def __len__(self) -> int:
+            return 1
+
+        def __getitem__(self, key: str) -> object:
+            if key != "grade_source":
+                raise KeyError(key)
+            return self.judged
+
+    class ConstantView(MappingAdapter):
+        def __getitem__(self, key: str) -> object:
+            return "declared elsewhere"
+
+    for cls, pairs in ((MappingAdapter, False), (ConstantView, True)):
+        first = cls(scorer=local_score, threshold=0.5, tolerance=0.1, judged=False)
+        second = replace(first, judged=True)
+        assert (HoldsAdapter(first).identity == HoldsAdapter(second).identity) is pairs
+        before, after = repeat(first), repeat(second)
+        for _ in range(2):
+            ref, run, result = compared(before, after)
+            assert (ref.config_hash == run.config_hash) is pairs
+            assert result.unpaired == (0 if pairs else 1)
+            before, after = repeat(before), repeat(after)
+
+
+@pytest.mark.parametrize("redeclare_arguments", [False, True])
+def test_tool_argument_literals_keep_the_value_the_verdict_matches(
+    tmp_path: Path,
+    redeclare_arguments: bool,
+) -> None:
+    from tests.test_journal import Counting, a_suite, killed, launch
+
+    from digline.store import JournalRefusedError
+
+    @dataclass(frozen=True)
+    class LocalScorer:
+        __call__ = staticmethod(local_score)
+
+    @dataclass(frozen=True)
+    class CustomMatcher(ToolCalledWith):
+        arguments: Mapping[str, object]
+
+    inner = replace(adapter(False), scorer=LocalScorer())
+    cls = CustomMatcher if redeclare_arguments else ToolCalledWith
+    original = cls(tool="register", arguments={"check": inner})
+    changed = replace(original, arguments={"check": replace(inner, judged=True)})
+    literal = {"check": canonical(inner)}
+    equivalent = replace(original, arguments=literal)
+
+    def report(case: Case) -> Response:
+        return Response(
+            output="ok",
+            metadata={
+                "tool_calls": [{"tool": "register", "arguments": json.dumps(literal)}]
+            },
+        )
+
+    for before, after, same in (
+        (original, changed, equivalent),
+        (repeat(original), repeat(changed), repeat(equivalent)),
+    ):
+        assert before.identity == same.identity
+        reference = execute(suite(before), report, created_at=REFERENCE_AT)
+        run = execute(suite(after), report, created_at=RUN_AT)
+        assert reference.results[0].verdicts[0].status == "pass"
+        assert run.results[0].verdicts[0].status == "fail"
+        result = headline(
+            compare(run, reference),
+            run,
+            reference,
+            locale="en",
+            declared=suite(after).declared(),
+        )
+        assert result.unpaired == 1
+        assert exit_code(result) == EXIT_UNJUDGED
+
+    first = replace(a_suite(cases=2), assertions=[original])
+    key = killed(tmp_path, first, Counting(die_at=2))
+    with pytest.raises(JournalRefusedError, match="config_hash"):
+        launch(
+            tmp_path, replace(first, assertions=[changed]), Counting(), resume_key=key
+        )
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_resume_keeps_the_declaration_on_each_verdict(
+    tmp_path: Path, wrapped: bool
+) -> None:
+    from tests.test_journal import LATER, Counting, a_suite, killed, launch
+
+    from digline.host import measure
+
+    def with_declaration(judged: bool | None) -> Suite:
+        inner = adapter(judged)
+        return replace(
+            a_suite(cases=2), assertions=[repeat(inner) if wrapped else inner]
+        )
+
+    key = killed(tmp_path, with_declaration(None), Counting(die_at=2))
+    after = with_declaration(True)
+    second = Counting()
+    store, prepared = launch(tmp_path, after, second, now=LATER, resume_key=key)
+    resumed = measure(after, second, store=store, prepared=prepared, marker_root=None)
+    assert second.calls == ["c2"]
+    assert [(r.case_id, r.verdicts[0].judged) for r in resumed.run.results] == [
+        ("c1", False),
+        ("c2", True),
+    ]
