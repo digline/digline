@@ -9,10 +9,13 @@ notes under them are this file, verbatim.
 ## digline — unreleased
 
 Read off the same first use outside the project as 1.5.3. Each line below
-changes what a command says or which run it reads. No public name is removed
-or renamed, and no exit code, option, `--json` key, `SCHEMA_VERSION` or
-`OUTPUT_VERSION` moves. `digline.report` gains a public function,
-`suspended_words`, and `explain_text` a keyword argument, `stated`.
+changes what a command says, which run it reads, or what a judge is asked.
+No public name is removed or renamed, and no exit code, option, `--json` key,
+`SCHEMA_VERSION` or `OUTPUT_VERSION` moves. `digline.report` gains a public
+function, `suspended_words`, `explain_text` a keyword argument, `stated`, and
+a module, `digline.report.per_sample`. `digline.targets` gains
+`RUBRIC_LANGUAGE_LINE`, and `JudgeBase` the class attribute
+`default_language_line`.
 
 ### Changed
 
@@ -39,6 +42,32 @@ or renamed, and no exit code, option, `--json` key, `SCHEMA_VERSION` or
   series nightly, configuration `<hash>`: …*. ([ADR
   0064](docs/adr/0064-a-runs-cost-estimated-before-and-capped-during.md) §1,
   and [ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md), as amended
+  2026-12-06)
+- **`compare` and `diff` say what a sample cost and took.** `compare` closes
+  with this run's cost and time per sample, mean and median, from its recorded
+  answers where it kept them, and the reference's mean cost from its bill. The
+  line says in clear that the reference has only the mean, with no median and
+  no time, because promotion keeps no recorded answer. What moved is read
+  bill against bill. `diff` gives each run's means and medians, and what moved
+  from the first to the second. Terminal text: no `--json` key carries it.
+- **A check that failed in every sample keeps each sample's reason.** Where
+  the samples failed for different reasons, the run, the report and `explain`
+  said only *mean of 3 samples (0.000000, 0.000000, 0.000000)*. The reason now
+  closes with what each sample said, as it already did where the samples
+  disagreed, and `explain` lists the case under *What the judge said, where it
+  failed every sample*, whether or not the run recorded answers. The reason
+  stays where it is born, and the schema does not move.
+- **A judge with no `language` writes its reason in the rubric's language.**
+  With nothing to go by, a judge wrote its reasons in one language in one
+  sample and another in the next. A judge that grades against a rubric now
+  closes its instruction with *Write the reason in the language the rubric is
+  written in; the score and the JSON shape are unchanged.* That is a new
+  instruction, so **`score_prompt_digest` moves once**: the first `compare`
+  under 1.6 against a reference judged before it says *judge changed*, as it
+  does for a declared `language`, and promoted, the next one does not. A
+  declared `language` replaces the line. The claim-counting judge has no
+  rubric and is asked as before, so `claim_prompt_digest` does not move. ([ADR
+  0068](docs/adr/0068-a-judge-set-up-in-the-suite-toml.md) §1, as amended
   2026-12-06)
 
 ## 1.5.3 — 2026-12-06

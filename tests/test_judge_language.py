@@ -33,6 +33,7 @@ from digline.targets import (
     CLAIM_SYSTEM,
     CONTRACT_FIELDS,
     LANGUAGE_LINE,
+    RUBRIC_LANGUAGE_LINE,
     SCORE_SYSTEM,
     ClaimCountJudge,
     ScoreJudge,
@@ -42,6 +43,12 @@ from digline.targets.judge import prompt_digest
 
 REPLY = '{"score": 1, "reason": "nomina la capitale"}'
 LINE = "Write the reason in Italian; the score and the JSON shape are unchanged."
+#: What a score judge with no `language` is asked under since digline 1.6.
+#: (ADR 0068 §1, as amended 2026-12-06)
+DEFAULT = (
+    f"{SCORE_SYSTEM}\n\nWrite the reason in the language the rubric is written "
+    "in; the score and the JSON shape are unchanged."
+)
 
 
 class Graded(Canned, ScoreJudge):
@@ -98,10 +105,27 @@ def test_a_declared_language_closes_the_instruction_with_the_line() -> None:
     assert judge.systems == [f"{SCORE_SYSTEM}\n\n{LINE}"]
 
 
-def test_an_undeclared_language_asks_under_the_class_instruction_exactly() -> None:
+def test_an_undeclared_language_asks_in_the_rubric_s_language() -> None:
+    """Without `language`, a judge that grades against a rubric is told to
+    write in the rubric's language: one judge wrote its reasons in one
+    language in one sample and another in the next. Before, it was asked
+    under `SCORE_SYSTEM` exactly. Mutation: setting `default_language_line`
+    to `None` on `ScoreJudge` turns it red. (ADR 0068 §1, as amended
+    2026-12-06; P-1795)"""
     judge = scored()
     judge("Output to judge:\nRoma.")
-    assert judge.systems == [SCORE_SYSTEM]
+    assert judge.systems == [DEFAULT]
+    assert f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}" == DEFAULT
+
+
+def test_a_claim_judge_with_no_language_is_asked_as_before() -> None:
+    """The claim-counting judge is given no rubric, so the default names
+    nothing there: its instruction, and its digest, do not move. Mutation:
+    moving the default onto `JudgeBase` turns it red."""
+    judge = Counted('{"supported": 1, "total": 1, "reason": "all"}')
+    judge("Output to judge:\nRoma.")
+    assert judge.systems == [CLAIM_SYSTEM]
+    assert judge.config["claim_prompt_digest"] == prompt_digest(CLAIM_SYSTEM)
 
 
 def test_a_claim_judge_takes_the_line_too() -> None:
@@ -118,8 +142,11 @@ def test_a_claim_judge_takes_the_line_too() -> None:
 # ── The digest ───────────────────────────────────────────────────────────── #
 
 
-def test_the_digest_does_not_move_without_the_key() -> None:
-    assert scored().config["score_prompt_digest"] == prompt_digest(SCORE_SYSTEM)
+def test_the_digest_without_the_key_is_the_default_s() -> None:
+    """It moved once, from the instruction alone to the instruction and the
+    default's line, and a run recorded before says the judge changed."""
+    assert scored().config["score_prompt_digest"] == prompt_digest(DEFAULT)
+    assert scored().config["score_prompt_digest"] != prompt_digest(SCORE_SYSTEM)
 
 
 def test_the_digest_moves_with_the_key() -> None:
@@ -144,6 +171,35 @@ def test_a_comparison_says_the_judge_changed_once() -> None:
     assert moved["language"] == "new"
     assert moved["score_prompt_digest"] == "changed"
     assert not compare(run_of(scored("Italian")), now).judge_config_changed
+
+
+def test_a_run_recorded_before_the_default_says_the_judge_changed() -> None:
+    """A reference recorded under the instruction alone, as every one before
+    digline 1.6 was: the next run says the judge changed, once, and nothing
+    about a language, which neither run declares."""
+    from dataclasses import replace
+
+    from digline.core import SystemConfig
+
+    now = run_of(scored())
+    values = dict(now.judge_config.values)
+    values["score_prompt_digest"] = prompt_digest(SCORE_SYSTEM)
+    before = replace(
+        now,
+        judge_config=SystemConfig(
+            values=values,
+            identities=now.judge_config.identities,
+            named=now.judge_config.named,
+        ),
+    )
+    comparison = compare(now, before)
+    assert comparison.judge_config_changed
+    moved = {
+        d.field: d.outcome
+        for d in comparison.judge_config_deltas
+        if d.outcome != "same"
+    }
+    assert moved == {"score_prompt_digest": "changed"}
 
 
 def test_the_key_is_named_and_not_a_key_an_application_may_report() -> None:
@@ -236,7 +292,7 @@ def test_the_table_reads_language_into_the_judge_config(tmp_path: Path) -> None:
     assert config["score_prompt_digest"] == prompt_digest(f"{SCORE_SYSTEM}\n\n{LINE}")
     plain = recorded(tmp_path, 'judge = { model = "openai/gpt-5-mini" }')
     assert "language" not in plain
-    assert plain["score_prompt_digest"] == prompt_digest(SCORE_SYSTEM)
+    assert plain["score_prompt_digest"] == prompt_digest(DEFAULT)
 
 
 @pytest.mark.parametrize(

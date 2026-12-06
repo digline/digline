@@ -64,6 +64,7 @@ from digline.core import (
     unreconciled,
 )
 from digline.core.declared import not_passing
+from digline.core.sampling import said_each_sample
 from digline.report.render import (
     ABSENT,
     SECTIONS,
@@ -1007,9 +1008,11 @@ def judge_words(
     did not reach the same verdict or one of them could not judge: the reason
     the fold kept, which closes with each sample's words, and under it the
     answer the target gave in the sample that disagreed. Then, where the run
-    recorded the answers, each case a judged check failed in every sample: the
-    reason as recorded and the first answer. Empty where there is none, and
-    for a redacted run, which carries no reason and no answer.
+    recorded the answers or the samples failed for different reasons, each case
+    a judged check failed in every sample: the reason as recorded, which then
+    closes with each sample's words, and the first answer where there is one.
+    Empty where there is none, and for a redacted run, which carries no
+    reason and no answer.
 
     An answer is cut at `answer_chars` characters, and the cut says how many
     remain and the command that shows the whole answer. A structured answer is
@@ -1058,21 +1061,34 @@ def judge_words(
                         limit=answer_chars,
                     )
                 )
-            elif verdict.status == "fail" and case.responses:
-                # Only where the run recorded the answers: without them this
-                # would be every failed case's reason again, which the run
-                # report's Reason column already is. (P-1742)
+            elif verdict.status == "fail" and (
+                case.responses or said_each_sample(verdict)
+            ):
+                # Where the run recorded the answers, or where the samples
+                # failed for different reasons: otherwise this would be every
+                # failed case's reason again, which the run report's Reason
+                # column already is (P-1742). The fold closes such a reason
+                # with what each sample said, and that is the judge's words a
+                # reader came for. (P-1795)
                 failed.append(f"{case.case_id} · {verdict.score.name}")
                 failed.append(f"  {verdict.reason}")
-                failed.extend(
-                    _answer_lines(
-                        case.responses[0],
-                        label=_label(locale, case, 0),
-                        command=command,
-                        locale=locale,
-                        limit=answer_chars,
+                if case.responses:
+                    failed.extend(
+                        _answer_lines(
+                            case.responses[0],
+                            label=_label(locale, case, 0),
+                            command=command,
+                            locale=locale,
+                            limit=answer_chars,
+                        )
                     )
-                )
+                else:
+                    # Where the run recorded no answer, one line says so, as
+                    # under a check whose samples disagreed. (ADR 0012 §4, as
+                    # amended 2026-12-01)
+                    failed.append(
+                        f"  {phrase(locale, 'explain.judge.answer.unrecorded')}"
+                    )
     lines: list[str] = []
     if torn:
         lines.extend((phrase(locale, "explain.heading.judge"), *torn))

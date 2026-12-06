@@ -49,6 +49,7 @@ __all__ = [
     "Repeated",
     "budget_exceedances",
     "combine_samples",
+    "said_each_sample",
     "counted",
     "declared_at_least",
     "directions",
@@ -415,6 +416,25 @@ def combine_samples(
     )
 
 
+#: How the reason of a fold that kept no single reason opens: the mean, then
+#: the scores. The one place it is written, so `said_each_sample` can read it.
+MEAN_OPENING = "mean of {samples} samples ("
+
+
+def said_each_sample(verdict: Verdict) -> bool:
+    """Whether a sampled verdict that failed in every sample closes its
+    reason with what each sample said: its samples failed for different
+    reasons. Where they gave one reason the fold kept that reason alone, and
+    it opens with no mean. (P-1795)"""
+    samples = verdict.score.metadata.get("samples")
+    return (
+        verdict.status == "fail"
+        and isinstance(samples, int)
+        and samples >= 2
+        and verdict.reason.startswith(MEAN_OPENING.format(samples=samples))
+    )
+
+
 def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
     """The reason a fold of samples that produced a score gives.
 
@@ -433,7 +453,7 @@ def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
     if len(reasons) == 1 and all(v.score.score is not None for v in verdicts):
         return next(iter(reasons))
     return (
-        f"mean of {len(verdicts)} samples ({_rendered(verdicts)})"
+        f"{MEAN_OPENING.format(samples=len(verdicts))}{_rendered(verdicts)})"
         f"{_could_not_be_judged(verdicts)}"
         f"{_said(verdicts, each=each)}"
     )
@@ -441,18 +461,23 @@ def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
 
 def _said(verdicts: Sequence[Verdict], *, each: bool) -> str:
     """What the samples that judged said, where the fold keeps it: always for
-    a check whose class asks (`each`, ADR 0018 §1), and for any check where
-    those samples did not all reach the same verdict. A judge that passed an
-    answer once and failed it twice gave three readings, and the mean says
-    none of them; its words are what a reader of the case needs. The samples
-    that could not judge are said by `_could_not_be_judged`. (ADR 0012 §4, as
+    a check whose class asks (`each`, ADR 0018 §1), for any check where those
+    samples did not all reach the same verdict, and for one where every one
+    of them failed. A judge that passed an answer once and failed it twice
+    gave three readings, and the mean says none of them; its words are what a
+    reader of the case needs. So are a judge's three reasons for failing it:
+    *mean of 3 samples (0, 0, 0)* says the answer failed and not why, which is
+    what a person fixing it reads the check for (P-1795). Where those reasons
+    were one reason, `_folded_reason` already gives it alone. The samples that
+    could not judge are said by `_could_not_be_judged`. (ADR 0012 §4, as
     amended 2026-11-12)"""
     judged = [v for v in verdicts if v.score.score is not None]
     if not judged:
         return ""
     if each:
         return _each_said(verdicts)
-    if len({v.status for v in judged}) > 1:
+    statuses = {v.status for v in judged}
+    if len(statuses) > 1 or statuses == {"fail"}:
         return _each_said(judged)
     return ""
 

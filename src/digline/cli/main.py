@@ -149,6 +149,7 @@ from digline.report import (
 )
 from digline.report import diff as diff_report
 from digline.report.pages import VIEW_PORT
+from digline.report.per_sample import compare_per_sample, diff_per_sample
 from digline.report.render import (
     commits_fact,
     nothing_judged_text,
@@ -1056,6 +1057,12 @@ def cmd_compare(args: argparse.Namespace) -> int:
         say()
         for line in lines:
             say(line)
+    # Last, and in the terminal only: what a sample cost and took, this run
+    # beside the reference's mean, which is all a reference keeps (P-1794).
+    spent = compare_per_sample(run, baseline, locale=args.locale)
+    if spent is not None:
+        say()
+        say(spent)
     return exit_code(head)
 
 
@@ -1141,6 +1148,12 @@ def cmd_diff(args: argparse.Namespace) -> int:
         say()
         for line in lines:
             say(line)
+    # Each side per sample, from its recorded answers where it kept them, and
+    # what moved from the first to the second. Terminal only. (P-1794)
+    spent = diff_per_sample(left, right, labels=labels, locale=args.locale)
+    if spent is not None:
+        say()
+        say(spent)
     return EXIT_OK
 
 

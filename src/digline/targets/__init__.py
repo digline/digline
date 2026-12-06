@@ -30,6 +30,7 @@ from digline.targets.http import HttpTarget
 from digline.targets.judge import (
     CLAIM_SYSTEM,
     LANGUAGE_LINE,
+    RUBRIC_LANGUAGE_LINE,
     SCORE_SYSTEM,
     ClaimCountJudge,
     JudgeBase,
@@ -59,6 +60,7 @@ __all__ = [
     "CONTRACT_FIELDS",
     "GROUP",
     "LANGUAGE_LINE",
+    "RUBRIC_LANGUAGE_LINE",
     "SCORE_SYSTEM",
     "ClaimCountJudge",
     "Completion",

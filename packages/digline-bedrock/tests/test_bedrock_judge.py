@@ -20,8 +20,12 @@ import pytest
 from _bedrock_fakes import FakeClient, converse_reply
 
 from digline.core import ClaimJudge, EvaluatorInputs, Faithfulness, Judge, LlmRubric
-from digline.targets import CLAIM_SYSTEM, SCORE_SYSTEM
+from digline.targets import CLAIM_SYSTEM, RUBRIC_LANGUAGE_LINE, SCORE_SYSTEM
 from digline_bedrock import BedrockCallFailed, BedrockClaimJudge, BedrockJudge, free
+
+#: What a score judge with no `language` is asked under: the instruction,
+#: closed by the rubric's language. (ADR 0068 §1, as amended 2026-12-06)
+ASKED = f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}"
 
 HAIKU = "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 
@@ -42,7 +46,7 @@ def test_the_judge_declares_the_instrument_it_is(client: FakeClient) -> None:
         "provider": "bedrock",
         "model": HAIKU,
         "max_tokens": 1024,
-        "score_prompt_digest": hashlib.sha256(SCORE_SYSTEM.encode()).hexdigest()[:16],
+        "score_prompt_digest": hashlib.sha256(ASKED.encode()).hexdigest()[:16],
         "region": "eu-west-1",
     }
 
@@ -58,7 +62,7 @@ def test_each_judge_is_the_protocol_the_core_declares(client: FakeClient) -> Non
 def test_the_two_judges_ask_two_different_questions(client: FakeClient) -> None:
     replying(client, '{"score": 1, "reason": "fine"}')
     a_judge(client)("Output to judge:\nRome.")
-    assert client.requests[0]["system"] == [{"text": SCORE_SYSTEM}]
+    assert client.requests[0]["system"] == [{"text": ASKED}]
 
     other = FakeClient()
     replying(other, '{"supported": 1, "total": 2, "reason": "half"}')
@@ -132,7 +136,12 @@ def test_the_system_prompt_can_be_recalibrated_by_subclassing(
 
     replying(client, '{"score": 1, "reason": "fine"}')
     Terse(model=HAIKU, client=client)("p")
-    assert client.requests[0]["system"] == [{"text": Terse.system}]
+    # The class's own instruction, closed by the rubric's language, as
+    # every score judge with no `language` is. (ADR 0068 §1, as amended
+    # 2026-12-06)
+    assert client.requests[0]["system"] == [
+        {"text": f"{Terse.system}\n\n{RUBRIC_LANGUAGE_LINE}"}
+    ]
 
 
 # -- region, price and counters ---------------------------------------- #

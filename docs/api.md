@@ -783,6 +783,7 @@ arrives in lives:
 | `loads_lenient` | the JSON object in a reply, however the model wrapped it |
 | `SCORE_SYSTEM` `CLAIM_SYSTEM` | what each judge is told, written against the shape `judge_prompt()` produces |
 | `LANGUAGE_LINE` | the one line a declared `language` adds at the end of either |
+| `RUBRIC_LANGUAGE_LINE` | the line a `ScoreJudge` with no `language` closes with: the rubric's language. *Arrives with digline 1.6* |
 
 ```python
 from digline.core import Faithfulness, LlmRubric
@@ -902,6 +903,20 @@ series the run names, where the suite has one; never a run that declares
 `rejudged_from`; and the line names the series and configuration it read.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
+**What a sample cost and took, in `compare` and `diff`.** *Arrives with
+digline 1.6.* `digline compare` closes with one line about the target's calls.
+This run's cost and time per sample, mean and median, come from its recorded
+answers where it kept them (`record_responses`), and otherwise its mean cost
+comes from its bill: `spent_usd` over `calls`. The reference keeps no
+recorded answer, because promotion drops them, so its side is the bill's
+mean, and the line says in clear that the reference has nothing else: no
+median and no time. What moved is read bill against bill, never this run's
+recorded answers against the reference's bill. `digline diff` gives each
+run's means and medians, and what moved from the first run to the second, in
+argument order. A bill that does not know every call's cost gives no mean,
+and the line leaves that side out. It is terminal text: no `--json` key
+carries it, and `digline.report.per_sample` builds it.
+
 **A ceiling on a series of runs.** A run's series
 is the string `Run.metadata["series"]`, written by `digline run --series NAME`
 or `--meta series=NAME` and held to the rule a suite's name follows
@@ -999,11 +1014,17 @@ instruction the judge is asked under, its `instruction`, is the class's
 `SCORE_SYSTEM` or `CLAIM_SYSTEM` followed by `LANGUAGE_LINE`, *"Write the
 reason in Italian; the score and the JSON shape are unchanged."* Its digest
 in `judge_config` is of that instruction, so it moves, and `language` is
-recorded beside `temperature`. Undeclared, `instruction` is the class's
-`system` exactly, and neither moves. The language is the one declared and
-never one guessed from the rubric.
+recorded beside `temperature`. Undeclared, a `ScoreJudge`'s instruction is
+`SCORE_SYSTEM` followed by `RUBRIC_LANGUAGE_LINE`, *"Write the reason in the
+language the rubric is written in; the score and the JSON shape are
+unchanged."*, and nothing is recorded beside `temperature`. *Arrives with
+digline 1.6:* before, it was `SCORE_SYSTEM` exactly, so the digest moves once
+and the first `compare` against an older reference says the judge changed.
+A `ClaimCountJudge` has no rubric, and undeclared it is asked under
+`CLAIM_SYSTEM` exactly, as before. The class attribute is
+`default_language_line`; a subclass may set its own, or `None`.
 ([ADR 0068](adr/0068-a-judge-set-up-in-the-suite-toml.md) §1, as amended
-2026-12-01)
+2026-12-01 and 2026-12-06)
 
 ```python
 from digline_anthropic import AnthropicJudge
@@ -1627,6 +1648,14 @@ errored sample this is the same number it always was.
 Below `min_agreement` the outcome is **`error`, not `fail`**: a judgement that
 does not repeat is not a failure, it is a judgement that could not be given —
 and it means a suite that is too noisy cannot be promoted to reference.
+
+**The reason of a check that failed in every sample keeps each sample's
+words where they differ.** *Arrives with digline 1.6.* Before, only
+*mean of 3 samples (0.000000, 0.000000, 0.000000)* was left. Now, as where
+the samples disagreed, the reason closes with what each sample said:
+*mean of 3 samples (…); 2 samples: too long; 1 sample: no refund window*.
+Samples that failed for one reason keep that reason alone, as before. It is
+the `reason`, so it stays where it is born, and no key is added.
 
 In `Score.metadata`: `samples`, `agreement`, `spread`, `errored_samples`,
 `scores` (the raw scores), and `judgements` and `in_favour`, the single

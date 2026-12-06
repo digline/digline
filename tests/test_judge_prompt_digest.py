@@ -29,7 +29,7 @@ from digline.core import (
     compare,
 )
 from digline.run import Case, Response, Suite, execute, judge_config
-from digline.targets import CLAIM_SYSTEM, SCORE_SYSTEM
+from digline.targets import CLAIM_SYSTEM, RUBRIC_LANGUAGE_LINE, SCORE_SYSTEM
 from digline.targets.judge import prompt_digest
 
 REPLY = '{"score": 1, "reason": "it names the capital"}'
@@ -79,8 +79,12 @@ def outcome(now: Run, before: Run) -> str:
 
 
 def test_the_digest_is_sixteen_hex_characters_of_the_instruction() -> None:
-    expected = hashlib.sha256(SCORE_SYSTEM.encode("utf-8")).hexdigest()[:16]
-    assert prompt_digest(SCORE_SYSTEM) == expected
+    """Of the instruction the judge is asked under, which since digline 1.6
+    closes with the rubric's language where none is declared. (ADR 0068 §1,
+    as amended 2026-12-06)"""
+    instruction = f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}"
+    expected = hashlib.sha256(instruction.encode("utf-8")).hexdigest()[:16]
+    assert prompt_digest(instruction) == expected
     assert Graded(REPLY).config["score_prompt_digest"] == expected
     assert Reworded(REPLY).config["score_prompt_digest"] != expected
 
@@ -157,7 +161,9 @@ def test_a_score_and_a_claim_judge_on_one_model_keep_both_digests() -> None:
     )
     assert config.identities == ("fake/fake-1",)
     assert "max_tokens" in config.values
-    assert config.values["score_prompt_digest"] == prompt_digest(SCORE_SYSTEM)
+    assert config.values["score_prompt_digest"] == prompt_digest(
+        f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}"
+    )
     assert config.values["claim_prompt_digest"] == prompt_digest(CLAIM_SYSTEM)
 
 

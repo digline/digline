@@ -573,10 +573,23 @@ judge = { model = "openai/gpt-5-mini", language = "Italian" }
 A new line is a new instruction, so its digest in `judge_config` moves, and
 `language` is recorded beside `temperature`: the first `compare` against a
 reference judged without it says the judge changed, once, and promoted, the
-next one does not. A table without `language` asks as before, and its digest
-does not move. The language is only ever the one declared: digline does not
-guess it from the rubric or the cases. A `suite.py` passes the same
-`language=` to the plugin's judge.
+next one does not. A `suite.py` passes the same `language=` to the plugin's
+judge.
+
+**Without `language`, the judge writes in the rubric's language.**
+*Arrives with digline 1.6.* A judge with nothing to go by wrote its reasons in
+one language in one sample and another in the next. So a judge that grades
+against a rubric closes its instruction with *"Write the reason in the
+language the rubric is written in; the score and the JSON shape are
+unchanged."* That is a new instruction, so its digest moves once: the first
+`compare` under 1.6 against a reference judged before it says the judge
+changed, and promoted, the next one does not. Nothing new is recorded, and
+`language` still appears only where one was declared. A declared `language`
+replaces the line. The judge that counts claims, for `faithfulness`, is
+given no rubric and is asked as before. digline does not guess the language
+itself: the judge is told where to read it.
+([ADR 0068](adr/0068-a-judge-set-up-in-the-suite-toml.md) §1, as amended
+2026-12-06)
 
 `pricing` prices a model the plugin's list does
 not have, and the judge's check that its model has a price, made before the

@@ -26,8 +26,12 @@ from digline.core import (
     Judge,
     LlmRubric,
 )
-from digline.targets import CLAIM_SYSTEM, SCORE_SYSTEM
+from digline.targets import CLAIM_SYSTEM, RUBRIC_LANGUAGE_LINE, SCORE_SYSTEM
 from digline_openai import OPENAI_PRICING, OpenAIClaimJudge, OpenAIJudge, free
+
+#: What a score judge with no `language` is asked under: the instruction,
+#: closed by the rubric's language. (ADR 0068 §1, as amended 2026-12-06)
+ASKED = f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}"
 
 OLLAMA = "http://localhost:11434/v1"
 
@@ -49,7 +53,7 @@ def test_the_judge_declares_the_instrument_it_is(client: FakeClient) -> None:
         "provider": "openai",
         "model": "gpt-5-mini",
         "max_tokens": 1024,
-        "score_prompt_digest": hashlib.sha256(SCORE_SYSTEM.encode()).hexdigest()[:16],
+        "score_prompt_digest": hashlib.sha256(ASKED.encode()).hexdigest()[:16],
         # What it was set up to ask for. A provider that refuses the parameter
         # is retried once without it (ADR 0004 §4); that is a runtime fallback,
         # and this is the configuration, read before the first call.
@@ -84,7 +88,7 @@ def test_each_judge_is_the_protocol_the_core_declares(client: FakeClient) -> Non
 def test_the_two_judges_ask_two_different_questions(client: FakeClient) -> None:
     replying(client, '{"score": 1, "reason": "fine"}')
     a_judge(client)("Rubric:\nbe brief\n\nOutput to judge:\nRome.")
-    assert client.completions.requests[0]["messages"][0]["content"] == SCORE_SYSTEM
+    assert client.completions.requests[0]["messages"][0]["content"] == ASKED
 
     other = FakeClient()
     replying(other, '{"supported": 1, "total": 2, "reason": "half"}')
