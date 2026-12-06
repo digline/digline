@@ -296,10 +296,10 @@ body.wide table.keys td { white-space: normal; overflow-wrap: anywhere; }
 </head>
 <body>
 <h1>Evaluation report — agent-tools</h1>
-<dl class="meta"><dt>Customer</dt><dd>northwind</dd><dt>Suite</dt><dd>agent-tools</dd><dt>This run</dt><dd>staging — 2026-12-05T12:38:52.593437+00:00</dd><dt>Reference</dt><dd>staging — 2026-09-20T12:54:53.800928+00:00</dd><dt>Code version</dt><dd>4b502d124e7243d4a52566a614d5c3e0218ac6b0</dd><dt>Cost of this run</dt><dd>target unknown · judge 0 USD</dd><dt>Reference approved</dt><dd>2026-09-20T12:54:53.923911+00:00</dd><dt>Reference key</dt><dd>2026-09-20T12-54-53-800928-00-00-439baca06ef32a29</dd></dl>
+<dl class="meta"><dt>Customer</dt><dd>northwind</dd><dt>Suite</dt><dd>agent-tools</dd><dt>This run</dt><dd>staging — 2026-12-06T10:53:28.620839+00:00</dd><dt>Reference</dt><dd>staging — 2026-09-20T12:54:53.800928+00:00</dd><dt>Code version</dt><dd>d516e706cf14e1aafa4a0828101556bf0c57d242</dd><dt>Cost of this run</dt><dd>target unknown · judge 0 USD</dd><dt>Reference approved</dt><dd>2026-09-20T12:54:53.923911+00:00</dd><dt>Reference key</dt><dd>2026-09-20T12-54-53-800928-00-00-439baca06ef32a29</dd></dl>
 <section class="answer fine">
 <p class="verdict">Did it get worse? No</p>
-<p>Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The two runs were made at different commits (8c77f33528f7-dirty → 4b502d124e72). The suite&#x27;s checks are unchanged from the reference. The files under test are the same as the reference.</p>
+<p>Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The two runs were made at different commits (8c77f33528f7-dirty → d516e706cf14). The suite&#x27;s checks are unchanged from the reference. The files under test are the same as the reference.</p>
 <ul class="tally"><li>regressed <b>0</b></li><li>errored <b>0</b></li><li>new <b>0</b></li><li>missing <b>0</b></li><li>improved <b>0</b></li><li>unchanged <b>4</b></li></ul>
 </section>
 
@@ -309,5 +309,6 @@ body.wide table.keys td { white-space: normal; overflow-wrap: anywhere; }
 </section>
 
 <details open><summary>What got worse (0)</summary><p class="empty">Nothing in this section.</p></details><details open><summary>What could not be judged (0)</summary><p class="empty">Nothing in this section.</p></details><details open><summary>What is set aside (0)</summary><p class="empty">Nothing in this section.</p></details><details><summary>What was added or removed (0)</summary><p class="empty">Nothing in this section.</p></details><details><summary>What got better (0)</summary><p class="empty">Nothing in this section.</p></details><details><summary>What stayed the same (4)</summary><table><thead><tr><th>Case</th><th>Check</th><th>What happened</th><th>Why</th></tr></thead><tbody><tr><td><code>explicit-id</code></td><td><code>contains</code></td><td>Score unchanged at 1.000000.</td><td>&#x27;lookup_customer&#x27; found in the output</td></tr><tr><td><code>explicit-id</code></td><td><code>tools_called</code></td><td>Score unchanged at 1.000000.</td><td>called &#x27;lookup_customer&#x27;, expected &#x27;lookup_customer&#x27;</td></tr><tr><td><code>no-id</code></td><td><code>contains</code></td><td>Score unchanged at 1.000000.</td><td>&#x27;lookup_customer&#x27; found in the output</td></tr><tr><td><code>no-id</code></td><td><code>tools_called</code></td><td>Score unchanged at 1.000000.</td><td>called &#x27;lookup_customer&#x27;, expected &#x27;lookup_customer&#x27;</td></tr></tbody></table></details>
+<section class="unfailed"><h2>What passing every sample does not rule out</h2><ul><li>2 of 2 samples passed: that does not rule out a per-sample failure rate up to 77.7 % at 95 %.</li><li>2 cases passed 1 of 1 sample(s) each (explicit-id, no-id): for any one of them that does not rule out a per-sample failure rate up to 95.0 % at 95 %.</li></ul></section>
 </body>
 </html>
