@@ -2293,6 +2293,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "The case {case} was set aside, so nothing was measured on it. The "
             "stated reason is not carried here."
         ),
+        "explain.check.suspended.stated": (
+            "The case {case} was set aside, so nothing was measured on it. The "
+            "suite states why: {reason}"
+        ),
         "explain.where.run": "the whole run",
         "explain.bar": " The bar is {threshold}.",
         "explain.noise.beyond": (
@@ -4637,6 +4641,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "explain.check.suspended": (
             "Il caso {case} è stato messo da parte, quindi su di esso non è "
             "stato misurato nulla. Il motivo dichiarato non viaggia qui."
+        ),
+        "explain.check.suspended.stated": (
+            "Il caso {case} è stato messo da parte, quindi su di esso non è "
+            "stato misurato nulla. La suite dichiara il motivo: {reason}"
         ),
         "explain.where.run": "l'intera esecuzione",
         "explain.bar": " La soglia è {threshold}.",

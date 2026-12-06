@@ -15,13 +15,14 @@ makes fixed decision 9's boundary something a caller cannot get wrong here
 from __future__ import annotations
 
 import shlex
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, assert_never, cast
 
 from digline.core import (
     AGREEMENT_FIELD,
     IDENTITY_FIELD,
+    REDACTED,
     AgreementReading,
     ArtifactDelta,
     AssertionDelta,
@@ -106,6 +107,7 @@ __all__ = [
     "facts",
     "judge_words",
     "rule_words",
+    "suspended_words",
 ]
 
 #: What a check-shaped fact can say: `Outcome`'s vocabulary, plus the states a
@@ -1198,6 +1200,27 @@ def rule_words(rule: str | None, *, locale: Locale) -> tuple[str, ...]:
     return (phrase(locale, "agreement.rule", rule=rule),)
 
 
+def suspended_words(run: Run) -> Mapping[str, str]:
+    """The reason each suspended case states, by case id, as the run recorded
+    it from the suite: for `explain`'s terminal reading, under the line that
+    says the case was set aside. Empty for a redacted run, and without a case
+    whose reason was withheld: a placeholder is not a reason.
+
+    **Not a fact, and read beside them**, as the judge's words are: the
+    reason is a developer's words, which may carry the end company's ("fails
+    on the Rossi account"), and no fact carries those. Only `digline
+    explain`'s terminal reading prints it; `explain --json` and the MCP
+    `explain` never do. (ADR 0012 §4, as amended 2026-12-06)
+    """
+    if run.redacted:
+        return {}
+    return {
+        case.case_id: case.suspended
+        for case in run.results
+        if case.suspended is not None and case.suspended != REDACTED
+    }
+
+
 def case_words(run: Run, baseline: Run | None, *, locale: Locale) -> tuple[str, ...]:
     """The two sentences of ADR 0065 that `compare` says, for `explain`: the
     cases on one side only, by name, and the cases a person left out of the
@@ -1248,6 +1271,7 @@ def explain_text(
     locale: Locale,
     cases: Sequence[str] = (),
     rule: Sequence[str] = (),
+    stated: Mapping[str, str] | None = None,
     show_held_out: bool = False,
 ) -> tuple[str, ...]:
     """The reading, in sentences. One line per fact, in the list's order, but
@@ -1270,6 +1294,11 @@ def explain_text(
     `rule` is `rule_words()`'s line, the suite's review rule, printed under
     the agreement reading where there is one, and text for the reason `cases`
     is: no fact carries a suite's words. (ADR 0067 §2, ADR 0012 §4)
+
+    `stated` is `suspended_words()`: the reason each suspended case states,
+    printed in the line that says it was set aside. `None` prints, for every
+    suspended case, that the reason is not carried here, which is every
+    reading but a terminal one. (ADR 0012 §4, as amended 2026-12-06)
 
     `show_held_out` is `explain --show-held-out`: the agreement reading names
     its held-out answers, each disagreement with the judge's reason, under
@@ -1323,7 +1352,10 @@ def explain_text(
     lines.append("")
     lines.append(phrase(locale, f"explain.heading.checks.{where}"))
     if checks:
-        lines.extend(_check_line(fact, locale, compared=compared) for fact in checks)
+        lines.extend(
+            _check_line(fact, locale, compared=compared, stated=stated)
+            for fact in checks
+        )
     else:
         lines.append(phrase(locale, "explain.nothing"))
     return tuple(lines)
@@ -1641,9 +1673,23 @@ def _where(fact: CheckFact, locale: Locale) -> str:
     return f"{subject}{SUBJECT_SEPARATOR}{fact.assertion}"
 
 
-def _check_line(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
+def _check_line(
+    fact: CheckFact,
+    locale: Locale,
+    *,
+    compared: bool,
+    stated: Mapping[str, str] | None = None,
+) -> str:
     """One check in a sentence, and then — for a run-level figure that left
-    cases out — the sentence that says how many and why."""
+    cases out — the sentence that says how many and why. A suspended case
+    whose reason `stated` holds says it."""
+    if fact.kind == "suspended" and stated is not None and fact.case_id in stated:
+        return phrase(
+            locale,
+            "explain.check.suspended.stated",
+            case=fact.case_id,
+            reason=stated[fact.case_id],
+        )
     said = _check_said(fact, locale, compared=compared)
     if fact.counted is None:
         return said

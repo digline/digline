@@ -139,7 +139,7 @@ def retrieve(question: str) -> list[str]:
 $ digline run --suite suite.py
 2026-11-30T14-26-08-702235-00-00-68e2008df9b9b821
 digline: tenant 'acme' · 2 cases × 1 sample = 2 calls to the target
-digline: estimated from run 2026-11-30T14-26-08-347106-00-00-68e2008df9b9b821: 0.0000 USD, its 0.0000 USD over 2 cases scaled to 2; an estimate, not a ceiling
+digline: estimated from run 2026-11-30T14-26-08-347106-00-00-68e2008df9b9b821, configuration 68e2008df9b9b821: 0.0000 USD, its 0.0000 USD over 2 cases scaled to 2; an estimate, not a ceiling
 digline: target: 2 calls · counts: none · cost: 0.000000 USD
 digline: recorded .digline/acme/runs/refunds/2026-11-30T14-26-08-702235-00-00-68e2008df9b9b821.json
 digline: next: digline compare --suite suite.py --run latest  # says whether anything got worse

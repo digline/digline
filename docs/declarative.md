@@ -378,7 +378,9 @@ on and how many passed (*6 judgements, 4 in favour*).
 
 Those judgements are paid for. `digline run` says before the first call what
 the suite's newest stored run cost per case and sample, scaled to this
-run's cases times its samples, and
+run's cases times its samples (*Arrives with digline 1.6:* the newest of the
+same `--series` where there is one, never a replay, and the line names the
+series and the configuration it read), and
 `digline run --suite suite.toml --max-cost 0.50` stops the run between two
 cases once what it has measured is above 0.50 USD, exit 2, with the `--resume`
 command that finishes it. The ceiling is the command line's, not the file's:

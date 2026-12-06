@@ -145,6 +145,7 @@ from digline.report import (
     rule_lines,
     rule_words,
     summary_lines,
+    suspended_words,
 )
 from digline.report import diff as diff_report
 from digline.report.pages import VIEW_PORT
@@ -1712,6 +1713,11 @@ def cmd_explain(args: argparse.Namespace) -> int:
         locale=args.locale,
         cases=cases,
         rule=rule,
+        # The reason each suspended case states, in the line that says it was
+        # set aside, read off the run as the judge's words are: the terminal
+        # alone, never a fact, never in --json. (ADR 0012 §4, as amended
+        # 2026-12-06)
+        stated=suspended_words(read.run),
         show_held_out=args.show_held_out,
     ):
         say(line)

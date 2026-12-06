@@ -227,9 +227,11 @@ def test_the_terminal_line_and_the_report_row_come_from_one_string() -> None:
         assert escape(detail) in document, detail
 
 
-def test_only_regressions_and_unjudged_checks_are_summarized() -> None:
-    """The rest is noise on a command line; it belongs in the document, where it
-    can be folded away."""
+def test_regressions_unjudged_and_improved_checks_are_summarized() -> None:
+    """What did not move is noise on a command line, and belongs in the
+    document, where it can be folded away. What improved is not: a headline
+    that says "1 check improved" names it below, as it names the one that got
+    worse, and last, because nothing in it needs fixing. (P-1793)"""
     baseline = a_run(
         verdict("worse", 0.91),
         verdict("better", 0.50),
@@ -245,7 +247,9 @@ def test_only_regressions_and_unjudged_checks_are_summarized() -> None:
     )
     lines = summary_lines(compare(run, baseline), run, baseline, locale="en")
     named = [line.split(" · ")[1] for line in lines]
-    assert named == ["worse", "broken"]  # regressions first, then unjudged
+    # regressions first, then unjudged, then improved
+    assert named == ["worse", "broken", "better"]
+    assert lines[2].endswith("Went from failing to passing (0.500000 → 0.950000).")
 
 
 def test_a_check_that_is_new_and_broken_is_still_listed() -> None:

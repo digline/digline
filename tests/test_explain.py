@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from html import escape
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -40,6 +41,7 @@ from digline.core import (
     SystemConfig,
     Verdict,
     compare,
+    redact,
 )
 from digline.report import (
     LOCALES,
@@ -52,9 +54,11 @@ from digline.report import (
     explain_text,
     facts,
     headline,
+    phrase,
     render_html,
     render_run_html,
     run_tally,
+    suspended_words,
 )
 from digline.report.render import ABSENT, fmt_score, fmt_value
 from digline.wire import OUTPUT_VERSION, explain_json
@@ -491,6 +495,78 @@ def test_a_suspended_case_travels_as_a_case_and_not_as_its_reason() -> None:
     line = explain_text(facts(run), locale="en")
     assert any("the-rossi-account" in one for one in line)
     assert not any("Rossi account since" in one for one in line)
+
+
+@pytest.mark.parametrize("locale", ["en", "it"])
+def test_the_terminal_reading_says_why_a_case_was_set_aside(locale: Locale) -> None:
+    """The reason travels into `explain`'s terminal reading, read off the run
+    beside the facts, as the judge's words do, and in no fact and no document.
+    Before it, the line said the reason was not carried, and the person who
+    ran the command had to open the suite to learn why their own case was
+    parked. (ADR 0012 §4, as amended 2026-12-06; P-1793)"""
+    run = a_lone()
+    stated = suspended_words(run)
+    assert stated == {"the-rossi-account": "fails on the Rossi account"}
+
+    said = explain_text(facts(run), locale=locale, stated=stated)
+    (line,) = [one for one in said if "the-rossi-account" in one]
+    assert line.endswith(": fails on the Rossi account")
+
+    # Every reading that is not handed the words keeps the sentence it had.
+    kept = explain_text(facts(run), locale=locale)
+    (before,) = [one for one in kept if "the-rossi-account" in one]
+    assert "Rossi account" not in before
+    assert before == phrase(locale, "explain.check.suspended", case="the-rossi-account")
+
+    # And no fact holds it: the wire is built from the facts alone.
+    wire = repr(explain_json(facts(run), reading="run", exit_code=0))
+    assert "fails on the Rossi account" not in wire
+
+
+SUSPENDING_SUITE = """\
+from digline.core import Contains
+from digline.run import Case, Response, Suite
+
+suite = Suite(
+    tenant="acme",
+    environment="staging",
+    name="parked",
+    assertions=[Contains(needle="ok")],
+    cases=[Case(id="kept"), Case(id="held", suspended="the API is down, ticket 9")],
+)
+
+
+def target(case: Case) -> Response:
+    return Response(output="ok")
+"""
+
+
+def test_explain_prints_the_stated_reason_and_its_json_does_not(
+    tmp_path: Path,
+) -> None:
+    """The command, end to end: the terminal reading carries the reason the
+    suite states, and `--json` does not. Mutation: dropping `stated=` from
+    `cmd_explain` turns the first assertion red."""
+    from tests._helpers import cli
+
+    (tmp_path / "suite.py").write_text(SUSPENDING_SUITE, encoding="utf-8")
+    done = cli(tmp_path, "run", "--suite", "suite.py")
+    assert done.returncode == 0, done.stderr
+    key = done.stdout.strip()
+
+    said = cli(tmp_path, "explain", "--suite", "suite.py", "--run", key)
+    assert said.returncode == 0, said.stderr
+    assert "The suite states why: the API is down, ticket 9" in said.stdout
+    shown = cli(tmp_path, "explain", "--suite", "suite.py", "--run", key, "--json")
+    assert shown.returncode == 0, shown.stderr
+    assert "held" in shown.stdout
+    assert "ticket 9" not in shown.stdout
+
+
+def test_a_redacted_run_states_no_reason_for_a_suspension() -> None:
+    """A redacted run keeps a placeholder where the reason was, and a
+    placeholder is not a reason: the line says the reason is not carried."""
+    assert suspended_words(redact(a_lone())) == {}
 
 
 def test_a_withheld_artifact_carries_no_digest() -> None:
