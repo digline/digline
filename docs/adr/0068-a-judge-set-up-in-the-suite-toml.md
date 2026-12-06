@@ -128,6 +128,33 @@ the record are as before. It is not an instruction of the judge's own: the
 line is digline's, and the table chooses only the word in it. Nothing infers
 it from the rubric.
 
+*Amended 2026-12-06, by Alessandro Prandini's decision (P-1795), the paragraph
+above kept as written: its sentences "Absent, the instruction, its digest and
+the record are as before" and "Nothing infers it from the rubric" no longer
+hold for a judge that grades against a rubric.* From a first use outside the
+project, where a judge with no `language` wrote its reasons in one language in
+one sample and another in the next. **Without `language`, a judge that grades
+against a rubric is told to write its reason in the rubric's language**: its
+instruction closes with one fixed line of digline's, *Write the reason in the
+language the rubric is written in; the score and the JSON shape are
+unchanged*. So:
+
+- **the digest moves once**, for every such judge with no `language`, on the
+  first run under this version, and `compare` says the judge changed, as it
+  says it for a declared `language`. The changelog says so the way it says
+  *judge changed* for a declared one;
+- **the record is as before**: `language` is still recorded only where one is
+  declared. The default is the instruction's, and the digest carries it;
+- **a declared `language` is unchanged**, and wins: its line replaces the
+  default's, and nothing else closes the instruction;
+- **a judge with no rubric is unchanged**: the claim-counting judge is given
+  a context and an output, not a rubric, so "the rubric's language" names
+  nothing there, and its instruction and digest stay as they were.
+
+digline still infers no language. The judge is told where to read it, and
+the rubric is the one text in the prompt a suite's author wrote in the
+language they read.
+
 ### 2. What the run records
 
 *Set out by the brief: the temperature and the cap written in the run.*
