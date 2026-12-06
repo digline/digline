@@ -2728,7 +2728,8 @@ is the one a quiet log cannot supply.
     10:48:28Z, the 40 Trivy alerts open before the tag read `fixed`, none
     closed by hand, and no Trivy alert is open. The 10 with a fixed version
     are 10 alerts already dismissed: eight in the `pip` the image keeps, and
-    two in `login.defs` and `passwd`, which the follow-up pins.
+    two in `login.defs` and `passwd`, whose fix is to `newgidmap`, in `uidmap`,
+    which the image does not contain.
   - **The capture (step 6)**: the capture ran, and the pair was present for
     digline in both builds. In the quickstart's build `wait` and `pip` both
     read serial 44670125, and in the arm64 leg both read 44670125. Both
