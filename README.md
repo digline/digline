@@ -217,6 +217,8 @@ tenant 'northwind', against baseline 2026-12-03T17-44-20-551592-00-00-e7421ec503
 how-do-i-return · llm_rubric · Score fell from 1.000000 to 0.700000.
 how-do-i-return · contains · Went from passing to failing (1.000000 → 0.000000).
 
+Per sample, this run: cost mean 0.004395 USD from its bill, over 2 calls; no median and no time, because it recorded no answers. The reference: cost mean 0.004495 USD from its bill, over 2 calls, and only the mean: a reference keeps no recorded answer, so it has no median and no time. Moved: cost mean -0.000100 USD, bill against bill.
+
 $ echo $?
 1
 ```

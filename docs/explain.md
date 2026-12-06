@@ -604,7 +604,11 @@ the sample that disagreed:
 
 Where the run recorded answers, a second heading, *What the judge said, where
 it failed every sample*, gives each case a judged check failed in every
-sample, with the reason as recorded and the first answer. An answer is cut at
+sample, with the reason as recorded and the first answer. The heading also
+appears where the samples of a check all failed, each for a reason of its
+own, whether or not the run recorded answers. *Arrives with digline 1.6.*
+The reason then closes with what each sample said, as it does where the
+samples disagreed, and without a recorded answer the case says so. An answer is cut at
 600 characters, and the cut says how many remain and where the whole answer
 is. The shape of it, written for this page rather than captured from a run,
 with the judge's words shortened:
@@ -623,8 +627,8 @@ tenant this `explain` was given, as `run`'s next line names `report`.
 
 A structured answer is shown as the compact JSON the run holds it as. Where
 the run recorded no answer, the case says *the answer is not recorded; run
-with record_responses to read it here*, and the second heading does not
-appear. A redacted run carries no answer and no reason, and shows neither.
+with record_responses to read it here*, and the second heading appears only
+for the samples that failed for reasons of their own. A redacted run carries no answer and no reason, and shows neither.
 The answer is the end company's data: like the judge's words it is not a
 fact, `--json` and the MCP `explain` do not carry it, and the run report keeps
 its own section of recorded answers ([ADR 0012](adr/0012-the-reading.md) §4,
