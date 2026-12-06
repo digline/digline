@@ -17,8 +17,12 @@ from typing import Any
 import pytest
 
 from digline.core import ClaimJudge, EvaluatorInputs, Faithfulness, Judge, LlmRubric
-from digline.targets import CLAIM_SYSTEM, SCORE_SYSTEM
+from digline.targets import CLAIM_SYSTEM, RUBRIC_LANGUAGE_LINE, SCORE_SYSTEM
 from digline_anthropic import AnthropicClaimJudge, AnthropicJudge
+
+#: What a score judge with no `language` is asked under: the instruction,
+#: closed by the rubric's language. (ADR 0068 §1, as amended 2026-12-06)
+ASKED = f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}"
 
 
 @dataclass
@@ -87,7 +91,7 @@ def test_the_judge_declares_the_instrument_it_is(client: FakeClient) -> None:
         "provider": "anthropic",
         "model": "claude-haiku-4-5",
         "max_tokens": 1024,
-        "score_prompt_digest": hashlib.sha256(SCORE_SYSTEM.encode()).hexdigest()[:16],
+        "score_prompt_digest": hashlib.sha256(ASKED.encode()).hexdigest()[:16],
     }
 
 
@@ -106,7 +110,7 @@ def test_each_judge_is_the_protocol_the_core_declares(client: FakeClient) -> Non
 
 def test_the_two_judges_ask_two_different_questions(client: FakeClient) -> None:
     a_judge(client)("Output to judge:\nRome.")
-    assert client.messages.requests[0]["system"] == SCORE_SYSTEM
+    assert client.messages.requests[0]["system"] == ASKED
 
     other = FakeClient()
     replying(other, '"supported": 1, "total": 2, "reason": "half"}')
