@@ -15,7 +15,7 @@ Do the cases carry a human mark (ground truth)?
 ├── yes → the gate is a verdict about the run: Precision · Recall · Accuracy · F1
 │         and the per-case check under it answers "did the system agree?"
 └── no  → gate per case (PassRate for the share it passed), and pick by what "correct" means here:
-    ├── an exact string, or a fragment that must (not) be there ... Equals · Contains · NotContains · Affix
+    ├── an exact string, one of a list, or a fragment (not) there . Equals · OneOf · Contains · NotContains · Affix
     ├── a shape rather than a value ............................... Regex · IsJson · JsonSchema · Length
     ├── close enough to an expected text .......................... Levenshtein
     ├── a judgement that only words can state ..................... LlmRubric   → wrap in Repeated
@@ -56,6 +56,7 @@ from digline.core import (
     Levenshtein,
     LlmRubric,
     NotContains,
+    OneOf,
     PassRate,
     PiiAbsent,
     Precision,
@@ -86,6 +87,7 @@ show(IsJson(), output='{"city": "Rome"}')
 show(JsonSchema(schema={"type": "object"}), output='{"city": "Rome"}')
 show(Length(minimum=1, maximum=50))
 show(Levenshtein(), expected="Hello Rome 43")
+show(OneOf(choices=("Hello Rome 42", "Goodbye")))
 show(
     LlmRubric(
         rubric="Is it civil?",
@@ -148,6 +150,7 @@ is_json            1.000  pass   json_kind
 json_schema        1.000  pass   —
 length             1.000  pass   length, unit, minimum, maximum
 levenshtein        0.923  pass   distance, length
+one_of             1.000  pass   —
 llm_rubric         0.800  pass   —
 faithfulness       0.750  pass   claims_total, claims_supported
 pii_absent         0.000  fail   pii_iban, pii_codice_fiscale, pii_partita_iva, pii_email, pii_phone_it, pii_total
@@ -315,6 +318,32 @@ default. Text only.
 **Produces** a graded score, plus `distance` and `length`.
 **Watch out** graded is the whole reason to have it — a binary near-match is
 just `Equals` with extra steps. No `expected` is `error`.
+
+### `OneOf`
+
+**Use it when** the answer must be one of a list of labels — a classifier's
+class, a route, a yes or a no — and anything else, a label it invented
+included, is wrong. *Arrives with digline 1.6.*
+
+```python
+OneOf(choices=("refund", "billing", "other"))
+OneOf(choices=("refund", "billing", "other"), field="data.label")
+OneOf(choices_from="labels")
+```
+
+**Takes** `choices`, the list, or `choices_from`, the name of a key in each
+case's `expect` that holds the case's own list (a single text is a list of
+one); exactly one of the two. `field` is the dotted path of the text in a
+structured output, as `HttpTarget`'s `output_path` is. `case_sensitive=True`.
+`threshold=1.0`, `tolerance=0.0`. Accepts text, and structured with `field`.
+**Produces** `1.0` or `0.0`; with `choices_from`, `expect_digest`.
+**Watch out** equality is exact: `"Refund"`, `"refund "` and `"refunds"` are
+none of `refund`, unless `case_sensitive=False` folds case. A `field` the
+output does not hold, or one that holds no text, is `error`, not `fail`. An
+empty list, an empty choice and a choice listed twice are refused. It says
+the label is a valid one, not that it is the right one for the case: that is
+`Equals` against `Case.expected`, and the two together are a classifier's
+pair of checks, as in *A classifier with more than two classes*, below.
 
 ### `LlmRubric`
 
@@ -747,6 +776,50 @@ class routed right. No confusion matrix: a case routed to `billing` that
 should have gone to `refund` counts against `refund`, and nothing counts it
 for `billing`. Where you need to know where the misrouted cases went, that is
 in each case's `equals` verdict, not in an aggregate.
+
+### A classifier with more than two classes
+
+*Arrives with digline 1.6:* `OneOf`. `Accuracy` reads the same suite per
+class, with `by_group=True`. Each case carries the class it should get, as
+`expected` and as `group`, and `label="positive"`, because the mark the four
+matrix aggregates read is binary: here it says *this case should agree*, and
+nothing more. `OneOf` holds every answer to the list of labels, and `Equals`
+to the right one:
+
+```python
+from digline.core import Accuracy, Equals, OneOf
+from digline.run import Case, Suite
+
+suite = Suite(
+    tenant="acme",
+    environment="staging",
+    name="router",
+    assertions=[OneOf(choices=("refund", "billing", "other")), Equals()],
+    run_assertions=[
+        Accuracy(over="equals", threshold="9/10", tolerance="1/21", by_group=True)
+    ],
+    cases=[
+        Case(id="t-01", expected="refund", group="refund", label="positive"),
+        Case(id="t-02", expected="refund", group="refund", label="positive"),
+        Case(id="t-03", expected="billing", group="billing", label="positive"),
+        Case(id="t-04", expected="other", group="other", label="positive"),
+    ],
+)
+```
+
+Where the router sends `t-02` to `billing` and the rest right, that is
+`accuracy` 0.75 over the run, `accuracy[group=refund]` 0.5, and `1.0` for
+`billing` and `other`, each with its own threshold verdict, and each compared
+with the reference as every aggregate is. With every case marked positive,
+each figure is the share of its class answered right, the figure `PassRate`
+gives above without a label.
+
+**There is no confusion matrix between classes.** The four cells an
+aggregate records are of one positive class against the rest, and nothing
+records which class an answer went to in place of which: `t-02` counts
+against `refund`, and nothing counts it for `billing`. Which class each
+misrouted case went to is in its `equals` verdict's reason, one case at a
+time.
 
 ---
 

@@ -15,7 +15,30 @@ No public name is removed or renamed, and no exit code, option, `--json` key,
 function, `suspended_words`, `explain_text` a keyword argument, `stated`, and
 a module, `digline.report.per_sample`. `digline.targets` gains
 `RUBRIC_LANGUAGE_LINE`, and `JudgeBase` the class attribute
-`default_language_line`.
+`default_language_line`. `digline.core` gains a check, `OneOf`, and a type,
+`ExpectValue`, and `Case.expect` and `EvaluatorInputs.expect` widen from
+text to text or a list of texts.
+
+### Added
+
+- **`one_of`: the answer is one of a list of labels.** `OneOf(choices=(…))`
+  passes when the output is exactly one of them; `choices_from="labels"`
+  reads each case's own list from `expect`, and `field="data.label"` reads
+  a text out of a structured output by its dotted path, a path the output
+  does not hold being an `error`. Exact, unless `case_sensitive=False`. In
+  `suite.toml` as `type = "one_of"`. `pytest-digline` and the MCP server
+  load a suite through the loader the command line uses, so neither needed
+  a change; a test runs one through `pytest-digline`. ([ADR
+  0069](docs/adr/0069-an-expectation-per-case.md) §2, as amended 2026-12-06)
+- **A case's `expect` may hold a list of texts.** A JSON or TOML array, read
+  by `one_of`. An empty list, an empty text in it and a text listed twice
+  are refused, naming the case. A check that reads one text meets a list as
+  an `error`, never as a pass on its first text. A list's `expect_digest` is
+  of its texts sorted, and a text's is unchanged.
+- **The metrics page shows a classifier with more than two classes**, read
+  per class with `Accuracy(by_group=True)`, and says plainly that no
+  aggregate records a confusion matrix between classes: which class a case
+  went to in place of which is in its own verdict, not in an aggregate.
 
 ### Changed
 

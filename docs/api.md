@@ -1374,6 +1374,7 @@ nothing of the case, so they hold for every case. One declared with
 | `Regex` | `pattern` | `1.0` | text |
 | `Length` | `minimum`, `maximum`, `unit="characters"\|"words"` | `1.0` | text |
 | `Levenshtein` | — (compares against `Case.expected`) | `0.9` | text |
+| `OneOf` | `choices` or `choices_from`, `field`, `case_sensitive=True` (*Arrives with digline 1.6*) | `1.0` | text, structured with `field` |
 | `IsJson` | `top_level="any"\|"object"\|"array"` | `1.0` | text |
 | `JsonSchema` | `schema` | `1.0` | text, structured |
 | `LlmRubric` | `rubric` or `rubric_from`, `judge`, **`threshold`**, **`tolerance`** | mandatory | text, conversation |
@@ -1434,6 +1435,38 @@ cases = [
 beside `needle` and `affix`, and `LlmRubric` takes `rubric_from` beside
 `rubric`. Exactly one of the two is declared, and the check refuses both or
 neither when it is built.
+
+**A list of texts, for `OneOf`.** *Arrives with digline 1.6.* A value in
+`expect` is a text or a list of texts, `ExpectValue = str | list[str]`.
+`OneOf(choices_from="labels")` reads `expect["labels"]` and passes when the
+output, or the text at its `field`, is exactly one of them; a single text is
+a list of one. A list is held as its texts are: an empty list, an empty text
+in it and a text listed twice are refused, naming the case. A check that
+reads one text, `Contains`, `NotContains`, `Affix` or `LlmRubric`, meets a
+list under its key as an `error` that says so, never as a pass on the list's
+first text. A list's `expect_digest` is of its texts sorted, so the same list
+in another order is the same expectation, and a text's digest is what it was
+before. ([ADR 0069](adr/0069-an-expectation-per-case.md) §2, as amended
+2026-12-06)
+
+```python
+from digline.core import OneOf
+from digline.run import Case
+
+check = OneOf(choices_from="labels", field="data.label")
+cases = [
+    Case(
+        id="t-01",
+        vars={"ask": "My parcel never came"},
+        expect={"labels": ["refund", "shipping"]},
+    ),
+    Case(id="t-02", vars={"ask": "Thanks!"}, expect={"labels": "other"}),
+]
+```
+
+`field` is a dotted path, as `HttpTarget`'s `output_path` is. A path the
+output does not hold, or one that holds anything but text, is an `error`, as
+`Equals` on two kinds of output is, and never a `fail`.
 
 - **What the check is.** The key's name is part of the check: it enters the
   identity and `config_hash`, so `needle_from="must"` and

@@ -49,6 +49,7 @@ from digline.core import (
     MaxSteps,
     Never,
     NotContains,
+    OneOf,
     PassRate,
     PiiAbsent,
     Precision,
@@ -109,6 +110,7 @@ ADDED: list[Assertion] = [
     Before(first="lookup", then="refund"),
     Never(tool="delete"),
     MaxSteps(limit=6, count="model"),
+    OneOf(choices=("refund", "shipping")),
 ]
 
 PER_RUN: list[RunAssertion] = [
@@ -152,6 +154,7 @@ PINNED_IDENTITY = {
     "Before": "40380c2351426e28",
     "Never": "c997b0359134fbb1",
     "MaxSteps": "b83ba22bd4f62ef2",
+    "OneOf": "605acaea10d3c9fe",
     "Precision": "eb1dc4b65364eb3d",
     "Recall": "20c8a5a64464ceec",
     "Accuracy": "ddb968366023a5a1",
