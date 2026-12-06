@@ -28,8 +28,11 @@ text to text or a list of texts.
   does not hold being an `error`. Exact, unless `case_sensitive=False`. In
   `suite.toml` as `type = "one_of"`. `pytest-digline` and the MCP server
   load a suite through the loader the command line uses, so neither needed
-  a change; a test runs one through `pytest-digline`. ([ADR
-  0069](docs/adr/0069-an-expectation-per-case.md) §2, as amended 2026-12-06)
+  a change; a test runs one through `pytest-digline`. Its verdicts record
+  no `check_type` for now, so digline 1.5 reads a run that uses it: the word
+  enters the vocabulary at the next change of schema. ([ADR
+  0069](docs/adr/0069-an-expectation-per-case.md) §2, as amended and noted
+  2026-12-06)
 - **A case's `expect` may hold a list of texts.** A JSON or TOML array, read
   by `one_of`. An empty list, an empty text in it and a text listed twice
   are refused, naming the case. A check that reads one text meets a list as

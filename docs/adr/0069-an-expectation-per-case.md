@@ -197,6 +197,16 @@ was the case's own. A check that looks for **one of several values**,
   list as for a text. The value is payload, as a text is, and reaches no
   field that crosses. No schema, no wire key.
 
+*Noted 2026-12-06, by Alessandro Prandini's ruling (P-1796), the amendment
+above kept as written.* **`one_of` records no `check_type` while the schema
+is 25.** `check_type` is a closed vocabulary (ADR 0067 §1 (d)), and a reader
+refuses a word it does not know: a run with a `OneOf` in it, written with the
+word, was refused whole by digline 1.5.3's reader. So `one_of` is a token of
+the `suite.toml` and not yet a word of `CheckType`, its verdicts record no
+type, and a 1.5 reader reads the run; `tests/test_one_of.py` builds that
+reader from its tag and reads one. The word enters the vocabulary at the next
+change of schema, with #1062.
+
 ### 3. (b) A check that wraps: `PerCase`
 
 ```python
