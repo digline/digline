@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.5.3 — unreleased
+## 1.5.3 — 2026-12-06
 
 digline **1.5.3**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** sentences that say more, and an image whose Debian packages
@@ -92,6 +92,20 @@ command says, and none changes an exit code, an option, a public name, a
   published carried the versions before them, which forty open code scanning
   alerts of the image scan named on linux/arm64. The pins come out when the
   base carries these versions.
+
+### Seen working in a browser — not owed
+
+- **Neither walkthrough was owed for 1.5.3, and neither ran.** Nothing in
+  the launch key, the hand-over or the promote form of `digline view
+  --allow-promote`, and nothing in the key, the forms, the lines under the
+  buttons or the script that keeps them equal to the form of `digline view
+  --allow-record`, changed since 1.5.2. Between `v1.5.2` and `38a3e423`,
+  measured on 2026-12-06, `src/` moves in eight files. What `digline view`
+  shows moves in text alone: the heading and the sentences of the *where*
+  and state pages (`cli/recorder_pages.py`), and the report's block on what
+  passing every sample does not rule out (`report/render.py`). No line of
+  the diff touches a form, a button, a cookie, the launch key or the
+  hand-over.
 
 ## 1.5.2 — 2026-12-05
 
