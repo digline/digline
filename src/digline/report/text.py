@@ -1418,22 +1418,36 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "reads schema {schema}, so none of them is read here."
         ),
         "view.where.unread.held": "{count} at schema {version}",
-        "per_sample.line": "Per sample, the target's cost and time: {sides}",
         "per_sample.this_run": "this run",
-        "per_sample.reference": "the reference",
         "per_sample.cost": "cost mean {mean}, median {median}",
         "per_sample.time": "time mean {mean}, median {median}",
-        "per_sample.recorded.one": "{label} {figures}, over 1 recorded answer",
-        "per_sample.recorded.many": "{label} {figures}, over {count} recorded answers",
-        "per_sample.billed": (
-            "{label} cost mean {mean} from its bill, over {calls} calls, and no "
-            "median and no time: {why}"
+        "per_sample.recorded.one": (
+            "Per sample, {label}: {figures}, over 1 recorded answer."
         ),
-        "per_sample.why.reference": "a reference keeps no recorded answer",
-        "per_sample.why.unrecorded": "it recorded no answers",
-        "per_sample.moved": ". Moved: {what}.",
+        "per_sample.recorded.many": (
+            "Per sample, {label}: {figures}, over {count} recorded answers."
+        ),
+        "per_sample.billed.one": (
+            "Per sample, {label}: cost mean {mean} from its bill, over 1 call; no "
+            "median and no time, because it recorded no answers."
+        ),
+        "per_sample.billed.many": (
+            "Per sample, {label}: cost mean {mean} from its bill, over {calls} "
+            "calls; no median and no time, because it recorded no answers."
+        ),
+        "per_sample.reference.one": (
+            "The reference: cost mean {mean} from its bill, over 1 call, and only "
+            "the mean: a reference keeps no recorded answer, so it has no median "
+            "and no time."
+        ),
+        "per_sample.reference.many": (
+            "The reference: cost mean {mean} from its bill, over {calls} calls, and "
+            "only the mean: a reference keeps no recorded answer, so it has no "
+            "median and no time."
+        ),
+        "per_sample.moved": "Moved: {what}.",
         "per_sample.moved.mean_usd": "cost mean {by}",
-        "per_sample.moved.billed_usd": "cost mean, bill against bill, {by}",
+        "per_sample.moved.billed_usd": "cost mean {by}, bill against bill",
         "per_sample.moved.median_usd": "cost median {by}",
         "per_sample.moved.mean_ms": "time mean {by}",
         "per_sample.moved.median_ms": "time median {by}",
@@ -3783,24 +3797,38 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "nessuna."
         ),
         "view.where.unread.held": "{count} allo schema {version}",
-        "per_sample.line": "Per campione, costo e tempo del target: {sides}",
         "per_sample.this_run": "questa esecuzione",
-        "per_sample.reference": "il riferimento",
         "per_sample.cost": "costo medio {mean}, mediano {median}",
         "per_sample.time": "tempo medio {mean}, mediano {median}",
-        "per_sample.recorded.one": "{label} {figures}, su 1 risposta registrata",
+        "per_sample.recorded.one": (
+            "Per campione, {label}: {figures}, su 1 risposta registrata."
+        ),
         "per_sample.recorded.many": (
-            "{label} {figures}, su {count} risposte registrate"
+            "Per campione, {label}: {figures}, su {count} risposte registrate."
         ),
-        "per_sample.billed": (
-            "{label} costo medio {mean} dal suo conto, su {calls} chiamate, e "
-            "nessuna mediana e nessun tempo: {why}"
+        "per_sample.billed.one": (
+            "Per campione, {label}: costo medio {mean} dal suo conto, su 1 "
+            "chiamata; nessuna mediana e nessun tempo, perché non ha registrato "
+            "le risposte."
         ),
-        "per_sample.why.reference": "un riferimento non tiene risposte registrate",
-        "per_sample.why.unrecorded": "non ha registrato le risposte",
-        "per_sample.moved": ". Variazione: {what}.",
+        "per_sample.billed.many": (
+            "Per campione, {label}: costo medio {mean} dal suo conto, su {calls} "
+            "chiamate; nessuna mediana e nessun tempo, perché non ha registrato "
+            "le risposte."
+        ),
+        "per_sample.reference.one": (
+            "Il riferimento: costo medio {mean} dal suo conto, su 1 chiamata, e "
+            "solo la media: un riferimento non tiene risposte registrate, quindi "
+            "non ha mediana né tempo."
+        ),
+        "per_sample.reference.many": (
+            "Il riferimento: costo medio {mean} dal suo conto, su {calls} "
+            "chiamate, e solo la media: un riferimento non tiene risposte "
+            "registrate, quindi non ha mediana né tempo."
+        ),
+        "per_sample.moved": "Variazione: {what}.",
         "per_sample.moved.mean_usd": "costo medio {by}",
-        "per_sample.moved.billed_usd": "costo medio, conto contro conto, {by}",
+        "per_sample.moved.billed_usd": "costo medio {by}, conto contro conto",
         "per_sample.moved.median_usd": "costo mediano {by}",
         "per_sample.moved.mean_ms": "tempo medio {by}",
         "per_sample.moved.median_ms": "tempo mediano {by}",

@@ -1010,8 +1010,9 @@ def judge_words(
     answer the target gave in the sample that disagreed. Then, where the run
     recorded the answers or the samples failed for different reasons, each case
     a judged check failed in every sample: the reason as recorded, which then
-    closes with each sample's words, and the first answer where there is one. Empty where there is none, and
-    for a redacted run, which carries no reason and no answer.
+    closes with each sample's words, and the first answer where there is one.
+    Empty where there is none, and for a redacted run, which carries no
+    reason and no answer.
 
     An answer is cut at `answer_chars` characters, and the cut says how many
     remain and the command that shows the whole answer. A structured answer is

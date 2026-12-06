@@ -68,11 +68,26 @@ def test_compare_says_the_reference_has_only_the_mean() -> None:
     reference = without_responses(a_run({"a": 0.001, "b": 0.002}))
     line = compare_per_sample(now, reference, locale="en")
     assert line == (
-        "Per sample, the target's cost and time: this run cost mean 0.004500 "
-        "USD, median 0.004500 USD, time mean 450.0 ms, median 450.0 ms, over 2 "
-        "recorded answers; the reference cost mean 0.001500 USD from its bill, "
-        "over 2 calls, and no median and no time: a reference keeps no "
-        "recorded answer. Moved: cost mean, bill against bill, +0.003000 USD."
+        "Per sample, this run: cost mean 0.004500 USD, median 0.004500 USD, "
+        "time mean 450.0 ms, median 450.0 ms, over 2 recorded answers. The "
+        "reference: cost mean 0.001500 USD from its bill, over 2 calls, and "
+        "only the mean: a reference keeps no recorded answer, so it has no "
+        "median and no time. Moved: cost mean +0.003000 USD, bill against bill."
+    )
+
+
+def test_one_call_is_one_call() -> None:
+    line = compare_per_sample(
+        a_run({"a": 0.002}, record=False),
+        without_responses(a_run({"a": 0.001})),
+        locale="en",
+    )
+    assert line == (
+        "Per sample, this run: cost mean 0.002000 USD from its bill, over 1 "
+        "call; no median and no time, because it recorded no answers. The "
+        "reference: cost mean 0.001000 USD from its bill, over 1 call, and only "
+        "the mean: a reference keeps no recorded answer, so it has no median "
+        "and no time. Moved: cost mean +0.001000 USD, bill against bill."
     )
 
 
@@ -86,7 +101,7 @@ def test_compare_sets_the_bill_against_the_bill() -> None:
     reference = without_responses(a_run({"a": 0.001}))
     line = compare_per_sample(now, reference, locale="en")
     assert line is not None
-    assert line.endswith("Moved: cost mean, bill against bill, +0.003000 USD.")
+    assert line.endswith("Moved: cost mean +0.003000 USD, bill against bill.")
 
 
 def test_compare_is_silent_where_neither_side_knows_its_cost() -> None:
@@ -108,12 +123,12 @@ def test_diff_says_means_medians_and_what_moved() -> None:
     right = a_run({"a": 0.002, "b": 0.004, "c": 0.009})
     line = diff_per_sample(left, right, labels=("L", "R"), locale="en")
     assert line == (
-        "Per sample, the target's cost and time: L cost mean 0.002000 USD, "
-        "median 0.002000 USD, time mean 200.0 ms, median 200.0 ms, over 3 "
-        "recorded answers; R cost mean 0.005000 USD, median 0.004000 USD, time "
-        "mean 500.0 ms, median 400.0 ms, over 3 recorded answers. Moved: cost "
-        "mean +0.003000 USD, cost median +0.002000 USD, time mean +300.0 ms, "
-        "time median +200.0 ms."
+        "Per sample, L: cost mean 0.002000 USD, median 0.002000 USD, time mean "
+        "200.0 ms, median 200.0 ms, over 3 recorded answers. Per sample, R: "
+        "cost mean 0.005000 USD, median 0.004000 USD, time mean 500.0 ms, "
+        "median 400.0 ms, over 3 recorded answers. Moved: cost mean +0.003000 "
+        "USD; cost median +0.002000 USD; time mean +300.0 ms; time median "
+        "+200.0 ms."
     )
 
 
@@ -122,8 +137,8 @@ def test_the_line_has_an_italian_reading() -> None:
     reference = without_responses(a_run({"a": 0.001}))
     line = compare_per_sample(now, reference, locale="it")
     assert line is not None
-    assert line.startswith("Per campione, costo e tempo del target: ")
-    assert "nessuna mediana e nessun tempo" in line
+    assert line.startswith("Per campione, questa esecuzione: ")
+    assert "solo la media" in line and "non ha mediana né tempo" in line
 
 
 SUITE = """
@@ -170,13 +185,11 @@ def test_the_commands_print_it_and_no_json_key_carries_it(tmp_path: Path) -> Non
     assert (
         compared.stdout.rstrip("\n")
         .splitlines()[-1]
-        .startswith(
-            "Per sample, the target's cost and time: this run cost mean 0.003000 USD"
-        )
+        .startswith("Per sample, this run: cost mean 0.003000 USD")
     )
-    assert "Moved: cost mean, bill against bill, +0.002000 USD." in compared.stdout
+    assert "Moved: cost mean +0.002000 USD, bill against bill." in compared.stdout
     diffed = cli(tmp_path, "diff", "--suite", "suite.py", key, "latest")
-    assert "Moved: cost mean +0.002000 USD, cost median +0.002000 USD" in (
+    assert "Moved: cost mean +0.002000 USD; cost median +0.002000 USD" in (
         diffed.stdout
     )
     as_json = cli(

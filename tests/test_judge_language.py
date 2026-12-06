@@ -115,7 +115,7 @@ def test_an_undeclared_language_asks_in_the_rubric_s_language() -> None:
     judge = scored()
     judge("Output to judge:\nRoma.")
     assert judge.systems == [DEFAULT]
-    assert DEFAULT == f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}"
+    assert f"{SCORE_SYSTEM}\n\n{RUBRIC_LANGUAGE_LINE}" == DEFAULT
 
 
 def test_a_claim_judge_with_no_language_is_asked_as_before() -> None:

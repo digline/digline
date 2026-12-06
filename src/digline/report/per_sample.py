@@ -89,17 +89,20 @@ def _ms(value: float) -> str:
     return f"{value:.1f} ms"
 
 
-def _side(figures: PerSample, label: str, *, why: str, locale: Locale) -> str:
-    """One side in words: what it was read from, and what it lacks."""
+def _count(n: int) -> str:
+    return "one" if n == 1 else "many"
+
+
+def _side(figures: PerSample, label: str, *, locale: Locale) -> str:
+    """One run in a sentence: what it was read from, and what it lacks."""
     if not figures.recorded:
         assert figures.mean_usd is not None
         return phrase(
             locale,
-            "per_sample.billed",
+            f"per_sample.billed.{_count(figures.calls)}",
             label=label,
             mean=_usd(figures.mean_usd),
             calls=figures.calls,
-            why=why,
         )
     parts: list[str] = []
     if figures.mean_usd is not None and figures.median_usd is not None:
@@ -122,10 +125,22 @@ def _side(figures: PerSample, label: str, *, why: str, locale: Locale) -> str:
         )
     return phrase(
         locale,
-        f"per_sample.recorded.{'one' if figures.recorded == 1 else 'many'}",
+        f"per_sample.recorded.{_count(figures.recorded)}",
         label=label,
         figures=", ".join(parts),
         count=figures.recorded,
+    )
+
+
+def _reference(figures: PerSample, *, locale: Locale) -> str:
+    """The reference in a sentence: its bill's mean, and that it has nothing
+    else. Said in clear wherever the reference is on the line. (P-1794)"""
+    assert figures.billed_usd is not None
+    return phrase(
+        locale,
+        f"per_sample.reference.{_count(figures.calls)}",
+        mean=_usd(figures.billed_usd),
+        calls=figures.calls,
     )
 
 
@@ -151,47 +166,34 @@ def _moved(
         moved.append(phrase(locale, key, by=by))
     if not moved:
         return ""
-    return phrase(locale, "per_sample.moved", what=", ".join(moved))
+    return phrase(locale, "per_sample.moved", what="; ".join(moved))
 
 
 def compare_per_sample(run: Run, baseline: Run, *, locale: Locale) -> str | None:
     """`compare`'s line: this run per sample, the reference's mean from its
-    bill and that it has nothing else, and what moved. `None` where neither
-    side says anything."""
+    bill and that it has nothing else, and what moved, bill against bill.
+    `None` where neither side says anything."""
     now, before = per_sample(run), per_sample(baseline)
     if now is None and before is None:
         return None
-    sides: list[str] = []
+    said: list[str] = []
     if now is not None:
-        sides.append(
-            _side(
-                now,
-                phrase(locale, "per_sample.this_run"),
-                why=phrase(locale, "per_sample.why.unrecorded"),
-                locale=locale,
-            )
-        )
+        said.append(_side(now, phrase(locale, "per_sample.this_run"), locale=locale))
     if before is not None:
-        sides.append(
-            _side(
-                before,
-                phrase(locale, "per_sample.reference"),
-                why=phrase(locale, "per_sample.why.reference"),
-                locale=locale,
-            )
-        )
+        said.append(_reference(before, locale=locale))
     # The bill's mean on both sides, never this run's recorded mean against
     # the reference's bill: the two are read from different things, and a
     # retried call is on the bill and not among the answers. (P-1794)
-    moved = ""
     if now is not None and before is not None:
-        moved = _moved(
-            PerSample(mean_usd=before.billed_usd),
-            PerSample(mean_usd=now.billed_usd),
-            locale,
-            billed=True,
+        said.append(
+            _moved(
+                PerSample(mean_usd=before.billed_usd),
+                PerSample(mean_usd=now.billed_usd),
+                locale,
+                billed=True,
+            )
         )
-    return phrase(locale, "per_sample.line", sides="; ".join(sides)) + moved
+    return " ".join(part for part in said if part)
 
 
 def diff_per_sample(
@@ -202,11 +204,11 @@ def diff_per_sample(
     first, second = per_sample(left), per_sample(right)
     if first is None and second is None:
         return None
-    why = phrase(locale, "per_sample.why.unrecorded")
-    sides = [
-        _side(figures, label, why=why, locale=locale)
+    said = [
+        _side(figures, label, locale=locale)
         for figures, label in ((first, labels[0]), (second, labels[1]))
         if figures is not None
     ]
-    moved = "" if first is None or second is None else _moved(first, second, locale)
-    return phrase(locale, "per_sample.line", sides="; ".join(sides)) + moved
+    if first is not None and second is not None:
+        said.append(_moved(first, second, locale))
+    return " ".join(part for part in said if part)
