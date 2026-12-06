@@ -501,6 +501,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.5.2": (
+            "the release before 1.5.3, told as history: its paragraph in the "
+            "Status block"
+        ),
         "2.7.1": (
             "not a digline version: the slsa-verifier release that verified "
             "v1.5.2's provenance, in v1.5.2's paragraph of the Status block: "
@@ -1409,6 +1413,14 @@ RECORDED: dict[str, dict[str, str]] = {
         "not a digline version",
         "26.2.2": "the pip the image upgrades to, held to an exact version by "
         "tests/test_docker.py and kept by image-scan.yml, not a digline version",
+        "1.5.2": "the release whose published image the Trivy alerts that "
+        "pinned the Debian packages were raised against: history",
+        "3.5.9": "the Debian openssl the base carried on 2026-12-06, which the "
+        "Trivy alerts name, not a digline version",
+        "3.5.10": "the Debian openssl the image pins from trixie-security, "
+        "3.5.10-1~deb13u1, not a digline version",
+        "1.5.7": "the Debian libzstd1, 1.5.7+dfsg-1 in the base and "
+        "1.5.7+dfsg-1+deb13u1 pinned from trixie-security, not a digline version",
     },
     "src/digline/store/migrate.py": {
         "0.5.0": "'digline-anthropic 0.5.0 or earlier' — the plugin releases "
