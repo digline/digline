@@ -6,7 +6,21 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.5.3 — unreleased
+
+digline **1.5.3**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** sentences that say more, and an image whose Debian packages
+carry their security fixes. No public name is added, removed or renamed, no
+option or exit code changes, `SCHEMA_VERSION` stays 25 and `OUTPUT_VERSION`
+stays 6. This tag publishes digline alone.
+
+**The surface, measured against `v1.5.2`** on `main` at `38a3e423`: the
+derived JSON contract (`tools/contract_diff.py`) prints nothing, and its
+control, `v1.4.0..v1.5.0`, prints 62 lines. In `src/` eight files moved, in
+`cli/`, `host/`, `report/` and `wire/`, and none in `core/` or `store/`. The
+functions added without a leading underscore, `failure_bound`,
+`unfailed_lines`, `unjudged_clause`, `unjudged_counts`, `where_title` and
+`where_replay`, are in no `__all__`. Nothing under `packages/` moved.
 
 Read off a hand-written, multi-turn agent with a suite of its own: what its
 author met on the way, said where it was met. Each line below changes what a
@@ -68,6 +82,16 @@ command says, and none changes an exit code, an option, a public name, a
     - a classifier with more than two classes is read with `PassRate` and
       `by_group=True`, with an example and no confusion matrix.
   - `docs/explain.md` quotes the new form of the cut line.
+
+### The image
+
+- **Four Debian packages are pinned from the security repository.**
+  `libssl3t64`, `openssl` and `openssl-provider-legacy` at
+  3.5.10-1~deb13u1, and `libzstd1` at 1.5.7+dfsg-1+deb13u1, from Debian 13's
+  `trixie-security`, without moving the base digest. The image 1.5.2
+  published carried the versions before them, which forty open code scanning
+  alerts of the image scan named on linux/arm64. The pins come out when the
+  base carries these versions.
 
 ## 1.5.2 — 2026-12-05
 

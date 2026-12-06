@@ -31,7 +31,7 @@ FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0
 # reads the tags back out of this file rather than repeating them — so an image
 # that lags a release fails in the repository, before anything reaches a
 # registry.
-ARG DIGLINE_VERSION=1.5.2
+ARG DIGLINE_VERSION=1.5.3
 ARG DIGLINE_ANTHROPIC_VERSION=0.11.0
 ARG DIGLINE_OPENAI_VERSION=0.9.0
 ARG DIGLINE_BEDROCK_VERSION=0.10.0
@@ -58,8 +58,26 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 # tree it considers someone else's, `git_commit()` reads that refusal as "no
 # commit", and the run loses the field with nothing said. The scope of the
 # blanket is one container that already has the whole tree mounted into it.
+#
+# *Added 2026-12-06, for digline 1.5.3; remove these pins when the base
+# carries these versions.* The four packages pinned beside `git` come from
+# Debian 13's security repository (`trixie-security`), which the base's
+# sources already list. Trivy's code scanning alerts open on 2026-12-06
+# against the image 1.5.2 published, first raised on 2026-11-30 and
+# 2026-12-04, name them on linux/arm64, forty alerts in all: libssl3t64, openssl and openssl-provider-legacy, of
+# the one `openssl` source, at 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1,
+# and libzstd1 at 1.5.7+dfsg-1, fixed in 1.5.7+dfsg-1+deb13u1. The base
+# digest above still carries the versions the alerts name, read on
+# 2026-12-06 on both platforms, and the repository served the fixed ones.
+# An exact version is installed and no other: when the repository stops
+# serving it the build fails, which says the time has come to move the
+# base digest and drop these pins.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends git \
+      libssl3t64=3.5.10-1~deb13u1 \
+      openssl=3.5.10-1~deb13u1 \
+      openssl-provider-legacy=3.5.10-1~deb13u1 \
+      libzstd1=1.5.7+dfsg-1+deb13u1 \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
 
