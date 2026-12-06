@@ -49,6 +49,7 @@ __all__ = [
     "Repeated",
     "budget_exceedances",
     "combine_samples",
+    "said_each_sample",
     "counted",
     "declared_at_least",
     "directions",
@@ -415,6 +416,25 @@ def combine_samples(
     )
 
 
+#: How the reason of a fold that kept no single reason opens: the mean, then
+#: the scores. The one place it is written, so `said_each_sample` can read it.
+MEAN_OPENING = "mean of {samples} samples ("
+
+
+def said_each_sample(verdict: Verdict) -> bool:
+    """Whether a sampled verdict that failed in every sample closes its
+    reason with what each sample said: its samples failed for different
+    reasons. Where they gave one reason the fold kept that reason alone, and
+    it opens with no mean. (P-1795)"""
+    samples = verdict.score.metadata.get("samples")
+    return (
+        verdict.status == "fail"
+        and isinstance(samples, int)
+        and samples >= 2
+        and verdict.reason.startswith(MEAN_OPENING.format(samples=samples))
+    )
+
+
 def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
     """The reason a fold of samples that produced a score gives.
 
@@ -433,7 +453,7 @@ def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
     if len(reasons) == 1 and all(v.score.score is not None for v in verdicts):
         return next(iter(reasons))
     return (
-        f"mean of {len(verdicts)} samples ({_rendered(verdicts)})"
+        f"{MEAN_OPENING.format(samples=len(verdicts))}{_rendered(verdicts)})"
         f"{_could_not_be_judged(verdicts)}"
         f"{_said(verdicts, each=each)}"
     )
