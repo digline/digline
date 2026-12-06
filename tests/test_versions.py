@@ -1419,6 +1419,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "Trivy alerts name, not a digline version",
         "3.5.10": "the Debian openssl the image pins from trixie-security, "
         "3.5.10-1~deb13u1, not a digline version",
+        "4.17.4": "the Debian shadow (login.defs, passwd), 1:4.17.4-2 in the "
+        "base and 1:4.17.4-2+deb13u1 pinned from trixie-security, not a "
+        "digline version",
+        "0.76.1": "the Trivy release the local scan of 2026-12-06 ran, the "
+        "one image-scan.yml pins, not a digline version",
         "1.5.7": "the Debian libzstd1, 1.5.7+dfsg-1 in the base and "
         "1.5.7+dfsg-1+deb13u1 pinned from trixie-security, not a digline version",
     },

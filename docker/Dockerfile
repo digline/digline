@@ -64,20 +64,29 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 # Debian 13's security repository (`trixie-security`), which the base's
 # sources already list. Trivy's code scanning alerts open on 2026-12-06
 # against the image 1.5.2 published, first raised on 2026-11-30 and
-# 2026-12-04, name them on linux/arm64, forty alerts in all: libssl3t64, openssl and openssl-provider-legacy, of
-# the one `openssl` source, at 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1,
-# and libzstd1 at 1.5.7+dfsg-1, fixed in 1.5.7+dfsg-1+deb13u1. The base
-# digest above still carries the versions the alerts name, read on
-# 2026-12-06 on both platforms, and the repository served the fixed ones.
-# An exact version is installed and no other: when the repository stops
-# serving it the build fails, which says the time has come to move the
-# base digest and drop these pins.
+# 2026-12-04, name them on linux/arm64, forty alerts in all: libssl3t64,
+# openssl and openssl-provider-legacy, of the one `openssl` source, at
+# 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1, and libzstd1 at 1.5.7+dfsg-1,
+# fixed in 1.5.7+dfsg-1+deb13u1. The base digest above still carries the
+# versions the alerts name, read on 2026-12-06 on both platforms, and the
+# repository served the fixed ones. An exact version is installed and no
+# other: when the repository stops serving it the build fails, which says
+# the time has come to move the base digest and drop these pins.
+#
+# *Added 2026-12-06, after digline 1.5.3; remove with the pins above.*
+# login.defs and passwd, of the `shadow` source, at 1:4.17.4-2+deb13u1 from
+# the same repository. No code scanning alert named them: Trivy 0.76.1, run
+# locally on 2026-12-06 against the image 1.5.3 published, found them at
+# 1:4.17.4-2 on both platforms, with that version as the fix, and the
+# repository served it on both.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends git \
       libssl3t64=3.5.10-1~deb13u1 \
       openssl=3.5.10-1~deb13u1 \
       openssl-provider-legacy=3.5.10-1~deb13u1 \
       libzstd1=1.5.7+dfsg-1+deb13u1 \
+      login.defs=1:4.17.4-2+deb13u1 \
+      passwd=1:4.17.4-2+deb13u1 \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
 
