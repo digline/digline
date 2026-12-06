@@ -3059,7 +3059,7 @@ SUMMARY_OUTCOMES: Sequence[Outcome] = ("regressed", "errored")
 
 def _summarized(comparison: Comparison) -> Sequence[AssertionDelta]:
     """Regressions first, then what could not be compared, then what could not
-    run.
+    run, then what improved.
 
     The last group is *not* simply the `errored` outcome. A case added to the
     suite that fails on its first day is classified `new`, because rule 1 of
@@ -3092,7 +3092,16 @@ def _summarized(comparison: Comparison) -> Sequence[AssertionDelta]:
         and d.current is not None
         and d.current.status == "error"
     ]
-    return (*regressed, *incomparable, *unjudged)
+    # Selected as the regressions are, by the same three conditions with the
+    # other direction: a headline that counts "1 check improved" names it
+    # below, as it names the one that got worse. Last, because the list is
+    # read from the top and nothing here needs fixing. (P-1793)
+    improved = [
+        d
+        for d in comparison.deltas
+        if d.outcome == "improved" and not d.instrument and not d.denominator_moved
+    ]
+    return (*regressed, *incomparable, *unjudged, *improved)
 
 
 def artifact_lines(comparison: Comparison, *, locale: Locale) -> Sequence[str]:
@@ -3185,7 +3194,8 @@ def summary_lines(
     locale: Locale,
     limit: int | None = None,
 ) -> Sequence[str]:
-    """One line per regression and per unjudged check: what to fix, in order.
+    """One line per regression, per check not compared, per unjudged check
+    and per improvement: what to fix, in order, then what got better.
 
     The third field is produced by the **same** `check_line()` that fills the
     report's "what happened" column, so a terminal and a document can never
