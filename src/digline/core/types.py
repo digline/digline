@@ -36,6 +36,7 @@ __all__ = [
     "ConfigValue",
     "Disclosure",
     "EvaluatorInputs",
+    "ExpectValue",
     "Finish",
     "JudgeReply",
     "Message",
@@ -187,6 +188,7 @@ type CheckType = Literal[
     "json_schema",
     "length",
     "levenshtein",
+    "one_of",
     "regex",
     "tool_called_with",
     "tools_called",
@@ -1102,6 +1104,12 @@ class Usage:
 NO_USAGE = Usage(input_tokens=0, output_tokens=0)
 
 
+#: What a case's `expect` holds under one name: the text a check looks for or
+#: judges against, or a list of texts of which the output must be one.
+#: (ADR 0069 §2, as amended 2026-12-06)
+type ExpectValue = str | list[str]
+
+
 @dataclass(frozen=True, slots=True)
 class EvaluatorInputs:
     """The only input an assertion receives, built by a mapper.
@@ -1137,8 +1145,10 @@ class EvaluatorInputs:
     #: What the case declares a check expects of it, by name: the case's
     #: `expect`, which reaches the checks and nothing else. A check declared
     #: with `needle_from="must"` reads `expect["must"]`. Empty where the case
-    #: declares none, and on a response that has no case. (ADR 0069 §2)
-    expect: Mapping[str, str] = field(default_factory=dict[str, str])
+    #: declares none, and on a response that has no case. A value is a text,
+    #: or a list of texts for a check that looks for one of them, `OneOf`.
+    #: (ADR 0069 §2, as amended 2026-12-06)
+    expect: Mapping[str, ExpectValue] = field(default_factory=dict[str, ExpectValue])
 
 
 @dataclass(frozen=True, slots=True)

@@ -50,7 +50,7 @@ from digline.core.refused import NameRef, RefusedError, Written
 from digline.core.run import RecordedStep
 from digline.core.sampling import declared_at_least, judgements_per_answer
 from digline.core.tokens import TokenKind
-from digline.core.types import OMITTED_WHILE_NONE, floor_width_refusal
+from digline.core.types import OMITTED_WHILE_NONE, ExpectValue, floor_width_refusal
 
 __all__ = [
     "BlindTolerance",
@@ -586,7 +586,7 @@ class Case:
     #: and outside `config_hash`, as every case is. Omitted while `None`, so a
     #: case that declares none digests as it did before the field existed.
     #: (ADR 0069 §2)
-    expect: Mapping[str, str] | None = field(
+    expect: Mapping[str, ExpectValue] | None = field(
         default=None, metadata={OMITTED_WHILE_NONE: True}
     )
 
@@ -725,7 +725,7 @@ class Case:
                     )
                 )
 
-    def _check_expect(self, expect: Mapping[str, str]) -> None:
+    def _check_expect(self, expect: Mapping[str, ExpectValue]) -> None:
         """An `expect` that names something, with text for every name.
 
         Empty is refused for `expected`'s reason: `{}` and no `expect` would be
@@ -767,6 +767,9 @@ class Case:
                         "non-empty name a check's _from reads",
                     )
                 )
+            if isinstance(value, list):
+                self._check_choices(key, cast("list[object]", value))
+                continue
             if not isinstance(value, str) or not value:  # pyright: ignore[reportUnnecessaryIsInstance]
                 raise RefusedError(
                     Written.said(
@@ -775,9 +778,49 @@ class Case:
                         f" declares expect.{key} as "
                         f"{'empty text' if value == '' else type(value).__name__}: "
                         "it is the text a check looks for or judges against, "
-                        "and '' is in every output",
+                        "or a list of texts, and '' is in every output",
                     )
                 )
+
+    def _check_choices(self, key: str, values: list[object]) -> None:
+        """A list under `expect`: texts a check looks for one of, each held to
+        what a single text is held to. Empty is refused, since *one of none*
+        is a check nothing passes, and a text repeated in one list is refused,
+        since it says nothing a single mention does not. (ADR 0069 §2, as
+        amended 2026-12-06)"""
+        if not values:
+            raise RefusedError(
+                Written.said(
+                    "case ",
+                    NameRef("case_id", self.id),
+                    f" declares expect.{key} as an empty list: a list is the "
+                    "texts an output must be one of, and one of none is a "
+                    "check nothing passes",
+                )
+            )
+        seen: set[str] = set()
+        for position, value in enumerate(values, start=1):
+            if not isinstance(value, str) or not value:
+                raise RefusedError(
+                    Written.said(
+                        "case ",
+                        NameRef("case_id", self.id),
+                        f" declares expect.{key} with entry {position} as "
+                        f"{'empty text' if value == '' else type(value).__name__}:"
+                        " every entry of the list is a text, and '' is in "
+                        "every output",
+                    )
+                )
+            if value in seen:
+                raise RefusedError(
+                    Written.said(
+                        "case ",
+                        NameRef("case_id", self.id),
+                        f" declares expect.{key} with entry {position} "
+                        "repeating an earlier one: each text is listed once",
+                    )
+                )
+            seen.add(value)
 
 
 @dataclass(frozen=True, slots=True)

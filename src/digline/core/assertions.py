@@ -37,6 +37,7 @@ from digline.core.types import (
     CheckKind,
     ClaimReply,
     EvaluatorInputs,
+    ExpectValue,
     JudgeReply,
     Message,
     Output,
@@ -73,6 +74,7 @@ __all__ = [
     "MaxSteps",
     "Never",
     "NotContains",
+    "OneOf",
     "PiiAbsent",
     "Regex",
     "Subsequence",
@@ -230,9 +232,14 @@ def _one_of(cls: str, value: str, key: str, *, both: bool) -> RefusedError:
 EXPECT_DIGEST = "expect_digest"
 
 
-def expect_digest(value: str) -> str:
+def expect_digest(value: ExpectValue) -> str:
     """The digest of the value a check read from a case's `expect`, recorded
     as `expect_digest` in its verdict's metadata.
+
+    A list is digested in a canonical order: its texts sorted, then written as
+    compact JSON, so a list written in another order is the same expectation.
+    A text digests as it always did, so no recorded digest moves. (ADR 0069
+    §2, as amended 2026-12-06)
 
     **Payload, and a string so that it stays payload**: `travels` lets no
     string cross, so a redacted document and a projection, which is redacted
@@ -241,7 +248,12 @@ def expect_digest(value: str) -> str:
     same case read side by side where both are whole say whether the
     expectation moved. (ADR 0069 §2, point 2)
     """
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+    text = (
+        value
+        if isinstance(value, str)
+        else json.dumps(sorted(value), ensure_ascii=False, separators=(",", ":"))
+    )
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def expectation_key(check: object) -> str | None:
@@ -421,6 +433,14 @@ class AssertionBase:
                 "driver does not ask a case this check without it, so these "
                 "inputs did not come from a case that declares it"
             )
+        if not isinstance(found, str):
+            # Never the list's first text: a check written for one text that
+            # passed on a list's first would pass for a reason nobody wrote.
+            # (ADR 0069 §2, as amended 2026-12-06)
+            return self._error(
+                f"the case declares expect.{key} as a list of {len(found)} "
+                f"texts, and {at} reads one text: a list is read by one_of"
+            )
         return found, {EXPECT_DIGEST: expect_digest(found)}
 
     def _accept(self, output: Output) -> Verdict | None:
@@ -544,6 +564,176 @@ class Contains(AssertionBase):
         return self._binary(
             ok, f"'{wanted}' {'found' if ok else 'not found'} in the output", measured
         )
+
+
+def _dig(output: object, path: str) -> tuple[bool, object]:
+    """The value at a dotted `path` in a structured output, and whether there
+    is one. Dotted, as `HttpTarget`'s `output_path` is, and not a query
+    language: a key that holds a dot is not reachable, and says so by not
+    being found."""
+    found: object = output
+    for step in path.split("."):
+        if not isinstance(found, Mapping):
+            return False, None
+        level = cast("Mapping[str, object]", found)
+        if step not in level:
+            return False, None
+        found = level[step]
+    return True, found
+
+
+@dataclass(frozen=True, slots=True)
+class OneOf(AssertionBase):
+    """The output is exactly one of a list of texts: a classifier's label, a
+    route, a yes or a no.
+
+    The list is `choices`, the same for every case, or the case's own:
+    `choices_from="labels"` reads `expect["labels"]`, a list or a single text,
+    and a case that declares no `labels` is not asked this check. On a
+    structured output, `field` is the dotted path of the text to read,
+    `"data.label"`, as `HttpTarget`'s `output_path` is; a path the output
+    does not hold is an `error`, as `Equals` on two kinds of output is, and
+    never a fail. Equality is exact, and with `case_sensitive=False` it is
+    exact after folding case. (ADR 0069 §2, as amended 2026-12-06)
+    """
+
+    # Declared before `field`, whose name shadows `dataclasses.field` in the
+    # rest of the class body. Both are keyword only, so the order of the
+    # positional parameters is the one written below.
+    floor_standard_errors: float | None = field(default=None, kw_only=True)
+    choices_from: str | None = _expect_field()
+    choices: Sequence[str] | None = None
+    field: str | None = None
+    case_sensitive: bool = True
+    name: str = "one_of"
+    KIND: ClassVar[CheckKind] = "deterministic"
+    threshold: float = 1.0
+    tolerance: float = 0.0
+    accepts: frozenset[OutputKind] = TEXT_OR_STRUCTURED
+
+    def __post_init__(self) -> None:
+        if (self.choices is None) == (self.choices_from is None):
+            raise _one_of(
+                "OneOf", "choices", "choices_from", both=self.choices_from is not None
+            )
+        if self.choices_from is not None and not self.choices_from:
+            raise RefusedError(
+                "OneOf.choices_from must not be empty: it names a key in expect"
+            )
+        if self.choices is not None:
+            # A tuple, so the check stays hashable and its identity is the
+            # same whether the list came from Python or from a suite.toml.
+            if isinstance(self.choices, str):
+                raise RefusedError(
+                    "OneOf.choices is a list of texts, not one text: write "
+                    "choices=[...]"
+                )
+            choices = tuple(self.choices)
+            _held_choices(choices, self.case_sensitive)
+            object.__setattr__(self, "choices", choices)
+        if self.field is not None and (not self.field or "" in self.field.split(".")):
+            raise RefusedError(
+                "OneOf.field is a dotted path of keys, such as 'data.label': "
+                "no key in it may be empty"
+            )
+
+    @property
+    def expect_key(self) -> str | None:
+        """The key in a case's `expect` this check reads. (ADR 0069 §2)"""
+        return self.choices_from
+
+    def __call__(self, inputs: EvaluatorInputs) -> Verdict:
+        if (err := self._accept(inputs.output)) is not None:
+            return err
+        read = self._read_choices(inputs)
+        if isinstance(read, Verdict):
+            return read
+        choices, measured = read
+        answer = self._answer(inputs.output)
+        if isinstance(answer, Verdict):
+            return answer
+
+        def fold(text: str) -> str:
+            return text if self.case_sensitive else text.casefold()
+
+        ok = fold(answer) in {fold(choice) for choice in choices}
+        counted = f"{len(choices)} choice{'' if len(choices) == 1 else 's'}"
+        return self._binary(
+            ok,
+            f"'{answer}' is {'one' if ok else 'none'} of the {counted}",
+            measured,
+        )
+
+    def _read_choices(
+        self, inputs: EvaluatorInputs
+    ) -> tuple[tuple[str, ...], dict[str, object]] | Verdict:
+        """The texts to look among: `choices`, or the case's own list, with
+        its digest for the verdict's metadata. A single text in `expect` is a
+        list of one."""
+        if self.choices_from is None:
+            assert self.choices is not None
+            return tuple(self.choices), {}
+        found = inputs.expect.get(self.choices_from)
+        if not found:
+            return self._error(
+                f"the case declares no expect.{self.choices_from}, which "
+                "OneOf.choices_from names: the driver does not ask a case this "
+                "check without it, so these inputs did not come from a case "
+                "that declares it"
+            )
+        listed = (found,) if isinstance(found, str) else tuple(found)
+        return listed, {EXPECT_DIGEST: expect_digest(found)}
+
+    def _answer(self, output: Output) -> str | Verdict:
+        """The text the output gives: the whole of a text output, or the value
+        at `field` in a structured one. Anything else is an error that says
+        which, never a fail: the check could not read what it was asked to."""
+        if isinstance(output, str):
+            if self.field is not None:
+                return self._error(
+                    f"OneOf.field names '{self.field}' in a structured output, "
+                    "and this output is text"
+                )
+            return output
+        if self.field is None:
+            return self._error(
+                "the output is structured and OneOf names no field: write "
+                "field='data.label' with the path of the text to read"
+            )
+        present, value = _dig(output, self.field)
+        if not present:
+            return self._error(f"the output has no '{self.field}'")
+        if not isinstance(value, str):
+            return self._error(
+                f"the output's '{self.field}' is {type(value).__name__}, not "
+                "text: OneOf compares texts"
+            )
+        return value
+
+
+def _held_choices(choices: tuple[str, ...], case_sensitive: bool) -> None:
+    """`choices` as `Case.expect` holds a list: not empty, no empty text, and
+    no text twice, where twice is read as the check compares."""
+    if not choices:
+        raise RefusedError(
+            "OneOf.choices must not be empty: one of none is a check nothing passes"
+        )
+    seen: set[str] = set()
+    for position, choice in enumerate(choices, start=1):
+        if not isinstance(choice, str) or not choice:  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise RefusedError(
+                f"OneOf.choices entry {position} is "
+                f"{'empty text' if choice == '' else type(choice).__name__}: "
+                "every choice is a non-empty text"
+            )
+        folded = choice if case_sensitive else choice.casefold()
+        if folded in seen:
+            raise RefusedError(
+                f"OneOf.choices entry {position} repeats an earlier one"
+                f"{'' if case_sensitive else ' once case is folded'}: each "
+                "choice is listed once"
+            )
+        seen.add(folded)
 
 
 @dataclass(frozen=True, slots=True)

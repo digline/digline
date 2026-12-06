@@ -460,6 +460,55 @@ def test_a_check_reads_each_case_s_expectation_from_the_cases_file(
     assert statuses == {"a": ["pass"], "b": ["fail"], "c": []}
 
 
+def test_one_of_reads_a_fixed_list_or_the_case_s_own_from_the_files(
+    build: Build,
+) -> None:
+    """`choices` is a TOML array and `expect` a JSON array, and both build
+    what Python builds: the array becomes the tuple the identity is of.
+    (ADR 0069 §2, as amended 2026-12-06)"""
+    fixed = build(
+        SUITE + TARGET + '\n[[assertions]]\ntype = "one_of"\n'
+        'choices = ["refund", "shipping"]\nfield = "data.label"\n'
+    )
+    [check] = fixed.assertions
+    assert (
+        check.identity
+        == core.OneOf(choices=("refund", "shipping"), field="data.label").identity
+    )
+    listed = build(
+        SUITE + TARGET + '\n[[assertions]]\ntype = "one_of"\nchoices_from = "labels"\n',
+        cases=json.dumps(
+            [
+                {
+                    "id": "a",
+                    "vars": {"question": "?"},
+                    "expect": {"labels": ["refund", "other"]},
+                },
+                {"id": "b", "vars": {"question": "?"}, "expect": {"labels": "other"}},
+                {"id": "c", "vars": {"question": "?"}},
+            ]
+        ),
+    )
+    run = execute(listed, lambda case: Response(output="refund"), created_at=CREATED)
+    statuses = {
+        r.case_id: [v.status for v in r.verdicts if v.score.name == "one_of"]
+        for r in run.results
+    }
+    assert statuses == {"a": ["pass"], "b": ["fail"], "c": []}
+
+
+def test_a_list_in_the_cases_file_is_refused_by_the_case_s_name(
+    build: Build,
+) -> None:
+    with pytest.raises(UsageError, match="as an empty list"):
+        build(
+            SUITE + TARGET + READS_MUST,
+            cases=json.dumps(
+                [{"id": "a", "vars": {"question": "?"}, "expect": {"must": []}}]
+            ),
+        )
+
+
 @pytest.mark.parametrize(
     ("check", "said"),
     [
