@@ -168,6 +168,35 @@ alternative this paragraph does not take.
    branch in `checks_asked` and the driver, the digest. The second: the
    `suite.toml` keys, the cases file's `expect`, the docs.
 
+*Amended 2026-12-06, by Alessandro Prandini's decision (P-1796), the section
+above kept as written: "a mapping of names to text" now reads "a mapping of
+names to text or to a list of texts".* From a first use outside the project,
+where a classifier's answer had to be one of a list of labels and the list
+was the case's own. A check that looks for **one of several values**,
+`OneOf`, reads its list from the case the way `Contains` reads its needle:
+`OneOf(choices_from="labels")` reads `expect["labels"]`. So:
+
+- **`Case.expect` and `EvaluatorInputs.expect` hold `str | list[str]`.** A
+  list is held to what a text is held to, one by one: no empty value, and no
+  empty list, which would make *one of none* a check nothing passes. A value
+  repeated in one list is refused, by the case's name: it says nothing a
+  single mention does not, and a list that holds it twice is one somebody
+  typed by hand and meant otherwise. The cases file and the `suite.toml`
+  write a list as a JSON or TOML array.
+- **A check reads the shape it was written for.** `Contains`, `NotContains`,
+  `Affix` and `LlmRubric` read a text, and one that meets a list under its
+  key is an `error` that says so, by the key, never a pass on the list's
+  first value. `OneOf` reads a list, and a text under its key is a list of
+  one.
+- **The digest of a list is of its values in a canonical order**: sorted,
+  then digested as their canonical JSON, so a list written in another order
+  is the same expectation and does not say *the case's expectation changed*.
+  A text digests as before, so no recorded `expect_digest` moves.
+- **Nothing else moves**: `vars` stay the target's inputs, and the reason
+  this section gives for keeping an expectation out of them holds for a
+  list as for a text. The value is payload, as a text is, and reaches no
+  field that crosses. No schema, no wire key.
+
 ### 3. (b) A check that wraps: `PerCase`
 
 ```python
