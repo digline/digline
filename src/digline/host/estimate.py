@@ -1,4 +1,4 @@
-"""What a run is likely to cost, read from the suite's newest stored run.
+"""What a run is likely to cost, read from a stored run of the suite.
 
 An estimate, never a bound. Nothing before the first call can say what a run
 will cost **at most**: a judge reads the target's answer, which does not exist
@@ -12,6 +12,11 @@ run about to ask for three are three times apart, and a sentence that said
 "26 cases scaled to 26" there would claim the bill does not move. The ceiling that
 holds is `--max-cost`, read against what the run measures as it goes, and it
 is never compared with this. (ADR 0064 §1)
+
+Which run: the newest of the series this run names, where the suite has one;
+otherwise the suite's newest; never a replay, which calls no target and so
+measured nothing of what calling it costs. The line names the run, its series
+and its configuration. (ADR 0064 §1, as amended 2026-12-06)
 """
 
 from __future__ import annotations
@@ -55,9 +60,10 @@ class Estimate:
     every_cost_known: bool | None = True
     #: The series that run names, and the one this run asks for, `None` for
     #: none: said where they differ, since a series is a person's way of
-    #: saying which runs are alike, and the newest run of the suite can be of
-    #: another, a different size. Which run is read does not move: the
-    #: suite's newest (ADR 0064 §1, unchanged by ADR 0073).
+    #: saying which runs are alike. The run read is the newest of this run's
+    #: series where the suite has one, so they differ only where it has none
+    #: and the suite's newest was read instead. (ADR 0064 §1, as amended
+    #: 2026-12-06)
     read_series: str | None = None
     series: str | None = None
     #: That run's configuration hash, and this run's.
@@ -83,8 +89,13 @@ class Estimate:
             over = f"{cases} × {samples} sample{'' if samples == 1 else 's'}"
             scaled = f"{self.planned_cases} × {self.planned_samples}"
         of = "" if self.read_series is None else f", of series {self.read_series}"
+        # The configuration always, and not only where it differs from this
+        # run's: what was read is a run, a series and a configuration, and a
+        # reader weighing the figure is owed all three. (ADR 0064 §1, as
+        # amended 2026-12-06)
+        under = f", configuration {self.read_config_hash}" if self.read_config_hash else ""
         text = (
-            f"estimated from run {self.key}{of}: {self.usd:.4f} USD, its "
+            f"estimated from run {self.key}{of}{under}: {self.usd:.4f} USD, its "
             f"{self.spent_usd:.4f} USD over {over} scaled to {scaled}; an "
             "estimate, not a ceiling"
         )
@@ -117,16 +128,37 @@ def estimate(
     series: str | None = None,
 ) -> Estimate:
     """The estimate for a run of `suite` about to make `plan`, under
-    `config_hash`, read from the newest readable run of the suite. `series`
-    is the series this run asks for, which the sentence names where that run
-    is of another."""
+    `config_hash`, read from the newest readable run of `series` where the
+    suite has one, else from its newest, and never from a replay. `series` is
+    the series this run asks for, which the sentence names where that run is
+    of another."""
     listing = store.scan_runs(suite.tenant, suite.name)
     if not listing.runs:
         if listing.skipped:
             return Estimate(key=None, why=_unread(listing.skipped))
         return Estimate(key=None)
+    runs = [store.read_run(ref) for ref in listing.runs]
+    # A replay judged answers it read off another run and called no target,
+    # so its bill is a judge's alone and says nothing of what a run costs: it
+    # read as 0 USD where it was the newest. (ADR 0064 §1, as amended)
+    measured_runs = [run for run in runs if run.rejudged_from is None]
+    if not measured_runs:
+        newest_replay = max(runs, key=lambda r: r.created_at)
+        key = key_of(newest_replay.created_at, newest_replay.config_hash)
+        return Estimate(
+            key=None,
+            why=(
+                f"its stored runs are replays, the newest {key}, and a replay "
+                "calls no target"
+            ),
+        )
+    # The newest of this run's series where the suite has one: a series is a
+    # person's way of saying which runs are alike, and the suite's newest can
+    # be of another, a different size. Else the suite's newest, as before.
+    alike = [r for r in measured_runs if series_named(r.metadata) == series]
     newest: Run = max(
-        (store.read_run(ref) for ref in listing.runs), key=lambda r: r.created_at
+        alike if series is not None and alike else measured_runs,
+        key=lambda r: r.created_at,
     )
     read_series = series_named(newest.metadata)
     key = key_of(newest.created_at, newest.config_hash)

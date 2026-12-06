@@ -62,7 +62,7 @@ compared: the run's checks and judge with the suite's in force, by their configu
 
 $ digline run --suite suite.py
 digline: tenant 'acme' · 1 case × 1 sample = 1 call to the target
-digline: estimated from run 2026-12-03T17-44-19-810532-00-00-f849e1e676ebb535: 0.0000 USD, its 0.0000 USD over 1 case scaled to 1; an estimate, not a ceiling; that run did not price every call, so the figure is low
+digline: estimated from run 2026-12-03T17-44-19-810532-00-00-f849e1e676ebb535, configuration f849e1e676ebb535: 0.0000 USD, its 0.0000 USD over 1 case scaled to 1; an estimate, not a ceiling; that run did not price every call, so the figure is low
 digline: target: 1 call · counts: none · cost: not known
 2026-12-03T17-44-20-183872-00-00-f849e1e676ebb535
 digline: recorded .digline/acme/runs/hello/2026-12-03T17-44-20-183872-00-00-f849e1e676ebb535.json
@@ -203,7 +203,7 @@ and ask again:
 ```console suite=support
 $ digline run --suite suite.py
 digline: tenant 'northwind' · 2 cases × 1 sample = 2 calls to the target
-digline: estimated from run 2026-12-03T17-44-20-551592-00-00-e7421ec503ccefe8: 0.0090 USD, its 0.0090 USD over 2 cases scaled to 2; an estimate, not a ceiling
+digline: estimated from run 2026-12-03T17-44-20-551592-00-00-e7421ec503ccefe8, configuration e7421ec503ccefe8: 0.0090 USD, its 0.0090 USD over 2 cases scaled to 2; an estimate, not a ceiling
 digline: target: 2 calls · counts: none · cost: 0.008790 USD
 digline: judge: not recorded
 2026-12-03T17-44-20-922213-00-00-e7421ec503ccefe8

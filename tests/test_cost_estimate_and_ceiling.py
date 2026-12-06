@@ -107,8 +107,9 @@ def test_the_second_run_is_estimated_from_the_first(root: Path) -> None:
     second = cli(root, "run", "--suite", "suite.py")
     assert second.returncode == 0, second.stderr
     assert (
-        f"digline: estimated from run {key}: 0.2400 USD, its 0.2400 USD over 3 "
-        "cases × 2 samples scaled to 3 × 2; an estimate, not a ceiling\n"
+        f"digline: estimated from run {key}, configuration {key.rsplit('-', 1)[1]}: "
+        "0.2400 USD, its 0.2400 USD over 3 cases × 2 samples scaled to 3 × 2; an "
+        "estimate, not a ceiling\n"
     ) in second.stderr
     # The plan beside it: 3 × 2 calls to the target, 6 judgements a case.
     assert "3 cases × 2 samples = 6 calls to the target" in second.stderr
@@ -138,7 +139,8 @@ def test_the_estimate_scales_on_the_samples_this_run_asks_for(root: Path) -> Non
     # a reader asked to find the two in two keys is asked to diff by eye.
     # (P-1790)
     assert (
-        f"digline: estimated from run {key}: 0.7200 USD, its 0.2400 USD over 3 "
+        f"digline: estimated from run {key}, configuration {key.rsplit('-', 1)[1]}: "
+        "0.7200 USD, its 0.2400 USD over 3 "
         "cases × 2 samples scaled to 3 × 6; an estimate, not a ceiling; that run "
         f"was made under another configuration, {key.rsplit('-', 1)[1]}, not "
         f"this run's {now}\n"
@@ -260,19 +262,76 @@ def test_runs_at_an_older_schema_are_named_not_called_missing(root: Path) -> Non
 
 
 def test_the_estimate_names_the_series_of_the_run_it_read(root: Path) -> None:
-    """The figure is the suite's newest run's, whatever its series (ADR 0064
-    §1), and the sentence says which series that run is of where this run
-    asks for another. (P-1790)"""
+    """Where the suite has no run of this run's series, the figure is the
+    suite's newest run's, and the sentence says which series that run is of.
+    (P-1790; ADR 0064 §1, as amended 2026-12-06)"""
     first = cli(root, "run", "--suite", "suite.py", "--series", "small")
     assert first.returncode == 0, first.stderr
     key = first.stdout.strip()
     second = cli(root, "run", "--suite", "suite.py", "--series", "big")
     assert second.returncode == 0, second.stderr
     assert (
-        f"digline: estimated from run {key}, of series small: 0.2400 USD, its "
+        f"digline: estimated from run {key}, of series small, configuration "
+        f"{key.rsplit('-', 1)[1]}: 0.2400 USD, its "
         "0.2400 USD over 3 cases × 2 samples scaled to 3 × 2; an estimate, not a "
         "ceiling; this run is of series big, that run of small\n"
     ) in second.stderr
     third = cli(root, "run", "--suite", "suite.py", "--series", "big")
     assert third.returncode == 0, third.stderr
     assert "this run is of series" not in third.stderr
+
+
+def test_the_estimate_reads_the_newest_run_of_the_same_series(root: Path) -> None:
+    """A run of `small` after a run of `big` reads the earlier `small` run,
+    not the suite's newest: a series is a person's way of saying which runs
+    are alike. Before, it read the newest, of another series and another
+    size. Mutation: reading `measured_runs` alone turns it red. (ADR 0064 §1,
+    as amended 2026-12-06; P-1793)"""
+    small = cli(root, "run", "--suite", "suite.py", "--series", "small")
+    assert small.returncode == 0, small.stderr
+    big = cli(root, "run", "--suite", "suite.py", "--series", "big")
+    assert big.returncode == 0, big.stderr
+    again = cli(root, "run", "--suite", "suite.py", "--series", "small")
+    assert again.returncode == 0, again.stderr
+    assert f"estimated from run {small.stdout.strip()}, of series small," in (
+        again.stderr
+    )
+    assert "this run is of series" not in again.stderr
+
+
+def _as_a_replay(root: Path, key: str) -> None:
+    """Rewrite a stored run to declare the run it was replayed from, as
+    `rejudge` writes one: a replay calls no target."""
+    [written] = (root / ".digline" / "acme" / "runs" / "support").glob(f"{key}.json")
+    document = json.loads(written.read_text(encoding="utf-8"))
+    document["rejudged_from"] = "an-earlier-run"
+    written.write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_a_replay_is_never_the_run_the_estimate_reads(root: Path) -> None:
+    """A replay called no target, so its bill says nothing of what a run
+    costs: it read as 0 USD where it was the newest. It is passed over for
+    the newest run that measured. Mutation: dropping the `rejudged_from`
+    filter turns it red. (ADR 0064 §1, as amended 2026-12-06; P-1793)"""
+    measured = cli(root, "run", "--suite", "suite.py")
+    assert measured.returncode == 0, measured.stderr
+    replayed = cli(root, "run", "--suite", "suite.py")
+    assert replayed.returncode == 0, replayed.stderr
+    _as_a_replay(root, replayed.stdout.strip())
+    third = cli(root, "run", "--suite", "suite.py")
+    assert third.returncode == 0, third.stderr
+    assert f"estimated from run {measured.stdout.strip()}," in third.stderr
+
+
+def test_a_suite_with_only_replays_has_no_figure(root: Path) -> None:
+    first = cli(root, "run", "--suite", "suite.py")
+    assert first.returncode == 0, first.stderr
+    key = first.stdout.strip()
+    _as_a_replay(root, key)
+    second = cli(root, "run", "--suite", "suite.py")
+    assert second.returncode == 0, second.stderr
+    assert (
+        f"digline: no cost estimate: its stored runs are replays, the newest {key}, "
+        "and a replay calls no target, and nothing before the first call can say "
+        "what a run will cost\n"
+    ) in second.stderr
