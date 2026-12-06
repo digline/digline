@@ -157,6 +157,29 @@ def test_a_failed_case_is_not_listed_where_no_answer_was_recorded() -> None:
     assert lines == ()
 
 
+def test_a_sampled_check_failed_in_every_sample_is_listed_without_answers() -> None:
+    """Sampled and failed in every sample, each for its own reason: the reason
+    the fold kept, with each sample's words, is listed even where no answer
+    was recorded, and one line says the answer is not. A single sample stays
+    out, above. Mutation: dropping `or several` turns it red. (P-1795)"""
+    reasons = itertools.cycle(["too long", "no refund window", "rude"])
+
+    def judge(prompt: str) -> JudgeReply:
+        return JudgeReply(score=0.0, reason=next(reasons))
+
+    lines = lines_of(
+        suite(judge, samples=3, min_agreement="2/3", record=False),
+        answering("ANSWER-1"),
+    )
+    assert lines == (
+        "What the judge said, where it failed every sample",
+        "c1 · llm_rubric",
+        "  mean of 3 samples (0.000000, 0.000000, 0.000000); 1 sample: too long; "
+        "1 sample: no refund window; 1 sample: rude",
+        "  the answer is not recorded; run with record_responses to read it here",
+    )
+
+
 def test_without_recording_one_line_says_so() -> None:
     lines = lines_of(
         suite(judging([1.0, 0.0, 1.0]), samples=3, min_agreement="2/3", record=False),

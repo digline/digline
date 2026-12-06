@@ -1007,8 +1007,9 @@ def judge_words(
     did not reach the same verdict or one of them could not judge: the reason
     the fold kept, which closes with each sample's words, and under it the
     answer the target gave in the sample that disagreed. Then, where the run
-    recorded the answers, each case a judged check failed in every sample: the
-    reason as recorded and the first answer. Empty where there is none, and
+    recorded the answers or the check was sampled, each case a judged check
+    failed in every sample: the reason as recorded, which for a sampled check
+    closes with each sample's words, and the first answer where there is one. Empty where there is none, and
     for a redacted run, which carries no reason and no answer.
 
     An answer is cut at `answer_chars` characters, and the cut says how many
@@ -1058,21 +1059,32 @@ def judge_words(
                         limit=answer_chars,
                     )
                 )
-            elif verdict.status == "fail" and case.responses:
-                # Only where the run recorded the answers: without them this
-                # would be every failed case's reason again, which the run
-                # report's Reason column already is. (P-1742)
+            elif verdict.status == "fail" and (case.responses or several):
+                # Where the run recorded the answers, or where the check was
+                # sampled: without either this would be every failed case's
+                # reason again, which the run report's Reason column already
+                # is (P-1742). A sampled check that failed in every sample
+                # keeps each sample's reason, which a single verdict line
+                # does not show. (P-1795)
                 failed.append(f"{case.case_id} · {verdict.score.name}")
                 failed.append(f"  {verdict.reason}")
-                failed.extend(
-                    _answer_lines(
-                        case.responses[0],
-                        label=_label(locale, case, 0),
-                        command=command,
-                        locale=locale,
-                        limit=answer_chars,
+                if case.responses:
+                    failed.extend(
+                        _answer_lines(
+                            case.responses[0],
+                            label=_label(locale, case, 0),
+                            command=command,
+                            locale=locale,
+                            limit=answer_chars,
+                        )
                     )
-                )
+                else:
+                    # Where the run recorded no answer, one line says so, as
+                    # under a check whose samples disagreed. (ADR 0012 §4, as
+                    # amended 2026-12-01)
+                    failed.append(
+                        f"  {phrase(locale, 'explain.judge.answer.unrecorded')}"
+                    )
     lines: list[str] = []
     if torn:
         lines.extend((phrase(locale, "explain.heading.judge"), *torn))

@@ -328,6 +328,53 @@ def test_a_vote_with_no_error_keeps_the_reason_it_always_had() -> None:
     )
 
 
+def _failing(reason: str) -> Verdict:
+    return Verdict(
+        score=Score(name="rubric", score=0.0),
+        threshold=0.7,
+        status="fail",
+        reason=reason,
+        assertion_id="id-rubric",
+    )
+
+
+def test_samples_that_all_failed_keep_each_reason() -> None:
+    """Every sample failed, each for a reason of its own: the reason closes
+    with each one, as it does where samples disagreed. Before, it was
+    *mean of 3 samples (0, 0, 0)* and nothing said why. Mutation: dropping
+    `statuses == {"fail"}` from `_said` turns it red. (P-1795)"""
+    combined = combine_samples(
+        [_failing("too long"), _failing("no refund window"), _failing("too long")],
+        min_agreement=0.6,
+    )
+    assert combined.status == "fail"
+    assert combined.reason == (
+        "mean of 3 samples (0.000000, 0.000000, 0.000000); 2 samples: too long; "
+        "1 sample: no refund window"
+    )
+
+
+def test_samples_that_all_failed_for_one_reason_give_that_reason() -> None:
+    combined = combine_samples([_failing("too long")] * 3, min_agreement=0.6)
+    assert combined.reason == "too long"
+
+
+def test_samples_that_all_passed_keep_the_mean_alone() -> None:
+    """Unchanged: a pass for three reasons is a pass, and the mean says it."""
+    passing = [
+        Verdict(
+            score=Score(name="rubric", score=1.0),
+            threshold=0.7,
+            status="pass",
+            reason=reason,
+            assertion_id="id-rubric",
+        )
+        for reason in ("a", "b", "c")
+    ]
+    combined = combine_samples(passing, min_agreement=0.6)
+    assert combined.reason == "mean of 3 samples (1.000000, 1.000000, 1.000000)"
+
+
 def test_a_clean_vote_agrees_exactly_as_it_did() -> None:
     """Byte identity for every run with no errored sample: over every pass/fail
     vote of two to six samples, the amended agreement is the old one —

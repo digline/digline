@@ -441,18 +441,23 @@ def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
 
 def _said(verdicts: Sequence[Verdict], *, each: bool) -> str:
     """What the samples that judged said, where the fold keeps it: always for
-    a check whose class asks (`each`, ADR 0018 §1), and for any check where
-    those samples did not all reach the same verdict. A judge that passed an
-    answer once and failed it twice gave three readings, and the mean says
-    none of them; its words are what a reader of the case needs. The samples
-    that could not judge are said by `_could_not_be_judged`. (ADR 0012 §4, as
+    a check whose class asks (`each`, ADR 0018 §1), for any check where those
+    samples did not all reach the same verdict, and for one where every one
+    of them failed. A judge that passed an answer once and failed it twice
+    gave three readings, and the mean says none of them; its words are what a
+    reader of the case needs. So are a judge's three reasons for failing it:
+    *mean of 3 samples (0, 0, 0)* says the answer failed and not why, which is
+    what a person fixing it reads the check for (P-1795). Where those reasons
+    were one reason, `_folded_reason` already gives it alone. The samples that
+    could not judge are said by `_could_not_be_judged`. (ADR 0012 §4, as
     amended 2026-11-12)"""
     judged = [v for v in verdicts if v.score.score is not None]
     if not judged:
         return ""
     if each:
         return _each_said(verdicts)
-    if len({v.status for v in judged}) > 1:
+    statuses = {v.status for v in judged}
+    if len(statuses) > 1 or statuses == {"fail"}:
         return _each_said(judged)
     return ""
 
