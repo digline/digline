@@ -897,7 +897,9 @@ are the facts its sentence says; `digline run --max-cost USD` prints it with
 the `--resume` command and exits 2. A ceiling that is not a positive finite
 number is refused before the first call. Before the run, `digline run` prints
 an estimate read from the suite's newest stored run, `digline.host.estimate`,
-and never compares the two.
+and never compares the two. *Arrives with digline 1.6:* the newest run of the
+series the run names, where the suite has one; never a run that declares
+`rejudged_from`; and the line names the series and configuration it read.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
 **A ceiling on a series of runs.** A run's series

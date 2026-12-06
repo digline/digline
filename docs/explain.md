@@ -640,7 +640,13 @@ move no exit code.
 
 The same rule takes the stated reason a case was suspended: that a case was set
 aside travels, because it is a fact about coverage; *why* somebody set it aside
-does not, because a developer writes things like "fails on the Rossi account".
+is not a fact, because a developer writes things like "fails on the Rossi
+account". *Arrives with digline 1.6.* The terminal reading says it all the
+same, in the line that says the case was set aside: *The case held was set
+aside, so nothing was measured on it. The suite states why: the API is down,
+ticket 9*. It is read off the run, as the judge's words are, and `--json` and
+the MCP `explain` never carry it; a redacted run keeps the sentence that the
+reason is not carried here.
 
 **Anything about a second run.** A reading is of one run and its reference, so
 it will never tell you that a drop "did not repeat" or that a check is

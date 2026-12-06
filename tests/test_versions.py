@@ -501,6 +501,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.6.0": (
+            "not a release yet: the number the row of the next version owes, "
+            "a minor decided 2026-12-06 (P-1793), which the cut deletes"
+        ),
         "1.5.2": (
             "the release before 1.5.3, told as history: its paragraph in the "
             "Status block, and v1.5.3's paragraph comparing with it"

@@ -6,6 +6,41 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+Read off the same first use outside the project as 1.5.3. Each line below
+changes what a command says or which run it reads. No public name is removed
+or renamed, and no exit code, option, `--json` key, `SCHEMA_VERSION` or
+`OUTPUT_VERSION` moves. `digline.report` gains a public function,
+`suspended_words`, and `explain_text` a keyword argument, `stated`.
+
+### Changed
+
+- **`compare` names the checks that improved**, under its first sentence, as
+  it names the ones that got worse. The sentence counted *1 check improved*
+  and the list below it named only regressions, so the improvement had to be
+  looked for in `explain` or the report. They come last, after what could not
+  be compared or judged, and count toward the twenty lines the terminal
+  shows. `explain` already named them under *What moved*, and `compare --json
+  full` already carried them among its `deltas`: neither moves.
+- **`explain` says why a suspended case was set aside.** The terminal reading
+  said the stated reason was not carried here, and the person who wrote it had
+  to open the suite. It now closes the line with the reason the suite states,
+  read off the run as the judge's words are; `explain --json` and the MCP
+  `explain` carry none, and a redacted run keeps the old sentence. ([ADR
+  0012](docs/adr/0012-the-reading.md) §4, as amended 2026-12-06)
+- **`run`'s cost estimate reads the same series, and never a replay.** It read
+  the suite's newest run, of whatever series and once a replay, which calls no
+  target and was read as 0 USD. Where the run names a series, the run read is
+  the newest of that series if the suite has one, else the suite's newest; a
+  run that declares `rejudged_from` is never read, and a suite whose runs are
+  all replays has no figure, with the sentence saying why. The line names the
+  configuration of the run it read, always: *estimated from run `<key>`, of
+  series nightly, configuration `<hash>`: …*. ([ADR
+  0064](docs/adr/0064-a-runs-cost-estimated-before-and-capped-during.md) §1,
+  and [ADR 0073](docs/adr/0073-the-cost-of-a-series-of-runs.md), as amended
+  2026-12-06)
+
 ## 1.5.3 — 2026-12-06
 
 digline **1.5.3**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
