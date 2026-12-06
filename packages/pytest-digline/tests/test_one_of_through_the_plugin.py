@@ -67,4 +67,6 @@ def test_a_suite_with_one_of_runs_and_records_its_verdicts(tmp_path: Path) -> No
     }
     assert statuses == {"t-01": ["pass"], "t-02": ["fail"]}
     [verdict] = run["results"][0]["verdicts"]
-    assert verdict["check_type"] == "one_of"
+    # No type recorded until the next schema bump adds the word, so a 1.5
+    # reader reads this run. (ADR 0069 §2, as amended 2026-12-06)
+    assert "check_type" not in verdict

@@ -8,7 +8,13 @@ an error, never a fail. (ADR 0069 §2, as amended 2026-12-06)
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
+from tests._tags import archived_source
 
 from digline.core import (
     CHECK_TYPES,
@@ -20,6 +26,7 @@ from digline.core import (
 )
 from digline.core.assertions import EXPECT_DIGEST, expect_digest
 from digline.core.refused import RefusedError
+from digline.core.run import run_to_json
 from digline.run import Case, Response, Suite, execute
 from digline.run.suite import checks_asked
 
@@ -138,10 +145,14 @@ def test_the_identity_is_the_list_however_it_was_written() -> None:
     )
 
 
-def test_its_kind_and_its_word_are_declared() -> None:
+def test_its_kind_is_declared_and_its_type_not_yet_recorded() -> None:
+    """`one_of` is a token of the suite.toml and not yet a word of
+    `CheckType`: a reader of schema 25 refuses a word it does not know, so
+    the verdict records no type until the next schema bump adds it.
+    Mutation: putting `OneOf` back in `TYPE_OF_CLASS` turns it red."""
     assert OneOf.KIND == "deterministic"
-    assert check_type(OneOf(choices=ROUTES)) == "one_of"
-    assert "one_of" in CHECK_TYPES
+    assert check_type(OneOf(choices=ROUTES)) is None
+    assert "one_of" not in CHECK_TYPES
 
 
 # ── The case's own list ──────────────────────────────────────────────────── #
@@ -217,3 +228,39 @@ def test_a_case_s_list_is_held_as_its_texts_are(
 ) -> None:
     with pytest.raises(RefusedError, match=said):
         Case(id="a", expect=expect)  # type: ignore[arg-type]
+
+
+def test_a_1_5_3_reader_reads_a_run_with_one_of(tmp_path: Path) -> None:
+    """The reason `one_of` records no type yet: a run this tree writes with a
+    `OneOf` in it is read by digline 1.5.3's own reader, built from its tag.
+    With the word recorded, it refused the whole document, *check_type is not
+    one of digline's words*. Skipped where the tags are absent, as every
+    reader built from a tag is. (ADR 0069 §2, as amended 2026-12-06)"""
+    archived_source("v1.5.3", tmp_path / "old")
+    suite = Suite(
+        tenant="acme",
+        environment="dev",
+        name="route",
+        assertions=[OneOf(choices=ROUTES)],
+        cases=[Case(id="a")],
+    )
+    run = execute(
+        suite, lambda case: Response(output="refund"), created_at="2026-12-06T00:00:00Z"
+    )
+    document = tmp_path / "run.json"
+    document.write_text(run_to_json(run), encoding="utf-8")
+    read = subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            "-c",
+            "import sys, digline, digline.core as c; print(digline.__version__); "
+            "c.run_from_json(open(sys.argv[1], encoding='utf-8').read())",
+            str(document),
+        ],
+        env={**os.environ, "PYTHONPATH": str(tmp_path / "old" / "src")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert read.stdout.strip() == "1.5.3", read.stdout
+    assert read.returncode == 0, read.stderr

@@ -188,7 +188,6 @@ type CheckType = Literal[
     "json_schema",
     "length",
     "levenshtein",
-    "one_of",
     "regex",
     "tool_called_with",
     "tools_called",
