@@ -14,6 +14,7 @@ from digline.core import (
     CHECK_TYPES,
     Contains,
     EvaluatorInputs,
+    Message,
     OneOf,
     check_type,
 )
@@ -90,7 +91,7 @@ def test_what_cannot_be_read_is_an_error_never_a_fail(
 
 def test_a_conversation_is_not_accepted() -> None:
     verdict = OneOf(choices=ROUTES)(
-        EvaluatorInputs(output=[{"role": "assistant", "content": "refund"}])
+        EvaluatorInputs(output=[Message(role="assistant", content="refund")])
     )
     assert verdict.status == "error"
 
