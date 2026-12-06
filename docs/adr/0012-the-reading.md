@@ -625,6 +625,23 @@ do, and no sentence that sums the run up quotes it. The run report is
 unchanged: its *answers* section already shows what was recorded (ADR 0015
 §4, §8).
 
+*Amended 2026-12-06, by Alessandro Prandini's decision (P-1793), from a first
+use outside the project, where the reading said a case was set aside and that
+its reason was not carried, and the person who had written that reason had to
+open the suite to read it.* **The stated reason of a suspension travels into
+the terminal reading**, as the
+judge's words and the target's answer do. The line that says a case was set
+aside closes with the reason the suite states, as the run recorded it, read
+off the run by `suspended_words`, a function beside the facts and not one of
+them. A redacted run, or a case whose reason was withheld, keeps the sentence
+it had: a placeholder is not a reason. The suspension bullet above stays as
+written for everything else: `TallyFact` and `CheckFact` cannot hold the
+reason, `explain --json` and the MCP `explain` never carry it, no sentence
+that sums the run up quotes it, and `run_document` still carries `suspended`
+as a boolean. Fixed decision 9 is unchanged: the terminal is the perimeter of
+the person who ran the command, and the run report's suspended section
+already showed that reader the same reason.
+
 ### 5. Depth is the dossier's layers 1 and 2, restricted to one run and its
 reference
 
