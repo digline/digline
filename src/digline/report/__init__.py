@@ -16,6 +16,7 @@ from digline.report.explain import (
     facts,
     judge_words,
     rule_words,
+    suspended_words,
 )
 from digline.report.history import CaseEntry, CaseHistory, case_history
 from digline.report.judged import judge_reading
@@ -137,6 +138,7 @@ __all__ = [
     "judge_words",
     "rubric_lines",
     "rule_words",
+    "suspended_words",
     "facts",
     "run_page",
     "run_tally",
