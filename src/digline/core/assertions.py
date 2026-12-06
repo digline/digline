@@ -46,8 +46,10 @@ from digline.core.types import (
     Verdict,
     at_precision,
     canonical,
+    canonical_identity_field,
     collapsing,
     declared_floor,
+    identity_field_value,
     meets,
     normalize_output,
     omitted_while_none,
@@ -164,8 +166,8 @@ def dataclass_identity(
     two drifting apart.
 
     `nested` is left out of every dataclass a field holds, at any depth: what
-    `Repeated` needs, because it fingerprints `inner` whole. Empty, the path is
-    the one it always was, so no existing identity moves.
+    `Repeated` needs, because it fingerprints `inner` whole. The inner adapter's judged
+    declaration is fingerprinted as unset with or without these exclusions.
 
     **A field declared omitted while `None` is left out while it is `None`**,
     here and at any depth, as `canonical` leaves it out: so a field added to a
@@ -183,31 +185,12 @@ def dataclass_identity(
     for f in fields(cast(Any, obj)):
         if f.name in excluded:
             continue
-        value: object = getattr(obj, f.name)
+        value = identity_field_value(obj, f)
         if value is None and omitted_while_none(f):
             continue
-        if nested:
-            value = _without(value, nested)
-        payload[f.name] = cast(Any, canonical(value))
+        payload[f.name] = cast(Any, canonical_identity_field(value, nested))
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
-
-
-def _without(value: object, keys: frozenset[str]) -> object:
-    """`value` with `keys` left out of every dataclass in it, as a mapping.
-
-    For a field that holds no dataclass this is `value` itself. For one that
-    does, it is the mapping `asdict` would make, so `canonical` reaches the same
-    bytes it reached through `asdict` whenever none of `keys` is a field there.
-    """
-    if is_dataclass(value) and not isinstance(value, type):
-        return {
-            f.name: _without(getattr(value, f.name), keys)
-            for f in fields(cast(Any, value))
-            if f.name not in keys
-            and not (omitted_while_none(f) and getattr(value, f.name) is None)
-        }
-    return value
 
 
 def _expect_field() -> Any:
@@ -1881,6 +1864,7 @@ class ToolCalledWith(AssertionBase):
     arguments: Mapping[str, object]
     match: ArgumentMatch = "exact"
     name: str = "tool_called_with"
+    _LITERAL_IDENTITY_FIELDS: ClassVar[frozenset[str]] = frozenset({"arguments"})
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
     tolerance: float = 0.0

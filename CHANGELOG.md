@@ -45,6 +45,12 @@ text to text or a list of texts.
 
 ### Changed
 
+- A `FromAutoevals` inside a `Repeated` or a custom check using the default
+  identity keeps the fingerprint it had with `judged` unset. References saved
+  with the field unset still pair. A newly measured run compared with an
+  older reference that explicitly set the inner adapter's `judged=True` or
+  `judged=False` reports an unpaired check. Re-promote once to pair subsequent
+  runs. Bare adapters keep their identity. ([#1105](https://github.com/digline/digline/issues/1105))
 - **`compare` names the checks that improved**, under its first sentence, as
   it names the ones that got worse. The sentence counted *1 check improved*
   and the list below it named only regressions, so the improvement had to be

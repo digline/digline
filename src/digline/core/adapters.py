@@ -111,6 +111,9 @@ class FromAutoevals(AssertionBase):
     IDENTITY_EXCLUDED: ClassVar[frozenset[str]] = frozenset(
         {"threshold", "tolerance", "judged", "floor_standard_errors"}
     )
+    # A wrapper used to hash the unset field as None. Subclasses inherit that
+    # spelling even when they redeclare the field with a different default.
+    _NESTED_IDENTITY_AS_NONE: ClassVar[frozenset[str]] = frozenset({"judged"})
     accepts: frozenset[OutputKind] = TEXT_ONLY
 
     def __post_init__(self) -> None:

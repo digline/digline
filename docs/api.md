@@ -2132,11 +2132,19 @@ scorer, not an assertion, so there is no `KIND` to read through. Its `judged` fi
 says whether the scorer asks a model: `True` makes it judged, `False` says it does
 not, and the default, `None`, leaves the adapter out of the shape reading.
 The preflight notice uses the outer check's name. Pass `judged=True` or
-`judged=False` when constructing the adapter. A bare `FromAutoevals` keeps its identity
-when you set this field. A `Repeated` check includes the inner adapter's fields in
-its own identity. If that identity changes, verdicts with the same outer name on
-the same case may not be compared because the reference and this run hold a
-different check under that name. In that case `compare` can exit 2.
+`judged=False` when constructing the adapter. The adapter keeps its identity
+when you set this field, including inside `Repeated` and user-defined checks
+that inherit `AssertionBase.identity`. This applies to dataclass fields and
+container values. Mapping keys keep their existing string encoding.
+For a nested `FromAutoevals` subclass that implements `Mapping`, the fingerprint uses the keys and values its author exposes.
+A reference saved before this change with the inner adapter's `judged` unset
+still pairs. Comparing a newly measured run with an older wrapped reference
+that explicitly set `True` or `False` reports an unpaired check. This gives
+exit 2 unless an exit-1 condition takes precedence. Re-promote once to pair
+subsequent runs. Comparisons between two saved runs are unaffected.
+Changing the inner threshold or tolerance still changes the wrapper's identity.
+If a run resumes after the declaration changes, completed verdicts keep their
+recorded value and newly measured verdicts use the new declaration.
 *Until 2026-09-19 the adapter had no such field, and this paragraph said it was
 neither judged nor announced; the field has been there since that day.*
 

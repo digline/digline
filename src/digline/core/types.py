@@ -414,6 +414,10 @@ def canonical(value: object) -> object:
     collapses to its **type name** rather than its `repr` — the default `repr`
     of a plain object embeds a memory address, which changes every process.
     """
+    return _canonical(value, identity=False)
+
+
+def _canonical(value: object, *, identity: bool) -> object:
     if value is None or isinstance(value, bool | int | str):
         return value
     if isinstance(value, float):
@@ -427,15 +431,24 @@ def canonical(value: object) -> object:
         return value.hex()
     if isinstance(value, Mapping):
         items = cast(Mapping[object, object], value)
-        return {str(k): canonical(items[k]) for k in sorted(items, key=str)}
+        # An adapter that implements Mapping supplies its own fingerprint.
+        # Its public values have the same representation as on the wire.
+        identity = identity and not hasattr(type(items), "_NESTED_IDENTITY_AS_NONE")
+        return {
+            str(k): _canonical(items[k], identity=identity)
+            for k in sorted(items, key=str)
+        }
     if isinstance(value, AbstractSet):
         # Set iteration order is not stable across processes; sorting the
         # rendered elements is what makes a `frozenset` field fingerprintable.
-        return sorted(str(canonical(v)) for v in cast(AbstractSet[object], value))
+        return sorted(
+            str(_canonical(v, identity=identity))
+            for v in cast(AbstractSet[object], value)
+        )
     if isinstance(value, Sequence):
-        return [canonical(v) for v in cast(Sequence[object], value)]
+        return [_canonical(v, identity=identity) for v in cast(Sequence[object], value)]
     if is_dataclass(value) and not isinstance(value, type):
-        return canonical(declared_fields(value))
+        return _canonical(_declared_fields(value, identity=identity), identity=identity)
     return f"<{type(value).__name__}>"
 
 
@@ -460,11 +473,63 @@ def declared_fields(value: object) -> dict[str, object]:
     this returns exactly as it recursed into what `asdict` made, so a class
     with no such field digests as it always did. (ADR 0069 §2, point 5)
     """
-    return {
-        f.name: getattr(value, f.name)
-        for f in fields(cast(Any, value))
-        if not (omitted_while_none(f) and getattr(value, f.name) is None)
-    }
+    return _declared_fields(value, identity=False)
+
+
+def _declared_fields(
+    value: object, *, identity: bool, excluded: frozenset[str] = frozenset()
+) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for f in fields(cast(Any, value)):
+        if f.name in excluded:
+            continue
+        child = identity_field_value(value, f) if identity else getattr(value, f.name)
+        if child is None and omitted_while_none(f):
+            continue
+        result[f.name] = child
+    return result
+
+
+def identity_field_value(obj: object, f: Field[object]) -> object:
+    """Read a field as it contributes to the check's fingerprint."""
+    cls = type(obj)
+    if f.name in getattr(cls, "_NESTED_IDENTITY_AS_NONE", ()) and f.name in getattr(
+        cls, "IDENTITY_EXCLUDED", ()
+    ):
+        return None
+    value = getattr(obj, f.name)
+    # ToolCalledWith matches canonical JSON, including every literal value.
+    if f.name in getattr(cls, "_LITERAL_IDENTITY_FIELDS", ()):
+        return canonical(value)
+    return value
+
+
+def canonical_identity_field(value: object, nested: frozenset[str]) -> object:
+    """Fingerprint one field without changing its wire representation."""
+    if nested:
+        value = _without(value, nested)
+    return _canonical(value, identity=True)
+
+
+def _without(value: object, keys: frozenset[str]) -> object:
+    """`value` with `keys` left out of every dataclass in it, as a mapping.
+
+    For a field that holds no dataclass this is `value` itself. For one that
+    does, it is the mapping `asdict` would make, so `canonical` reaches the same
+    bytes it reached through `asdict` whenever none of `keys` is a field there.
+    """
+    if is_dataclass(value) and not isinstance(value, type):
+        if isinstance(value, Mapping) and hasattr(
+            type(value), "_NESTED_IDENTITY_AS_NONE"
+        ):
+            return value
+        return {
+            name: _without(child, keys)
+            for name, child in _declared_fields(
+                value, identity=True, excluded=keys
+            ).items()
+        }
+    return value
 
 
 def collapsing(value: object, at: str = "") -> tuple[str, str] | None:

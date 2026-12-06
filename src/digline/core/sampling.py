@@ -744,8 +744,9 @@ class Repeated(AssertionBase):
 
         `inner` is fingerprinted whole, so without this its width would reach
         this identity, and a moved width would unpair a `Repeated` check that
-        the same edit leaves paired everywhere else. Its threshold and tolerance
-        still reach it, as they did before the width existed. (ADR 0050)
+        the same edit leaves paired everywhere else. An adapter's judged declaration
+        keeps its unset fingerprint (ADR 0024). Its threshold and tolerance still reach
+        the wrapper, as they did before the width existed (ADR 0050).
         """
         return dataclass_identity(
             self,
