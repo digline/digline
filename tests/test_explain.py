@@ -54,9 +54,9 @@ from digline.report import (
     explain_text,
     facts,
     headline,
+    phrase,
     render_html,
     render_run_html,
-    phrase,
     run_tally,
     suspended_words,
 )

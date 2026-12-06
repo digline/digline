@@ -22,6 +22,7 @@ from typing import Literal, assert_never, cast
 from digline.core import (
     AGREEMENT_FIELD,
     IDENTITY_FIELD,
+    REDACTED,
     AgreementReading,
     ArtifactDelta,
     AssertionDelta,
@@ -38,7 +39,6 @@ from digline.core import (
     Noise,
     RecordedResponse,
     RubricComparison,
-    REDACTED,
     Run,
     ScaleLost,
     Scope,

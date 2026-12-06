@@ -93,7 +93,9 @@ class Estimate:
         # run's: what was read is a run, a series and a configuration, and a
         # reader weighing the figure is owed all three. (ADR 0064 §1, as
         # amended 2026-12-06)
-        under = f", configuration {self.read_config_hash}" if self.read_config_hash else ""
+        under = (
+            f", configuration {self.read_config_hash}" if self.read_config_hash else ""
+        )
         text = (
             f"estimated from run {self.key}{of}{under}: {self.usd:.4f} USD, its "
             f"{self.spent_usd:.4f} USD over {over} scaled to {scaled}; an "
