@@ -56,6 +56,7 @@ __all__ = [
     "ClaimCountJudge",
     "JudgeBase",
     "LANGUAGE_LINE",
+    "RUBRIC_LANGUAGE_LINE",
     "ScoreJudge",
     "language_refused",
     "loads_lenient",
@@ -125,6 +126,17 @@ CLAIM_SYSTEM = (
 #: language named in it. (ADR 0068 §1, as amended 2026-12-01)
 LANGUAGE_LINE = (
     "Write the reason in {language}; the score and the JSON shape are unchanged."
+)
+
+#: The line that closes the instruction of a judge that grades against a
+#: rubric where no `language` was declared: the rubric is the one text in the
+#: prompt the suite's author wrote, in the language they read. Without it a
+#: judge wrote its reasons in one language in one sample and another in the
+#: next. A declared `language` replaces it. (ADR 0068 §1, as amended
+#: 2026-12-06)
+RUBRIC_LANGUAGE_LINE = (
+    "Write the reason in the language the rubric is written in; the score and "
+    "the JSON shape are unchanged."
 )
 
 #: How long a declared language may be: a name, not a sentence.
@@ -361,6 +373,12 @@ class JudgeBase(ABC):
     #: judge outside the two kinds below writes none.
     digest_key: ClassVar[str | None] = None
 
+    #: The line that closes `instruction` where no `language` was declared,
+    #: or `None` for none. `ScoreJudge`, which grades against a rubric, sets
+    #: `RUBRIC_LANGUAGE_LINE`; `ClaimCountJudge` is given no rubric and sets
+    #: none. (ADR 0068 §1, as amended 2026-12-06)
+    default_language_line: ClassVar[str | None] = None
+
     #: What the plugin wrote into the assistant turn before the model spoke, if
     #: it did. Declared here so `_said_something` can see past it — a reply that
     #: is only the prefill is a model that said nothing, however non-empty the
@@ -456,12 +474,19 @@ class JudgeBase(ABC):
     @property
     def instruction(self) -> str:
         """What this judge is asked under: the class's `system`, and, where a
-        `language` was declared, `LANGUAGE_LINE` after it. Undeclared, it is
-        `system` exactly, so its digest does not move. (ADR 0068 §1, as
-        amended 2026-12-01)"""
-        if self.language is None:
+        `language` was declared, `LANGUAGE_LINE` after it. Undeclared, the
+        class's `default_language_line` after it, where the class has one: a
+        judge that grades against a rubric is told to write in the rubric's
+        language. A class without one is asked under `system` exactly, so its
+        digest does not move. (ADR 0068 §1, as amended 2026-12-01 and
+        2026-12-06)"""
+        if self.language is not None:
+            line = LANGUAGE_LINE.format(language=self.language)
+        elif self.default_language_line is not None:
+            line = self.default_language_line
+        else:
             return self.system
-        return f"{self.system}\n\n{LANGUAGE_LINE.format(language=self.language)}"
+        return f"{self.system}\n\n{line}"
 
     def _ask(self, prompt: str) -> Mapping[str, Any]:
         """One judging call, under this judge's own instruction."""
@@ -796,6 +821,7 @@ class ScoreJudge(JudgeBase):
 
     system: ClassVar[str] = SCORE_SYSTEM
     digest_key: ClassVar[str | None] = "score_prompt_digest"
+    default_language_line: ClassVar[str | None] = RUBRIC_LANGUAGE_LINE
 
     def __call__(self, prompt: str) -> JudgeReply:
         data = self._ask(prompt)
