@@ -161,9 +161,13 @@ def test_a_repeated_check_is_the_type_it_wraps_and_a_suites_own_class_has_none()
 def test_the_words_are_the_tokens_a_suite_toml_builds_each_class_from() -> None:
     """One vocabulary, two places: the run's word for a type is the token a
     `suite.toml` writes, `repeated` excepted, which is read through, and
-    `from_autoevals`, which no data file builds and is still digline's."""
+    `from_autoevals`, which no data file builds and is still digline's. And
+    `one_of`, the one token that is not yet a word: a 1.5 reader refuses a
+    word it does not know, so it joins at the next schema bump. (ADR 0069 §2,
+    as noted 2026-12-06)"""
     tokens = {**ASSERTIONS, **AGGREGATES}
-    expected = {cls: token for token, cls in tokens.items() if token != "repeated"}
+    not_yet = {"repeated", "one_of"}
+    expected = {cls: token for token, cls in tokens.items() if token not in not_yet}
     expected[FromAutoevals] = "from_autoevals"
     assert dict(TYPE_OF_CLASS) == expected
     assert set(TYPE_OF_CLASS.values()) == CHECK_TYPES

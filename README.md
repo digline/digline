@@ -245,6 +245,7 @@ you already had leaves `runs/` out.
 | `IsJson`, `JsonSchema` | the output is structured |
 | `Length` | answers are growing, or must fit a channel |
 | `Levenshtein` | "close enough" to `Case.expected`, graded rather than binary |
+| `OneOf` | the answer must be one of a list of labels, fixed or the case's own |
 | `LlmRubric` | the criterion is a judgement — is it polite, does it stay on policy |
 | `Faithfulness` | RAG: is the answer supported by the retrieved context |
 | `FromAutoevals` | you already have an `autoevals` scorer and want it under a baseline |

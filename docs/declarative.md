@@ -221,7 +221,7 @@ has none, so the value arrives as text, and a literal could never match it:
 `when = "1999-09-09T09:00:00Z"`, the text the model sends.
 
 **Per case:** `equals`, `contains`, `not_contains`, `affix`, `is_json`,
-`json_schema`, `length`, `levenshtein`, `regex`, `llm_rubric`, `faithfulness`,
+`json_schema`, `length`, `levenshtein`, `one_of`, `regex`, `llm_rubric`, `faithfulness`,
 `pii_absent`, `tools_called`, `tool_called_with`, `subsequence`, `before`,
 `never`, `max_steps`, `cost_budget`, `latency_budget`, `repeated`.
 
@@ -260,7 +260,29 @@ needle_from = "must_not"
 and `llm_rubric` takes `rubric_from`, in place of `needle`, `affix` and
 `rubric`: writing both, or neither, is refused by name. `expect` is a table of
 names to text, and an empty table, an empty name, empty text or a value that is
-not text is refused, naming the case. A case that declares no value for a key
+not text is refused, naming the case.
+
+`one_of` takes `choices`, an array, or `choices_from`, and `field` for a
+structured output. *Arrives with digline 1.6:* a value in `expect` may be an
+array of texts, which `one_of` reads as the case's own list; an empty array,
+an empty text in it and a text listed twice are refused, naming the case, and
+a check that reads one text meets an array as an `error`:
+
+```toml
+[[assertions]]
+type = "one_of"
+choices_from = "labels"
+field = "data.label"
+```
+
+```json
+[
+  {"id": "t-01", "vars": {"ask": "My parcel never came"},
+   "expect": {"labels": ["refund", "shipping"]}},
+  {"id": "t-02", "vars": {"ask": "Thanks!"}, "expect": {"labels": "other"}}
+]
+```
+ A case that declares no value for a key
 is **not asked** that check, and the line before the run says so: here
 `how-do-i-return` is not asked `not_contains`. The key's name is part of the
 check, and the values are the case's data, so an expectation rewritten
