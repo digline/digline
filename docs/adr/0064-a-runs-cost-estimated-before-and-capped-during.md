@@ -73,6 +73,30 @@ recorded as two lines, the target's and the judges', and the number of judge
 calls a case makes depends on checks digline did not write (`CallPlan.repeats`
 names only `Repeated`); the cases a run called are known on both sides.
 
+*Amended 2026-12-06, by Alessandro Prandini's decision (P-1793), from a first
+use outside the project, the text above kept as written; it amends ADR 0073's
+sentence that left this section unchanged, too.* There the newest run of the
+suite was of another series, a different size, and once a replay, which calls
+no target and read as 0 USD. **Which run the estimate reads moves, and the
+line says what it read:**
+
+- **the newest run of the same series**, where this run names one
+  (`--series`, or `--meta series=NAME`, ADR 0073) and the suite has a run of
+  it; **otherwise the newest run of the suite**, as before;
+- **never a replay.** A run that declares `rejudged_from` measured no call to
+  the target, so its bill says nothing about what calling it costs. It is
+  passed over, whichever series it is of; a suite whose only runs are replays
+  has no figure, and the sentence says why;
+- **the line names the run, its series where it has one, and its
+  configuration hash, always**, not only where it differs from this run's:
+  *"estimated from run `<key>`, of series nightly, configuration `<hash>`:
+  ..."*. Every qualifier above stays: another configuration, another series
+  than this run asks for, a bill that did not price every call.
+
+The figure is still per case and scaled the same way, still an estimate and
+never a ceiling, and still never compared with `--max-cost` or with
+`--max-cost-series`.
+
 ### 2. During the run: a ceiling on what the run measures
 
 `digline run --max-cost USD` stops the run **when the spend it has measured is

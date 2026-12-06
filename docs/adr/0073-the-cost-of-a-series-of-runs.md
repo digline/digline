@@ -169,6 +169,11 @@ to tell *the series is spent* from *this run stopped halfway*.
 - **ADR 0064**: §2 takes a dated note. The ceiling is the same ceiling, read
   the same way, set from a sum instead of typed; §1's estimate is unchanged
   and is never compared with either.
+  *Amended 2026-12-06 (P-1793), the sentence kept as written:* §1's estimate
+  is no longer unchanged. It reads the newest run of the series this run
+  names where there is one, never a replay, and names the series and the
+  configuration it read; ADR 0064 §1 has the note. It is still never
+  compared with either ceiling.
 - **Schema**: nothing. `Run.metadata` exists, and a run written before this
   is in no series. **Wire**: the `series` key on `where` and `explain`, an
   added key under `OUTPUT_VERSION` 6; the refusal's sentence on standard
