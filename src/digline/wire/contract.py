@@ -387,6 +387,31 @@ __all__ = [
 #:    `_ADDED` and `_ADDED_WORDS` are empty, as
 #:    `test_a_bump_since_the_last_release_leaves_added_empty` demands.
 #:
+#: 7: **a bump for three values that change meaning, and one word** (ADR 0049
+#:    §3 and ADR 0012 §3, both as amended 2026-12-07; ruled that day, P-1799;
+#:    #829). No key is renamed or removed and no type changes.
+#:    - **`nothing_judged`**, on `compare`'s headline, reads one definition of
+#:      a judged case: a case is judged when it holds a verdict and none of its
+#:      verdicts is `error`. Under 6 a `pass` beside an `error` made a case
+#:      judged, so a run whose judge was down on every case read `false` here
+#:      while `unjudged` counted every case.
+#:    - **A delta's `outcome`**, on `compare.full`, is `not_compared` where
+#:      `denominator_moved` is true, which read `regressed` or `improved` under
+#:      6. `denominator_moved` stays, true on each of them.
+#:    - **A check fact's `kind`**, on `explain`, follows the outcome: the same
+#:      rows read `not_compared`.
+#:    - **`counts`** gains the word `not_compared`, taken from `Outcome` as the
+#:      other six are, and counts those deltas, which under 6 were counted
+#:      under no word.
+#:
+#:    The bump folds `_ADDED` into `_BASE` as the bump to 6 did: the keys added
+#:    under 6 keep the provenance written beside them, as `_ADDED_UNDER_6`, and
+#:    `_ADDED` and `_ADDED_WORDS` are empty. Nothing is in a table of its own
+#:    for 7, because the one word comes from `Outcome` and the rest is meaning.
+#:    The register's line on disk gains `outcome.not_compared`, under
+#:    `REGISTER_VERSION` 1; `log`'s `register_entry` carries no such key, as
+#:    it carries neither `nothing_judged` nor `unpaired`.
+#:
 #: **This record grows by an added key. No count of the keys is written, and no
 #: enumeration of a set that can be found by looking — but the criterion is
 #: narrower than either, and most counts in this repository are fine.**
@@ -419,7 +444,7 @@ __all__ = [
 #: *Since 2026-10-02 (#312), the paragraph above kept as written:* when you add
 #: a key, the record is an entry in `_ADDED` at the end of this module, and a
 #: test refuses the key until it is there. A paragraph here may still say why.
-OUTPUT_VERSION = 6
+OUTPUT_VERSION = 7
 
 EXIT_OK = 0
 EXIT_WORSE = 1
@@ -760,10 +785,10 @@ class _AddedWord:
     ref: str
 
 
-#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 6`, with
+#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 7`, with
 #: the issue or ADR that added it. Appended to, never edited, like `_ADDED`. The
 #: word added under 2, `projected` on `log.spread_absence`, is in `_BASE`'s
-#: vocabulary (#669). None was added under 3, and none under 5.
+#: vocabulary (#669). None was added under 3, none under 5 and none under 6.
 _ADDED_WORDS: tuple[_AddedWord, ...] = ()
 
 
@@ -2213,18 +2238,10 @@ _REFERENCE_FAILING = "ADR 0072 §6; what the reference does not pass, 2026-12-03
 #: ADR 0073's second pull request: a series of runs and what it spent.
 _SERIES = "ADR 0073 §3; the cost of a series of runs, 2026-12-03"
 
-#: The shape of every document under `OUTPUT_VERSION = 6`: 5's base, what 5
-#: added after it was pinned, and what 6 moved. **It does not move** under
-#: `OUTPUT_VERSION = 6` once a release has written 6: an added key then goes
-#: in `_ADDED`, and anything else is a bump.
-_BASE: Mapping[str, Mapping[str, _Key]] = _derive(_BASE_AT_5, (*_ADDED_UNDER_5, *_AT_6))
-
-#: Every key added under `OUTPUT_VERSION = 6` since its `_BASE` was pinned, one
-#: entry each, with the issue or ADR that added it. Appended to, never edited:
-#: changing an entry's types is a change a consumer can see, and the rule for
-#: that is a bump. Empty until a release has written 6
-#: (`test_a_bump_since_the_last_release_leaves_added_empty`).
-_ADDED: tuple[_AddedKey, ...] = (
+#: Every key added under `OUTPUT_VERSION = 6` after its `_BASE` was pinned, one
+#: entry each, with the issue or ADR that added it, as `_ADDED` held them when
+#: the bump to 7 folded them. Kept as written, like `_ADDED_UNDER_5`.
+_ADDED_UNDER_6: tuple[_AddedKey, ...] = (
     # Which cases moved, and which way, in the two states about the cases:
     # absent in every other state. Added for a suite whose `where` said a
     # count of cases changed and named none, on a hand-written multi-turn
@@ -2394,6 +2411,22 @@ _ADDED: tuple[_AddedKey, ...] = (
     ),
 )
 
+#: The shape of every document under `OUTPUT_VERSION = 7`: 5's base, what 5
+#: added after it was pinned, what 6 moved, and what 6 added after it was
+#: pinned. 7 moved meaning and one word `Outcome` owns, so it adds no table
+#: here. **It does not move** under `OUTPUT_VERSION = 7` once a release has
+#: written 7: an added key then goes in `_ADDED`, and anything else is a bump.
+_BASE: Mapping[str, Mapping[str, _Key]] = _derive(
+    _BASE_AT_5, (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6)
+)
+
+#: Every key added under `OUTPUT_VERSION = 7` since its `_BASE` was pinned, one
+#: entry each, with the issue or ADR that added it. Appended to, never edited:
+#: changing an entry's types is a change a consumer can see, and the rule for
+#: that is a bump. Empty until a release has written 7
+#: (`test_a_bump_since_the_last_release_leaves_added_empty`).
+_ADDED: tuple[_AddedKey, ...] = ()
+
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,
 #: so the two parts above are the only places a key is written.
 _SHAPES: Mapping[str, Mapping[str, _Key]] = _derive(_BASE, _ADDED, _ADDED_WORDS)
@@ -2439,6 +2472,6 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: both: a `_BASE` that moved under the same version is a rename, a removal or
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
-    6,
-    "2c63178c43fa9866d1ed8c38b98302cfc5dd2475563fbff65f076bdbeb6bd4f8",
+    7,
+    "d7fd985e6a38b7b8a59b3e9b10df0e62c80e3e25be87c53f6326877122f1fd63",
 )

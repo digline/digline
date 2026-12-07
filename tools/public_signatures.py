@@ -17,10 +17,11 @@ module each package was read from is named on stderr, so a reading of the
 wrong tree is seen rather than believed.
 
 **What is read:** every name in the `__all__` of `digline.core`, `digline.run`
-and `digline.host`. A function is its signature. A class is its constructor
-and every public method it defines or inherits, `self` and `cls` left out.
-A parameter is required when it has no default and is not `*args` or
-`**kwargs`.
+and `digline.host`, and from 1.6 of `digline` itself, whose two names are
+`digline.core`'s `PassRate` and `digline.run`'s `Case`, read lazily. A
+function is its signature. A class is its constructor and every public
+method it defines or inherits, `self` and `cls` left out. A parameter is
+required when it has no default and is not `*args` or `**kwargs`.
 
 **What it does not see**, said here where the check is: a `Protocol` and its
 methods (what is required of an implementer is not what a caller passes), an
@@ -39,7 +40,7 @@ import sys
 from collections.abc import Callable
 from typing import Any, Protocol
 
-PACKAGES = ("digline.core", "digline.run", "digline.host")
+PACKAGES = ("digline", "digline.core", "digline.run", "digline.host")
 
 
 def required(function: Callable[..., Any], *, bound: bool) -> list[str] | None:

@@ -85,7 +85,21 @@ def a_run(
                     ),
                 )
                 if errored
+                # A case the driver ran holds a verdict per check; one with
+                # none is not judged, and `unjudged_cases` counts it. A
+                # suspended case holds none. (ADR 0049 §3, as amended
+                # 2026-12-07)
                 else ()
+                if suspended is not None and case == cases[0]
+                else (
+                    Verdict(
+                        score=Score(name="contains", score=1.0),
+                        threshold=0.5,
+                        status="pass",
+                        reason="found",
+                        assertion_id="id-c",
+                    ),
+                )
             ),
             suspended=suspended if case == cases[0] else None,
             canary=canary and case == cases[0],

@@ -105,6 +105,7 @@ from digline.core.diff import (
 from digline.core.gate import (
     CauseOfTwo,
     awaiting_unjudged,
+    case_judged,
     causes_of_two,
     pins_implicated,
     unjudged_cases,
@@ -504,6 +505,7 @@ __all__ = [
     "all_awaiting",
     "awaiting_cases",
     "awaiting_unjudged",
+    "case_judged",
     "CauseOfTwo",
     "causes_of_two",
     "pins_implicated",

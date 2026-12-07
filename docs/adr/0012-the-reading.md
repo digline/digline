@@ -353,6 +353,51 @@ three shapes:
     delta-pass over 0.15.1 above still reads both directions, and a fall over a
     moved denominator is not counted. That is not changed here.
 
+  *Amended 2026-12-07, by Alessandro Prandini's ruling (P-1799), the paragraphs
+  above kept as written; placed here, beside the rule it changes, and not at
+  the end of the section.* **A delta whose denominator moved has an outcome
+  of its own: `not_compared`.**
+  - **What it was.** The outcome stayed where the arithmetic pointed,
+    `regressed` or `improved`, beside `denominator_moved: true`, and
+    `Comparison.counts` left the delta out of every count. A consumer reading
+    `outcome` met a regression that nothing counted and that made nothing red.
+  - **What it is.** Every delta on which `denominator_moved` is true reads
+    `not_compared`: a movement over a moved denominator, in either direction,
+    and the flip from `fail` to `pass` on one (the amendment of 2026-09-18 by
+    the delta-pass over 0.15.2, above). `denominator_moved` stays on the
+    delta, true on each of them. The flip from `pass` to `fail` is untouched:
+    it fails against its own threshold, stays `regressed` and exits `1`
+    (correction 3 above). So is a fall of an aggregate counted without a
+    label, which the amendment of 2026-10-26 keeps counted.
+  - **What a reader sees.** `counts` gains the word `not_compared`, which
+    counts them, so the counts add up to the deltas about the system again,
+    the calibration and reviewed deltas being left out as before. No exit code
+    moves, `worse` is computed as before, and no sentence is reworded. The
+    report's block, `compare`'s group and `explain`'s tally stay selected by
+    the flag, as correction 2 above requires. Two places show the word
+    itself: the report's list of the outcome counts, which gains a line
+    `not_compared`, and `explain`'s check facts, whose `kind` follows the
+    outcome on the same rows and which read them right after `regressed`,
+    where `compare`'s groups put them.
+  - **What reads it as before.** Three readings that took these deltas under
+    `regressed` or `improved` keep doing so, because the word is new and what
+    they decide is not: a canary over a moved denominator has moved, and
+    exits `1`; `compare`'s line for a fall over one still says it coincided
+    with a configuration change; and the headline still counts them as
+    compared when it asks whether anything was.
+  - **On the wire, a bump.** `outcome` keeps its key and its type and changes
+    what it holds on these deltas. That is a change of meaning, and by the rule
+    beside `_BASE` in `src/digline/wire/contract.py` it is a bump. It rides
+    `OUTPUT_VERSION` 7 with ADR 0049 §3's amendment of the same date.
+  - **In the register.** The line gains `outcome.not_compared`, an added key
+    under `REGISTER_VERSION` 1. A reader of format 1 misses it and does not
+    misread it, which is ADR 0049 §4's rule. That closes the gap the
+    amendment of 2026-09-18 above declared, where it said a field there would
+    move `REGISTER_VERSION`. Its premise was a reader that refuses an unknown
+    key, and ADR 0049 §4 (2026-10-13) answered the question the other way.
+  - **Not here.** `diff()`'s `DiffOutcome` is a vocabulary of its own and
+    does not move.
+
   *Amended 2026-11-14, by Alessandro Prandini's decision (P-1685), from a first
   use outside the project, on an application with a judged suite.* **`uncertain`
   joins the list**: the judged checks on a case whose verdict is not firm,

@@ -126,7 +126,7 @@ def test_a_new_case_that_could_not_run_is_still_counted_as_unjudged() -> None:
     assert "1 of 2 cases judged, 1 could not be." in head.sentence
 
 
-def test_unjudged_counts_cases_not_checks() -> None:
+def test_errored_counts_cases_not_checks() -> None:
     """The sentence says "cases", so a case whose three checks all errored is
     one unjudged case, not three."""
     baseline = a_run(verdict("llm_rubric", 0.91), when=CREATED_BASE)

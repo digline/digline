@@ -200,7 +200,11 @@ changed in one run looks like, and also a pinned file removed beside a new pin:
 the two cannot be told apart, so `2`. A lost scale is not an error — the score
 is real — but the judged numbers beside it are not measurements, which is what
 `2` already meant. A run judged nothing when none of the cases its suite
-measures was judged: every one suspended, errored or absent. A suite of
+measures was judged: every one suspended, errored or absent. A case is
+judged when it holds a verdict and none of its verdicts is `error`, so a case
+with an `error` beside a `pass` is errored. *Arrives with digline 1.6:*
+before, that case counted as judged for this cause, and `digline run` exited
+`0` on a run whose judge was down on every case. A suite of
 canaries and calibration cases only is judged by them. An unpaired check is
 what a bar moved inside `Repeated` looks like, and also a check edited, or one
 replaced beside another of the same name: neither side was counted, so a fall

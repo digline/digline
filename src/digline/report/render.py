@@ -174,6 +174,9 @@ SECTIONS: Sequence[Section] = (
 #: byte for byte regardless of how the mapping was built.
 OUTCOME_ORDER: Sequence[Outcome] = (
     "regressed",
+    # After `regressed`, where `compare`'s groups and `explain` read it.
+    # (ADR 0012 §3, as amended 2026-12-07)
+    "not_compared",
     "errored",
     "new",
     "missing",
@@ -1102,8 +1105,12 @@ def headline(
     # A calibration delta is compared and counts for nothing, as
     # `Comparison.counts` says: it places the judge, not the system, so it is
     # not a check this sentence is about. (#672)
+    # `not_compared` is here because it read `regressed` or `improved` before
+    # 1.6, and this sentence does not move with the word. (ADR 0012 §3, as
+    # amended 2026-12-07)
     compared = any(
-        d.outcome in ("regressed", "improved", "unchanged") and not d.instrument
+        d.outcome in ("regressed", "improved", "unchanged", "not_compared")
+        and not d.instrument
         for d in comparison.deltas
     )
     if regressed == 0 and judged_nothing and not compared:
@@ -2800,7 +2807,7 @@ def check_line(delta: AssertionDelta, *, locale: Locale, coincides: str = "") ->
     interface.
     """
     text = _detail_text(delta, locale)
-    if coincides and delta.outcome == "regressed":
+    if coincides and _pointed_down(delta):
         text += phrase(locale, "config.coincides", changes=coincides)
     # Beside whatever the row says, because it qualifies the comparison rather
     # than the movement: the check is the same and what it was held to is not.
@@ -2854,7 +2861,7 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
             now=is_now,
             considered=counted_cases(now),
             reference_considered=counted_cases(before),
-        ) + unjudged_clause(now, before, locale)
+        ) + errored_clause(now, before, locale)
 
     if now.status != before.status:
         key = (
@@ -4408,9 +4415,30 @@ def render_run_html(
     )
 
 
-def unjudged_clause(now: Verdict, before: Verdict, locale: Locale) -> str:
-    """The clause `unjudged_counts` gives the numbers of, or `""`."""
-    counts = unjudged_counts(now, before)
+def _pointed_down(delta: AssertionDelta) -> bool:
+    """Whether the delta read `regressed` before 1.6: a regression, or a
+    movement down over a moved denominator, which now reads `not_compared`.
+    A flip from `fail` to `pass` read `improved` whatever its arithmetic, so
+    it never did. (ADR 0012 §3, as amended 2026-12-07)"""
+    if delta.outcome == "regressed":
+        return True
+    flip_up = (
+        delta.baseline is not None
+        and delta.current is not None
+        and delta.baseline.status == "fail"
+        and delta.current.status == "pass"
+    )
+    return (
+        delta.outcome == "not_compared"
+        and not flip_up
+        and delta.delta is not None
+        and delta.delta < 0
+    )
+
+
+def errored_clause(now: Verdict, before: Verdict, locale: Locale) -> str:
+    """The clause `errored_counts` gives the numbers of, or `""`."""
+    counts = errored_counts(now, before)
     if counts is None:
         return ""
     return phrase(
@@ -4418,7 +4446,7 @@ def unjudged_clause(now: Verdict, before: Verdict, locale: Locale) -> str:
     )
 
 
-def unjudged_counts(now: Verdict, before: Verdict) -> tuple[int, int] | None:
+def errored_counts(now: Verdict, before: Verdict) -> tuple[int, int] | None:
     """Where two aggregates counted a different number of cases only because
     the judge could not judge a different number on each side, how many it
     could not judge here and in the reference; `None` otherwise. *Measured

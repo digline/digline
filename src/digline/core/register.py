@@ -65,6 +65,12 @@ class RecordedOutcome:
     #: digline that wrote it did not record the fact, not that every check was
     #: paired. (ADR 0049 §4, #642)
     unpaired: int | None = None
+    #: How many deltas read `not_compared`, their two sides having counted
+    #: different cases. **`None` is *not declared*, never `0`**, for
+    #: `nothing_judged`'s reason: a line written before 1.6 carries no such
+    #: key, and those deltas were then counted under no word. (ADR 0012 §3,
+    #: as amended 2026-12-07; ADR 0049 §4)
+    not_compared: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -406,23 +406,36 @@ def promote_as_typed(root: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+#: Where the judge raised on every case, every case holds an `error` beside
+#: the check that passed, so no case was judged: `run` exits 2 and names no
+#: next command. (ADR 0049 §3, as amended 2026-12-07)
+JUDGED_NOTHING = "every case errored"
+
+
 def run_judged(root: Path, raising: str) -> str:
+    """The last `next` line `run` printed, or `""` where it printed none."""
     repo(root, JUDGED % RAISING[raising])
     ran = cli(root, "run", "--suite", "suite.py")
-    assert ran.returncode == EXIT_OK, ran.stderr
+    expected = EXIT_UNJUDGED if raising == JUDGED_NOTHING else EXIT_OK
+    assert ran.returncode == expected, ran.stderr
     # The last `next` line: the command that acts on the run, after the
     # `report` that reads it where one is named first.
-    return lines(ran.stderr, NEXT)[-1]
+    named = lines(ran.stderr, NEXT)
+    return named[-1] if named else ""
 
 
 def test_a_run_promote_would_refuse_is_not_told_to_promote(tmp_path: Path) -> None:
     """#844, as the issue measured it: every judge call raised, `run` said
     `next: digline promote …`, and that command, typed as printed, exited 64
-    with `ErroredRunError`. The line names `explain` instead."""
-    line = run_judged(tmp_path, "every case errored")
-    assert line == (
-        f"digline: next: digline explain --suite suite.py --run latest{EXPLAIN_SAYS}"
-    )
+    with `ErroredRunError`. The line named `explain` instead.
+
+    *Since 2026-12-07* no case of that run was judged, each holding an `error`
+    beside the check that passed, so `run` exits 2 and names no next command
+    at all, as for any run that judged nothing. `promote` still refuses it.
+    (ADR 0049 §3, as amended 2026-12-07; #829)"""
+    line = run_judged(tmp_path, JUDGED_NOTHING)
+    assert line == ""
+    assert promote_as_typed(tmp_path).returncode == EXIT_USAGE
 
 
 def test_one_errored_case_is_enough_to_name_explain(tmp_path: Path) -> None:
@@ -451,6 +464,11 @@ def test_next_never_names_a_command_this_run_will_refuse(
     each state says which side of the criterion it is on: where `promote`
     refuses, the line names something else, and what it names runs."""
     line = run_judged(tmp_path, raising)
+    if raising == JUDGED_NOTHING:
+        # No line, so none to refuse; `promote` is still typed, and refused.
+        assert line == ""
+        assert promote_as_typed(tmp_path).returncode == EXIT_USAGE
+        return
     words = shlex.split(line.removeprefix(NEXT), comments=True)
     done = subprocess.run(
         [sys.executable, "-m", "digline.cli", *words[1:]],

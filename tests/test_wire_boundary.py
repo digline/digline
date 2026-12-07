@@ -401,11 +401,13 @@ def test_the_added_keys_did_not_move_the_output_version() -> None:
     is for five keys renamed, one of them this document's own: `artifacts`
     to `artifact_body` in its `disclosure`. The bump to 6 is for two keys
     that may now be `null`, a reviewed answer's `check` and `good` (ADR
-    0067)."""
+    0067). The bump to 7 is for three values that changed meaning,
+    `nothing_judged`, a delta's `outcome` and a check fact's `kind`, and one
+    word in `counts` (ADR 0049 §3 and ADR 0012 §3, as amended 2026-12-07)."""
     from digline.wire import OUTPUT_VERSION
 
-    assert OUTPUT_VERSION == 6
-    assert run_document(instrumented(), Disclosure())["output_version"] == 6
+    assert OUTPUT_VERSION == 7
+    assert run_document(instrumented(), Disclosure())["output_version"] == 7
 
 
 def test_the_instrument_flags_carry_none_of_the_customers_data() -> None:

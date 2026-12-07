@@ -43,6 +43,7 @@ from digline.core import (
     artifacts_sha,
     compare,
     split_grouped_name,
+    unjudged_cases,
 )
 from digline.core import diff as core_diff
 from digline.core.declared import not_passing
@@ -447,23 +448,6 @@ def _commit_cell(run: Run, locale: Locale) -> str:
         else ""
     )
     return f'<td class="commit"><code>{escape(short)}</code>{chip}</td>'
-
-
-def _errored_cases(run: Run) -> int:
-    """How many cases this run could not judge, for the marker's words.
-
-    It decides nothing: whether the row offers a promotion is the store's
-    answer, in `refused`. Showing the refusal before it happens is the
-    difference between a screen that explains and one that argues.
-    """
-    return len(
-        {
-            case.case_id
-            for case in run.results
-            for verdict in case.verdicts
-            if verdict.status == "error"
-        }
-    )
 
 
 def nav(locale: Locale, *, here: str, suite: str, note: str = "") -> str:
@@ -875,7 +859,11 @@ def _refusal_chip(refusal: str, run: Run, locale: Locale) -> str:
         refusal, ("view.chip.refused", "view.promote.unnamed")
     )
     if refusal == "ErroredRunError":
-        count = _errored_cases(run)
+        # How many cases this run could not judge, for the marker's words, by
+        # the one definition the headline counts with. It decides nothing:
+        # whether the row offers a promotion is the store's answer, in
+        # `refused`. (ADR 0049 §3, as amended 2026-12-07)
+        count = unjudged_cases(run)
         if not count:
             chip, why = "view.chip.unmeasured", "view.promote.unmeasured"
         return _chip(chip, locale, warn=True, why=why, count=count)

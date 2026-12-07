@@ -161,6 +161,10 @@ def test_the_entry_is_a_set_of_counts_and_keys(repo: Path) -> None:
         # The same rule, from #642: a line from before it reads as not
         # declared, never 0.
         "unpaired",
+        # And from 1.6, the count of deltas that read `not_compared`: a line
+        # from before it reads as not declared. (ADR 0012 §3, as amended
+        # 2026-12-07)
+        "not_compared",
     }
     text = register_file(repo).read_text(encoding="utf-8")
     # A case id, and the judge's words, are in the run and never in the entry.
