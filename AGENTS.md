@@ -202,8 +202,8 @@ is real — but the judged numbers beside it are not measurements, which is what
 `2` already meant. A run judged nothing when none of the cases its suite
 measures was judged: every one suspended, errored or absent. A case is
 judged when it holds a verdict and none of its verdicts is `error`, so a case
-with an `error` beside a `pass` is errored. *Arrives with digline 1.6:*
-before, that case counted as judged for this cause, and `digline run` exited
+with an `error` beside a `pass` is errored. Before
+1.6.0, that case counted as judged for this cause, and `digline run` exited
 `0` on a run whose judge was down on every case. A suite of
 canaries and calibration cases only is judged by them. An unpaired check is
 what a bar moved inside `Repeated` looks like, and also a check edited, or one
@@ -242,7 +242,7 @@ is whichever install is first on your shell's `PATH`. A run records the digline
 that wrote it (`digline_version`). A comparison, a view and an explanation
 record nothing, so ask the same executable: `uv run digline --version`. It
 holds for that command only, because your shell can change before the next
-one. When it differs from the release these rules describe (**1.5.3**), say so
+one. When it differs from the release these rules describe (**1.6.0**), say so
 beside the result. A difference is a hypothesis, not a cause: before blaming
 it, re-run the same command on the release these rules describe.
 

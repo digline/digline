@@ -54,7 +54,7 @@ none of those words is true of two runs neither of which was approved.
 The report **opens by naming what differs about the systems**, before it says
 what that did to the scores. That is why you opened it.
 
-**It closes with what a sample cost and took.** *Arrives with digline 1.6.*
+**It closes with what a sample cost and took.**
 For each run: the mean and median of its recorded answers' cost and time, or,
 for a run that recorded none, the mean cost from its bill and nothing else.
 Then what moved, as the second run's figure minus the first's, in argument

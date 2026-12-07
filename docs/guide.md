@@ -349,8 +349,8 @@ alone does not say.
 **What it will cost, and a ceiling on what it does.** Beside that line, `run`
 says what the run is likely to cost, read from the suite's newest stored run:
 *estimated from run `<key>`: 0.2400 USD, its 0.2400 USD over 3 cases × 2
-samples scaled to 3 × 2; an estimate, not a ceiling*. *Arrives with digline
-1.6:* where the run names a series (`--series`), the run read is the newest of
+samples scaled to 3 × 2; an estimate, not a ceiling*.
+Where the run names a series (`--series`), the run read is the newest of
 that series if the suite has one; a replay, which calls no target, is never
 read; and the line names the series and the configuration of the run it read,
 *estimated from run `<key>`, of series nightly, configuration `<hash>`: …*. The figure is scaled on
@@ -1056,8 +1056,8 @@ refund-dispute · agrees_with_mark · Went from failing to passing (0.000000 →
 thanks-only · agrees_with_mark · Went from failing to passing (0.000000 → 1.000000).
 ```
 
-The last two lines, the checks that improved: *Arrives with digline 1.6.*
-Before it, `compare` counted them in its first sentence and named only the two
+The last two lines, the checks that improved.
+Before 1.6.0, `compare` counted them in its first sentence and named only the two
 that got worse. Two regressions, and the system is exactly as good as it was:
 the same number of tickets is misjudged, a different two of them. Ask the narrower question and the
 answer is different.

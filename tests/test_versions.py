@@ -501,9 +501,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
-        "1.6.0": (
-            "not a release yet: the number the row of the next version owes, "
-            "a minor decided 2026-12-06 (P-1793), which the cut deletes"
+        "1.5.3": (
+            "the release before 1.6.0, told as history: its paragraph in the "
+            "Status block"
         ),
         "1.5.2": (
             "the release before 1.5.3, told as history: its paragraph in the "
@@ -1423,6 +1423,8 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_docker.py and kept by image-scan.yml, not a digline version",
         "1.5.2": "the release whose published image the Trivy alerts that "
         "pinned the Debian packages were raised against: history",
+        "1.5.3": "the release the Debian pins were added for, on 2026-12-06, "
+        "in the dated note above them: history",
         "3.5.9": "the Debian openssl the base carried on 2026-12-06, which the "
         "Trivy alerts name, not a digline version",
         "3.5.10": "the Debian openssl the image pins from trixie-security, "

@@ -1,6 +1,6 @@
 # digline for agents
 
-*Arrives with digline 1.6.* This page tells one example, end to end:
+This page tells one example, end to end:
 [`examples/support-agent`](https://github.com/digline/digline/tree/main/examples/support-agent),
 a support agent that handles refund requests. A real model, five tools, a
 policy, four requests, and a suite that answers three questions about it:

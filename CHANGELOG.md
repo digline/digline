@@ -6,7 +6,14 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.6.0 — unreleased
+
+digline **1.6.0**. **A minor, by the enumeration in `RELEASING.md`,
+*Choosing the version*:** an exit code changes and `OUTPUT_VERSION` moves,
+beside new public names and a new argument. No public name is removed or
+renamed, and `SCHEMA_VERSION` stays 25, so nothing needs migrating. This tag
+publishes digline alone: since each plugin's own tag only its tests and a
+comment moved, and every plugin's floor, `digline>=1.5.0,<2`, admits 1.6.0.
 
 Read off the same first use outside the project as 1.5.3, and off #829.
 Each line below changes what a command says, which run it reads, what a
