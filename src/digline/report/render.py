@@ -2854,7 +2854,7 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
             now=is_now,
             considered=counted_cases(now),
             reference_considered=counted_cases(before),
-        ) + unjudged_clause(now, before, locale)
+        ) + errored_clause(now, before, locale)
 
     if now.status != before.status:
         key = (
@@ -4408,9 +4408,9 @@ def render_run_html(
     )
 
 
-def unjudged_clause(now: Verdict, before: Verdict, locale: Locale) -> str:
-    """The clause `unjudged_counts` gives the numbers of, or `""`."""
-    counts = unjudged_counts(now, before)
+def errored_clause(now: Verdict, before: Verdict, locale: Locale) -> str:
+    """The clause `errored_counts` gives the numbers of, or `""`."""
+    counts = errored_counts(now, before)
     if counts is None:
         return ""
     return phrase(
@@ -4418,7 +4418,7 @@ def unjudged_clause(now: Verdict, before: Verdict, locale: Locale) -> str:
     )
 
 
-def unjudged_counts(now: Verdict, before: Verdict) -> tuple[int, int] | None:
+def errored_counts(now: Verdict, before: Verdict) -> tuple[int, int] | None:
     """Where two aggregates counted a different number of cases only because
     the judge could not judge a different number on each side, how many it
     could not judge here and in the reference; `None` otherwise. *Measured

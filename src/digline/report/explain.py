@@ -78,6 +78,7 @@ from digline.report.render import (
     diff_lines,
     diff_tally,
     echoed_model,
+    errored_counts,
     errored_verdicts,
     excluded_fact,
     field_verb,
@@ -88,7 +89,6 @@ from digline.report.render import (
     rubric_lines,
     run_tally,
     uncertain_said,
-    unjudged_counts,
     unjudged_sentence,
 )
 from digline.report.shape import Shape, ShapeSide, shape
@@ -316,7 +316,7 @@ class CheckFact:
     reference_considered: int | None = None
     #: Where the judge's errors are the whole of the difference between those
     #: two numbers, how many cases it could not judge here and in the
-    #: reference (`render.unjudged_counts`); `None` everywhere else. Off the
+    #: reference (`render.errored_counts`); `None` everywhere else. Off the
     #: wire, like the two numbers above it. (P-1790)
     unjudged: tuple[int, int] | None = None
     #: What this run's aggregate counted and what it left out, by name, for the
@@ -857,7 +857,7 @@ def _check_fact(delta: AssertionDelta) -> CheckFact:
         ),
         counted=_counted(delta),
         unjudged=(
-            unjudged_counts(now, before)
+            errored_counts(now, before)
             if delta.denominator_moved and now is not None and before is not None
             else None
         ),

@@ -234,7 +234,7 @@ def _causes(verdicts: Sequence[Verdict]) -> str:
     return f", for {len(causes)} different reasons — {spread}"
 
 
-def _could_not_be_judged(verdicts: Sequence[Verdict]) -> str:
+def _errored_clause(verdicts: Sequence[Verdict]) -> str:
     """The clause that closes a partially judged fold's reason: how many samples
     could not be judged, then what they said. Free text last, so nothing the
     samples wrote ever sits inside digline's own sentence. Empty when every
@@ -341,7 +341,7 @@ def combine_samples(
         errored = len(verdicts) - len(scores)
         against = (
             "; an errored sample counts against agreement, never for it"
-            f"{_could_not_be_judged(verdicts)}"
+            f"{_errored_clause(verdicts)}"
             if errored
             else ""
         )
@@ -454,7 +454,7 @@ def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
         return next(iter(reasons))
     return (
         f"{MEAN_OPENING.format(samples=len(verdicts))}{_rendered(verdicts)})"
-        f"{_could_not_be_judged(verdicts)}"
+        f"{_errored_clause(verdicts)}"
         f"{_said(verdicts, each=each)}"
     )
 
@@ -469,7 +469,7 @@ def _said(verdicts: Sequence[Verdict], *, each: bool) -> str:
     *mean of 3 samples (0, 0, 0)* says the answer failed and not why, which is
     what a person fixing it reads the check for (P-1795). Where those reasons
     were one reason, `_folded_reason` already gives it alone. The samples that
-    could not judge are said by `_could_not_be_judged`. (ADR 0012 §4, as
+    could not judge are said by `_errored_clause`. (ADR 0012 §4, as
     amended 2026-11-12)"""
     judged = [v for v in verdicts if v.score.score is not None]
     if not judged:
