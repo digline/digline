@@ -156,8 +156,9 @@ def nothing_judged(run: Run, declared: Declared | None) -> bool:
     judged canary cannot turn a subject suite green. A result the suite no
     longer declares counts under neither set.
 
-    A case is judged when at least one of its verdicts is `pass` or `fail`:
-    a suspended case has none, and an errored one has only `error`.
+    A case is judged as `case_judged` says: it holds a verdict and none of its
+    verdicts is `error`, so a suspended case is not, and neither is a case
+    with an `error` beside a `pass`. (ADR 0049 §3, as amended 2026-12-07)
     Aggregates never count: a figure over the cases is not evidence that the
     cases were judged.
 
@@ -166,12 +167,13 @@ def nothing_judged(run: Run, declared: Declared | None) -> bool:
     measured nothing and does not pass, fixed decision 3. (ADR 0067 §1 (a),
     ruled 2026-11-19, P-1710)
     """
+    # Imported here and not at the top: `gate` imports this module for
+    # `nothing_judged`, so a top-level import would be a cycle.
+    from digline.core.gate import case_judged
+
     counting = cases_that_count(run, declared) - awaiting_cases(run)
     return not any(
-        verdict.status in ("pass", "fail")
-        for case in run.results
-        if case.case_id in counting
-        for verdict in case.verdicts
+        case_judged(case) for case in run.results if case.case_id in counting
     )
 
 

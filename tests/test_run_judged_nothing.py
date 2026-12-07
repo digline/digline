@@ -154,3 +154,72 @@ def test_a_lost_scale_still_exits_zero_from_run(repo: Path) -> None:
         repo, "explain", "--suite", "suite_calibrated.py", "--run", ran.stdout.strip()
     )
     assert read.returncode == EXIT_UNJUDGED, read.stderr
+
+
+# The case #829 measured on 1.0.1: a check that passes on every case beside a
+# judge that raises, on all of them or on the first only. A judge that raises
+# leaves its verdict in `error`.
+JUDGE_DOWN_SUITE = """
+from digline.core import Contains, LlmRubric
+from digline.run import Case, Response, Suite
+
+DOWN_ON = {down}
+
+
+def judge(prompt):
+    if any(case in prompt for case in DOWN_ON):
+        raise ConnectionError("the judge did not answer")
+    from digline.core import JudgeReply
+
+    return JudgeReply(score=1.0, reason="r")
+
+
+suite = Suite(
+    tenant="acme-bank",
+    environment="staging",
+    name="judge_down",
+    assertions=[
+        Contains(needle="Rome"),
+        LlmRubric(
+            rubric="Names the capital.", judge=judge, threshold=0.5, tolerance=0.0
+        ),
+    ],
+    cases=[Case(id=f"c{{n}}") for n in range(1, 5)],
+)
+
+
+def target(case):
+    return Response(output=f"Rome, for {{case.id}}")
+"""
+
+
+def test_a_judge_down_on_every_case_exits_two_from_run_as_the_headline_says(
+    repo: Path,
+) -> None:
+    """Every case holds a `pass` and an `error`, so no case was judged: `run`
+    exits `2`, as `explain` does about the same run and the headline says
+    *0 of 4 cases judged*. On 1.0.1 `run` exited `0` here, because a `pass`
+    made a case judged for `nothing_judged` (#829). (ADR 0049 §3, as amended
+    2026-12-07)"""
+    source = JUDGE_DOWN_SUITE.format(down='("c1", "c2", "c3", "c4")')
+    ran = _run(repo, source, "suite_judge_down.py")
+    assert ran.returncode == EXIT_UNJUDGED, ran.stderr
+    assert _written(repo, "judge_down", ran.stdout)
+    assert SENTENCE in ran.stderr
+    read = cli(
+        repo, "explain", "--suite", "suite_judge_down.py", "--run", ran.stdout.strip()
+    )
+    assert read.returncode == EXIT_UNJUDGED, read.stderr
+
+
+def test_a_judge_down_on_one_case_still_exits_zero_from_run(repo: Path) -> None:
+    """The imbalance of 2026-10-22 stays: three cases were judged, so `run`
+    exits `0`, and `explain` says `2` about the one that could not be."""
+    source = JUDGE_DOWN_SUITE.format(down='("c1",)')
+    ran = _run(repo, source, "suite_judge_down.py")
+    assert ran.returncode == EXIT_OK, ran.stderr
+    assert SENTENCE not in ran.stderr
+    read = cli(
+        repo, "explain", "--suite", "suite_judge_down.py", "--run", ran.stdout.strip()
+    )
+    assert read.returncode == EXIT_UNJUDGED, read.stderr

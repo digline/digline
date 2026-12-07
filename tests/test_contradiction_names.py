@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from digline.cli import EXIT_OK
+from digline.cli import EXIT_UNJUDGED
 from digline.core import Before, Judge, JudgeReply, LlmRubric, Run
 from digline.core.reviewed import contradicted
 from digline.core.run import RecordedStep, RecordedToolCall
@@ -213,7 +213,11 @@ suite = Suite(
     # same name from an attribute lookup.
     cli_main = importlib.import_module("digline.cli.main")
     monkeypatch.chdir(tmp_path)
-    assert cli_main.main(["run", "--suite", "suite.py"]) == EXIT_OK
+    # `by-hand`, the one subject case, holds the rubric's `pass` beside
+    # `before`'s `error` (it records no steps), so it was not judged and `run`
+    # exits 2. Until 2026-12-07 the `pass` made it judged and `run` exited 0.
+    # The sentence is said either way. (ADR 0049 §3, as amended 2026-12-07)
+    assert cli_main.main(["run", "--suite", "suite.py"]) == EXIT_UNJUDGED
     err = capsys.readouterr().err
     assert (
         "digline: a check on the steps contradicted a person on 1 reviewed "

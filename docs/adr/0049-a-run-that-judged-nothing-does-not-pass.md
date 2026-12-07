@@ -623,6 +623,10 @@ from it and goes false when the source changes, as these three would have when
 - **`digline view`'s row chip.** `_errored_cases` in `report/pages.py`
   predicts the promotion conditions from case verdicts only, as #374 left
   open. It does not predict the tenth either.
+  *Noted 2026-12-07, the bullet above kept as written:* `_errored_cases` is
+  gone, and the chip counts with `unjudged_cases`, by §3's amendment of that
+  date. The chip still predicts from case verdicts only, so the question
+  stands.
 - **Whether a run document with no cases, written by another program, should
   be read at all.** It is read today, and under §3 it exits `2`.
 - **Whether digline-ward reads the register.** Not verified. The names ward

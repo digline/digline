@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 __all__ = [
     "CauseOfTwo",
     "awaiting_unjudged",
+    "case_judged",
     "causes_of_two",
     "pins_implicated",
     "unjudged_cases",
@@ -51,6 +52,30 @@ type CauseOfTwo = Literal[
     "nothing_judged",
     "unpaired",
 ]
+
+
+def case_judged(case: CaseResult) -> bool:
+    """Whether `case` was judged: it holds a verdict and none of its verdicts
+    is `error`. The one definition every reader of the word reads, written
+    here and nowhere else. (ADR 0049 §3, as amended 2026-12-07)
+
+    **A suspended case is not judged**: somebody set it aside, and it holds
+    no verdict. **Neither is an answer awaiting a person's verdict**, whatever
+    its judge said: it is in no gate. And a case that holds no verdict is not
+    judged by default, which only a document no driver wrote can carry, since
+    a suite declares at least one check.
+
+    Until 2026-12-07 there were two definitions: `nothing_judged` called a
+    case judged when one of its verdicts was `pass` or `fail`, and
+    `unjudged_cases` called it unjudged when one was `error`, so a case with
+    one of each was both (#829).
+    """
+    return (
+        case.suspended is None
+        and not _awaiting(case)
+        and bool(case.verdicts)
+        and all(verdict.status != "error" for verdict in case.verdicts)
+    )
 
 
 def unjudged_cases(run: Run) -> int:
@@ -70,12 +95,17 @@ def unjudged_cases(run: Run) -> int:
     gate, so its judge's error is no cause of 2. `awaiting_unjudged` counts
     it, for the sentence that says so. (ADR 0067 §1 (a), ruled 2026-11-19,
     P-1710)
+
+    **Read through `case_judged`**: the cases that were not judged, less the
+    two that were never asked to be, a suspended case and an answer awaiting a
+    verdict. So *could not be judged* is the complement of *judged* inside
+    what was asked, and the headline's *"N of M cases judged"* adds up.
+    (ADR 0049 §3, as amended 2026-12-07)
     """
     return sum(
         1
         for case in run.results
-        if not _awaiting(case)
-        and any(verdict.status == "error" for verdict in case.verdicts)
+        if case.suspended is None and not _awaiting(case) and not case_judged(case)
     )
 
 

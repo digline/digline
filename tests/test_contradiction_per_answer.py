@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from digline.cli import EXIT_OK, EXIT_WORSE
+from digline.cli import EXIT_UNJUDGED, EXIT_WORSE
 from digline.core import (
     Judge,
     JudgeReply,
@@ -204,7 +204,12 @@ suite = Suite(
     # same name from an attribute lookup.
     cli_main = importlib.import_module("digline.cli.main")
     monkeypatch.chdir(tmp_path)
-    assert cli_main.main(["run", "--suite", "suite.py"]) == EXIT_OK
+    # `by-hand`, the one subject case, holds the rubric's `pass` beside the
+    # `error`s of `never` and `max_steps`, on steps it does not record, so it
+    # was not judged and `run` exits 2. Until 2026-12-07 the `pass` made it
+    # judged and `run` exited 0. The sentence is said either way. (ADR 0049
+    # §3, as amended 2026-12-07)
+    assert cli_main.main(["run", "--suite", "suite.py"]) == EXIT_UNJUDGED
     err = capsys.readouterr().err.splitlines()
     assert f"digline: {SAID}." in err, err
     assert not any("the judge contradicted" in line for line in err), err
