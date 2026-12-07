@@ -2747,7 +2747,7 @@ is the one a quiet log cannot supply.
   - **The action (step 7)**: digline-action #39 moved the default to 1.6.1
     and merged at 18:46:05Z as `67b11def`; no fixture moved, since 1.6.1
     keeps schema 25. `v1.20.0` points there, its tag object `0c5cc7e4`. `v1`
-    is moved by Alessandro; read after `v1.20.0` was pushed, at 18:46Z, it
+    is moved by hand; read at 18:59:14Z, after `v1.20.0` was pushed, it
     still points at `866e3e36`, the merge that defaults to 1.6.0.
   - **The plugins**: none moved. Every plugin PyPI serves admits digline
     1.6.1, the line release-followup ticked on #1141.
