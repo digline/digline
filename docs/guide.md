@@ -1987,4 +1987,7 @@ deliberately free where the rules and the judge are not, is in
   in full
 - [`retrieval-gate.md`](retrieval-gate.md) — a gate on a retriever's section
   ids, with exact checks and no model called
+- [`agents.md`](agents.md) — an agent held on its steps and its email: which
+  checks hold whatever path it takes, and how much a judged score moves on its
+  own
 - [`adr/`](adr/) — why the fixed decisions are fixed

@@ -137,6 +137,28 @@ text to text or a list of texts.
   0068](docs/adr/0068-a-judge-set-up-in-the-suite-toml.md) §1, as amended
   2026-12-06)
 
+### Examples
+
+None of the lines above moves for these, and none of these moves digline.
+
+- **`examples/support-agent`: an agent, its steps and its email.** A real
+  model behind a plain loop with five tools, `lookup_order`, `check_policy`,
+  `request_approval`, `issue_refund` and `send_email`, which are fake and
+  deterministic and say so; digline answers no tool call. Four cases: a refund
+  allowed, one over the approval limit, one past the window, one for more than
+  was paid. The steps are held by `Before`, by `Never` asked where an approval
+  came back pending, by two `Subsequence`s that let the lookups come in either
+  order, by `ToolsCalled` on the path each case declares and by `MaxSteps`;
+  the email by an `LlmRubric` in `Repeated`, with the noise measured over two
+  live runs. The baseline is a live run on `claude-haiku-4-5`, 0.136 USD, and
+  CI replays the model's recorded turns, keyed on each whole request, so a
+  changed tool, prompt, case or judge question is refused rather than answered
+  from the recording. The recording holds the question 1.6's judge asks, so
+  on 1.5 the replay refuses the rubric.
+- **[`docs/agents.md`](docs/agents.md), *digline for agents*.** The example
+  told as three claims: the trajectory can change, the checks say what must
+  hold, and the noise says when a difference is luck. Linked from the guide.
+
 ## 1.5.3 — 2026-12-06
 
 digline **1.5.3**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
