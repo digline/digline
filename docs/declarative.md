@@ -263,7 +263,7 @@ names to text, and an empty table, an empty name, empty text or a value that is
 not text is refused, naming the case.
 
 `one_of` takes `choices`, an array, or `choices_from`, and `field` for a
-structured output. *Arrives with digline 1.6:* a value in `expect` may be an
+structured output. A value in `expect` may be an
 array of texts, which `one_of` reads as the case's own list; an empty array,
 an empty text in it and a text listed twice are refused, naming the case, and
 a check that reads one text meets an array as an `error`:
@@ -400,7 +400,7 @@ on and how many passed (*6 judgements, 4 in favour*).
 
 Those judgements are paid for. `digline run` says before the first call what
 the suite's newest stored run cost per case and sample, scaled to this
-run's cases times its samples (*Arrives with digline 1.6:* the newest of the
+run's cases times its samples (the newest of the
 same `--series` where there is one, never a replay, and the line names the
 series and the configuration it read), and
 `digline run --suite suite.toml --max-cost 0.50` stops the run between two
@@ -599,7 +599,7 @@ next one does not. A `suite.py` passes the same `language=` to the plugin's
 judge.
 
 **Without `language`, the judge writes in the rubric's language.**
-*Arrives with digline 1.6.* A judge with nothing to go by wrote its reasons in
+Before 1.6.0, a judge with nothing to go by wrote its reasons in
 one language in one sample and another in the next. So a judge that grades
 against a rubric closes its instruction with *"Write the reason in the
 language the rubric is written in; the score and the JSON shape are

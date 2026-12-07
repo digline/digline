@@ -606,7 +606,7 @@ Where the run recorded answers, a second heading, *What the judge said, where
 it failed every sample*, gives each case a judged check failed in every
 sample, with the reason as recorded and the first answer. The heading also
 appears where the samples of a check all failed, each for a reason of its
-own, whether or not the run recorded answers. *Arrives with digline 1.6.*
+own, whether or not the run recorded answers.
 The reason then closes with what each sample said, as it does where the
 samples disagreed, and without a recorded answer the case says so. An answer is cut at
 600 characters, and the cut says how many remain and where the whole answer
@@ -645,7 +645,7 @@ move no exit code.
 The same rule takes the stated reason a case was suspended: that a case was set
 aside travels, because it is a fact about coverage; *why* somebody set it aside
 is not a fact, because a developer writes things like "fails on the Rossi
-account". *Arrives with digline 1.6.* The terminal reading says it all the
+account". The terminal reading says it all the
 same, in the line that says the case was set aside: *The case held was set
 aside, so nothing was measured on it. The suite states why: the API is down,
 ticket 9*. It is read off the run, as the judge's words are, and `--json` and

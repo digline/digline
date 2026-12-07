@@ -323,7 +323,7 @@ just `Equals` with extra steps. No `expected` is `error`.
 
 **Use it when** the answer must be one of a list of labels — a classifier's
 class, a route, a yes or a no — and anything else, a label it invented
-included, is wrong. *Arrives with digline 1.6.*
+included, is wrong.
 
 ```python
 OneOf(choices=("refund", "billing", "other"))
@@ -779,7 +779,7 @@ in each case's `equals` verdict, not in an aggregate.
 
 ### A classifier with more than two classes
 
-*Arrives with digline 1.6:* `OneOf`. `Accuracy` reads the same suite per
+`Accuracy` reads the same suite per
 class, with `by_group=True`. Each case carries the class it should get, as
 `expected` and as `group`, and `label="positive"`, because the mark the four
 matrix aggregates read is binary: here it says *this case should agree*, and

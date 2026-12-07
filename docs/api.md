@@ -60,7 +60,7 @@ from digline.core import Contains, CostBudget, JudgeReply, LlmRubric
 from digline.run import Case, Response, Suite
 ```
 
-**Two names from `digline` itself.** *Arrives with digline 1.6.*
+**Two names from `digline` itself.**
 `from digline import PassRate, Case` reaches `digline.core.PassRate` and
 `digline.run.Case`, the same two classes, and they are the whole of
 `digline.__all__`. They are read when first asked for, so `import digline`
@@ -792,7 +792,7 @@ arrives in lives:
 | `loads_lenient` | the JSON object in a reply, however the model wrapped it |
 | `SCORE_SYSTEM` `CLAIM_SYSTEM` | what each judge is told, written against the shape `judge_prompt()` produces |
 | `LANGUAGE_LINE` | the one line a declared `language` adds at the end of either |
-| `RUBRIC_LANGUAGE_LINE` | the line a `ScoreJudge` with no `language` closes with: the rubric's language. *Arrives with digline 1.6* |
+| `RUBRIC_LANGUAGE_LINE` | the line a `ScoreJudge` with no `language` closes with: the rubric's language. |
 
 ```python
 from digline.core import Faithfulness, LlmRubric
@@ -907,13 +907,13 @@ are the facts its sentence says; `digline run --max-cost USD` prints it with
 the `--resume` command and exits 2. A ceiling that is not a positive finite
 number is refused before the first call. Before the run, `digline run` prints
 an estimate read from the suite's newest stored run, `digline.host.estimate`,
-and never compares the two. *Arrives with digline 1.6:* the newest run of the
+and never compares the two. It reads the newest run of the
 series the run names, where the suite has one; never a run that declares
 `rejudged_from`; and the line names the series and configuration it read.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
-**What a sample cost and took, in `compare` and `diff`.** *Arrives with
-digline 1.6.* `digline compare` closes with one line about the target's calls.
+**What a sample cost and took, in `compare` and `diff`.**
+`digline compare` closes with one line about the target's calls.
 This run's cost and time per sample, mean and median, come from its recorded
 answers where it kept them (`record_responses`), and otherwise its mean cost
 comes from its bill: `spent_usd` over `calls`. The reference keeps no
@@ -1026,8 +1026,8 @@ in `judge_config` is of that instruction, so it moves, and `language` is
 recorded beside `temperature`. Undeclared, a `ScoreJudge`'s instruction is
 `SCORE_SYSTEM` followed by `RUBRIC_LANGUAGE_LINE`, *"Write the reason in the
 language the rubric is written in; the score and the JSON shape are
-unchanged."*, and nothing is recorded beside `temperature`. *Arrives with
-digline 1.6:* before, it was `SCORE_SYSTEM` exactly, so the digest moves once
+unchanged."*, and nothing is recorded beside `temperature`. Before
+1.6.0, it was `SCORE_SYSTEM` exactly, so the digest moves once
 and the first `compare` against an older reference says the judge changed.
 A `ClaimCountJudge` has no rubric, and undeclared it is asked under
 `CLAIM_SYSTEM` exactly, as before. The class attribute is
@@ -1383,7 +1383,7 @@ nothing of the case, so they hold for every case. One declared with
 | `Regex` | `pattern` | `1.0` | text |
 | `Length` | `minimum`, `maximum`, `unit="characters"\|"words"` | `1.0` | text |
 | `Levenshtein` | — (compares against `Case.expected`) | `0.9` | text |
-| `OneOf` | `choices` or `choices_from`, `field`, `case_sensitive=True` (*Arrives with digline 1.6*) | `1.0` | text, structured with `field` |
+| `OneOf` | `choices` or `choices_from`, `field`, `case_sensitive=True` | `1.0` | text, structured with `field` |
 | `IsJson` | `top_level="any"\|"object"\|"array"` | `1.0` | text |
 | `JsonSchema` | `schema` | `1.0` | text, structured |
 | `LlmRubric` | `rubric` or `rubric_from`, `judge`, **`threshold`**, **`tolerance`** | mandatory | text, conversation |
@@ -1445,7 +1445,7 @@ beside `needle` and `affix`, and `LlmRubric` takes `rubric_from` beside
 `rubric`. Exactly one of the two is declared, and the check refuses both or
 neither when it is built.
 
-**A list of texts, for `OneOf`.** *Arrives with digline 1.6.* A value in
+**A list of texts, for `OneOf`.** A value in
 `expect` is a text or a list of texts, `ExpectValue = str | list[str]`.
 `OneOf(choices_from="labels")` reads `expect["labels"]` and passes when the
 output, or the text at its `field`, is exactly one of them; a single text is
@@ -1692,7 +1692,7 @@ does not repeat is not a failure, it is a judgement that could not be given —
 and it means a suite that is too noisy cannot be promoted to reference.
 
 **The reason of a check that failed in every sample keeps each sample's
-words where they differ.** *Arrives with digline 1.6.* Before, only
+words where they differ.** Before 1.6.0, only
 *mean of 3 samples (0.000000, 0.000000, 0.000000)* was left. Now, as where
 the samples disagreed, the reason closes with what each sample said:
 *mean of 3 samples (…); 2 samples: too long; 1 sample: no refund window*.
@@ -2977,8 +2977,8 @@ that is not a verdict on the suite.
   measures was judged, `head.nothing_judged` is true and the code is `2`.
   **A case is judged when it holds a verdict and none of its verdicts is
   `error`**, which `case_judged(case)` in `digline.core` answers, and which
-  `nothing_judged` and `unjudged_cases` both read. *Arrives with digline
-  1.6:* before, a `pass` beside an `error` made a case judged for
+  `nothing_judged` and `unjudged_cases` both read. Before
+  1.6.0, a `pass` beside an `error` made a case judged for
   `nothing_judged` and unjudged for `unjudged_cases`, so a run whose judge
   was down on every case exited `0` from `digline run` while its headline
   said no case was judged
@@ -3423,7 +3423,7 @@ tolerance, then the noise floor, where the check declares one — see
 **`not_compared`** is the outcome of a delta whose two sides counted
 different cases, where `denominator_moved` is true: a run-level score over a
 moved count, in either direction, and a flip from `fail` to `pass` over one.
-*Arrives with digline 1.6.* Before, such a delta read `regressed` or
+Before 1.6.0, such a delta read `regressed` or
 `improved`, where its arithmetic pointed, and `Comparison.counts` counted it
 under no word. Now `counts` counts it under `not_compared`, so the counts add
 up to the deltas about the system (a calibration case's and a reviewed
