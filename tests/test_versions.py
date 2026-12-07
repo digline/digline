@@ -521,6 +521,10 @@ RECORDED: dict[str, dict[str, str]] = {
             "v1.5.2's, v1.5.3's and v1.6.0's provenance, in their paragraphs "
             "of the Status block: history"
         ),
+        "1.20.0": (
+            "not a digline version: digline-action's tag v1.20.0, cut for "
+            "digline 1.6.1, in v1.6.1's paragraph of the Status block: history"
+        ),
         "1.19.0": (
             "not a digline version: digline-action's tag v1.19.0, cut for "
             "digline 1.6.0, in v1.6.0's paragraph of the Status block: history"
