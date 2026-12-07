@@ -195,6 +195,7 @@ STANDALONE = (
     "quickstart-toml",
     "operator",
     "mcp-tools",
+    "support-agent",
 )
 
 #: Examples deliberately outside the `examples-from-pypi` matrix, each with the

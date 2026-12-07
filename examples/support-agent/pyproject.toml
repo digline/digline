@@ -1,0 +1,37 @@
+[project]
+name = "support-agent-eval"
+version = "0.1.0"
+description = "A support agent's steps and its email, held by digline."
+requires-python = ">=3.12"
+dependencies = [
+    # The published package, nothing local. This directory is meant to become
+    # its own repository: `cp -r` it anywhere and `uv sync` has to work.
+    # The floor names the oldest digline that reads the baseline committed
+    # here: schema 25, so 1.4.0. When the baselines move to another schema,
+    # the floor moves with them. No gate checks it yet, and this sentence is
+    # that gate's specification (RELEASING.md, step 5). The cap is the next
+    # major: from 1.0.0 a minor breaks no public Python signature.
+    "digline>=1.4.0,<2",
+    # The judge, and the price list the agent's cost is read from. It brings
+    # the `anthropic` SDK, which the live path calls and the replay reads its
+    # reply type from.
+    "digline-anthropic>=0.4,<0.12",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.6", "pyright>=1.1.380"]
+
+[tool.uv]
+# An application, not a library: there is nothing here to build a wheel from.
+package = false
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+include = ["."]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"

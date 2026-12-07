@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.ruff_cache/
+# What a live run records. It becomes recording.json, by hand, when the run
+# it recorded is promoted.
+recording.new.json
