@@ -1186,15 +1186,15 @@ wheels = [
 
 [[package]]
 name = "llama-index-llms-anthropic"
-version = "0.13.0"
+version = "0.13.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anthropic", extra = ["bedrock", "vertex"] },
     { name = "llama-index-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2e/bc/b5d546d822f54530293e07ecbf5e391030a7dcd50d30e83b4f74d3ab05ff/llama_index_llms_anthropic-0.13.0.tar.gz", hash = "sha256:c511d9bc2e5e218094b7f80fc21bccebd3754a8f243552bcd208e2738fb1e32c", size = 16265, upload-time = "2026-11-14T02:11:08.903Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c8/14/47df05fc09a524a8bd1598eff1f30a76ec26c7128d3d88d22402d357a049/llama_index_llms_anthropic-0.13.1.tar.gz", hash = "sha256:c6f23fa3ddcf0713b4b0ec3c57bf75b9439fee097aafc8873f84f11b4c9fdabc", size = 16333, upload-time = "2026-11-30T22:46:45.543Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/ec/422f47a566fd0e90482c13ed266219916ee81ee7d50a1a03ecf690a12f45/llama_index_llms_anthropic-0.13.0-py3-none-any.whl", hash = "sha256:846bfe770c2ed80e82c908538fe4c236b0936cbd9d7c0980edc7e95224ad3ab8", size = 16685, upload-time = "2026-11-14T02:11:07.679Z" },
+    { url = "https://files.pythonhosted.org/packages/84/4f/c62d09abcac9b283eeeb5a617989742b708410aa1876c8d07e2c5a67dd93/llama_index_llms_anthropic-0.13.1-py3-none-any.whl", hash = "sha256:c75fb9ea392a54c2d44eca0b303bb205b752f1859b0b3449f5523d363548878f", size = 16754, upload-time = "2026-11-30T22:46:44.421Z" },
 ]
 
 [[package]]
