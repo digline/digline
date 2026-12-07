@@ -193,14 +193,14 @@ wheels = [
 
 [[package]]
 name = "digline"
-version = "1.5.3"
+version = "1.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8e/d0/eff4579890f608970612bd3eb40701d06ed1668b55b1897c735c7e953374/digline-1.5.3.tar.gz", hash = "sha256:41243a89128a79a788f059c41040918ef88599d17973e4a5b9ae557f2542fc9e", size = 3900110, upload-time = "2026-12-06T10:40:32.064Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0a/8d/0ece6080d6208947e64840323ea483cb287efd21d6b0f085378b5df1770c/digline-1.6.0.tar.gz", hash = "sha256:1477bb30c4ce16360b2b42119d13ca6268285d4b09f034dbb1c1aad80d164171", size = 4012561, upload-time = "2026-12-07T14:26:16.513Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e6/20/8553276d8e45b8499cb30a854c474a5c423a4051330ebf81094665abbe6e/digline-1.5.3-py3-none-any.whl", hash = "sha256:008552736bd08475d93b4ce4c7db6b7b169099583487842d3de70a37084f0f70", size = 1050386, upload-time = "2026-12-06T10:40:30.146Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/81/9769d2b8709cdf3c13b67d455908405f5101ba8fef4cca10cf18be81c6a0/digline-1.6.0-py3-none-any.whl", hash = "sha256:8d1da36c48206d339266553f2e57e2eb476d3b6abb2507befbb779b2c3370731", size = 1061895, upload-time = "2026-12-07T14:26:14.722Z" },
 ]
 
 [[package]]
