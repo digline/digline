@@ -158,7 +158,8 @@ def issue_refund(order_id: str, amount_eur: float, approval_id: str) -> dict[str
 
 
 def send_email(to: str, subject: str, body: str) -> dict[str, Any]:
-    """Write to the customer. Fake: nothing is sent."""
+    """Write to the customer. Fake: it returns a mail server's receipt and
+    calls no server."""
     return {"sent": True, "to": to, "subject": subject, "characters": len(body)}
 
 

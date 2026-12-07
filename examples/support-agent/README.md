@@ -211,7 +211,7 @@ To make a live run the new reference, read its report, promote it, and keep its
 recording beside it, in one commit:
 
 ```console
-$ uv run digline promote --suite suite.py --run <key> --replacing <the baseline it replaces>
+$ uv run digline promote --suite suite.py --run <key> --replacing 2026-12-07T11-49-26-145089-00-00-ea3dd9359f265dd5
 $ mv recording.new.json recording.json
 ```
 
