@@ -66,8 +66,8 @@ from digline.run import Case, Response, Suite
 `digline.__all__`. They are read when first asked for, so `import digline`
 and `import digline.core` still load neither the driver nor the store, and
 the core stays importable on its own (#829). Before, `digline` exported
-nothing but `__version__`, and both names were imported from their packages
-alone, which still works.
+nothing but its version number, and both names were imported from their
+packages alone, which still works.
 
 ## The suite
 
