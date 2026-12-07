@@ -276,6 +276,57 @@ beside judged ones, and a first run that lost its scale, still exit `0` from
 `run`, while `report` and `explain` say `2` about the same run. The imbalance is
 deliberate, and `tests/test_run_judged_nothing.py` holds both halves of it.
 
+*Amended 2026-12-07, by Alessandro Prandini's ruling (P-1799), on #829: one
+definition of a judged case.* **A case is judged when it holds a verdict and
+none of its verdicts is `error`. A suspended case, and an answer awaiting a
+person's verdict, are not judged.** The definition above, *"at least one of its
+verdicts is `pass` or `fail`"*, is replaced, and the rest of this section reads
+through the new one: the cases that count, their three clauses, and *a run
+judged nothing when none of the cases that count was judged*.
+
+- **Why.** The word named two things. `nothing_judged` called a case judged
+  when one of its verdicts was `pass` or `fail`, and `unjudged_cases`, which
+  the headline counts with, called it unjudged when one of its verdicts was
+  `error`. So a case with one of each was both. On a suite of four cases with
+  a `Contains` that passed and a judge that raised on every case, `digline
+  run` exited `0` while `compare`, `report` and `explain` said *"0 of 4 cases
+  judged"* and exited `2` (#829, measured on 1.0.1).
+- **The headline's definition, and *"holds a verdict"*.** It is the
+  definition the headline's count already uses. *Holds a verdict* is said so
+  that a case with no verdict is not judged by default. A suite declares at
+  least one check, so a case the driver ran holds one, and a case without one
+  can only come from a document no driver wrote.
+- **One predicate.** `case_judged`, in `src/digline/core/gate.py`, is the one
+  place it is written. `nothing_judged` reads it for the cases that count, and
+  `unjudged_cases` counts the cases that are not judged and are neither
+  suspended nor awaiting a verdict. The view's `_errored_cases`, which counted
+  the same thing a second way and also counted the answers awaiting a verdict,
+  is gone: the view reads `unjudged_cases`.
+- **What moves.** A run whose every case that counts holds an `error` now
+  judged nothing, whatever else those cases hold. `digline run` exits `2` on
+  it, with `fact.nothing_judged`, as the headline already said, and the
+  promotion refuses it under condition 10 before condition 3, naming each such
+  case *(could not be judged)*, as it already did for a case of errors only.
+  `head.nothing_judged` is `true` on such a run, where it was `false`.
+- **What does not move.** The imbalance of 2026-10-22 above stays: it is about
+  which causes reach `run`, not about what *judged* means. A run with a case
+  that could not be judged beside cases that were still exits `0` from `run`
+  and `2` from `compare`, `report` and `explain`. The public names stay:
+  `nothing_judged`, `unjudged_cases` and `NothingJudgedError`. So does every
+  printed sentence.
+- **On the wire, a bump.** `nothing_judged` keeps its key and its type and
+  changes what it means, so `OUTPUT_VERSION` moves to `7` by the rule beside
+  `_BASE` in `src/digline/wire/contract.py`. ADR 0012 §3's amendment of the
+  same date rides the same bump.
+- **In the register, `REGISTER_VERSION` stays `1`.** A line's
+  `outcome.nothing_judged` now carries the new meaning, and a line written
+  before carries the old one. No reader in digline decides anything on that
+  field: it is written and read back, and the line's own `exit_code` and
+  `digline_version` stand beside it. That is §4's question answered as §4
+  answers it: a reader of format 1 is not led to a different decision by it.
+  And `outcome.not_compared`, ADR 0012 §3's new count, enters the block as an
+  added key, which a reader of format 1 misses and does not misread.
+
 **Precedence, kept and not decided here.** It is today's behaviour, and this
 record does not change it. A run that judged nothing has no check that could
 have got worse, so `1` cannot arise from its cases. A canary that moved can
