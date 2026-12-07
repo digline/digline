@@ -54,6 +54,10 @@ def test_the_reading_reads_what_the_promise_is_about() -> None:
     # allows. (ADR 0069 §2, point 5)
     assert now["digline.core.Contains"] == []
     assert "digline.store.FileResultStore.read_run" not in now  # not in the scope
+    # The two names the package exports from 1.6 are read where they are
+    # reached, with the signatures of the names they are. (#829)
+    assert now["digline.PassRate"] == now["digline.core.PassRate"]
+    assert now["digline.Case"] == now["digline.run.Case"]
     assert any(key.startswith("digline.run.Suite.") for key in now)
 
 

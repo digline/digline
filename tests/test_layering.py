@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SRC = Path(__file__).resolve().parents[1] / "src" / "digline"
 PACKAGES = Path(__file__).resolve().parents[1] / "packages"
 CORE = SRC / "core"
@@ -206,6 +208,42 @@ def test_the_core_imports_on_its_own() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "False"
+
+
+@pytest.mark.parametrize(
+    ("code", "absent"),
+    [
+        ("import digline.core", ("digline.run", "digline.store")),
+        ("import digline", ("digline.core", "digline.run", "digline.store")),
+        ("from digline import PassRate", ("digline.run", "digline.store")),
+    ],
+)
+def test_the_package_exports_do_not_load_the_driver(
+    code: str, absent: tuple[str, ...]
+) -> None:
+    """`from digline import PassRate, Case` is read lazily, so the package
+    exporting the driver's `Case` does not make the core load the driver: a
+    clean process importing the core, the package, or the core's name holds
+    none of the packages above it. (#829; decision 1)"""
+    check = f"{code}; import sys; print([m for m in {absent!r} if m in sys.modules])"
+    result = subprocess.run(
+        [sys.executable, "-c", check], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "[]"
+
+
+def test_the_package_exports_are_the_names_they_say() -> None:
+    """The control: the lazy names are the classes themselves, and a name the
+    package does not export is an `AttributeError`, not a `None`."""
+    import digline
+    import digline.core
+    import digline.run
+
+    assert digline.PassRate is digline.core.PassRate
+    assert digline.Case is digline.run.Case
+    assert sorted(digline.__all__) == ["Case", "PassRate"]
+    with pytest.raises(AttributeError):
+        _ = digline.Suite  # pyright: ignore[reportAttributeAccessIssue]
 
 
 def test_nothing_shipped_with_digline_imports_a_plugin() -> None:
