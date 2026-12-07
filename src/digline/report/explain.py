@@ -122,6 +122,9 @@ __all__ = [
 #: because a case set aside occupies the place checks occupy and says none ran.
 type CheckKind = Literal[
     "regressed",
+    # A delta whose two sides counted different cases, from 1.6: the outcome
+    # `compare()` gives it. (ADR 0012 §3, as amended 2026-12-07)
+    "not_compared",
     "improved",
     "unchanged",
     "within_noise",
@@ -418,8 +421,17 @@ type Fact = CheckFact | SettingFact | TallyFact
 #: `SECTIONS` rather than written out again, so a change to the report's
 #: reading order moves the reading with it — which is what ADR 0012 §2 asks of
 #: every fact this module states about order as well as about content.
+#:
+#: `not_compared` is in no section, because the report gives those deltas a
+#: block of its own above the sections. It is read right after `regressed`,
+#: where `compare`'s groups put the incomparable ones and where this reading
+#: has always put a fall over a moved denominator. (ADR 0012 §3, as amended
+#: 2026-12-07)
 _OUTCOME_ORDER: Sequence[str] = tuple(
-    outcome for section in SECTIONS for outcome in section.outcomes
+    word
+    for section in SECTIONS
+    for outcome in section.outcomes
+    for word in ((outcome, "not_compared") if outcome == "regressed" else (outcome,))
 )
 
 
@@ -1729,7 +1741,10 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
     # from printing "recall got better: 1.000000 to 1.000000" under a tally
     # saying the two were not the same measurement. (ADR 0012 §3; the delta-pass
     # over 0.15.1)
-    if fact.denominator_moved:
+    # From 1.6 the kind is `not_compared` wherever the flag is true; the flag
+    # is still read, so a fact built by hand says the same. (ADR 0012 §3, as
+    # amended 2026-12-07)
+    if fact.denominator_moved or fact.kind == "not_compared":
         said = phrase(
             locale,
             "explain.check.incomparable",

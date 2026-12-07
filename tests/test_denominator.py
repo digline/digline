@@ -15,6 +15,8 @@ exit code. (ADR 0012 §3, amended 2026-09-18)
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import cast
 
 from digline.core import (
@@ -28,7 +30,9 @@ from digline.core import (
     checked_denominator,
     compare,
     denominator,
+    key_of,
 )
+from digline.host import entry_for
 from digline.report import (
     SECTIONS,
     explain_text,
@@ -37,6 +41,7 @@ from digline.report import (
     render_html,
     summary_lines,
 )
+from digline.store import FileResultStore
 from digline.wire import (
     EXIT_OK,
     EXIT_UNJUDGED,
@@ -220,9 +225,12 @@ def test_a_moved_denominator_pointing_down_is_not_a_regression() -> None:
     (delta,) = comparison.deltas
     assert delta.denominator_moved is True
     # The direction the arithmetic pointed is kept on the row — a reader who
-    # wants it is owed it — and it is the counting that is withdrawn.
-    assert delta.outcome == "regressed"
+    # wants it is owed it — in `delta`, and from 1.6 the outcome is a word of
+    # its own, counted under it. (ADR 0012 §3, as amended 2026-12-07)
+    assert delta.delta is not None and delta.delta < 0
+    assert delta.outcome == "not_compared"
     assert comparison.counts.get("regressed", 0) == 0
+    assert comparison.counts.get("not_compared", 0) == 1
     assert comparison.regressed == ()
 
     head = headline(comparison, run, LENIENT_REFERENCE, locale="en", declared=None)
@@ -382,8 +390,9 @@ def test_explain_stops_contradicting_its_own_tally() -> None:
 
 
 def test_the_explain_row_carries_the_flag_to_a_program() -> None:
-    """Beside the kind rather than inside it: `kind` keeps the values a consumer
-    already matches on, and a program can still tell this row apart."""
+    """Beside the kind: a program can tell this row apart by the flag, and from
+    1.6 by its kind, `not_compared`, too. (ADR 0012 §3, as amended
+    2026-12-07)"""
     run = run_with(both_pass(1.0, 3))
     reading = facts(run, compare(run, LENIENT_REFERENCE))
     payload = explain_json(reading, reading="comparison", exit_code=0)
@@ -394,7 +403,7 @@ def test_the_explain_row_carries_the_flag_to_a_program() -> None:
     ]
     (row,) = rows
     assert row["denominator_moved"] is True
-    assert row["kind"] in ("improved", "regressed")
+    assert row["kind"] == "not_compared"
 
 
 # --------------------------------------------------------------------------- #
@@ -428,10 +437,12 @@ def test_a_flip_up_over_a_moved_denominator_is_not_an_improvement() -> None:
     (delta,) = comparison.deltas
 
     assert delta.denominator_moved is True
-    # The direction the arithmetic pointed stays on the row, as it does for a
-    # movement: what it may no longer do is count.
-    assert delta.outcome == "improved"
+    # The direction stays on the row, in the two verdicts, as it does for a
+    # movement, and the outcome is `not_compared` from 1.6. (ADR 0012 §3, as
+    # amended 2026-12-07)
+    assert delta.outcome == "not_compared"
     assert comparison.counts.get("improved", 0) == 0
+    assert comparison.counts.get("not_compared", 0) == 1
     assert comparison.incomparable == (delta,)
     # The reason says both numbers, in the words the movement branch uses.
     assert "outcome flipped from 'fail' to 'pass'" in delta.reason
@@ -480,7 +491,7 @@ def test_a_reference_that_counted_fewer_cases_is_incomparable_too() -> None:
         run_with(aggregate(1.0, 4)), run_with(aggregate(2 / 3, 3))
     ).deltas
     assert delta.denominator_moved is True
-    assert delta.outcome == "improved"
+    assert delta.outcome == "not_compared"
     assert "measured over 4 cases against 3 in the reference" in delta.reason
 
 
@@ -585,7 +596,7 @@ def test_the_surfaces_say_it_with_the_sentences_they_already_had() -> None:
         if f.get("about") == "check"
     ]
     assert row["denominator_moved"] is True
-    assert row["kind"] == "improved"
+    assert row["kind"] == "not_compared"
 
 
 # --------------------------------------------------------------------------- #
@@ -936,3 +947,66 @@ def test_the_three_surfaces_state_the_checked_number_or_none_at_all() -> None:
         assert "All 20 cases counted" not in line
     for line in explain_text(facts(run, comparison), locale="en"):
         assert "All 20 cases counted" not in line
+
+
+# --------------------------------------------------------------------------- #
+# 1.6: the outcome is a word of its own (ADR 0012 §3, as amended 2026-12-07)
+# --------------------------------------------------------------------------- #
+
+
+def test_the_counts_add_up_to_the_deltas_again() -> None:
+    """Until 1.6 an incomparable delta was counted under no word, so the counts
+    summed to less than the deltas. Now it is counted under `not_compared`,
+    and the headline's counts carry the word for the wire."""
+    for run, reference in (
+        (run_with(both_pass(0.75, 3)), LENIENT_REFERENCE),
+        (run_with(aggregate(1.0, 3)), RED_REFERENCE),
+    ):
+        comparison = compare(run, reference)
+        assert sum(comparison.counts.values()) == len(comparison.deltas)
+        assert comparison.of("not_compared") == comparison.incomparable
+        head = headline(comparison, run, reference, locale="en", declared=None)
+        assert head.counts["not_compared"] == 1
+        assert head.worse is False
+
+
+def test_a_flip_down_over_a_moved_denominator_is_still_regressed() -> None:
+    """The flip from `pass` to `fail` fails against its own threshold, so it
+    keeps its word and its exit code, whatever the denominator did."""
+    (delta,) = compare(run_with(aggregate(0.75, 3)), REFERENCE).deltas
+    assert delta.outcome == "regressed"
+    assert delta.denominator_moved is False
+
+
+def test_the_register_line_counts_it_and_an_older_line_does_not_say(
+    tmp_path: Path,
+) -> None:
+    """Written under `REGISTER_VERSION` 1 as an added key: a line from before
+    1.6 carries none, and reads as not declared, never as `0`."""
+    run = run_with(both_pass(0.75, 3))
+    store = FileResultStore(tmp_path)
+    store.append_register(
+        "acme",
+        "agent-suite",
+        entry_for(
+            run,
+            key_of(run.created_at, run.config_hash),
+            LENIENT_REFERENCE,
+            key_of("2025-12-31T00:00:00+00:00", LENIENT_REFERENCE.config_hash),
+            disposition="accepted",
+            recorded_at=CREATED,
+            digline_version="0.0.0",
+            declared=None,
+        ),
+    )
+    path = store.register_path("acme", "agent-suite")
+    (line,) = path.read_text().splitlines()
+    document = json.loads(line)
+    assert document["outcome"]["not_compared"] == 1
+    (entry,) = store.read_register("acme", "agent-suite").entries
+    assert entry.outcome.not_compared == 1
+
+    document["outcome"].pop("not_compared")
+    path.write_text(json.dumps(document) + "\n")
+    (entry,) = store.read_register("acme", "agent-suite").entries
+    assert entry.outcome.not_compared is None

@@ -91,6 +91,7 @@ def entry_for(
             rejudged=head.rejudged,
             nothing_judged=head.nothing_judged,
             unpaired=head.unpaired,
+            not_compared=counts.get("not_compared", 0),
         ),
         exit_code=exit_code(head),
     )

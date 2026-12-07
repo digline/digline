@@ -1735,6 +1735,14 @@ def _entry_to_dict(entry: RegisterEntry) -> dict[str, object]:
             ),
             # The same rule, for the count #642 added.
             **({} if outcome.unpaired is None else {"unpaired": outcome.unpaired}),
+            # And for the word 1.6 added, under `REGISTER_VERSION` 1: a reader
+            # of format 1 misses it and does not misread it. (ADR 0012 §3, as
+            # amended 2026-12-07)
+            **(
+                {}
+                if outcome.not_compared is None
+                else {"not_compared": outcome.not_compared}
+            ),
         },
         "exit_code": entry.exit_code,
     }
@@ -1932,6 +1940,7 @@ def _entry_from_dict(raw: Mapping[str, object]) -> RegisterEntry:
             **{name: _flag(outcome, name, "outcome") for name in _OUTCOME_FLAGS},
             nothing_judged=_declared_flag(outcome, "nothing_judged", "outcome"),
             unpaired=_declared_whole(outcome, "unpaired", "outcome"),
+            not_compared=_declared_whole(outcome, "not_compared", "outcome"),
         ),
         exit_code=_whole(raw, "exit_code"),
     )

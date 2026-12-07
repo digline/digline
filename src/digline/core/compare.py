@@ -55,9 +55,17 @@ __all__ = [
     "withhold_artifacts",
 ]
 
+#: `not_compared` is the outcome of a delta whose two sides counted different
+#: cases (`AssertionDelta.denominator_moved`), from 1.6 on: before, it read
+#: `regressed` or `improved` and was counted under no word. (ADR 0012 §3, as
+#: amended 2026-12-07)
 type Outcome = Literal[
-    "regressed", "improved", "unchanged", "new", "missing", "errored"
+    "regressed", "improved", "unchanged", "new", "missing", "errored", "not_compared"
 ]
+
+#: The outcomes in which a check's score moved: a canary that lands in one
+#: has moved. (ADR 0016 §5; ADR 0012 §3, as amended 2026-12-07)
+_MOVED: frozenset[Outcome] = frozenset({"regressed", "improved", "not_compared"})
 
 type Scope = Literal["case", "run"]
 
@@ -361,6 +369,13 @@ class AssertionDelta:
     #: The outcome is kept on the row because a reader who wants to know which
     #: way the arithmetic pointed is owed it; what it may no longer do is count.
     #: (the delta-pass over 0.15.1)
+    #:
+    #: **And from 1.6 the outcome says it too**: every delta that carries this
+    #: flag reads `not_compared`, and `counts` counts it under that word, so
+    #: the counts add up to the deltas again. Which way the arithmetic pointed
+    #: is still on the row, in `delta` and in the two verdicts. The flag stays,
+    #: true on each of them, because the report, `compare` and `explain` select
+    #: their block by it. (ADR 0012 §3, as amended 2026-12-07)
     #:
     #: It rides on a **flip from `fail` to `pass`** as well, which the release
     #: after that one had to add: `improved` is a claim about the pair, and a
@@ -671,19 +686,16 @@ class Comparison:
         right exit code. Two facts, one number: `exit_code()` returns 1 for
         either. (ADR 0016 §5)
         """
-        return any(
-            delta.canary and delta.outcome in ("regressed", "improved")
-            for delta in self.deltas
-        )
+        # `not_compared` is a movement whose direction the arithmetic still
+        # gives, and a canary that moved over it moved before 1.6 too: the
+        # word is new, and what exits 1 is not. (ADR 0012 §3, as amended
+        # 2026-12-07)
+        return any(delta.canary and delta.outcome in _MOVED for delta in self.deltas)
 
     @property
     def moved_canaries(self) -> Sequence[AssertionDelta]:
         """The canary deltas that moved, for the sentence that names one."""
-        return tuple(
-            d
-            for d in self.deltas
-            if d.canary and d.outcome in ("regressed", "improved")
-        )
+        return tuple(d for d in self.deltas if d.canary and d.outcome in _MOVED)
 
     @property
     def comparability_reduced(self) -> bool:
@@ -736,11 +748,10 @@ class Comparison:
         (ADR 0012 §3, amended by the delta-pass over 0.15.1)
         """
         wanted = frozenset(outcomes)
-        return tuple(
-            d
-            for d in self.deltas
-            if d.outcome in wanted and not d.instrument and not d.denominator_moved
-        )
+        # From 1.6 an incomparable delta reads `not_compared`, so the word
+        # selects it and no other word can. (ADR 0012 §3, as amended
+        # 2026-12-07)
+        return tuple(d for d in self.deltas if d.outcome in wanted and not d.instrument)
 
     @property
     def regressed(self) -> Sequence[AssertionDelta]:
@@ -770,11 +781,14 @@ class Comparison:
         — and, at the same tally, what stops the document from counting one
         under `improved` when it points up. The count of what was withheld is
         `incomparable`, beside the six and never inside them.
+
+        *From 1.6* they are counted, under a word of their own, `not_compared`,
+        which is their outcome: the edit that kept them out of `regressed` and
+        `improved` is now the outcome itself, and `worse` reads `regressed`
+        alone, as before. (ADR 0012 §3, as amended 2026-12-07)
         """
         tally: Counter[Outcome] = Counter(
-            d.outcome
-            for d in self.deltas
-            if not d.instrument and not d.denominator_moved
+            d.outcome for d in self.deltas if not d.instrument
         )
         return dict(tally)
 
@@ -1569,6 +1583,9 @@ def compare(run: Run, baseline: Run) -> Comparison:
                 why = f"outcome flipped from '{before.status}' to '{now.status}'"
             if flipped_incomparably:
                 why += _incomparable_clause(now, before)
+                # A claim of improvement about a pair that counted different
+                # cases is no claim. (ADR 0012 §3, as amended 2026-12-07)
+                outcome = "not_compared"
             deltas.append(
                 AssertionDelta(
                     case_id,
@@ -1612,13 +1629,12 @@ def compare(run: Run, baseline: Run) -> Comparison:
 
         if denominator_moved:
             # Not a regression and not an improvement: the delta between two
-            # different measurements is not a number about the system. The
-            # outcome stays whichever direction the arithmetic points so that a
-            # reader who wants it still has it, except that `unchanged` — the
-            # one answer that would be an affirmative false claim — is off the
-            # table, and the reason says why rather than quoting a tolerance
-            # that never applied.
-            moved_to: Outcome = "regressed" if delta < 0 else "improved"
+            # different measurements is not a number about the system, and the
+            # reason says why rather than quoting a tolerance that never
+            # applied. Until 1.6 the outcome stayed whichever direction the
+            # arithmetic pointed; that direction is still in `delta`.
+            # (ADR 0012 §3, as amended 2026-12-07)
+            moved_to: Outcome = "not_compared"
             why = f"score moved from {was} to {is_now}" + _incomparable_clause(
                 now, before
             )

@@ -973,6 +973,10 @@ def _failing(delta: AssertionDelta, opened: _Opened) -> bool:
         # "N run-level checks were measured over a different number of cases"
         # since digline 0.15.2 — says it for the listing the way `summary_lines`
         # says it for the terminal. (ADR 0012 §3, amended 2026-09-18)
+        #
+        # From digline 1.6 the outcome of such a delta is `not_compared`, and
+        # the flag is still true on it, so this line reads both. (ADR 0012 §3,
+        # as amended 2026-12-07)
         return False
     if delta.outcome == "regressed":
         return True
