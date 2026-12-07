@@ -10,9 +10,9 @@ hiring tool that screens a CV against a job, writes a job ad, and answers a
 candidate's question. Each of the three is its own prompt, called through
 the `anthropic` SDK.
 
-Everything on this page was run, on 2026-12-03, with digline,
+Everything on this page was run, on 2026-12-07, with digline,
 `digline-anthropic` and `pytest-digline` installed from this repository at
-`23680066`, `anthropic` 2.14.0 and Python 3.13. **No call reached Anthropic or
+`01256211`, `anthropic` 2.17.0 and Python 3.13. **No call reached Anthropic or
 a model.** A stand-in for the Messages API on 127.0.0.1,
 `tests/_story_python_stand_in.py` in this repository, answered the
 application and the judge, and every answer, score and token count below is
@@ -135,7 +135,7 @@ tenant 'acme' · recording on
   switch:     …/hiring/.digline/acme/recorder.toml
   values:     on true, sample 1.0 (default), redact none (default), ceiling 104857600 bytes (default), interval 5.0 s (default)
   writes to:  …/hiring/.digline/acme/recordings
-  size:       7227 bytes of recordings (as written; disk use is higher), ceiling 104857600
+  size:       7224 bytes of recordings (as written; disk use is higher), ceiling 104857600
   suite candidate-reply: 2 calls, 0 orphans; since the last import: not read (pass --suite)
   suite job-ad: 2 calls, 0 orphans; since the last import: not read (pass --suite)
   suite screening: 3 calls, 0 orphans; since the last import: not read (pass --suite)
@@ -173,7 +173,7 @@ tenant 'acme' · recording on
   switch:     …/hiring/.digline/acme/recorder.toml
   values:     on true, sample 1.0 (default), redact none (default), ceiling 104857600 bytes (default), interval 5.0 s (default)
   writes to:  …/hiring/.digline/acme/recordings
-  size:       14533 bytes of recordings (as written; disk use is higher), ceiling 104857600
+  size:       14535 bytes of recordings (as written; disk use is higher), ceiling 104857600
   suite candidate-reply: 4 calls, 0 orphans; since the last import: not read (pass --suite)
   suite job-ad: 4 calls, 0 orphans; since the last import: not read (pass --suite)
     2 recordings under an earlier setup f6343794: an answer recorded only there cannot be imported; in force: 78d672ab
@@ -260,16 +260,16 @@ tenant 'acme' · suite job-ad · 4 recordings · 2 setups: f6343794, 78d672ab
 case cap-ff48a9d46ce99ae8 · call
   input:  {"messages": [{"content": "Role: backend developer. City: Milan. Work: hybrid.", "role": "user"}]}
   setup A f6343794
-    2026-12-03T17:38:59.438071+00:00  afd848e0: We are hiring a backend developer in Milan. The work is hybrid, three days in the office.
+    2026-12-07T13:58:22.771477+00:00  afd848e0: We are hiring a backend developer in Milan. The work is hybrid, three days in the office.
   setup B 78d672ab
-    2026-12-03T17:39:00.402156+00:00  8677c2f7: We are hiring a backend developer in Milan, hybrid, three days in the office. The salary band is 45,000 to 55,000 euros.
+    2026-12-07T13:58:23.785287+00:00  8677c2f7: We are hiring a backend developer in Milan, hybrid, three days in the office. The salary band is 45,000 to 55,000 euros.
 
 case cap-fafdab2cdb403bdd · call
   input:  {"messages": [{"content": "Role: data engineer. City: Rome. Work: remote.", "role": "user"}]}
   setup A f6343794
-    2026-12-03T17:38:59.439526+00:00  cbd72a24: Join us as a data engineer, from Rome or anywhere in Italy. The work is fully remote.
+    2026-12-07T13:58:22.772593+00:00  cbd72a24: Join us as a data engineer, from Rome or anywhere in Italy. The work is fully remote.
   setup B 78d672ab
-    2026-12-03T17:39:00.403278+00:00  41f97d5c: Join us as a data engineer, fully remote from Rome. The salary band is 50,000 to 60,000 euros.
+    2026-12-07T13:58:23.786402+00:00  41f97d5c: Join us as a data engineer, fully remote from Rome. The salary band is 50,000 to 60,000 euros.
 
 2 cases; not shown: 0 orphans, 0 calls whose episode is not among the files, 0 interrupted episodes, 0 over the ceiling of a recording, 0 files that are not readable recordings
 ```
@@ -351,10 +351,10 @@ digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 3 review
 digline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost
 digline: is_json, json_schema, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 27 calls · counts: 4860 in / 378 out · cost: 0.006750 USD
-digline: recorded .digline/acme/runs/screening/2026-12-03T17-39-03-629328-00-00-98ea9e30692a365a.json
+digline: recorded .digline/acme/runs/screening/2026-12-07T13-58-27-257118-00-00-98ea9e30692a365a.json
 digline: next: digline report --suite eval/screening/suite.toml --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite eval/screening/suite.toml --run latest --replacing none  # keeps this run as the reference
-2026-12-03T17-39-03-629328-00-00-98ea9e30692a365a
+2026-12-07T13-58-27-257118-00-00-98ea9e30692a365a
 ```
 
 ```console
@@ -363,10 +363,10 @@ digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 2 review
 digline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost
 digline: length, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 18 calls · counts: 3240 in / 252 out · cost: 0.004500 USD
-digline: recorded .digline/acme/runs/job-ad/2026-12-03T17-39-04-507232-00-00-864f71b825690ccc.json
+digline: recorded .digline/acme/runs/job-ad/2026-12-07T13-58-28-255394-00-00-864f71b825690ccc.json
 digline: next: digline report --suite eval/job-ad/suite.toml --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite eval/job-ad/suite.toml --run latest --replacing none  # keeps this run as the reference
-2026-12-03T17-39-04-507232-00-00-864f71b825690ccc
+2026-12-07T13-58-28-255394-00-00-864f71b825690ccc
 ```
 
 ```console
@@ -375,10 +375,10 @@ digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 2 review
 digline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost
 digline: length, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 18 calls · counts: 3240 in / 252 out · cost: 0.004500 USD
-digline: recorded .digline/acme/runs/candidate-reply/2026-12-03T17-39-05-444358-00-00-176631b427e4199e.json
+digline: recorded .digline/acme/runs/candidate-reply/2026-12-07T13-58-29-260740-00-00-176631b427e4199e.json
 digline: next: digline report --suite eval/candidate-reply/suite.toml --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite eval/candidate-reply/suite.toml --run latest --replacing none  # keeps this run as the reference
-2026-12-03T17-39-05-444358-00-00-176631b427e4199e
+2026-12-07T13-58-29-260740-00-00-176631b427e4199e
 ```
 
 Each answer was judged nine times: three samples of the suite, each a
@@ -391,19 +391,19 @@ A person made each run the reference of its suite:
 
 ```console
 $ digline promote --suite eval/screening/suite.toml --run latest --replacing none
-tenant 'acme' · screening baseline set to 2026-12-03T17-39-03-629328-00-00-98ea9e30692a365a
+tenant 'acme' · screening baseline set to 2026-12-07T13-58-27-257118-00-00-98ea9e30692a365a
 compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 ```console
 $ digline promote --suite eval/job-ad/suite.toml --run latest --replacing none
-tenant 'acme' · job-ad baseline set to 2026-12-03T17-39-04-507232-00-00-864f71b825690ccc
+tenant 'acme' · job-ad baseline set to 2026-12-07T13-58-28-255394-00-00-864f71b825690ccc
 compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
 ```console
 $ digline promote --suite eval/candidate-reply/suite.toml --run latest --replacing none
-tenant 'acme' · candidate-reply baseline set to 2026-12-03T17-39-05-444358-00-00-176631b427e4199e
+tenant 'acme' · candidate-reply baseline set to 2026-12-07T13-58-29-260740-00-00-176631b427e4199e
 compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
@@ -437,13 +437,13 @@ before. The run of `candidate-reply` said what its judge did, and exited `0`:
 ```console
 $ ANTHROPIC_BASE_URL=http://127.0.0.1:18799 ANTHROPIC_API_KEY=fake digline run --suite eval/candidate-reply/suite.toml
 digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 3 reviewed answers judged 27 times, with no call to the target; each answer is judged 3 times by llm_rubric, 9 judgements a case
-digline: estimated from run 2026-12-03T17-39-05-444358-00-00-176631b427e4199e: 0.0067 USD, its 0.0045 USD over 2 cases scaled to 3; an estimate, not a ceiling; that run's bill does not say how many samples a case asked for, so the figure is not scaled to this run's 3
+digline: estimated from run 2026-12-07T13-58-29-260740-00-00-176631b427e4199e, configuration 176631b427e4199e: 0.0067 USD, its 0.0045 USD over 2 cases scaled to 3; an estimate, not a ceiling; that run's bill does not say how many samples a case asked for, so the figure is not scaled to this run's 3
 digline: length, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 27 calls · counts: 4860 in / 378 out · cost: 0.006750 USD
 digline: the judge contradicted a person on 1 reviewed answer.
-digline: recorded .digline/acme/runs/candidate-reply/2026-12-03T17-39-09-971776-00-00-176631b427e4199e.json
+digline: recorded .digline/acme/runs/candidate-reply/2026-12-07T13-58-34-199565-00-00-176631b427e4199e.json
 digline: next: digline compare --suite eval/candidate-reply/suite.toml --run latest  # says whether anything got worse
-2026-12-03T17-39-09-971776-00-00-176631b427e4199e
+2026-12-07T13-58-34-199565-00-00-176631b427e4199e
 ```
 
 The gate is `digline compare`, once per suite:
@@ -451,19 +451,19 @@ The gate is `digline compare`, once per suite:
 ```console
 $ digline compare --suite eval/screening/suite.toml --run latest
 Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
-tenant 'acme', against baseline 2026-12-03T17-39-03-629328-00-00-98ea9e30692a365a
+tenant 'acme', against baseline 2026-12-07T13-58-27-257118-00-00-98ea9e30692a365a
 ```
 
 ```console
 $ digline compare --suite eval/job-ad/suite.toml --run latest
 Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.
-tenant 'acme', against baseline 2026-12-03T17-39-04-507232-00-00-864f71b825690ccc
+tenant 'acme', against baseline 2026-12-07T13-58-28-255394-00-00-864f71b825690ccc
 ```
 
 ```console
 $ digline compare --suite eval/candidate-reply/suite.toml --run latest
 The judge contradicted a person on 1 reviewed answer, and the case fails: cap-e86d1ffe511d405b-1bc2c6cb for llm_rubric, passed where the person said no. Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The cases changed since the reference: 1 added (cap-e86d1ffe511d405b-1bc2c6cb). The cases both hold are compared as before.
-tenant 'acme', against baseline 2026-12-03T17-39-05-444358-00-00-176631b427e4199e
+tenant 'acme', against baseline 2026-12-07T13-58-29-260740-00-00-176631b427e4199e
 ```
 
 The first two exited `0` and the third `1`. The judge passed an answer the
@@ -506,7 +506,7 @@ eval/candidate-reply/suite.toml: The judge contradicted a person on 1 reviewed a
 eval/candidate-reply/suite.toml: digline exits 1, so this session does not end green.
 =========================== short test summary info ============================
 FAILED eval/candidate-reply/suite.toml::cap-e86d1ffe511d405b-1bc2c6cb::llm_rubric
-1 failed, 7 passed, 1 warning in 0.16s
+1 failed, 7 passed, 1 warning in 0.12s
 ```
 
 It exited `1`. The session's exit says that one of the three suites is

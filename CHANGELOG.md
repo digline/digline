@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.6.0 — unreleased
+## 1.6.0 — 2026-12-07
 
 digline **1.6.0**. **A minor, by the enumeration in `RELEASING.md`,
 *Choosing the version*:** an exit code changes and `OUTPUT_VERSION` moves,
@@ -165,6 +165,19 @@ None of the lines above moves for these, and none of these moves digline.
 - **[`docs/agents.md`](docs/agents.md), *digline for agents*.** The example
   told as three claims: the trajectory can change, the checks say what must
   hold, and the noise says when a difference is luck. Linked from the guide.
+
+### Seen working in a browser — not owed
+
+- **Neither walkthrough was owed for 1.6.0, and neither ran.** Nothing in
+  the launch key, the hand-over or the promote form of `digline view
+  --allow-promote`, and nothing in the key, the forms, the lines under the
+  buttons or the script that keeps them equal to the form of `digline view
+  --allow-record`, changed since 1.5.3. Between `v1.5.3` and `01256211`,
+  measured on 2026-12-07, `src/` moves in 25 files, and no added or removed
+  line names a form, a button, a cookie, the launch key or the hand-over.
+  What `digline view` shows moves in one place: the count on the chip beside
+  a refused promotion (`report/pages.py`) is now `unjudged_cases`, the one
+  definition the headline counts with.
 
 ## 1.5.3 — 2026-12-06
 

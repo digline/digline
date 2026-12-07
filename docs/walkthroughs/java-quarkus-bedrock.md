@@ -10,8 +10,8 @@ An application on Quarkus that calls Bedrock through the AWS SDK for Java v2,
 that calls `converse` or `invokeModel` with an Anthropic model.
 
 Everything on this page but the two install steps of day one, which carry
-their own dates, was run on 2026-12-03, with digline installed from this
-repository at `23680066`, Quarkus 3.40.1.2 and the SDK 2.59.10. The application
+their own dates, was run on 2026-12-07, with digline installed from this
+repository at `01256211`, Quarkus 3.40.1.2 and the SDK 2.59.10. The application
 and the stand-in are kept in `recorders/java/walkthrough/`, whose `story.sh`
 walks the page end to end. **No call
 reached AWS or a model.** A stand-in for Bedrock on 127.0.0.1 answered the
@@ -161,9 +161,9 @@ __  ____  __  _____   ___  __ ____  ______
  --/ __ \/ / / / _ | / _ \/ //_/ / / / __/ 
  -/ /_/ / /_/ / __ |/ , _/ ,< / /_/ /\ \   
 --\___\_\____/_/ |_/_/|_/_/|_|\____/___/   
-2026-12-03 18:43:46,923 INFO  [io.quarkus] (main) triage 1.0.0-SNAPSHOT on JVM (powered by Quarkus 3.40.1.2) started in 0.306s. Listening on: http://0.0.0.0:8080
-2026-12-03 18:43:46,926 INFO  [io.quarkus] (main) Profile prod activated. 
-2026-12-03 18:43:46,926 INFO  [io.quarkus] (main) Installed features: [cdi, rest, smallrye-context-propagation, vertx]
+2026-12-07 14:58:53,614 INFO  [io.quarkus] (main) triage 1.0.0-SNAPSHOT on JVM (powered by Quarkus 3.40.1.2) started in 0.603s. Listening on: http://0.0.0.0:8080
+2026-12-07 14:58:53,618 INFO  [io.quarkus] (main) Profile prod activated. 
+2026-12-07 14:58:53,618 INFO  [io.quarkus] (main) Installed features: [cdi, rest, smallrye-context-propagation, vertx]
 digline recorder: invoke_model on amazon.titan-text-express-v1: this model family is not recorded
 ```
 
@@ -182,7 +182,7 @@ tenant 'acme' · recording on
   switch:     …/triage/.digline/acme/recorder.toml
   values:     on true, sample 1.0 (default), redact none (default), ceiling 104857600 bytes (default), interval 5.0 s (default)
   writes to:  …/triage/.digline/acme/recordings
-  size:       13866 bytes of recordings (as written; disk use is higher), ceiling 104857600
+  size:       13868 bytes of recordings (as written; disk use is higher), ceiling 104857600
   suite triage: 6 calls, 4 inside episodes, 0 orphans, 4 episodes; since the last import: not read (pass --suite)
   not counted: 1 process keeps recordings and no counts, so what was not recorded there is not known
 ```
@@ -304,10 +304,10 @@ digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 4 review
 digline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost
 digline: is_json, json_schema, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 36 calls · counts: 756 in / 216 out · cost: 0.002020 USD
-digline: recorded .digline/acme/runs/triage/2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd.json
+digline: recorded .digline/acme/runs/triage/2026-12-07T13-58-59-155541-00-00-6ef68ce91ee1a1dd.json
 digline: next: digline report --suite eval/suite.toml --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite eval/suite.toml --run latest --replacing none  # keeps this run as the reference
-2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd
+2026-12-07T13-58-59-155541-00-00-6ef68ce91ee1a1dd
 ```
 
 The judge's region is `boto3`'s, which reads `AWS_DEFAULT_REGION` and not
@@ -318,7 +318,7 @@ person made the run the reference:
 
 ```console
 $ digline promote --suite eval/suite.toml --run latest --replacing none
-tenant 'acme' · triage baseline set to 2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd
+tenant 'acme' · triage baseline set to 2026-12-07T13-58-59-155541-00-00-6ef68ce91ee1a1dd
 compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
@@ -342,13 +342,13 @@ tenant 'acme' · suite triage · writes to eval/captured.json · repository priv
 ```console
 $ AWS_ENDPOINT_URL_BEDROCK_RUNTIME=http://127.0.0.1:18790 AWS_DEFAULT_REGION=us-east-1 AWS_ACCESS_KEY_ID=fake AWS_SECRET_ACCESS_KEY=fake digline run --suite eval/suite.toml
 digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 5 reviewed answers judged 45 times, with no call to the target; each answer is judged 3 times by llm_rubric, 9 judgements a case
-digline: estimated from run 2026-12-03T17-43-52-782515-00-00-6ef68ce91ee1a1dd: 0.0025 USD, its 0.0020 USD over 4 cases scaled to 5; an estimate, not a ceiling; that run's bill does not say how many samples a case asked for, so the figure is not scaled to this run's 3
+digline: estimated from run 2026-12-07T13-58-59-155541-00-00-6ef68ce91ee1a1dd, configuration 6ef68ce91ee1a1dd: 0.0025 USD, its 0.0020 USD over 4 cases scaled to 5; an estimate, not a ceiling; that run's bill does not say how many samples a case asked for, so the figure is not scaled to this run's 3
 digline: is_json, json_schema, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 45 calls · counts: 945 in / 270 out · cost: 0.002524 USD
 digline: checks on the steps contradicted a person on 1 reviewed answer: never, on case cap-baa842f3dfae2b30-f8b3a680; max_steps, on case cap-baa842f3dfae2b30-f8b3a680.
-digline: recorded .digline/acme/runs/triage/2026-12-03T17-43-56-652183-00-00-6ef68ce91ee1a1dd.json
+digline: recorded .digline/acme/runs/triage/2026-12-07T13-59-03-066593-00-00-6ef68ce91ee1a1dd.json
 digline: next: digline compare --suite eval/suite.toml --run latest  # says whether anything got worse
-2026-12-03T17-43-56-652183-00-00-6ef68ce91ee1a1dd
+2026-12-07T13-59-03-066593-00-00-6ef68ce91ee1a1dd
 ```
 
 ```console
