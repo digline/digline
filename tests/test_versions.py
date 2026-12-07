@@ -416,18 +416,18 @@ RECORDED: dict[str, dict[str, str]] = {
         "the lesson; moving the number would claim a later pass audited it",
     },
     "docs/record-node.md": {
-        "7.65.0": (
-            "'measured with openai 7.65.0': the version of Node's openai SDK the "
+        "7.69.0": (
+            "'measured with openai 7.69.0': the version of Node's openai SDK the "
             "CI job through-the-proxy runs, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_record_node_page.py"
         ),
-        "1.14.0": (
-            "'@anthropic-ai/sdk 1.14.0': the version of Node's Anthropic SDK the "
+        "1.17.0": (
+            "'@anthropic-ai/sdk 1.17.0': the version of Node's Anthropic SDK the "
             "CI job through-the-proxy runs, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_record_node_page.py"
         ),
-        "3.1178.0": (
-            "'@aws-sdk/client-bedrock-runtime 3.1178.0': the version of Node's "
+        "3.1184.0": (
+            "'@aws-sdk/client-bedrock-runtime 3.1184.0': the version of Node's "
             "Bedrock client the CI job recorder-node runs, not a digline version, "
             "held equal to recorders/node/package.json by "
             "tests/test_record_node_page.py"
