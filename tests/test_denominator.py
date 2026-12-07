@@ -1062,6 +1062,9 @@ def test_a_fall_over_a_moved_denominator_still_coincides_with_the_change() -> No
     for run, reference, said in (
         (run_with(both_pass(0.75, 3)), LENIENT_REFERENCE, True),
         (run_with(aggregate(1.0, 3)), RED_REFERENCE, False),
+        # A flip up whose score fell, the threshold having moved under it: the
+        # arithmetic points down and the outcome read `improved`.
+        (run_with(aggregate(0.7, 3, threshold=0.5)), RED_REFERENCE, False),
     ):
         now = replace(run, target_config=changed)
         before = replace(reference, target_config=was)
