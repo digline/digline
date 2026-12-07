@@ -253,7 +253,7 @@ def test_a_1_5_3_reader_reads_a_run_with_one_of(tmp_path: Path) -> None:
         [
             sys.executable,
             "-c",
-            "import sys, digline, digline.core as c; print(digline.__version__); "
+            "import sys, digline.core as c; print(c.__file__); "
             "c.run_from_json(open(sys.argv[1], encoding='utf-8').read())",
             str(document),
         ],
@@ -262,5 +262,8 @@ def test_a_1_5_3_reader_reads_a_run_with_one_of(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert read.stdout.strip() == "1.5.3", read.stdout
+    # Proof the old source is what ran, not this checkout's editable install.
+    # `digline.__version__` cannot say it: it reads the installed
+    # distribution, which names this tree's version, whatever source ran.
+    assert read.stdout.startswith(str(tmp_path / "old")), read.stdout
     assert read.returncode == 0, read.stderr
