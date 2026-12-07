@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.6.0 — unreleased
 
 Read off the same first use outside the project as 1.5.3, and off #829.
 Each line below changes what a command says, which run it reads, what a
