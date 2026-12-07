@@ -460,9 +460,9 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "docs/walkthroughs/python-three-prompts.md": {
-        "2.14.0": (
-            "'anthropic 2.14.0': the Python SDK for Anthropic the story was run "
-            "with, on 2026-12-03, not a digline version; written by hand, and no "
+        "2.17.0": (
+            "'anthropic 2.17.0': the Python SDK for Anthropic the story was run "
+            "with, on 2026-12-07, not a digline version; written by hand, and no "
             "test holds it"
         ),
     },
