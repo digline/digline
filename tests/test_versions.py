@@ -192,6 +192,9 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "AGENTS.md": {
+        "1.6.0": "'Before 1.6.0, that case counted as judged' — the release "
+        "that gave a judged case one definition, told as when it changed. "
+        "History",
         "0.21.0": "'a permission until 0.21.0' — the release that withdrew the "
         "agent's grant to run `migrate`, told as when it stopped. History",
         "0.4.0": "'the one case in 0.4.0' — the state of a shipped release",
@@ -501,6 +504,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.6.0": (
+            "the release before 1.6.1, told as history: its paragraph in the "
+            "Status block, and the row of the next version that names what "
+            "1.6.0 exited, which the cut deletes"
+        ),
         "1.5.3": (
             "the release before 1.6.0, told as history: its paragraph in the "
             "Status block, and v1.6.0's paragraph comparing with it"
@@ -1183,6 +1191,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "that also records, dated, what it used to promise instead",
     },
     "docs/guide.md": {
+        "1.6.0": "'Before 1.6.0, `compare` counted them in its first "
+        "sentence': the release that first named the checks that improved, "
+        "told as history",
         "1.5.0": "'Before 1.5.0, how it went was not said at all': the "
         "release that first said it, told as history",
         "0.15.3": "'has since `0.15.3` closed GHSA-8c38-f965-cgww' — the release "
@@ -1190,6 +1201,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "hand-computed median meets the same denominator",
     },
     "docs/api.md": {
+        "1.6.0": "'Before 1.6.0' four times — the judge's instruction, the "
+        "reason of a check failed in every sample, the definition of a judged "
+        "case, and a delta over a moved count: the release each changed in, "
+        "told as history",
         "0.34.0": "'Measured on digline 0.34.0', 'including 0.34.0' and the keys "
         "added under version 3 that 'shipped under it in 0.34.0' — the release "
         "a measurement was made on, the last release before a repair, and the "
@@ -1372,8 +1387,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "digline one. Held to the floor in the example's own pyproject.toml, "
         "langchain>=1.3.18, by tests/test_examples.py, which is where a "
         "third-party version belongs; the lock is read by neither",
-        "1.6.1": "langchain-core, beside it, written by hand: no test holds it, "
-        "since tests/test_examples.py reads the langchain floor alone",
+        # "1.6.1", langchain-core beside it, written by hand, is digline's own
+        # version while digline is 1.6.1, so the sweep accepts it and
+        # RECORDED may not name it (test_a_record_may_not_be_the_current_
+        # version). Register it again at the next bump: no test holds it,
+        # since tests/test_examples.py reads the langchain floor alone.
     },
     "examples/langgraph/README.md": {
         "1.2.11": "the langgraph version the example was run against, not a "
@@ -1692,6 +1710,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "sends API version 2026-10-21, which refuses `temperature` with a 400",
     },
     "docs/declarative.md": {
+        "1.6.0": "'Before 1.6.0, a judge with nothing to go by wrote its "
+        "reasons in one language' — the release that added the language "
+        "line, told as history",
         "1.0.0": "'since 1.0.0' — not a digline version: the `anthropic` SDK "
         "release whose `Messages.create` first has no `temperature`. It left "
         "this table while digline was 1.0.0 itself, and is registered again "
