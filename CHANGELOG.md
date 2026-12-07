@@ -6,7 +6,14 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.6.1 — unreleased
+
+digline **1.6.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** it carries one fix and nothing else, which takes an exit code
+back to what 1.5.3 gave on the same run. No public name is added, removed or
+renamed, no option or `--json` key moves, `SCHEMA_VERSION` stays 25 and
+`OUTPUT_VERSION` stays 7. This tag publishes digline alone: no plugin moved,
+and every plugin's floor, `digline>=1.5.0,<2`, admits 1.6.1.
 
 A correction to 1.6.0. No public name, option, `--json` key,
 `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
