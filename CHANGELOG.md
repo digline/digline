@@ -6,6 +6,28 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+A correction to 1.6.0. No public name, option, `--json` key,
+`SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+
+### Fixed
+
+- **A case asked no check is judged again, and `compare` exits `0` on it.**
+  A check that reads its value from a key of `expect` is not asked of a case
+  that does not declare the key, and a case whose every check is of that
+  kind holds no verdict. 1.6.0 counted that case as one that could not be
+  judged: `compare`, `report` and `explain` exited `2`, even against the
+  run's own reference, and said *"1 of 2 cases judged, 1 could not be"*,
+  where 1.5.3 exited `0` and said every case could be judged. Such a case is
+  judged again, with an empty outcome, and the report's tally counts it as a
+  case with no check under it, never as a pass. *Could not be judged* stays
+  a case where a check was there and could not answer, and a run whose every
+  case was asked no check still judged nothing and exits `2`. `digline run`
+  and `promote` did not move. ([ADR
+  0049](docs/adr/0049-a-run-that-judged-nothing-does-not-pass.md) §3, as
+  amended and corrected 2026-12-07)
+
 ## 1.6.0 — 2026-12-07
 
 digline **1.6.0**. **A minor, by the enumeration in `RELEASING.md`,
