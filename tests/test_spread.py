@@ -85,10 +85,10 @@ def a_run(
                     ),
                 )
                 if errored
-                # A case the driver ran holds a verdict per check; one with
-                # none is not judged, and `unjudged_cases` counts it. A
-                # suspended case holds none. (ADR 0049 §3, as amended
-                # 2026-12-07)
+                # A case the driver ran holds a verdict per check it was
+                # asked, and a suspended case holds none. The run's cases are
+                # given one each, so that the run judged something. (ADR 0049
+                # §3, as amended 2026-12-07 and corrected the same day)
                 else ()
                 if suspended is not None and case == cases[0]
                 else (

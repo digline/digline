@@ -156,9 +156,13 @@ def nothing_judged(run: Run, declared: Declared | None) -> bool:
     judged canary cannot turn a subject suite green. A result the suite no
     longer declares counts under neither set.
 
-    A case is judged as `case_judged` says: it holds a verdict and none of its
-    verdicts is `error`, so a suspended case is not, and neither is a case
-    with an `error` beside a `pass`. (ADR 0049 §3, as amended 2026-12-07)
+    A case is judged as `case_judged` says: none of its verdicts is `error`,
+    so a suspended case is not, and neither is a case with an `error` beside a
+    `pass`. **A judged case that holds no verdict does not make the run judge
+    something**: it was asked no check, so it measured nothing, and a run of
+    such cases only is not a measurement (fixed decision 3). So a run judged
+    something when a case that counts is judged and holds a `pass` or a
+    `fail`. (ADR 0049 §3, as amended 2026-12-07 and corrected the same day)
     Aggregates never count: a figure over the cases is not evidence that the
     cases were judged.
 
@@ -173,7 +177,9 @@ def nothing_judged(run: Run, declared: Declared | None) -> bool:
 
     counting = cases_that_count(run, declared) - awaiting_cases(run)
     return not any(
-        case_judged(case) for case in run.results if case.case_id in counting
+        case_judged(case) and case.verdicts
+        for case in run.results
+        if case.case_id in counting
     )
 
 

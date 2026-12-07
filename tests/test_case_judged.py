@@ -1,7 +1,8 @@
 """One definition of a judged case, read by every reader of the word.
 
-A case is judged when it holds a verdict and none of its verdicts is `error`.
-A suspended case, and an answer awaiting a person's verdict, are not judged.
+A case is judged when none of its verdicts is `error`. A suspended case, and
+an answer awaiting a person's verdict, are not judged. A case that holds no
+verdict was asked no check, and is judged, with an empty outcome.
 `nothing_judged` reads it for the cases that count, and `unjudged_cases`
 counts the cases it says no to, less the two that were never asked to be.
 
@@ -9,6 +10,12 @@ Until 2026-12-07 the word had two definitions. `nothing_judged` called a case
 with a `pass` and an `error` judged, and `unjudged_cases` called the same case
 unjudged, so a run could exit `0` from `digline run` while the next command
 said *0 of 4 cases judged* (#829). (ADR 0049 §3, as amended 2026-12-07)
+
+The same amendment called a case that holds no verdict not judged, on the
+premise that only a document no driver wrote carries one. The driver writes
+one whenever a case is asked no check, so the premise was corrected the same
+day: such a case is judged. `tests/test_case_asked_no_check.py` holds it
+through `compare`.
 """
 
 from __future__ import annotations
@@ -80,11 +87,11 @@ def awaiting(status: Status) -> Reviewed:
         # `unjudged_cases` counted it as not.
         (("pass", "error"), False),
         (("fail", "error"), False),
-        # Holds no verdict: not judged by default.
-        ((), False),
+        # Holds no verdict: asked no check, judged with an empty outcome.
+        ((), True),
     ],
 )
-def test_a_case_is_judged_when_it_holds_a_verdict_and_none_is_an_error(
+def test_a_case_is_judged_when_none_of_its_verdicts_is_an_error(
     statuses: tuple[Status, ...], judged: bool
 ) -> None:
     assert case_judged(case("c", *statuses)) is judged
@@ -113,9 +120,9 @@ def test_could_not_be_judged_is_the_complement_inside_what_was_asked() -> None:
         case("parked", suspended="set aside"),
         case("awaiting", "error", reviewed=awaiting("error")),
     )
-    assert unjudged_cases(run) == 3
+    assert unjudged_cases(run) == 2
     judged = sum(1 for c in run.results if case_judged(c))
-    assert judged == 1
+    assert judged == 2
 
 
 def test_a_run_whose_every_case_holds_an_error_judged_nothing() -> None:
