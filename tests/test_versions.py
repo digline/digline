@@ -503,7 +503,7 @@ RECORDED: dict[str, dict[str, str]] = {
     "RELEASING.md": {
         "1.5.3": (
             "the release before 1.6.0, told as history: its paragraph in the "
-            "Status block"
+            "Status block, and v1.6.0's paragraph comparing with it"
         ),
         "1.5.2": (
             "the release before 1.5.3, told as history: its paragraph in the "
@@ -511,8 +511,12 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
         "2.7.1": (
             "not a digline version: the slsa-verifier release that verified "
-            "v1.5.2's and v1.5.3's provenance, in their paragraphs of the "
-            "Status block: history"
+            "v1.5.2's, v1.5.3's and v1.6.0's provenance, in their paragraphs "
+            "of the Status block: history"
+        ),
+        "1.19.0": (
+            "not a digline version: digline-action's tag v1.19.0, cut for "
+            "digline 1.6.0, in v1.6.0's paragraph of the Status block: history"
         ),
         "1.18.0": (
             "not a digline version: digline-action's tag v1.18.0, cut for "
