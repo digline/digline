@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.6.1 — unreleased
+## 1.6.1 — 2026-12-07
 
 digline **1.6.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** it carries one fix and nothing else, which takes an exit code
@@ -34,6 +34,17 @@ A correction to 1.6.0. No public name, option, `--json` key,
   and `promote` did not move. ([ADR
   0049](docs/adr/0049-a-run-that-judged-nothing-does-not-pass.md) §3, as
   amended and corrected 2026-12-07)
+
+### Seen working in a browser — not owed
+
+- **Neither walkthrough was owed for 1.6.1, and neither ran.** Nothing in
+  the launch key, the hand-over or the promote form of `digline view
+  --allow-promote`, and nothing in the key, the forms, the lines under the
+  buttons or the script that keeps them equal to the form of `digline view
+  --allow-record`, changed since 1.6.0. Between `v1.6.0` and `ed9c4d28`,
+  `src/` moves in three files, `core/gate.py`, `core/declared.py` and a
+  comment in `wire/contract.py`, and no added or removed line names a form,
+  a button, a cookie, the launch key or the hand-over.
 
 ## 1.6.0 — 2026-12-07
 
