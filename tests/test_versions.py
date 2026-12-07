@@ -506,8 +506,7 @@ RECORDED: dict[str, dict[str, str]] = {
     "RELEASING.md": {
         "1.6.0": (
             "the release before 1.6.1, told as history: its paragraph in the "
-            "Status block, and the row of the next version that names what "
-            "1.6.0 exited, which the cut deletes"
+            "Status block"
         ),
         "1.5.3": (
             "the release before 1.6.0, told as history: its paragraph in the "
