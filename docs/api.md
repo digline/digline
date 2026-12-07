@@ -60,6 +60,15 @@ from digline.core import Contains, CostBudget, JudgeReply, LlmRubric
 from digline.run import Case, Response, Suite
 ```
 
+**Two names from `digline` itself.** *Arrives with digline 1.6.*
+`from digline import PassRate, Case` reaches `digline.core.PassRate` and
+`digline.run.Case`, the same two classes, and they are the whole of
+`digline.__all__`. They are read when first asked for, so `import digline`
+and `import digline.core` still load neither the driver nor the store, and
+the core stays importable on its own (#829). Before, `digline` exported
+nothing but `__version__`, and both names were imported from their packages
+alone, which still works.
+
 ## The suite
 
 ### `Suite`
@@ -2965,7 +2974,16 @@ that is not a verdict on the suite.
 - **`exit_code(head)` is the rule**, read from a `Headline`. A regression or a
   moved canary outranks the causes of `2`. A suspended case never fails, and a
   run of suspensions only does not pass: where none of the cases the suite
-  measures was judged, `head.nothing_judged` is true and the code is `2`. A
+  measures was judged, `head.nothing_judged` is true and the code is `2`.
+  **A case is judged when it holds a verdict and none of its verdicts is
+  `error`**, which `case_judged(case)` in `digline.core` answers, and which
+  `nothing_judged` and `unjudged_cases` both read. *Arrives with digline
+  1.6:* before, a `pass` beside an `error` made a case judged for
+  `nothing_judged` and unjudged for `unjudged_cases`, so a run whose judge
+  was down on every case exited `0` from `digline run` while its headline
+  said no case was judged
+  ([ADR 0049](adr/0049-a-run-that-judged-nothing-does-not-pass.md) §3, as
+  amended 2026-12-07; #829). A
   suite of canaries and calibration cases only is judged by them. The
   headline's `locale` does not change the number
   ([ADR 0049](adr/0049-a-run-that-judged-nothing-does-not-pass.md)). A check
@@ -3390,8 +3408,8 @@ A verdict's **`Score`**, `verdict.score`, carries:
   the fold stamps it, and only together with `samples`.
 
 `compare(run, baseline) -> Comparison` returns one `AssertionDelta` per verdict,
-with outcome `regressed`, `improved`, `unchanged`, `new`, `missing`, `errored`,
-plus one `ConfigDelta` per configuration parameter on either side — `field`,
+with outcome `regressed`, `improved`, `unchanged`, `new`, `missing`, `errored`
+or `not_compared`, plus one `ConfigDelta` per configuration parameter on either side — `field`,
 `outcome`, `before`, `after` — under `target_config_deltas` and
 `judge_config_deltas`. A parameter withheld at a boundary, and every parameter
 on a baseline that predates ADR 0005, reports `unknown`: neither is a change, so
@@ -3401,6 +3419,22 @@ change of outcome (**regardless of the tolerance**), then the declared
 tolerance, then the noise floor, where the check declares one — see
 [the interval](#the-interval-and-the-noise-floor). The last two both produce
 `unchanged`, and `within_noise` on the delta says which one spoke.
+
+**`not_compared`** is the outcome of a delta whose two sides counted
+different cases, where `denominator_moved` is true: a run-level score over a
+moved count, in either direction, and a flip from `fail` to `pass` over one.
+*Arrives with digline 1.6.* Before, such a delta read `regressed` or
+`improved`, where its arithmetic pointed, and `Comparison.counts` counted it
+under no word. Now `counts` counts it under `not_compared`, so the counts add
+up to the deltas about the system (a calibration case's and a reviewed
+answer's are left out of `counts`, as before), and `comparison.of("not_compared")` selects them, as
+`of` selects any word. Which way the score moved is still in `delta`.
+Nothing exits differently: `worse` reads `regressed` alone, as before, and a
+canary over a moved denominator has still moved. A flip from `pass` to `fail`
+is never `not_compared`: it fails against its own threshold and stays
+`regressed`. A program that matches on `Outcome` meets a seventh word, and
+`OUTPUT_VERSION` is 7 for it
+([ADR 0012](adr/0012-the-reading.md) §3, as amended 2026-12-07).
 
 ### Boundaries
 

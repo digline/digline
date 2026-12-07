@@ -372,10 +372,11 @@ class AssertionDelta:
     #:
     #: **And from 1.6 the outcome says it too**: every delta that carries this
     #: flag reads `not_compared`, and `counts` counts it under that word, so
-    #: the counts add up to the deltas again. Which way the arithmetic pointed
-    #: is still on the row, in `delta` and in the two verdicts. The flag stays,
-    #: true on each of them, because the report, `compare` and `explain` select
-    #: their block by it. (ADR 0012 §3, as amended 2026-12-07)
+    #: the counts add up to the deltas about the system again. Which way the
+    #: arithmetic pointed is still on the row, in `delta` and in the two
+    #: verdicts. The flag stays, true on each of them, because the report,
+    #: `compare` and `explain` select their block by it. (ADR 0012 §3, as
+    #: amended 2026-12-07)
     #:
     #: It rides on a **flip from `fail` to `pass`** as well, which the release
     #: after that one had to add: `improved` is a claim about the pair, and a

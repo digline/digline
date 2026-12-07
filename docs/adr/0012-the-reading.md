@@ -370,7 +370,8 @@ three shapes:
     (correction 3 above). So is a fall of an aggregate counted without a
     label, which the amendment of 2026-10-26 keeps counted.
   - **What a reader sees.** `counts` gains the word `not_compared`, which
-    counts them, so the counts add up to the deltas again. No exit code
+    counts them, so the counts add up to the deltas about the system again,
+    the calibration and reviewed deltas being left out as before. No exit code
     moves, `worse` is computed as before, and no sentence is reworded. The
     report's block, `compare`'s group and `explain`'s tally stay selected by
     the flag, as correction 2 above requires. Two places show the word

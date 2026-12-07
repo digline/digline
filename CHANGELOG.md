@@ -8,10 +8,16 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
-Read off the same first use outside the project as 1.5.3. Each line below
-changes what a command says, which run it reads, or what a judge is asked.
-No public name is removed or renamed, and no exit code, option, `--json` key,
-`SCHEMA_VERSION` or `OUTPUT_VERSION` moves. `digline.report` gains a public
+Read off the same first use outside the project as 1.5.3, and off #829.
+Each line below changes what a command says, which run it reads, what a
+judge is asked, or, for #829, which code `digline run` exits with and what
+`--json` holds. No public name is removed or renamed, and no option, `--json`
+key or `SCHEMA_VERSION` moves. **`OUTPUT_VERSION` moves to 7**, for three
+values that change meaning and one word, below, and `digline run` exits `2`
+on a run whose every case holds an `error`. `digline` gains `PassRate` and
+`Case`, read lazily, and `digline.core` gains `case_judged`; the type
+`Outcome` gains the word `not_compared`, and `RecordedOutcome` an optional
+field of that name. `digline.report` gains a public
 function, `suspended_words`, `explain_text` a keyword argument, `stated`, and
 a module, `digline.report.per_sample`. `digline.targets` gains
 `RUBRIC_LANGUAGE_LINE`, and `JudgeBase` the class attribute
@@ -38,6 +44,17 @@ text to text or a list of texts.
   are refused, naming the case. A check that reads one text meets a list as
   an `error`, never as a pass on its first text. A list's `expect_digest` is
   of its texts sorted, and a text's is unchanged.
+- **`from digline import PassRate, Case`.** The two names a first suite
+  writes, reached from the package itself; they are `digline.core.PassRate`
+  and `digline.run.Case`, and the old imports still work. Read when first
+  asked for, so `import digline.core` still loads the core alone. (#829)
+- **`case_judged(case)`, in `digline.core`: one definition of a judged
+  case.** A case is judged when it holds a verdict and none of its verdicts
+  is `error`; a suspended case and an answer awaiting a person's verdict are
+  not. `nothing_judged` and `unjudged_cases` both read it, and the view's row
+  counts with `unjudged_cases`. ([ADR
+  0049](docs/adr/0049-a-run-that-judged-nothing-does-not-pass.md) §3, as
+  amended 2026-12-07; #829)
 - **The metrics page shows a classifier with more than two classes**, read
   per class with `Accuracy(by_group=True)`, and says plainly that no
   aggregate records a confusion matrix between classes: which class a case
@@ -45,6 +62,30 @@ text to text or a list of texts.
 
 ### Changed
 
+- **`digline run` with the judge down on every case now exits as the
+  headline says: `2`.** A check that passed beside a judge that raised left
+  every case holding a `pass` and an `error`. `run` read the `pass` as
+  *judged* and exited `0`, while `compare`, `report` and `explain` said *0 of
+  4 cases judged* and exited `2`. One definition now answers both, so `run`
+  says *None of the cases this suite measures was judged*, exits `2`, names
+  no next command, and still writes the run; `promote` refuses it as before.
+  A run with some cases judged still exits `0` from `run` and `2` from the
+  commands that read it, as ruled on 2026-10-22. `head.nothing_judged` on
+  `compare --json` is `true` on such a run, which is one of the reasons
+  `OUTPUT_VERSION` moves to 7. ([ADR
+  0049](docs/adr/0049-a-run-that-judged-nothing-does-not-pass.md) §3, as
+  amended 2026-12-07; #829)
+- **A delta whose denominator moved reads `not_compared`.** A run-level
+  score over a moved count of cases, and a flip from `fail` to `pass` over
+  one, read `regressed` or `improved` where the arithmetic pointed, beside
+  `denominator_moved: true`, and were counted under no word. Their outcome
+  is now `not_compared`, `counts` counts them under it on `compare --json`
+  and in the report's tally, and `explain --json` gives their check facts
+  that `kind`. `denominator_moved` stays. No exit code moves and no sentence
+  is reworded. A program that matches on the outcome meets a seventh word:
+  **`OUTPUT_VERSION` is 7.** The register's line gains
+  `outcome.not_compared`, an added key under `REGISTER_VERSION` 1. ([ADR
+  0012](docs/adr/0012-the-reading.md) §3, as amended 2026-12-07)
 - **`compare` names the checks that improved**, under its first sentence, as
   it names the ones that got worse. The sentence counted *1 check improved*
   and the list below it named only regressions, so the improvement had to be
