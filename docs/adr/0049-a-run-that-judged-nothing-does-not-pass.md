@@ -296,6 +296,14 @@ judged nothing when none of the cases that count was judged*.
   that a case with no verdict is not judged by default. A suite declares at
   least one check, so a case the driver ran holds one, and a case without one
   can only come from a document no driver wrote.
+  *Corrected 2026-12-07, the bullet above kept as written: its premise is
+  false.* The driver writes a case that holds no verdict whenever the case is
+  asked no check, as when every check reads a key of `expect` the case does
+  not declare (ADR 0069 §2). **Such a case is judged, with an empty outcome,
+  as it was before this amendment; it is not one that could not be judged.**
+  *Could not be judged* stays a case where at least one check was there and
+  could not answer. A run still judged nothing when no case that counts holds
+  a `pass` or a `fail`, so a run of such cases only exits `2`, as before.
 - **One predicate.** `case_judged`, in `src/digline/core/gate.py`, is the one
   place it is written. `nothing_judged` reads it for the cases that count, and
   `unjudged_cases` counts the cases that are not judged and are neither
