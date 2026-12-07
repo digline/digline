@@ -393,9 +393,9 @@ __all__ = [
 #:    - **`nothing_judged`**, on `compare`'s headline, reads one definition of
 #:      a judged case: a case is judged when none of its verdicts is `error`,
 #:      and a run judged something when a judged case that counts holds a
-#:      verdict (as corrected 2026-12-07). Under 6 a `pass` beside an `error` made a case
-#:      judged, so a run whose judge was down on every case read `false` here
-#:      while `unjudged` counted every case.
+#:      verdict (as corrected 2026-12-07). Under 6 a `pass` beside an
+#:      `error` made a case judged, so a run whose judge was down on every
+#:      case read `false` here while `unjudged` counted every case.
 #:    - **A delta's `outcome`**, on `compare.full`, is `not_compared` where
 #:      `denominator_moved` is true, which read `regressed` or `improved` under
 #:      6. `denominator_moved` stays, true on each of them.
