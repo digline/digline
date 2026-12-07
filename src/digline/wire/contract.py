@@ -391,8 +391,9 @@ __all__ = [
 #:    §3 and ADR 0012 §3, both as amended 2026-12-07; ruled that day, P-1799;
 #:    #829). No key is renamed or removed and no type changes.
 #:    - **`nothing_judged`**, on `compare`'s headline, reads one definition of
-#:      a judged case: a case is judged when it holds a verdict and none of its
-#:      verdicts is `error`. Under 6 a `pass` beside an `error` made a case
+#:      a judged case: a case is judged when none of its verdicts is `error`,
+#:      and a run judged something when a judged case that counts holds a
+#:      verdict (as corrected 2026-12-07). Under 6 a `pass` beside an `error` made a case
 #:      judged, so a run whose judge was down on every case read `false` here
 #:      while `unjudged` counted every case.
 #:    - **A delta's `outcome`**, on `compare.full`, is `not_compared` where

@@ -2975,9 +2975,12 @@ that is not a verdict on the suite.
   moved canary outranks the causes of `2`. A suspended case never fails, and a
   run of suspensions only does not pass: where none of the cases the suite
   measures was judged, `head.nothing_judged` is true and the code is `2`.
-  **A case is judged when it holds a verdict and none of its verdicts is
-  `error`**, which `case_judged(case)` in `digline.core` answers, and which
-  `nothing_judged` and `unjudged_cases` both read. Before
+  **A case is judged when none of its verdicts is `error`**, which
+  `case_judged(case)` in `digline.core` answers, and which
+  `nothing_judged` and `unjudged_cases` both read. A case asked no check,
+  as when every check reads a key of `expect` the case does not declare,
+  holds no verdict: it is judged, and it is not one that could not be, but
+  a run of such cases only still judged nothing. Before
   1.6.0, a `pass` beside an `error` made a case judged for
   `nothing_judged` and unjudged for `unjudged_cases`, so a run whose judge
   was down on every case exited `0` from `digline run` while its headline

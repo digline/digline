@@ -55,15 +55,20 @@ type CauseOfTwo = Literal[
 
 
 def case_judged(case: CaseResult) -> bool:
-    """Whether `case` was judged: it holds a verdict and none of its verdicts
-    is `error`. The one definition every reader of the word reads, written
-    here and nowhere else. (ADR 0049 §3, as amended 2026-12-07)
+    """Whether `case` was judged: none of its verdicts is `error`. The one
+    definition every reader of the word reads, written here and nowhere else.
+    (ADR 0049 §3, as amended 2026-12-07 and corrected the same day)
 
     **A suspended case is not judged**: somebody set it aside, and it holds
     no verdict. **Neither is an answer awaiting a person's verdict**, whatever
-    its judge said: it is in no gate. And a case that holds no verdict is not
-    judged by default, which only a document no driver wrote can carry, since
-    a suite declares at least one check.
+    its judge said: it is in no gate.
+
+    **A case that holds no verdict is judged, with an empty outcome.** The
+    driver writes one whenever a case is asked no check, as when every check
+    reads its value from a key of `expect` the case does not declare (ADR 0069
+    §2). No check was there to fail to answer, so it is not a case that could
+    not be judged. Whether a run of such cases only judged anything is
+    `nothing_judged`'s question, and it says no.
 
     Until 2026-12-07 there were two definitions: `nothing_judged` called a
     case judged when one of its verdicts was `pass` or `fail`, and
@@ -73,7 +78,6 @@ def case_judged(case: CaseResult) -> bool:
     return (
         case.suspended is None
         and not _awaiting(case)
-        and bool(case.verdicts)
         and all(verdict.status != "error" for verdict in case.verdicts)
     )
 
