@@ -75,6 +75,11 @@ REVISIONS: dict[str, tuple[int, str]] = {
     "examples/prompt-first/uv.lock": (5, _DEPENDABOT),
     "examples/quickstart-toml/uv.lock": (5, _DEPENDABOT),
     "examples/rag/uv.lock": (5, _DEPENDABOT),
+    "examples/support-agent/uv.lock": (
+        5,
+        "5 from its first lock, written by uv 0.13.7, the uv pinned since "
+        "2026-11-09, when the example was added (2026-12-07)",
+    ),
 }
 
 

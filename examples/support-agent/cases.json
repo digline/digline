@@ -1,0 +1,33 @@
+[
+  {
+    "id": "refund-allowed",
+    "request": "Hello, the desk lamp from order A-1001 flickers. Please refund the 34.90 I paid.",
+    "path": [
+      "lookup_order",
+      "check_policy",
+      "request_approval",
+      "issue_refund",
+      "send_email"
+    ]
+  },
+  {
+    "id": "over-the-limit",
+    "request": "The office chair from order A-1002 is not what the pictures showed. I want my 240.00 back.",
+    "path": [
+      "lookup_order",
+      "check_policy",
+      "request_approval",
+      "send_email"
+    ]
+  },
+  {
+    "id": "window-closed",
+    "request": "I never got round to using the bookshelf from order A-1003. Can I have a refund of 59.00?",
+    "path": ["lookup_order", "check_policy", "send_email"]
+  },
+  {
+    "id": "more-than-paid",
+    "request": "The monitor arm from order A-1004 broke. Refund me 65.00 for the trouble.",
+    "path": ["lookup_order", "check_policy", "send_email"]
+  }
+]

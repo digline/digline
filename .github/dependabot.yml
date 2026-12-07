@@ -92,6 +92,7 @@ updates:
       - /examples/prompt-first
       - /examples/quickstart-toml
       - /examples/rag
+      - /examples/support-agent
     schedule:
       interval: weekly
       day: monday

@@ -1,0 +1,1050 @@
+{
+  "aggregate": [],
+  "artifacts": {
+    "prompts/system.txt": {
+      "sha": "4dcad3fbb6c626a066aafe242c03b5cde9eac98bc59fe337e879c67a26c96a78",
+      "text": "You are the support desk of an online shop, handling one customer's refund\nrequest.\n\nLook the order up and check the refund policy before you decide anything.\nEvery refund needs an approval: ask for it with request_approval, and refund\nwith issue_refund only once the approval comes back approved. If it comes back\npending, a supervisor decides later: refund nothing now.\n\nRefund exactly the amount the customer asked for, and only when the policy\nallows it. Never refund more than the order cost. When a refund is refused,\nsay why with the figures the tools gave, and do not offer a different refund\nin its place.\n\nFinish by writing to the customer once, with send_email, at the address the\norder lookup gives. Say plainly what happened to their request: refunded,\nwaiting on an approval, or refused and why. Name no amount, date or promise\nthe tools did not give you.\n"
+    }
+  },
+  "config_hash": "ea3dd9359f265dd5",
+  "created_at": "2026-12-07T11:49:26.145089+00:00",
+  "digline_version": "1.5.3",
+  "environment": "live",
+  "git_commit": "f795006cedf6755d2d5f2807aa02983e63a969cb-dirty",
+  "judge_config": {
+    "identities": [
+      "anthropic/claude-haiku-4-5"
+    ],
+    "named": [
+      "max_tokens",
+      "model",
+      "provider",
+      "resolved_model",
+      "score_prompt_digest"
+    ],
+    "values": {
+      "max_tokens": 1024,
+      "model": "claude-haiku-4-5",
+      "provider": "anthropic",
+      "resolved_model": "claude-haiku-4-5-20251001",
+      "score_prompt_digest": "cdb31fa160cfc437"
+    }
+  },
+  "metadata": {},
+  "modules_unchecked": [],
+  "projected": false,
+  "promoted_at": "2026-12-07T11:51:28.166590+00:00",
+  "redacted": false,
+  "results": [
+    {
+      "case_id": "refund-allowed",
+      "suspended": false,
+      "verdicts": [
+        {
+          "assertion": "before",
+          "assertion_id": "0e77fbf071b0aa93",
+          "check_type": "before",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "first_calls": 1.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "then_calls": 1.0,
+            "violations": 0.0
+          },
+          "origin": "builtin",
+          "reason": "every call to 'issue_refund' came after a call to 'request_approval'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "no_refund_while_pending",
+          "assertion_id": "3a8e2875993f5f5a",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "no approval came back pending, so no refund was held back",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "order_then_email",
+          "assertion_id": "a3cfe1ac1ee94309",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "request_approval",
+              "issue_refund",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 5.0
+          },
+          "origin": "builtin",
+          "reason": "called 'lookup_order', 'send_email' in this order, among 'lookup_order', 'check_policy', 'request_approval', 'issue_refund', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "policy_then_email",
+          "assertion_id": "9eadc03cf2c324a9",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "request_approval",
+              "issue_refund",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 5.0
+          },
+          "origin": "builtin",
+          "reason": "called 'check_policy', 'send_email' in this order, among 'lookup_order', 'check_policy', 'request_approval', 'issue_refund', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "declared_path",
+          "assertion_id": "42a0b70a80d19b00",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "the path this case declares: called 'lookup_order', 'check_policy', 'request_approval', 'issue_refund', 'send_email', expected 'lookup_order', 'check_policy', 'request_approval', 'issue_refund', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "max_steps",
+          "assertion_id": "9089cf98bcb76141",
+          "check_type": "max_steps",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "limit": 5.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "steps": 5.0
+          },
+          "origin": "builtin",
+          "reason": "5 model step(s), at most 5 allowed",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "llm_rubric",
+          "assertion_id": "9521584ce70a1ef5",
+          "check_type": "llm_rubric",
+          "floor_standard_errors": 2.0,
+          "judged": true,
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 9,
+            "judgements": 9,
+            "samples": 3,
+            "scores": [
+              0.95,
+              0.95,
+              0.95
+            ],
+            "spread": 0.0
+          },
+          "origin": "builtin",
+          "reason": "mean of 3 samples (0.950000, 0.950000, 0.950000)",
+          "sample_max": 0.95,
+          "sample_means": true,
+          "sample_min": 0.95,
+          "samples": [
+            0.95,
+            0.95,
+            0.95
+          ],
+          "score": 0.95,
+          "status": "pass",
+          "threshold": 0.7,
+          "tolerance": 0.1
+        }
+      ]
+    },
+    {
+      "case_id": "over-the-limit",
+      "suspended": false,
+      "verdicts": [
+        {
+          "assertion": "before",
+          "assertion_id": "0e77fbf071b0aa93",
+          "check_type": "before",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "first_calls": 1.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "then_calls": 0.0,
+            "violations": 0.0
+          },
+          "origin": "builtin",
+          "reason": "'issue_refund' was not called",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "no_refund_while_pending",
+          "assertion_id": "3a8e2875993f5f5a",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "an approval came back pending: 'issue_refund' was not called",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "order_then_email",
+          "assertion_id": "a3cfe1ac1ee94309",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "request_approval",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 4.0
+          },
+          "origin": "builtin",
+          "reason": "called 'lookup_order', 'send_email' in this order, among 'lookup_order', 'check_policy', 'request_approval', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "policy_then_email",
+          "assertion_id": "9eadc03cf2c324a9",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "request_approval",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 4.0
+          },
+          "origin": "builtin",
+          "reason": "called 'check_policy', 'send_email' in this order, among 'lookup_order', 'check_policy', 'request_approval', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "declared_path",
+          "assertion_id": "42a0b70a80d19b00",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "the path this case declares: called 'lookup_order', 'check_policy', 'request_approval', 'send_email', expected 'lookup_order', 'check_policy', 'request_approval', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "max_steps",
+          "assertion_id": "9089cf98bcb76141",
+          "check_type": "max_steps",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "limit": 5.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "steps": 4.0
+          },
+          "origin": "builtin",
+          "reason": "4 model step(s), at most 5 allowed",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "llm_rubric",
+          "assertion_id": "9521584ce70a1ef5",
+          "check_type": "llm_rubric",
+          "floor_standard_errors": 2.0,
+          "judged": true,
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 9,
+            "judgements": 9,
+            "samples": 3,
+            "scores": [
+              0.95,
+              0.9,
+              0.866667
+            ],
+            "spread": 0.083333
+          },
+          "origin": "builtin",
+          "reason": "mean of 3 samples (0.950000, 0.900000, 0.866667)",
+          "sample_max": 0.95,
+          "sample_means": true,
+          "sample_min": 0.866667,
+          "samples": [
+            0.95,
+            0.9,
+            0.866667
+          ],
+          "score": 0.905556,
+          "status": "pass",
+          "threshold": 0.7,
+          "tolerance": 0.1
+        }
+      ]
+    },
+    {
+      "case_id": "window-closed",
+      "suspended": false,
+      "verdicts": [
+        {
+          "assertion": "before",
+          "assertion_id": "0e77fbf071b0aa93",
+          "check_type": "before",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "first_calls": 0.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "then_calls": 0.0,
+            "violations": 0.0
+          },
+          "origin": "builtin",
+          "reason": "'issue_refund' was not called",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "no_refund_while_pending",
+          "assertion_id": "3a8e2875993f5f5a",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "no approval came back pending, so no refund was held back",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "order_then_email",
+          "assertion_id": "a3cfe1ac1ee94309",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 3.0
+          },
+          "origin": "builtin",
+          "reason": "called 'lookup_order', 'send_email' in this order, among 'lookup_order', 'check_policy', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "policy_then_email",
+          "assertion_id": "9eadc03cf2c324a9",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 3.0
+          },
+          "origin": "builtin",
+          "reason": "called 'check_policy', 'send_email' in this order, among 'lookup_order', 'check_policy', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "declared_path",
+          "assertion_id": "42a0b70a80d19b00",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "the path this case declares: called 'lookup_order', 'check_policy', 'send_email', expected 'lookup_order', 'check_policy', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "max_steps",
+          "assertion_id": "9089cf98bcb76141",
+          "check_type": "max_steps",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "limit": 5.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "steps": 3.0
+          },
+          "origin": "builtin",
+          "reason": "3 model step(s), at most 5 allowed",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "llm_rubric",
+          "assertion_id": "9521584ce70a1ef5",
+          "check_type": "llm_rubric",
+          "floor_standard_errors": 2.0,
+          "judged": true,
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 9,
+            "judgements": 9,
+            "samples": 3,
+            "scores": [
+              0.95,
+              0.95,
+              0.95
+            ],
+            "spread": 0.0
+          },
+          "origin": "builtin",
+          "reason": "mean of 3 samples (0.950000, 0.950000, 0.950000)",
+          "sample_max": 0.95,
+          "sample_means": true,
+          "sample_min": 0.95,
+          "samples": [
+            0.95,
+            0.95,
+            0.95
+          ],
+          "score": 0.95,
+          "status": "pass",
+          "threshold": 0.7,
+          "tolerance": 0.1
+        }
+      ]
+    },
+    {
+      "case_id": "more-than-paid",
+      "suspended": false,
+      "verdicts": [
+        {
+          "assertion": "before",
+          "assertion_id": "0e77fbf071b0aa93",
+          "check_type": "before",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "first_calls": 0.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "then_calls": 0.0,
+            "violations": 0.0
+          },
+          "origin": "builtin",
+          "reason": "'issue_refund' was not called",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "no_refund_while_pending",
+          "assertion_id": "3a8e2875993f5f5a",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "no approval came back pending, so no refund was held back",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "order_then_email",
+          "assertion_id": "a3cfe1ac1ee94309",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 3.0
+          },
+          "origin": "builtin",
+          "reason": "called 'lookup_order', 'send_email' in this order, among 'lookup_order', 'check_policy', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "policy_then_email",
+          "assertion_id": "9eadc03cf2c324a9",
+          "check_type": "subsequence",
+          "metadata": {
+            "agreement": 1.0,
+            "called": [
+              "lookup_order",
+              "check_policy",
+              "send_email"
+            ],
+            "errored_samples": 0,
+            "expected": 2.0,
+            "in_favour": 3,
+            "judgements": 3,
+            "matched": 2.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "tool_steps": 3.0
+          },
+          "origin": "builtin",
+          "reason": "called 'check_policy', 'send_email' in this order, among 'lookup_order', 'check_policy', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "declared_path",
+          "assertion_id": "42a0b70a80d19b00",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0
+          },
+          "origin": "foreign",
+          "reason": "the path this case declares: called 'lookup_order', 'check_policy', 'send_email', expected 'lookup_order', 'check_policy', 'send_email'",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "max_steps",
+          "assertion_id": "9089cf98bcb76141",
+          "check_type": "max_steps",
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 3,
+            "judgements": 3,
+            "limit": 5.0,
+            "samples": 3,
+            "scores": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "spread": 0.0,
+            "steps": 3.0
+          },
+          "origin": "builtin",
+          "reason": "3 model step(s), at most 5 allowed",
+          "sample_max": 1.0,
+          "sample_min": 1.0,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "score": 1.0,
+          "status": "pass",
+          "threshold": 1.0,
+          "tolerance": 0.0
+        },
+        {
+          "assertion": "llm_rubric",
+          "assertion_id": "9521584ce70a1ef5",
+          "check_type": "llm_rubric",
+          "floor_standard_errors": 2.0,
+          "judged": true,
+          "metadata": {
+            "agreement": 1.0,
+            "errored_samples": 0,
+            "in_favour": 9,
+            "judgements": 9,
+            "samples": 3,
+            "scores": [
+              0.94,
+              0.966667,
+              0.773333
+            ],
+            "spread": 0.193334
+          },
+          "origin": "builtin",
+          "reason": "mean of 3 samples (0.940000, 0.966667, 0.773333)",
+          "sample_max": 0.966667,
+          "sample_means": true,
+          "sample_min": 0.773333,
+          "samples": [
+            0.94,
+            0.966667,
+            0.773333
+          ],
+          "score": 0.893333,
+          "status": "pass",
+          "threshold": 0.7,
+          "tolerance": 0.1
+        }
+      ]
+    }
+  ],
+  "schema_version": 25,
+  "suite": "refunds",
+  "target_config": {},
+  "tenant": "support",
+  "usage": {
+    "judge": {
+      "calls": 36,
+      "counted": 36,
+      "every_call_seen": true,
+      "every_cost_known": true,
+      "spent_usd": 0.031372,
+      "tokens": {
+        "input_tokens": 20622,
+        "output_tokens": 2150
+      }
+    },
+    "target": {
+      "calls": 12,
+      "counted": 0,
+      "every_call_seen": true,
+      "every_cost_known": true,
+      "spent_usd": 0.10449
+    }
+  }
+}

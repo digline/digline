@@ -1,0 +1,52 @@
+name: check
+
+# Inert while this lives inside the digline monorepo — the workflow that runs is
+# the one at the repository root. It is here so that the day this directory
+# becomes its own repository, the cycle is already wired.
+on:
+  push:
+  schedule:
+    # Monday, 06:00 UTC. The agent's code does not change on its own; the model
+    # behind it does. The run nobody triggered is the one that notices.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    env:
+      # Empty when the repository has no such secret, which keeps the live
+      # step below from running.
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+
+      # From PyPI, like any user: this checks the published package, not a
+      # checkout of it.
+      - run: uv sync
+
+      # On every push, no key: the committed recording replayed and held
+      # against the baseline it was recorded with. A change to the tools, the
+      # prompt or the cases leaves the recording and is refused by name; a
+      # change to a check is a comparison that says what moved.
+      - name: The replay, against the baseline
+        run: |
+          KEY=$(uv run digline run --suite suite.py)
+          uv run digline compare --suite suite.py --run "$KEY"
+
+      # Once a week, with a key: the real model, under a ceiling, against the
+      # same baseline. What it records stays in this job: making it the new
+      # recording is a person's act, with the promotion beside it.
+      - name: The real model, against the baseline
+        if: env.ANTHROPIC_API_KEY != '' && github.event_name == 'schedule'
+        env:
+          DIGLINE_LIVE: "1"
+        run: |
+          KEY=$(uv run digline run --suite suite.py --max-cost 1)
+          uv run digline compare --suite suite.py --run "$KEY"
+
+      - run: uv run ruff check .
+      - run: uv run pyright

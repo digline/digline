@@ -428,6 +428,7 @@ actually arrives with. Every one runs with no API key, carries its committed
 - [**My team does not write Python: can we still gate a prompt?**](examples/quickstart-toml/) — a `suite.toml` and a `cases.json`, no code in the suite
 - [**My suite is green today: who watches it on Thursday?**](examples/operator/) — the operator loop: a scheduled re-run, draw told from drift, a declared policy that decides who is woken, and a probe proving each cycle that `promote` is still absent
 - [**My agent uses an MCP server I don't control: how do I know its tool descriptions haven't changed?**](examples/mcp-tools/) — a canonical `tools/list` dump declared as an artifact, and one added clause that stops a tool being called
+- [**My agent handles refunds: does it still wait for the approval?**](examples/support-agent/) — a real model and five fake tools: the steps held by `Before`, `Never`, `Subsequence`, `ToolsCalled` and `MaxSteps`, the email by a judged rubric with its noise measured, and the model's turns replayed so CI needs no key
 
 ## What digline is not
 
