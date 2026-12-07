@@ -16,6 +16,7 @@ exit code. (ADR 0012 §3, amended 2026-09-18)
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -25,6 +26,7 @@ from digline.core import (
     Recall,
     Run,
     Score,
+    SystemConfig,
     Verdict,
     case_count,
     checked_denominator,
@@ -1010,3 +1012,60 @@ def test_the_register_line_counts_it_and_an_older_line_does_not_say(
     path.write_text(json.dumps(document) + "\n")
     (entry,) = store.read_register("acme", "agent-suite").entries
     assert entry.outcome.not_compared is None
+
+
+def test_a_canary_over_a_moved_denominator_still_moved() -> None:
+    """A canary whose verdict records the cases it counted, read over a moved
+    count: it read `regressed` or `improved` before 1.6 and a moved canary
+    exits 1, so `not_compared` is a movement for a canary too. The word is
+    new, and what exits 1 is not."""
+
+    def probed(score: float, considered: int, created_at: str) -> Run:
+        verdict = Verdict(
+            score=Score(name="probe", score=score, metadata={"considered": considered}),
+            threshold=0.0,
+            tolerance=0.0,
+            status="pass",
+            reason="fingerprint",
+            assertion_id="probe#1",
+        )
+        return Run(
+            tenant="acme",
+            environment="test",
+            suite="agent-suite",
+            config_hash="hash-a",
+            created_at=created_at,
+            results=(CaseResult(case_id="probe", verdicts=(verdict,), canary=True),),
+        )
+
+    run = probed(0.5, 3, CREATED)
+    reference = probed(0.9, 4, "2025-12-31T00:00:00+00:00")
+    comparison = compare(run, reference)
+    (delta,) = comparison.deltas
+    assert delta.outcome == "not_compared"
+    assert comparison.canary_moved
+    head = headline(comparison, run, reference, locale="en", declared=None)
+    assert exit_code(head) == EXIT_WORSE
+
+
+def test_a_fall_over_a_moved_denominator_still_coincides_with_the_change() -> None:
+    """`compare`'s line says a drop coincided with a configuration change. It
+    said so of a fall over a moved denominator, which read `regressed` before
+    1.6, and the sentence does not move with the word. A flip up never read
+    `regressed`, so it never said it."""
+    changed = SystemConfig(
+        values={"provider": "acme-llm", "model": "m-1", "temperature": 0.7}
+    )
+    was = SystemConfig(
+        values={"provider": "acme-llm", "model": "m-1", "temperature": 0.3}
+    )
+    for run, reference, said in (
+        (run_with(both_pass(0.75, 3)), LENIENT_REFERENCE, True),
+        (run_with(aggregate(1.0, 3)), RED_REFERENCE, False),
+    ):
+        now = replace(run, target_config=changed)
+        before = replace(reference, target_config=was)
+        (delta,) = compare(now, before).deltas
+        assert delta.outcome == "not_compared"
+        (line,) = summary_lines(compare(now, before), now, before, locale="en")
+        assert ("coincides with temperature 0.3 → 0.7" in line) is said
