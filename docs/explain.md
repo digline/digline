@@ -295,7 +295,7 @@ produces them, so nothing here replays this block.
     }
   ],
   "note": "",
-  "output_version": 6,
+  "output_version": 7,
   "reading": "comparison",
   "run_key": "2026-10-21T07-41-16-853431-00-00-c9092e23876f6e60",
   "series": null

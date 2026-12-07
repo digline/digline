@@ -373,7 +373,17 @@ three shapes:
     counts them, so the counts add up to the deltas again. No exit code
     moves, `worse` is computed as before, and no sentence is reworded. The
     report's block, `compare`'s group and `explain`'s tally stay selected by
-    the flag, as correction 2 above requires.
+    the flag, as correction 2 above requires. Two places show the word
+    itself: the report's list of the outcome counts, which gains a line
+    `not_compared`, and `explain`'s check facts, whose `kind` follows the
+    outcome on the same rows and which read them right after `regressed`,
+    where `compare`'s groups put them.
+  - **What reads it as before.** Three readings that took these deltas under
+    `regressed` or `improved` keep doing so, because the word is new and what
+    they decide is not: a canary over a moved denominator has moved, and
+    exits `1`; `compare`'s line for a fall over one still says it coincided
+    with a configuration change; and the headline still counts them as
+    compared when it asks whether anything was.
   - **On the wire, a bump.** `outcome` keeps its key and its type and changes
     what it holds on these deltas. That is a change of meaning, and by the rule
     beside `_BASE` in `src/digline/wire/contract.py` it is a bump. It rides
