@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass
@@ -2686,11 +2687,23 @@ class LatencyBudget(AssertionBase):
     `tolerance` is mandatory for the same reason as on `CostBudget`, and more
     acutely: latency depends on the network and on provider load, so it is the
     noisiest signal in the system.
+
+    `timing` names a timing the target reports under
+    `Response.metadata["timings"]`, which the budget then reads instead of the
+    sample's latency: the call that decides, inside a sample of many. A sample
+    that did not report it errors, by the budget's own rule. The name is not
+    written into the verdict's metadata: the check's name and its identity say
+    which timing it read, and `latency_ms` there holds what was measured.
+    Omitted from the identity while `None`, so no budget declared before it
+    existed changes identity. (ADR 0077 §4)
     """
 
     max_ms: float
     tolerance: float
     floor_standard_errors: float | None = field(default=None, kw_only=True)
+    timing: str | None = field(
+        default=None, kw_only=True, metadata={OMITTED_WHILE_NONE: True}
+    )
     name: str = "latency_budget"
     KIND: ClassVar[CheckKind] = "budget"
     threshold: float = 0.5
@@ -2701,29 +2714,62 @@ class LatencyBudget(AssertionBase):
             raise RefusedError(
                 f"LatencyBudget.max_ms must be positive, got {self.max_ms}"
             )
+        if self.timing is not None and (
+            not isinstance(self.timing, str) or not self.timing  # pyright: ignore[reportUnnecessaryIsInstance]
+        ):
+            raise RefusedError(
+                "LatencyBudget.timing names a timing the target reports, and "
+                "is a non-empty string or None"
+            )
 
     def __call__(self, inputs: EvaluatorInputs) -> Verdict:
-        if inputs.latency_ms is None:
+        measured = inputs.latency_ms if self.timing is None else self._timing(inputs)
+        if isinstance(measured, Verdict):
+            return measured
+        if measured is None:
             return self._error(
                 "latency_ms is missing: an unverifiable budget is not a budget met"
             )
-        if inputs.latency_ms < 0:
-            return self._error(f"latency_ms is negative: {inputs.latency_ms}")
+        if measured < 0:
+            return self._error(f"latency_ms is negative: {measured}")
 
-        score = budget_score_at_precision(
-            inputs.latency_ms, self.max_ms, self.threshold
-        )
+        score = budget_score_at_precision(measured, self.max_ms, self.threshold)
         met = meets(score, self.threshold)
         return self._graded(
             score,
-            f"{inputs.latency_ms:.3f} ms against a {self.max_ms:.3f} cap "
+            f"{measured:.3f} ms against a {self.max_ms:.3f} cap "
             f"({'within' if met else 'over'} budget)",
             metadata={
-                "latency_ms": inputs.latency_ms,
+                "latency_ms": measured,
                 "max_ms": self.max_ms,
-                "ratio": inputs.latency_ms / self.max_ms,
+                "ratio": measured / self.max_ms,
             },
         )
+
+    def _timing(self, inputs: EvaluatorInputs) -> float | Verdict:
+        """The declared timing this sample reported, or the error that says it
+        did not. (ADR 0077 §4)"""
+        response = inputs.metadata.get("response")
+        timings = (
+            cast("Mapping[str, object]", response).get("timings")
+            if isinstance(response, Mapping)
+            else None
+        )
+        found = (
+            cast("Mapping[str, object]", timings).get(cast(str, self.timing))
+            if isinstance(timings, Mapping)
+            else None
+        )
+        if (
+            isinstance(found, bool)
+            or not isinstance(found, int | float)
+            or not math.isfinite(found)
+        ):
+            return self._error(
+                f"the target reported no timing named {self.timing!r}: an "
+                "unverifiable budget is not a budget met"
+            )
+        return float(found)
 
 
 def _at(exc: re.error) -> str:

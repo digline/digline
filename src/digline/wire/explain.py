@@ -31,7 +31,7 @@ from digline.core import (
     key_of,
 )
 from digline.report.explain import CheckFact, Fact, SettingFact, TallyFact
-from digline.wire.compare import before_interval_json, shape_json
+from digline.wire.compare import before_interval_json, shape_json, timing_json
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.series import Series, series_json
 from digline.wire.text import neutralised
@@ -375,6 +375,16 @@ def explain_json(
         ],
         "note": note,
         "series": series_json(series),
+        # The run's declared timings, by name; `null` where it records none.
+        # An added key under 8. (ADR 0077 §5)
+        "timings": (
+            None
+            if run is None or run.timings is None
+            else {
+                name: timing_json(summary)
+                for name, summary in sorted(run.timings.items())
+            }
+        ),
     }
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)

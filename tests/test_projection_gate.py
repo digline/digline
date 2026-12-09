@@ -65,6 +65,7 @@ from digline.core import (
     AcceptedContradiction,
     Exclusion,
     Run,
+    TimingSummary,
     is_token,
     project,
     run_to_json,
@@ -188,6 +189,9 @@ KEYS: dict[str, tuple[str, Check]] = {
     "$.target_config.values": ("a|c", _token_or_named),
     "$.judge_config.values": ("a|c", _token_or_named),
     "$.metadata": ("refused", lambda _: False),
+    # A timing's name, the suite's word, a token; its numbers are numbers.
+    # (ADR 0077 §2)
+    "$.timings": ("c", is_token),
     # A verdict's metadata, by the origin of the verdict it sits on, which the
     # walk writes into the path. A builtin verdict's keys are written by
     # digline's code, an open vocabulary of its own: class (a), with no form
@@ -236,6 +240,9 @@ FIELDS: dict[str, str] = {
     "RecordedResponse.tools": _REDACTED + " with its response",
     "RecordedStep.actor": _REDACTED + " with its response",
     "RecordedStep.finish": _REDACTED + " with its response",
+    # Schema 26's timings on a recorded response, every name the target
+    # reported, payload with it. (ADR 0077 §3)
+    "RecordedResponse.timings": _REDACTED + " with its response",
     "Run.tenant": "$.tenant",
     "Run.environment": "$.environment",
     "Run.suite": "$.suite",
@@ -250,6 +257,7 @@ FIELDS: dict[str, str] = {
     "Run.promoted_at": "$.promoted_at",
     "Run.resumed_at": "$.resumed_at[]",
     "Run.modules_unchecked": "$.modules_unchecked[]",
+    "Run.timings": "$.timings",
     "Exclusion.case_id": "$.excluded_at_promotion[].case_id",
     "Exclusion.by": "$.excluded_at_promotion[].by",
     "Exclusion.at": "$.excluded_at_promotion[].at",
@@ -323,6 +331,8 @@ def _projected() -> dict[str, object]:
         ),
         digline_version="0.33.0",
         git_commit="0123456789abcdef0123456789abcdef01234567",
+        # A declared timing, so its name is walked as a key. (ADR 0077 §2)
+        timings={"decision": TimingSummary(samples=3, median_ms=812.0, max_ms=1400.0)},
         resumed_at=("2026-09-30T11:00:00+00:00",),
         # A case a person left out at the promotion, with their name: both
         # walked as tokens. (ADR 0065 §1)

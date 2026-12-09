@@ -46,6 +46,9 @@ type TokenKind = Literal[
     # typed it with `--by`: a person's name, which a projection never carries.
     # (ADR 0065 §1)
     "person",
+    # A timing's name, as the suite's code declares it under `Suite.timings`:
+    # a word of the suite's, so a token, as a check's name is. (ADR 0077 §2)
+    "timing",
 ]
 
 #: Look-up-or-mint: the token for a (kind, text), minting one if the owning

@@ -931,6 +931,14 @@ class Suite:
     #: `review_rule` is: it changes how a run is read, not what is checked.
     #: (ADR 0067 §5, P-1713)
     criteria: Mapping[str, Sequence[str]] | None = None
+    #: The names of the timings the target reports under
+    #: `Response.metadata["timings"]` that this suite reads: each is
+    #: summarised on the run, as `{samples, median_ms, max_ms}`, and kept by
+    #: the reference. A name the target reports and this does not declare stays
+    #: on the recorded answer and is said once by `run`: only a name the code
+    #: declares crosses. Outside `config_hash`, for the reason `review_rule`
+    #: is: it declares what is read, not a rule. (ADR 0077 §2)
+    timings: Sequence[str] = ()
 
     def __post_init__(self) -> None:
         # **Frozen first, because every check below is made once.** A list
@@ -950,6 +958,22 @@ class Suite:
             raise RefusedError("Suite.environment must not be empty")
         if not self.name:
             raise RefusedError("Suite.name must not be empty")
+        # A string is a sequence of names one character long, which is never
+        # what was meant. (ADR 0077 §2)
+        if isinstance(self.timings, str) or not all(
+            isinstance(name, str) and name  # pyright: ignore[reportUnnecessaryIsInstance]
+            for name in self.timings
+        ):
+            raise RefusedError(
+                f"suite {self.name!r}: timings is a list of non-empty names, "
+                'such as ["decision"]'
+            )
+        object.__setattr__(self, "timings", tuple(self.timings))
+        if len(set(self.timings)) != len(self.timings):
+            raise RefusedError(
+                f"suite {self.name!r} declares a timing twice: a name is "
+                "summarised once"
+            )
         if self.capture is not None and not isinstance(self.capture, CaptureSource):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise RefusedError(
                 "Suite.capture must be a CaptureSource(cases_file=..., "

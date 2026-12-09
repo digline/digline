@@ -2433,6 +2433,38 @@ _AT_8: tuple[_AddedKey, ...] = (
     ),
 )
 
+_TIMINGS_AT_8 = "ADR 0077 §5; the named timings a target reports"
+_TIMINGS: tuple[_AddedKey, ...] = (
+    # The run's summary and the reference's, by name, on both shapes of
+    # `compare`; `null` where the run records no timings. (ADR 0077 §5)
+    *(
+        _AddedKey(shape, "timings", _k(_Obj("compare_timings"), "null"), _TIMINGS_AT_8)
+        for shape in ("compare", "compare.full")
+    ),
+    *_shape_added(
+        "compare_timings",
+        {"reference_recorded": _BOOL, "lines": _k(_arr(_Obj("timing_line")))},
+        _TIMINGS_AT_8,
+    ),
+    *_shape_added(
+        "timing_line",
+        {
+            "name": _STR,
+            "now": _k(_Obj("timing"), "null"),
+            "before": _k(_Obj("timing"), "null"),
+        },
+        _TIMINGS_AT_8,
+    ),
+    *_shape_added(
+        "timing",
+        {"samples": _INT, "median_ms": _NUM, "max_ms": _NUM},
+        _TIMINGS_AT_8,
+    ),
+    # And the run's own summary on `explain`, by name; `null` where the run
+    # records none, or no run was passed.
+    _AddedKey("explain", "timings", _k(_map(_Obj("timing")), "null"), _TIMINGS_AT_8),
+)
+
 #: The shape of every document under `OUTPUT_VERSION = 8`: 5's base, what 5
 #: added after it was pinned, what 6 moved, what 6 added after it was pinned,
 #: and what 8 moved and added. 7 moved meaning and one word `Outcome` owns, so
@@ -2440,7 +2472,7 @@ _AT_8: tuple[_AddedKey, ...] = (
 #: under `OUTPUT_VERSION = 8` once a release has written 8: an added key then
 #: goes in `_ADDED`, and anything else is a bump.
 _BASE: Mapping[str, Mapping[str, _Key]] = _derive(
-    _BASE_AT_5, (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8)
+    _BASE_AT_5, (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8, *_TIMINGS)
 )
 
 #: Every key added under `OUTPUT_VERSION = 8` since its `_BASE` was pinned, one
@@ -2496,5 +2528,5 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
     8,
-    "ea2fe8aec8c723b58e86a96bb420528bb190cbcd67aba147f4574c2d00be1ee9",
+    "a384492c3316166755280d06ce238c8ae8ffced7421a2e5f73a4ec5bbc18f589",
 )

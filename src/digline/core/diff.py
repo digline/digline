@@ -32,12 +32,14 @@ from digline.core.compare import (
     Noise,
     Scope,
     SuiteDelta,
+    TimingLine,
     artifact_deltas,
     config_deltas,
     expectation_changed,
     expectations_unread,
     index_verdicts,
     suite_deltas,
+    timing_lines,
 )
 from digline.core.refused import RefusedError
 from digline.core.run import Run
@@ -221,6 +223,9 @@ class Difference:
     #: One run read values from its cases' `expect` and the other is redacted,
     #: so whether an expectation changed cannot be read. (ADR 0069 §2)
     expectations_unread: bool = False
+    #: The timings the two runs summarise, `now` the right run's and `before`
+    #: the left's, as the columns are. Printed, never a verdict. (ADR 0077 §5)
+    timings: tuple[TimingLine, ...] = ()
 
     @property
     def expectations_changed(self) -> tuple[CheckDifference, ...]:
@@ -520,6 +525,8 @@ def diff(left: Run, right: Run) -> Difference:
         # Identical on both sides by §3, so either one is the answer.
         judges=left.judge_config.identities,
         expectations_unread=expectations_unread(left, right),
+        # `left` is `before`, as in every column of this report. (ADR 0077 §5)
+        timings=timing_lines(right, left),
     )
 
 

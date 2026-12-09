@@ -534,6 +534,31 @@ def _grown() -> tuple[Run, Run]:
     return grown, reference
 
 
+def _timed() -> tuple[Run, Run]:
+    """A run that declares two timings against a reference that declared one:
+    the pair that reaches every timing shape, a line with both sides and one
+    with the reference's side `null`. (ADR 0077 §5)"""
+
+    def suite(*names: str) -> Suite:
+        return Suite(
+            tenant="acme",
+            environment="dev",
+            name="qa",
+            assertions=[Contains(needle="ok")],
+            cases=[Case(id="a"), Case(id="b")],
+            timings=names,
+        )
+
+    def answering(case: Case) -> Response:
+        return Response(
+            output="ok", metadata={"timings": {"decision": 800.0, "think": 40.0}}
+        )
+
+    reference = execute(suite("decision"), answering, created_at=CREATED)
+    timed = execute(suite("decision", "think"), answering, created_at=LATER)
+    return timed, reference
+
+
 def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
     """Every top-level document, with the shape it must be, by the builder that
     makes it. The nested builders are reached through these."""
@@ -563,6 +588,26 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             full=True,
             run=grown,
         ),
+    )
+    # A run with declared timings, against a reference with fewer: every
+    # timing shape, on compare and on explain. (ADR 0077 §5)
+    timed, untimed = _timed()
+    measured = compare(timed, untimed)
+    yield (
+        "compare_json full with timings",
+        "compare.full",
+        compare_json(
+            measured,
+            headline(measured, timed, untimed, locale="en", declared=None),
+            baseline=untimed,
+            full=True,
+            run=timed,
+        ),
+    )
+    yield (
+        "explain_json of a run with timings",
+        "explain",
+        explain_json(facts(timed), reading="run", exit_code=0, run=timed),
     )
     # A caller written before `run_key`, which passes no run: the optional key
     # absent, and nothing else missing. (#448)

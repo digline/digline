@@ -156,6 +156,12 @@ from digline.report.render import (
     tolerance_fraction_lines,
     unfailed_lines,
 )
+from digline.report.timings import (
+    compare_timing_lines,
+    diff_timing_lines,
+    run_timing_lines,
+    timing_heading,
+)
 from digline.run import (
     CostCeilingReached,
     ReplayError,
@@ -543,6 +549,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         say(f"digline: {WORKTREE_NOTE}", err=True)
 
     errored = len(errored_verdicts(measured.run))
+    # A name the target reported and the suite does not declare, once each:
+    # it stays on the recorded answer and enters no summary, and the person
+    # who ran the command is told, on stderr whatever the output. (ADR 0077 §2)
+    for name in measured.undeclared_timings:
+        say(
+            f"digline: the target reported a timing the suite does not declare: {name}",
+            err=True,
+        )
     if args.json:
         emit(
             json.dumps(
@@ -1063,6 +1077,13 @@ def cmd_compare(args: argparse.Namespace) -> int:
     if spent is not None:
         say()
         say(spent)
+    # And the declared timings, both sides, after it: read, never an exit
+    # code. (ADR 0077 §5)
+    timed = compare_timing_lines(comparison, locale=args.locale)
+    if timed:
+        say()
+        for line in timed:
+            say(line)
     return exit_code(head)
 
 
@@ -1154,6 +1175,12 @@ def cmd_diff(args: argparse.Namespace) -> int:
     if spent is not None:
         say()
         say(spent)
+    # The same timing lines as `compare`'s, from both runs. (ADR 0077 §5)
+    timed = diff_timing_lines(difference, labels=labels, locale=args.locale)
+    if timed:
+        say()
+        for line in timed:
+            say(line)
     return EXIT_OK
 
 
@@ -1739,6 +1766,14 @@ def cmd_explain(args: argparse.Namespace) -> int:
     if read.series is not None:
         say()
         say(series_said(read.series, args.locale))
+    # The run's declared timings, in a section of their own after the facts:
+    # a summary over the run's answers, read and never judged. (ADR 0077 §5)
+    timed = run_timing_lines(read.run, locale=args.locale)
+    if timed:
+        say()
+        say(timing_heading(read.run, locale=args.locale))
+        for line in timed:
+            say(f"  {line}")
     # The judge's words, after the facts and in the terminal alone: read off
     # the run, never a fact, never in --json. (ADR 0012 §4, as amended
     # 2026-11-12)

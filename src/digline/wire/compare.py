@@ -15,6 +15,7 @@ from digline.core import (
     ConfigDelta,
     Run,
     SuiteDelta,
+    TimingSummary,
     Verdict,
     key_of,
 )
@@ -213,6 +214,36 @@ def rule_json(delta: SuiteDelta) -> dict[str, object]:
     }
 
 
+def timing_json(summary: TimingSummary | None) -> dict[str, object] | None:
+    """One timing's summary, or `null` on a side that holds none of that
+    name. (ADR 0077 §5)"""
+    if summary is None:
+        return None
+    return {
+        "samples": summary.samples,
+        "median_ms": summary.median_ms,
+        "max_ms": summary.max_ms,
+    }
+
+
+def timings_json(comparison: Comparison) -> dict[str, object] | None:
+    """The timing lines `compare` prints, as data: `null` where the run
+    records no timings. (ADR 0077 §5)"""
+    if not comparison.timings_recorded:
+        return None
+    return {
+        "reference_recorded": comparison.reference_timings_recorded,
+        "lines": [
+            {
+                "name": line.name,
+                "now": timing_json(line.now),
+                "before": timing_json(line.before),
+            }
+            for line in comparison.timings
+        ],
+    }
+
+
 def compare_json(
     comparison: Comparison,
     head: Headline,
@@ -264,6 +295,9 @@ def compare_json(
     # reason. The default keeps a caller written before it working, and
     # empty never meant *nothing is missing*. An added key. (#433)
     payload["note"] = note
+    # The declared timings, both sides, in every shape: read, never an exit
+    # code. An added key under 8. (ADR 0077 §5)
+    payload["timings"] = timings_json(comparison)
     if full:
         payload["deltas"] = [delta_json(d) for d in comparison.deltas]
         # The shape reading's numbers, beside the deltas they are read from. An

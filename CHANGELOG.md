@@ -34,6 +34,17 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   ([ADR 0080](docs/adr/0080-schema-train-26.md) §3); `Score.errored_at`
   carries it. A run written before 1.7.0 says, as before, that which sample
   disagreed is not recorded.
+- **Named timings inside a sample.** A target reports the milliseconds of a
+  part of its sample under `Response.metadata["timings"]`, such as the one
+  call that decides; the names a suite declares in `Suite.timings` are
+  summarised on the run as `{samples, median_ms, max_ms}`, kept by the
+  reference, and printed by `compare`, `diff`, `report` and `explain`, with
+  `timings` on `compare --json` and `explain --json`. They move no exit code:
+  `LatencyBudget(timing="decision")` is the floor, and a budget declared
+  without `timing` keeps its identity. A name the suite does not declare stays
+  on the recorded answer and is said once by `run`. A replay hands back the
+  timings that were recorded
+  ([ADR 0077](docs/adr/0077-named-timings-inside-a-sample.md)).
 - **A `one_of` check records its type**, `"check_type": "one_of"`, like every
   other check of digline's; held out of 1.6, because a reader at schema 25
   refused the whole run for a word it did not know.

@@ -1463,6 +1463,23 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "view.where.unread.held": "{count} at schema {version}",
         "per_sample.this_run": "this run",
+        "timing.both": (
+            "{name}: median {before_median} ms → {now_median} ms, worst "
+            "{before_max} → {now_max} ms ({before_samples} and {now_samples} "
+            "samples)"
+        ),
+        "timing.one": (
+            "{name}: median {median} ms, worst {max} ms ({samples} samples)"
+        ),
+        "timing.alone": (
+            "{name}: median {median} ms, worst {max} ms ({samples} samples), in "
+            "{side} alone"
+        ),
+        "timing.no_reference": "the reference records no timings",
+        "timing.reference": "the reference",
+        "timing.none_in": "{side} records no timings",
+        "timing.heading": "Timings",
+        "timing.heading.replayed": "Timings, as recorded by the run replayed",
         "per_sample.cost": "cost mean {mean}, median {median}",
         "per_sample.time": "time mean {mean}, median {median}",
         "per_sample.recorded.one": (
@@ -3891,6 +3908,23 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "view.where.unread.held": "{count} allo schema {version}",
         "per_sample.this_run": "questa esecuzione",
+        "timing.both": (
+            "{name}: mediana {before_median} ms → {now_median} ms, peggiore "
+            "{before_max} → {now_max} ms ({before_samples} e {now_samples} "
+            "campioni)"
+        ),
+        "timing.one": (
+            "{name}: mediana {median} ms, peggiore {max} ms ({samples} campioni)"
+        ),
+        "timing.alone": (
+            "{name}: mediana {median} ms, peggiore {max} ms ({samples} campioni), "
+            "solo in {side}"
+        ),
+        "timing.no_reference": "il riferimento non registra tempi",
+        "timing.reference": "il riferimento",
+        "timing.none_in": "{side} non registra tempi",
+        "timing.heading": "Tempi",
+        "timing.heading.replayed": "Tempi, come li registrò l'esecuzione riprodotta",
         "per_sample.cost": "costo medio {mean}, mediano {median}",
         "per_sample.time": "tempo medio {mean}, mediano {median}",
         "per_sample.recorded.one": (

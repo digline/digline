@@ -630,6 +630,20 @@ names the suite declares in `Suite.timings` are summarised on the run and kept
 by the reference, and `LatencyBudget(timing=NAME)` gates on one. Until that
 ships, the key is read by no check, recorded nowhere, and absent in a replay.
 
+*Noted 2026-12-09, from 1.7.0, the paragraph above kept as written:* the key
+is built. A value that is not a finite, non-negative number is refused,
+naming the key, as a trajectory that contradicts itself is. Every name the
+target reports is recorded on the answer under `record_responses`; the names
+in `Suite.timings` are summarised on the run as `{samples, median_ms,
+max_ms}`, kept by the reference and printed by `compare`, `diff`, `report`
+and `explain`; a name the suite does not declare is said once by `run` and
+enters no summary. A replay hands back the timings that were recorded
+([ADR 0077](adr/0077-named-timings-inside-a-sample.md)).
+
+| key | what it holds | read by |
+|---|---|---|
+| `timings` | a mapping from a name to milliseconds: `{"decision": 812.0}` | `LatencyBudget(timing="decision")`, and the run's summary for the names in `Suite.timings` |
+
 **The trajectory turn by turn is `metadata["steps"]`.** `Response` has no
 `steps` field: the per-turn trajectory of an agent is a key of
 `Response.metadata`, as the calls are. `response.steps` is the recording

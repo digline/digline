@@ -240,8 +240,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "no `partial` key, exist in `src/`"
     ),
     "0077-named-timings-inside-a-sample": (
-        "accepted before its code: no `timings` key on a recorded response or "
-        "a run, and no `timing` on `LatencyBudget`, exist in `src/`"
+        "built in this tree and in no release tag: `timings` on a recorded "
+        "response, on a run and on a journal's case record, `Suite.timings` "
+        "and `LatencyBudget(timing=)` are written from the pull request that "
+        "built it"
     ),
     "0078-the-aggregate-over-the-cases-both-runs-judged": (
         "built in this tree and in no release tag: `label` and `group` on a "
@@ -254,8 +256,8 @@ UNRELEASED_RECORDS: dict[str, str] = {
     ),
     "0080-schema-train-26": (
         "partly built: schema 26, journal format 4, #1062's tolerance, "
-        "`errored_at`, the word `one_of`, ADR 0078's keys and `OUTPUT_VERSION` "
-        "8 are in `src/`; the keys of ADR 0076 and 0077 are not written"
+        "`errored_at`, the word `one_of`, ADR 0078's and ADR 0077's keys and "
+        "`OUTPUT_VERSION` 8 are in `src/`; the key of ADR 0076 is not written"
     ),
     "0081-launch-and-a-proposals-numbers-changed-from-the-page": (
         "accepted before its code: no `--allow-run` on `view` and no `/run` "

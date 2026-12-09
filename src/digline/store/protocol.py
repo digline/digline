@@ -1125,6 +1125,13 @@ class Pending:
     #: new leg's totals so the finished document states the whole run's bill and
     #: is byte for byte the one the kill prevented (ADR 0017 §10).
     spent: CallTotals = field(default_factory=CallTotals)
+    #: `case_id` -> the declared timings its answers reported, as the last
+    #: record for the case wrote them: the record `done` keeps, so a resumed
+    #: run summarises the answers its document holds, as an uninterrupted run
+    #: would. (ADR 0077 §3)
+    timed: Mapping[str, tuple[Mapping[str, float], ...]] = field(
+        default_factory=dict[str, tuple[Mapping[str, float], ...]]
+    )
     #: The run file already exists: the process was killed after `write_run` and
     #: before the delete. Not resumable and not evidence of anything.
     finished: bool = False

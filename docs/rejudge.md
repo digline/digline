@@ -139,6 +139,12 @@ accepted on 2026-12-09, records `metadata["response"]["timings"]` and hands it
 back in a replay as it was recorded, never measured again. Every other key of
 your own stays absent, as the table says.
 
+*Noted 2026-12-09, from 1.7.0, the paragraph above kept as written:* built.
+In a replay `metadata["response"]["timings"]` is the mapping the answer
+recorded, absent where it recorded none, and a re-judge's summary of the
+declared names is computed from it: its report says the timings are the ones
+the run it replayed recorded.
+
 A target that reported no trajectory hands its checks an empty
 `metadata["response"]` in a replay. A recorded call comes back with its
 `arguments` as the JSON text the run file holds, and with `result` and

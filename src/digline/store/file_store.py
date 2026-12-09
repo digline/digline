@@ -43,6 +43,7 @@ import errno
 import fnmatch
 import glob
 import json
+import math
 import os
 import re
 import secrets
@@ -1560,6 +1561,7 @@ class FileResultStore:
         # written before 21 carries no marker and makes it *not recorded*,
         # unless a leg already said a call was missed. (#563)
         spent = NO_CALLS
+        timed: dict[str, tuple[Mapping[str, float], ...]] = {}
         observed_target = SystemConfig()
         observed_judge = SystemConfig()
 
@@ -1629,6 +1631,10 @@ class FileResultStore:
                         # retried, and the file is append-only.
                         done[result.case_id] = result
                         causes[result.case_id] = str(raw.get("cause") or "")
+                        # Last record wins, as `done` does. (ADR 0077 §3)
+                        timed[result.case_id] = _journalled_timings(
+                            raw.get("timings", [])
+                        )
                         # And **every** record counts towards the bill, not the
                         # last one per case: `done` keeps one outcome because a
                         # case has one, while a case that was paid for twice
@@ -1663,6 +1669,7 @@ class FileResultStore:
             legs=len(legs),
             spent=spent,
             done=done,
+            timed=timed,
             errored=errored,
             causes={
                 case_id: cast(Cause, causes.get(case_id, "")) for case_id in errored
@@ -1675,6 +1682,32 @@ class FileResultStore:
                 self.run_path(RunRef(tenant=tenant, suite=suite, key=key))
             ),
         )
+
+
+def _journalled_timings(raw: object) -> tuple[Mapping[str, float], ...]:
+    """A case record's `timings`: a list of objects from a name to a finite,
+    non-negative number. Anything else is a malformed record, and the leg is
+    refused rather than resumed with a summary that is not the run's.
+    (ADR 0077 §3)"""
+    if not isinstance(raw, list):
+        raise ValueError("'timings' is not a list")
+    read: list[Mapping[str, float]] = []
+    for entry in cast("list[object]", raw):
+        if not isinstance(entry, Mapping):
+            raise ValueError("an entry of 'timings' is not an object")
+        timings: dict[str, float] = {}
+        for name, value in cast("Mapping[object, object]", entry).items():
+            if (
+                not isinstance(name, str)
+                or isinstance(value, bool)
+                or not isinstance(value, int | float)
+                or not math.isfinite(value)
+                or value < 0
+            ):
+                raise ValueError("a timing is not a name and a non-negative number")
+            timings[name] = float(value)
+        read.append(timings)
+    return tuple(read)
 
 
 _OUTCOME_FIELDS = (
@@ -2125,6 +2158,14 @@ class FileJournal:
                 # add up the legs it did not run would write a document whose
                 # bill omits them, and omit them in silence. (ADR 0025 §11)
                 "usage": totals_to_dict(progress.usage),
+                # And the declared timings of its answers, whatever the suite
+                # records, for the bill's reason: a resumed run summarises
+                # every leg. Absent where none was reported. (ADR 0077 §3)
+                **(
+                    {"timings": [dict(sorted(t.items())) for t in progress.timings]}
+                    if progress.timings
+                    else {}
+                ),
             }
         )
 
