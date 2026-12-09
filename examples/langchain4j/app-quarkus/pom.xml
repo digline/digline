@@ -15,21 +15,22 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
     <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
-    <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
-    <quarkus-langchain4j.version>1.15.1</quarkus-langchain4j.version>
+    <quarkus.platform.version>4.0.1</quarkus.platform.version>
+    <quarkus-langchain4j.version>2.0.0</quarkus-langchain4j.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
       <!-- Jackson's own BOM, ahead of what this Quarkus manages, and
            declared before quarkus-bom so it wins: of two imported BOMs, the
-           first one declared wins. quarkus-bom 3.40.1.1 manages Jackson at
-           2.21.7; with this pin, dependency:tree resolves jackson-databind
-           and jackson-core to 2.22.4 (measured 2026-10-26).
+           first one declared wins. quarkus-bom 4.0.1 manages jackson-databind
+           and jackson-core at 2.21.8; with this pin at 2.23.0,
+           dependency:tree resolves both to 2.23.0 (measured 2026-12-09).
            Two advisories published 2026-09-30 (GHSA-cxp5-3px4-pw24,
-           GHSA-wv8q-qhhj-9h54) were fixed in jackson-databind 2.22.3. Without
-           this pin the 3.40.1.1 BOM would fix them too, but by moving back from
-           the 2.22 line to 2.21.7, a minor line backwards for a patch.
+           GHSA-wv8q-qhhj-9h54) were fixed in jackson-databind 2.22.3. The
+           3.40.1.1 BOM fixed them too, at 2.21.7, and 4.0.1's 2.21.8 is a
+           later patch of that line; so without this pin the BOM would keep
+           them fixed, but by moving Jackson back a minor line.
            **Why the whole BOM and not one artifact.** On 2026-09-30 this
            pinned jackson-databind alone. On 2026-10-01 two advisories arrived
            against its sibling, jackson-core (GHSA-7hhh-6rmp-j9qf,
@@ -43,7 +44,7 @@
            pin names jackson-bom directly, so the graph now sees it and
            Dependabot raises it: #724 was that raise (2026-10-26). This pin
            goes away when quarkus-bom's own managed version passes it, and at
-           3.40.1.1 it does not: 2.21.7 against the pin's 2.22.4. -->
+           4.0.1 it does not: 2.21.8 against the pin's 2.23.0. -->
       <dependency>
         <groupId>com.fasterxml.jackson</groupId>
         <artifactId>jackson-bom</artifactId>

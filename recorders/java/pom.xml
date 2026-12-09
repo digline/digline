@@ -94,10 +94,13 @@
       calls it by hand. The container itself is the story's to run.
     -->
     <dependency>
-      <groupId>jakarta.enterprise</groupId>
-      <artifactId>jakarta.enterprise.cdi-api</artifactId>
-      <!-- 4.1, the CDI Quarkus 3.x is on: the bean compiles against its host's. -->
-      <version>4.1.0</version>
+      <groupId>jakarta.cdi</groupId>
+      <artifactId>jakarta.cdi-api</artifactId>
+      <!-- 5.0, the CDI Quarkus 4 is on, under the coordinates its BOM names:
+           the bean compiles against its host's. From 5.0.0 the old
+           coordinates, jakarta.enterprise:jakarta.enterprise.cdi-api, are a
+           relocation to these. -->
+      <version>5.0.0</version>
       <scope>test</scope>
     </dependency>
     <dependency>

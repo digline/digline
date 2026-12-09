@@ -452,9 +452,15 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
         "2.59.10": (
             "'the SDK 2.59.10': the AWS SDK for Java v2 the story was run with, on "
-            "2026-12-03, not a digline version; written by hand, and no test "
+            "2026-12-09, not a digline version; written by hand, and no test "
             "holds it equal to recorders/java/pom.xml or to the pom of "
             "recorders/java/walkthrough/app"
+        ),
+        "4.0.1": (
+            "'Quarkus 4.0.1': the Quarkus the story's application was built on, "
+            "in the dated sentence and in the startup line Quarkus printed, on "
+            "2026-12-09, not a digline version; written by hand, and no test "
+            "holds it equal to the pom of recorders/java/walkthrough/app"
         ),
         "1.0.0": (
             "'triage 1.0.0-SNAPSHOT': the version of the story's own Quarkus "
