@@ -45,7 +45,7 @@ from digline.core.run import SCHEMA_VERSION, run_to_dict
 from digline.host import measure, prepare
 from digline.report import explain_text, facts, headline, shape
 from digline.run import Case, Response, Suite, execute, rejudge
-from digline.store import FileResultStore, journal_key
+from digline.store import JOURNAL_VERSION, FileResultStore, journal_key
 from digline.store.migrate import upgrade_document
 from digline.wire import compare_json
 
@@ -226,7 +226,10 @@ def test_the_step_writes_nothing() -> None:
     # is a reference promoted whole (ADR 0065 §1).
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
-    assert SCHEMA_VERSION == 25
+    # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
+    assert SCHEMA_VERSION == 26
     assert upgrade_document({**unstamped, "schema_version": 12}) == unstamped
 
 
@@ -572,7 +575,7 @@ def test_a_0_14_1_resume_drops_the_stamp_and_writes_what_it_writes_anyway(
     # cases are not handed over at all. This is the lock ADR 0025 §11 added.
     at_two = run_old(source, reading, str(tmp_path))
     assert at_two.returncode == 0, at_two.stderr
-    assert "journal format 3" in at_two.stdout, at_two.stdout
+    assert f"journal format {JOURNAL_VERSION}" in at_two.stdout, at_two.stdout
     assert "SAMPLES []" in at_two.stdout, at_two.stdout
 
     # And the same journal as 0.15.x wrote one: format 1, no outer lock, the

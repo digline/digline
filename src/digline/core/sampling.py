@@ -310,11 +310,22 @@ def combine_samples(
     first = verdicts[0]
     scores = [v.score.score for v in verdicts if v.score.score is not None]
     agreement = _agreement([v.status for v in verdicts])
+    # Which samples the scores leave out, in sample order, so a reader can put
+    # each score against its sample. Recorded only where some were judged: with
+    # none, there is nothing to align. (ADR 0080 §3)
+    errored_at = (
+        tuple(i for i, v in enumerate(verdicts) if v.score.score is None)
+        if scores
+        else ()
+    )
 
     def failed(reason: str, metadata: Mapping[str, object] | None = None) -> Verdict:
         return Verdict(
             score=Score(
-                name=first.score.name, score=None, metadata=dict(metadata or {})
+                name=first.score.name,
+                score=None,
+                metadata=dict(metadata or {}),
+                errored_at=errored_at,
             ),
             threshold=first.threshold,
             tolerance=first.tolerance,
@@ -406,6 +417,7 @@ def combine_samples(
             # `--judge-samples` replay of one — because that list was wrong
             # three times before it was measured. (ADR 0024 §6.5)
             sample_means=any(v.score.sampled or v.score.sample_means for v in verdicts),
+            errored_at=errored_at,
         ),
         threshold=first.threshold,
         tolerance=first.tolerance,
@@ -657,7 +669,7 @@ class Repeated(AssertionBase):
     # apart, and the wrapper has no opinion of its own about where the bar sits.
     # `init=False` makes it impossible to pass one that contradicts the inner.
     threshold: float = field(init=False, default=0.0)
-    tolerance: float = field(init=False, default=0.0)
+    tolerance: float | None = field(init=False, default=None)
     floor_standard_errors: float | None = field(init=False, default=None)
     accepts: frozenset[OutputKind] = field(init=False, default=frozenset())
 
@@ -721,6 +733,7 @@ class Repeated(AssertionBase):
                 # folds means, and dropping the stamp here is exactly how the
                 # document would forget it. (ADR 0024 §6.5)
                 sample_means=combined.score.sample_means,
+                errored_at=combined.score.errored_at,
             ),
             threshold=combined.threshold,
             tolerance=combined.tolerance,

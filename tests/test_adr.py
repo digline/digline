@@ -252,8 +252,9 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "read by `suggest` from the pull request that recorded it"
     ),
     "0080-schema-train-26": (
-        "accepted before its code: `SCHEMA_VERSION` is 25 and "
-        "`JOURNAL_VERSION` is 3 in `src/`"
+        "partly built: schema 26, journal format 4, #1062's tolerance, "
+        "`errored_at` and the word `one_of` are in `src/`; the keys of ADR "
+        "0076, 0077 and 0078 are not written, and `OUTPUT_VERSION` is 7"
     ),
 }
 

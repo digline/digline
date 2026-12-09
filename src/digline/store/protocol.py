@@ -76,7 +76,13 @@ __all__ = [
 #: train and not a new rule: this constant is independent of that one by
 #: design (ADR 0017 §2), it did not move for schemas 11, 12 or 13, and nothing
 #: here makes it move for 15.
-JOURNAL_VERSION = 3
+#: **4 — a partial measurement in the header** (ADR 0076 §2, ADR 0080 §5). A
+#: reader at 3 that ignored `partial` would resume a partial measurement as a
+#: whole one, which is a misreading and not a miss, so the version moves and
+#: that reader refuses by name. It moves with schema 26, the train ADR 0080
+#: lists, and before the header carries the key: a version that moves later
+#: would leave a release whose journals a 1.6 reader resumes wrongly.
+JOURNAL_VERSION = 4
 
 #: The register's own format version, independent of `SCHEMA_VERSION` and of
 #: the journal's. A register is a **format** and not a document: nothing

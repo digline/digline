@@ -21,8 +21,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "equals",
@@ -31,8 +30,7 @@
           "reason": "identical to expected",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -75,8 +73,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "equals",
@@ -85,8 +82,7 @@
           "reason": "identical to expected",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -129,8 +125,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "equals",
@@ -139,8 +134,7 @@
           "reason": "identical to expected",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -183,8 +177,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "equals",
@@ -193,8 +186,7 @@
           "reason": "identical to expected",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -237,8 +229,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "equals",
@@ -247,8 +238,7 @@
           "reason": "identical to expected",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -281,7 +271,7 @@
       ]
     }
   ],
-  "schema_version": 25,
+  "schema_version": 26,
   "suite": "routing",
   "target_config": {},
   "tenant": "helpdesk"

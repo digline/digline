@@ -41,6 +41,7 @@ __all__ = [
     "Adds",
     "MigrationReport",
     "NonAdditiveError",
+    "Removes",
     "Renames",
     "SchemaPath",
     "Step",
@@ -137,11 +138,32 @@ class Transforms:
 
 
 @dataclass(frozen=True, slots=True)
+class Removes:
+    """Removes the key at `path` wherever it holds exactly `value`, and touches
+    nothing else: a key holding any other number is kept as written, and a
+    position where the key is absent, or holds something that is not a number,
+    is refused with one of `refusals` (ADR 0080 §5).
+
+    **A removal is not a transformation**, by Alessandro Prandini's ruling of
+    2026-12-09 (P-1830; ADR 0056 §6, noted that day). A transformation writes a
+    value of a new shape at every position of its domain, and its gate holds
+    it to that; a removal writes nothing where it takes away. Loosening the
+    transformation's gate for this case would loosen it for every
+    transformation, so the removal is a nature of its own, with a gate of its
+    own in `tests/test_migration_steps.py`.
+    """
+
+    path: SchemaPath
+    value: float
+    refusals: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Step:
     """One entry of `_STEPS`: what it does, and what it declares it does."""
 
     apply: Callable[[dict[str, Any]], dict[str, Any]]
-    nature: WritesNothing | Adds | Renames | Transforms
+    nature: WritesNothing | Adds | Renames | Transforms | Removes
 
 
 def _add_suspended(raw: dict[str, Any]) -> dict[str, Any]:
@@ -551,6 +573,59 @@ def _add_schema_twenty_five(raw: dict[str, Any]) -> dict[str, Any]:
     return raw
 
 
+#: The sentences `_add_schema_twenty_six` refuses with, declared on its
+#: nature so the gate can hold a refusal to one of them (ADR 0080 §5).
+_TOLERANCE_ABSENT = (
+    "a per-case verdict with no `tolerance`, which no digline before 26 wrote"
+)
+_TOLERANCE_NOT_A_NUMBER = "a per-case verdict whose `tolerance` is not a number"
+
+
+def _add_schema_twenty_six(raw: dict[str, Any]) -> dict[str, Any]:
+    """25 -> 26. Removes `"tolerance": 0` from each per-case verdict, and
+    writes nothing for any key the train adds (ADR 0080 §2, §5).
+
+    **The removal.** Before 26 every verdict wrote its tolerance, declared or
+    not, so a `0` did not say whether the author declared one: a tolerance of
+    `0` and one never written could not be told apart (#1062). At 26 the key
+    is absent where none was declared. Kept, the `0` would read at 26 as
+    *declared 0*, and `uncertain` would stop applying its margin to every old
+    run. Removed, the verdict reads as it read before the bump, *none
+    declared*. Every other number is kept as written: it was declared. An
+    aggregate's verdict is outside `results[].verdicts[]` and is kept: its
+    tolerance is mandatory, and never absent at 26 either.
+
+    **The keys it does not write.** `partial` (ADR 0076), `timings` on a
+    recorded response, a run and a case's record (ADR 0077), `label` and
+    `group` on a case and `over` on an aggregate (ADR 0078), the word `one_of`
+    for `check_type` (ADR 0069 §2, noted 2026-12-06) and `errored_at` on a
+    folded score (#1062). Absent is *not recorded*, and a document before 26
+    recorded none of them. Nothing is written.
+
+    A verdict with no tolerance, or one that is not a number, is refused by
+    name, and the document is left as it was: no digline before 26 wrote
+    either, and removing or keeping such a key would be a guess.
+    """
+    for case in cast(list[dict[str, Any]], raw.get("results") or []):
+        for verdict in cast(list[dict[str, Any]], case.get("verdicts") or []):
+            if "tolerance" not in verdict:
+                raise NonAdditiveError(
+                    f"schema 25 cannot be migrated to 26: {_TOLERANCE_ABSENT}"
+                )
+            tolerance = verdict["tolerance"]
+            if isinstance(tolerance, bool) or not isinstance(tolerance, int | float):
+                raise NonAdditiveError(
+                    f"schema 25 cannot be migrated to 26: {_TOLERANCE_NOT_A_NUMBER}"
+                )
+    # Checked whole before anything is removed: a refusal leaves the document
+    # as it was given, which `upgrade_document`'s copy also guarantees.
+    for case in cast(list[dict[str, Any]], raw.get("results") or []):
+        for verdict in cast(list[dict[str, Any]], case.get("verdicts") or []):
+            if verdict["tolerance"] == 0:
+                del verdict["tolerance"]
+    return raw
+
+
 #: from-version -> how to reach the next one, and what the step declares it
 #: does. A version absent from this table is one whose bump was not additive,
 #: and the absence is the whole statement. Every entry declares its nature, and
@@ -589,6 +664,14 @@ _STEPS: Mapping[int, Step] = {
     22: Step(_add_schema_twenty_three, WritesNothing()),
     23: Step(_add_schema_twenty_four, WritesNothing()),
     24: Step(_add_schema_twenty_five, WritesNothing()),
+    25: Step(
+        _add_schema_twenty_six,
+        Removes(
+            SchemaPath.of("results[].verdicts[].tolerance"),
+            0.0,
+            (_TOLERANCE_ABSENT, _TOLERANCE_NOT_A_NUMBER),
+        ),
+    ),
 }
 
 #: The steps whose default states something that was not true of the run, by

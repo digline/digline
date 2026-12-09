@@ -49,6 +49,7 @@ from digline.core.types import (
     declared_floor,
     floor_width_refusal,
     output_kind,
+    tolerance_or_zero,
     travels,
 )
 
@@ -333,7 +334,15 @@ __all__ = [
 #    (ADR 0067 §6). Absent is *nothing accepted*, which is every document
 #    before 25. Outside `config_hash`: something a person did at the
 #    promotion, as `excluded_at_promotion` is.
-SCHEMA_VERSION = 25
+#
+# 26: the schema train of ADR 0080, which lists its passengers and the
+#    records that decide them. The step **removes** `"tolerance": 0` from each
+#    per-case verdict, the first step that removes a value, and writes nothing
+#    for any key the train adds: absent is *not recorded*. A per-case verdict
+#    omits `tolerance` where none was declared; before 26 it wrote one always,
+#    so a `0` did not say whether it was declared (#1062). Each key of the
+#    train is written by the commit that brings its passenger.
+SCHEMA_VERSION = 26
 
 
 class DocumentRefusedError(ValueError):
@@ -2640,7 +2649,8 @@ def config_hash(
     """
     assertions = tuple(assertions)
     entries = sorted(
-        (a.identity, _num(a.threshold), _num(a.tolerance)) for a in assertions
+        (a.identity, _num(a.threshold), _num(tolerance_or_zero(a.tolerance)))
+        for a in assertions
     )
     # `samples` belongs here and not in any assertion's identity: it changes how
     # confidently every check is judged, exactly as a threshold changes where
@@ -2736,6 +2746,9 @@ def _redact_verdict(verdict: Verdict, disclosure: Disclosure) -> Verdict:
             # about how the scores were stored, never about the case. (ADR 0024
             # §6.5)
             sample_means=verdict.score.sample_means,
+            # Indices, a fact about the fold and never about the case: they
+            # cross where the samples do. (ADR 0080 §3)
+            errored_at=verdict.score.errored_at,
         ),
         threshold=verdict.threshold,
         status=verdict.status,
@@ -3025,9 +3038,12 @@ def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
         "score": None if verdict.score.score is None else _num(verdict.score.score),
         "status": verdict.status,
         "threshold": _num(verdict.threshold),
-        "tolerance": _num(verdict.tolerance),
         "metadata": canonical(verdict.score.metadata),
     }
+    # Omitted where none was declared, so that a `0` written is a `0` declared.
+    # (#1062, ADR 0080 §2)
+    if verdict.tolerance is not None:
+        payload["tolerance"] = _num(verdict.tolerance)
     # Absent when there is one sample, never `null`: an unsampled check records
     # nothing, so a run file from a suite left at `samples=1` is byte for byte
     # the file that suite produced before ADR 0006. (ADR 0006 §4)
@@ -3042,6 +3058,11 @@ def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
         # (ADR 0024 §6.5)
         if verdict.score.sample_means:
             payload["sample_means"] = True
+    # Only where a sample errored, so a run with none writes what it wrote at
+    # 25. Beside the samples where there are any; on a fold that refused for
+    # disagreement, beside `metadata["scores"]`. (ADR 0080 §3)
+    if verdict.score.errored_at:
+        payload["errored_at"] = list(verdict.score.errored_at)
     # Omitted, not emptied: a redacted document must carry nothing from which
     # the reason could be guessed, not even its length.
     if not redacted:
@@ -3133,9 +3154,13 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
             sample_min=_optional_number(raw, "sample_min", where),
             sample_max=_optional_number(raw, "sample_max", where),
             sample_means=_sample_means(raw),
+            errored_at=_errored_at(raw, where),
         ),
         threshold=declared_number(raw, "threshold", where),
-        tolerance=declared_number(raw, "tolerance", where),
+        # Absent is *none declared*, `None`, which the step from 25 makes of
+        # every `0` written before 26; a `0` written is a `0` declared. (#1062,
+        # ADR 0080 §2)
+        tolerance=_declared_tolerance(raw, where),
         status=_status_from(raw, where),
         # A redacted document has no `reason` to read; the marker keeps the
         # reconstructed verdict valid without inventing content. One that
@@ -3149,6 +3174,14 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
         origin=_origin_from(raw, where),
         check_type=_check_type_from(raw, where),
     )
+
+
+def _declared_tolerance(raw: Mapping[str, Any], where: str) -> float | None:
+    """A verdict's tolerance: `declared_number`'s rule where it is written, and
+    `None` where it is not. Not a silent fallback, which `_required` warns
+    against: at 26 an absent tolerance is a statement, *none declared*, which
+    `migrate` made of every `0` written before 26. (#1062, ADR 0080 §2)"""
+    return _optional_number(raw, "tolerance", where)
 
 
 def _check_type_from(raw: Mapping[str, Any], where: str) -> CheckType | None:
@@ -3233,6 +3266,28 @@ def _sample_means(raw: Mapping[str, Any]) -> bool:
             f"{raw['sample_means']!r}"
         )
     return True
+
+
+def _errored_at(raw: Mapping[str, Any], where: str) -> tuple[int, ...]:
+    """The samples that errored, or `()` where the key is absent: none did, or
+    the document was written before 26, where nothing recorded it. Anything
+    but a non-empty list of integers is refused by name. (ADR 0080 §3)"""
+    if "errored_at" not in raw:
+        return ()
+    value = raw["errored_at"]
+    if (
+        not isinstance(value, list)
+        or not value
+        or not all(
+            isinstance(i, int) and not isinstance(i, bool)
+            for i in cast(list[object], value)
+        )
+    ):
+        raise ValueError(
+            f"{where}: 'errored_at' is a non-empty list of sample indices, "
+            f"got {value!r}"
+        )
+    return tuple(cast(list[int], value))
 
 
 def run_to_dict(run: Run) -> dict[str, object]:

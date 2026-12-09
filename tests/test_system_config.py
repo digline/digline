@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
-from tests._helpers import baseline_in, cli, git
+from tests._helpers import as_written_before_26, baseline_in, cli, git
 
 from digline.core import (
     CaseResult,
@@ -531,6 +531,7 @@ def test_a_baseline_without_a_configuration_yields_unknown() -> None:
 
 def test_a_schema_seven_document_migrates_to_an_empty_configuration() -> None:
     document = json.loads(run_to_json(a_run(target=dict(ANTHROPIC))))
+    document = as_written_before_26(document)
     document["schema_version"] = 7
     del document["target_config"]
     del document["judge_config"]

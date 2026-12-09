@@ -207,10 +207,12 @@ class Assertion(Protocol):
     def threshold(self) -> float: ...
 
     @property
-    def tolerance(self) -> float:
+    def tolerance(self) -> float | None:
         """The margin below which a difference from the baseline is noise rather
-        than a regression. `0.0` for deterministic assertions; explicit and
-        mandatory for an LLM judgement, which is not reproducible."""
+        than a regression. `None` where the check declares none, which every
+        reading takes as `0`, and which `uncertain` alone tells from a `0`
+        declared; explicit and mandatory for an LLM judgement, which is not
+        reproducible. (#1062, ADR 0080 §2)"""
         ...
 
     @property

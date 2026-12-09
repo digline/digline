@@ -26,8 +26,7 @@
           "reason": "pattern /\\nSource: (?:handbook/docking|handbook/faults|handbook/hire|handbook/membership)$/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "does_not_echo_the_prompt",
@@ -36,8 +35,7 @@
           "reason": "'Question:' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "says_something",
@@ -50,8 +48,7 @@
           "reason": "163 characters, within bounds (at least 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "faithfulness",
@@ -79,8 +76,7 @@
           "reason": "pattern /\\nSource: (?:handbook/docking|handbook/faults|handbook/hire|handbook/membership)$/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "does_not_echo_the_prompt",
@@ -89,8 +85,7 @@
           "reason": "'Question:' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "says_something",
@@ -103,8 +98,7 @@
           "reason": "196 characters, within bounds (at least 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "faithfulness",
@@ -132,8 +126,7 @@
           "reason": "pattern /\\nSource: (?:handbook/docking|handbook/faults|handbook/hire|handbook/membership)$/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "does_not_echo_the_prompt",
@@ -142,8 +135,7 @@
           "reason": "'Question:' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "says_something",
@@ -156,8 +148,7 @@
           "reason": "194 characters, within bounds (at least 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "faithfulness",
@@ -185,8 +176,7 @@
           "reason": "pattern /\\nSource: (?:handbook/docking|handbook/faults|handbook/hire|handbook/membership)$/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "does_not_echo_the_prompt",
@@ -195,8 +185,7 @@
           "reason": "'Question:' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "says_something",
@@ -209,8 +198,7 @@
           "reason": "197 characters, within bounds (at least 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "faithfulness",
@@ -238,8 +226,7 @@
           "reason": "pattern /\\nSource: (?:handbook/docking|handbook/faults|handbook/hire|handbook/membership)$/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "does_not_echo_the_prompt",
@@ -248,8 +235,7 @@
           "reason": "'Question:' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "says_something",
@@ -262,8 +248,7 @@
           "reason": "163 characters, within bounds (at least 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "faithfulness",
@@ -281,7 +266,7 @@
       ]
     }
   ],
-  "schema_version": 25,
+  "schema_version": 26,
   "suite": "hire",
   "target_config": {},
   "tenant": "kestrel"

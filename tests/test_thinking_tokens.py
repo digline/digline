@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import ClassVar, cast
 
 import pytest
+from tests._helpers import as_written_before_26
 
 from digline.core import (
     NO_CALLS,
@@ -244,8 +245,14 @@ def test_the_step_to_fifteen_writes_nothing() -> None:
     # is a reference promoted whole (ADR 0065 §1).
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
-    assert SCHEMA_VERSION == 25
-    assert upgrade_document({**current, "schema_version": 14}) == current
+    # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
+    assert SCHEMA_VERSION == 26
+    assert (
+        upgrade_document({**as_written_before_26(current), "schema_version": 14})
+        == current
+    )
 
 
 def test_a_migrated_document_reports_no_split_anywhere() -> None:
@@ -255,7 +262,7 @@ def test_a_migrated_document_reports_no_split_anywhere() -> None:
     run = execute(
         suite(record_responses=True), Thinking(split=None), created_at=CREATED
     )
-    at_fourteen = {**run_to_dict(run), "schema_version": 14}
+    at_fourteen = {**as_written_before_26(run_to_dict(run)), "schema_version": 14}
     migrated = run_from_dict(upgrade_document(at_fourteen))
     assert migrated.usage is not None
     assert migrated.usage.target.tokens.thinking_tokens is None
@@ -273,7 +280,7 @@ def test_a_migrated_absence_and_a_fresh_one_are_indistinguishable() -> None:
     fresh = execute(
         suite(record_responses=True), Thinking(split=None), created_at=CREATED
     )
-    at_fourteen = {**run_to_dict(fresh), "schema_version": 14}
+    at_fourteen = {**as_written_before_26(run_to_dict(fresh)), "schema_version": 14}
     migrated = run_from_dict(upgrade_document(at_fourteen))
     assert run_to_dict(migrated) == run_to_dict(fresh)
 

@@ -69,6 +69,7 @@ from digline.core import (
     on_the_line,
     reviewed_agreement,
     scale_lost,
+    tolerance_or_zero,
     uncertain_cases,
     unjudged_cases,
     unpaired,
@@ -954,7 +955,11 @@ def _unpaired_text(
         )
         for field, was, now in (
             ("threshold", before.baseline.threshold, after.current.threshold),
-            ("tolerance", before.baseline.tolerance, after.current.tolerance),
+            (
+                "tolerance",
+                tolerance_or_zero(before.baseline.tolerance),
+                tolerance_or_zero(after.current.tolerance),
+            ),
         ):
             if was != now:
                 text += phrase(
@@ -2888,7 +2893,10 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
             # by the rule `compare()` reads a movement with: within the check's
             # tolerance. Beyond it, the rule and the behaviour both changed, and
             # the sentence says both. (#642)
-            held = within(abs(now.score.score - before.score.score), now.tolerance)
+            held = within(
+                abs(now.score.score - before.score.score),
+                tolerance_or_zero(now.tolerance),
+            )
             text += phrase(
                 locale,
                 "detail.threshold_moved"

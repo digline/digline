@@ -30,6 +30,7 @@ from digline.core.assertions import (
     MaxSteps,
     Never,
     NotContains,
+    OneOf,
     PiiAbsent,
     Regex,
     Subsequence,
@@ -44,11 +45,12 @@ __all__ = ["TYPE_OF_CLASS", "check_type"]
 #: Class → the word a `suite.toml` builds it from. Exact classes: a subclass a
 #: suite writes is the suite's check, not digline's, and has no word.
 #:
-#: `OneOf` is built from `one_of` and is not here, by Alessandro Prandini's
-#: ruling of 2026-12-06 (P-1796): `check_type` is a closed word a reader
-#: refuses when it does not know it, and a 1.5 reader refused a whole run
-#: that carried it. Its verdicts record no type until the next schema bump,
-#: which adds the word, with #1062. (ADR 0069 §2, as amended 2026-12-06)
+#: `OneOf` joined at schema 26. Until then it was not here, by Alessandro
+#: Prandini's ruling of 2026-12-06 (P-1796): `check_type` is a closed word a
+#: reader refuses when it does not know it, and a 1.5 reader refused a whole
+#: run that carried it. At 26 a reader before it refuses the run on its
+#: version, before any word is read. (ADR 0069 §2, as amended 2026-12-06;
+#: ADR 0080 §1)
 TYPE_OF_CLASS: Mapping[type, CheckType] = {
     Equals: "equals",
     Contains: "contains",
@@ -58,6 +60,7 @@ TYPE_OF_CLASS: Mapping[type, CheckType] = {
     JsonSchema: "json_schema",
     Length: "length",
     Levenshtein: "levenshtein",
+    OneOf: "one_of",
     Regex: "regex",
     ToolCalledWith: "tool_called_with",
     ToolsCalled: "tools_called",

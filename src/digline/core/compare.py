@@ -19,7 +19,14 @@ from digline.core.assertions import EXPECT_DIGEST
 from digline.core.declared import CasesChanged, NotPassing, cases_changed, not_passing
 from digline.core.reconcile import unreconciled
 from digline.core.run import AcceptedContradiction, Exclusion, Run, SystemConfig
-from digline.core.types import ConfigValue, Verdict, at_precision, meets, within
+from digline.core.types import (
+    ConfigValue,
+    Verdict,
+    at_precision,
+    meets,
+    tolerance_or_zero,
+    within,
+)
 
 __all__ = [
     "AGREEMENT_FIELD",
@@ -1639,13 +1646,14 @@ def compare(run: Run, baseline: Run) -> Comparison:
             why = f"score moved from {was} to {is_now}" + _incomparable_clause(
                 now, before
             )
-        elif within(abs(delta), now.tolerance):
+        elif within(abs(delta), tolerance_or_zero(now.tolerance)):
             # Declared before measured, and the reason says which one spoke. A
             # tolerance is what a reviewer decided is acceptable; the interval
             # is what the system does. A reader is never left to guess which of
             # the two called this unchanged.
             moved_to = "unchanged"
-            why = f"delta {delta:+.6f} within tolerance {now.tolerance:.6f}"
+            declared = tolerance_or_zero(now.tolerance)
+            why = f"delta {delta:+.6f} within tolerance {declared:.6f}"
         elif floor.covers(now.score.score):
             moved_to = "unchanged"
             within_noise = True
@@ -2230,7 +2238,7 @@ def _rule_from(verdicts: Sequence[Verdict]) -> _Rule:
     return _Rule(
         name=verdicts[0].score.name,
         threshold=_agreed(v.threshold for v in verdicts),
-        tolerance=_agreed(v.tolerance for v in verdicts),
+        tolerance=_agreed(tolerance_or_zero(v.tolerance) for v in verdicts),
         samples=_agreed(_samples_of(v) for v in verdicts),
         # Not `_agreed`: its `None` is *not established*, and a width's is
         # *declared none*, so a check that declares none on every case has a

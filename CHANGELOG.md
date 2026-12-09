@@ -6,9 +6,15 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.7.0 — unreleased
 
-No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+digline **1.7.0**. **`SCHEMA_VERSION` moves from 25 to 26 and the journal's
+format from 3 to 4**, the schema train of [ADR 0080](docs/adr/0080-schema-train-26.md). Run
+`digline migrate` on every stored run and reference: it removes each
+per-case `"tolerance": 0`, which before 26 did not say whether a tolerance was
+declared, and writes nothing else, so a migrated run reads as it did. A run
+interrupted under 1.6 is finished by 1.6 or started again: a journal is a work
+file and nothing migrates it.
 
 ### Added
 
@@ -20,9 +26,25 @@ No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   no check"*, beside the cases not judged and the cases set aside, and only
   when there is one: a run with none reads as before. `RunTally` carries the
   count as `asked_nothing`, which defaults to `0`.
+- **`explain` names the sample that disagreed even where another sample
+  errored.** A folded verdict records which samples could not be judged, as
+  `errored_at` in the run document, written only where one did
+  ([ADR 0080](docs/adr/0080-schema-train-26.md) §3); `Score.errored_at`
+  carries it. A run written before 1.7.0 says, as before, that which sample
+  disagreed is not recorded.
+- **A `one_of` check records its type**, `"check_type": "one_of"`, like every
+  other check of digline's; held out of 1.6, because a reader at schema 25
+  refused the whole run for a word it did not know.
 
 ### Fixed
 
+- **A tolerance declared `0` is no longer read as no tolerance** (#1062). A
+  check that declares none now writes no `tolerance`, and one that declares
+  `0` writes it, so an uncertain verdict is held to the default margin of
+  0.05 only where no tolerance was declared, and to `0` where `0` was. A
+  judge's tolerance is mandatory, so a judge declaring `0.0` is now held to
+  `0`. The `--json` output still writes `0` where none was declared, and no
+  suite's `config_hash` moves.
 - **`diff` says that a pass against a fail was compared with no interval.**
   The row of a check one run passes and the other fails now adds that no
   interval was compared with it and that digline has no floor for a change of
