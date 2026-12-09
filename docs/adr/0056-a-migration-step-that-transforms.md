@@ -259,6 +259,20 @@ proposes:
 - An outcome that is none of these, or a refusal with a sentence the step did
   not declare, is red.
 
+*Noted 2026-12-09, by Alessandro Prandini's ruling (P-1830), the section kept
+as written.* **A removal is not a transformation.** The first step that only
+takes a value away, schema 25 to 26's removal of `"tolerance": 0` from each
+per-case verdict ([ADR 0080](0080-schema-train-26.md) §2), writes nothing in
+its place. The gate above cannot hold it, because it requires every position
+of the domain to hold the written path afterwards, and loosening it so a
+transformation may write *absent* would loosen the rule for every
+transformation, for a case that is not one. So the removal is a fifth nature,
+`Removes(path, value)`, with a gate of its own whose outcomes are ADR 0080 §5's:
+removed where the value is the declared one, kept where it is any other
+number, refused by a declared sentence where the key is absent or not a
+number, and identical where the path has no position. This record's rules for
+a transformation do not move.
+
 ## Consequences
 
 - The first case will meet §2 at once, if it takes the shape the plan for 1.0

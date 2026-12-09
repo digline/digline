@@ -13,7 +13,9 @@
   decides *how they land together*
 - Amends, by a dated note beside the place it amends, the text kept as
   written: [ADR 0078](0078-the-aggregate-over-the-cases-both-runs-judged.md)'s
-  header, which says `OUTPUT_VERSION` 7 does not move (§4)
+  header, which says `OUTPUT_VERSION` 7 does not move (§4); and
+  [ADR 0056](0056-a-migration-step-that-transforms.md) §6, *a removal is not
+  a transformation* (§5, by the ruling of P-1830)
 - Carries: [ADR 0076](0076-a-partial-measurement.md),
   [ADR 0077](0077-named-timings-inside-a-sample.md),
   [ADR 0078](0078-the-aggregate-over-the-cases-both-runs-judged.md); the
@@ -82,9 +84,13 @@ The issue's proposal holds on three points and is corrected on three.
   declared, and `uncertain` would lose its margin on every old run: the
   report of an old run would change. So the step from 25 removes
   `"tolerance": 0` from each verdict. That keeps today's reading, *declared
-  none*, and invents nothing. It is the first step that removes a value, and
-  it is held by the gate [ADR 0056](0056-a-migration-step-that-transforms.md)
-  §6 asks for. A tolerance other than `0` is kept as written.
+  none*, and invents nothing. It is the first step that removes a value. A
+  removal is not a transformation: it writes nothing in place of what it
+  takes away, and the gate [ADR 0056](0056-a-migration-step-that-transforms.md)
+  §6 asks for cannot hold it, because that gate requires every position of
+  the domain to hold the written path afterwards. So it is a nature of its
+  own, `Removes`, with a gate of its own (§5). A tolerance other than `0` is
+  kept as written.
 - **The wire.** `tolerance` is typed `number` in `_VERDICT`
   (`src/digline/wire/contract.py:932`) and in `diff.check` (`:1071`). The
   wire writes `0` for `None` and keeps the type: a `null` would be a change
@@ -145,10 +151,29 @@ that `counts` and `worse` do not read, and a consumer would see a
 ### 5. Migration
 
 - **One step, `_STEPS[25]`.**
-  - `Adds` for every key above. Absent is *not recorded*, and nothing is
-    invented: no label, no group, no `over`, no timing, no `errored_at`,
-    no `partial`, no `one_of` on a verdict written without a type.
-  - The removal of `"tolerance": 0` (§2).
+  - Nothing written for any key above. Absent is *not recorded*, and
+    nothing is invented: no label, no group, no `over`, no timing, no
+    `errored_at`, no `partial`, no `one_of` on a verdict written without a
+    type. A key the step does not write is not declared as one it adds:
+    the steps from 22 to 25 declared theirs the same way.
+  - The removal of `"tolerance": 0` (§2). The step's nature is
+    `Removes(results[].verdicts[].tolerance, 0)`, a fifth nature beside the
+    four of `src/digline/store/migrate.py`: it removes the key at that path
+    where it holds exactly that value, and touches nothing else. An
+    aggregate's tolerance is outside its path and is kept.
+  - **Its gate**, in `tests/test_migration_steps.py`, beside the gates of
+    ADR 0055 §7 and ADR 0056 §6. Applied to documents of version 25, each
+    ends in exactly one outcome:
+    - **the value declared**: the key is gone;
+    - **any other number**: the key is kept as written;
+    - **the key absent, or not a number**: the step refuses, with a
+      sentence it declares, and the document is left byte-identical;
+    - **no position at the path**: the document is identical but for
+      `schema_version`.
+
+    Nothing outside the removed positions changes, and an outcome that is
+    none of these, or a refusal with a sentence the step did not declare,
+    is red.
 - **Idempotent.** `digline migrate` on a schema-26 document writes nothing.
 - **The journal.** A journal at version 3 is read as it is today.
 - **Old readers.** A schema-26 document and a version-4 journal are refused
@@ -268,3 +293,10 @@ Commits 1 to 4 are the first pull request, 5 the second, 6 to 8 the third.
   `migrate` rewrites the schema number, so after a migration the reader
   could no longer tell.
 - **`errored_at` as a key of `metadata`.** Rejected in §3.
+- **The removal held as a transformation.** Rejected, by Alessandro
+  Prandini's ruling of 2026-12-09 (P-1830): a transformation that may write
+  *absent* would loosen the rule that holds every transformation, for a case
+  that is not one. A removal is not a transformation, and its gate says so.
+- **A flag on the document instead of the removal**, read by `uncertain` as
+  *a `0` here may not have been declared*. Rejected by the same ruling: it
+  hides the question behind a key this record did not name.
