@@ -32,6 +32,9 @@ file and nothing migrates it.
   ([ADR 0080](docs/adr/0080-schema-train-26.md) §3); `Score.errored_at`
   carries it. A run written before 1.7.0 says, as before, that which sample
   disagreed is not recorded.
+- **A `one_of` check records its type**, `"check_type": "one_of"`, like every
+  other check of digline's; held out of 1.6, because a reader at schema 25
+  refused the whole run for a word it did not know.
 
 ### Fixed
 

@@ -145,14 +145,26 @@ def test_the_identity_is_the_list_however_it_was_written() -> None:
     )
 
 
-def test_its_kind_is_declared_and_its_type_not_yet_recorded() -> None:
-    """`one_of` is a token of the suite.toml and not yet a word of
-    `CheckType`: a reader of schema 25 refuses a word it does not know, so
-    the verdict records no type until the next schema bump adds it.
-    Mutation: putting `OneOf` back in `TYPE_OF_CLASS` turns it red."""
+def test_its_kind_is_declared_and_its_type_recorded_since_26() -> None:
+    """`one_of` is a word of `CheckType` since schema 26 (ADR 0080 §1). It
+    was held out at 25, because a reader of 25 refuses a word it does not
+    know and refused the whole run; at 26 an older reader refuses the run on
+    its version first, which the old-reader test below holds. Mutation:
+    taking `OneOf` out of `TYPE_OF_CLASS` turns it red."""
     assert OneOf.KIND == "deterministic"
-    assert check_type(OneOf(choices=ROUTES)) is None
-    assert "one_of" not in CHECK_TYPES
+    assert check_type(OneOf(choices=ROUTES)) == "one_of"
+    assert "one_of" in CHECK_TYPES
+    suite = Suite(
+        tenant="acme",
+        environment="dev",
+        name="route",
+        assertions=[OneOf(choices=ROUTES)],
+        cases=[Case(id="a")],
+    )
+    run = execute(
+        suite, lambda case: Response(output="refund"), created_at="2026-12-09T00:00:00Z"
+    )
+    assert '"check_type": "one_of"' in run_to_json(run)
 
 
 # ── The case's own list ──────────────────────────────────────────────────── #
