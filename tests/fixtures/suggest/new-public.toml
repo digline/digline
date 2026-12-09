@@ -28,6 +28,7 @@ check = "llm_rubric"
 [[assertions]]
 # every one of 3 recordings answers text; maximum is a placeholder, the
 # strictest the check accepts: no run measured it
+# params_digest = "a608202512699147"
 type = "length"
 maximum = 0  # placeholder: yours to write
 unit = "characters"
@@ -35,6 +36,7 @@ unit = "characters"
 [[assertions]]
 # in every one of 3 recordings, each call to the second tool has a call to
 # the first before it; 2 of them call the second
+# params_digest = "7ece503b07f96c5e"
 type = "before"
 first = "lookup_order"
 then = "issue_refund"
@@ -42,18 +44,21 @@ then = "issue_refund"
 [[assertions]]
 # in every one of 3 recordings, each call to the second tool has a call to
 # the first before it; 1 of them call the second
+# params_digest = "6a149e93ae879b3f"
 type = "before"
 first = "lookup_order"
 then = "send_email"
 
 [[assertions]]
 # declared to the model and called in none of 3 recordings
+# params_digest = "c34fe09947a5ec81"
 type = "never"
 tool = "delete_account"
 
 [[assertions]]
 # the model's turns, in an agent's episode; limit is a placeholder, the
 # strictest the check accepts: no run measured it
+# params_digest = "68305f0efbcf111f"
 type = "max_steps"
 limit = 1  # placeholder: yours to write
 count = "model"
@@ -63,6 +68,7 @@ count = "model"
 # two in three to agree; threshold is a placeholder, the strictest the check
 # accepts: no run measured it; the rubric, the judge and the tolerance are
 # placeholders
+# params_digest = "1069dce80f78d6f8"
 type = "repeated"
 samples = 3
 min_agreement = "2/3"
