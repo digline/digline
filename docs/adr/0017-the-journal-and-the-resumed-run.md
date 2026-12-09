@@ -327,6 +327,15 @@ what it can and does not pretend to check more.
 Every one of these is checked **before the first call of the new leg**, so a
 refused resume costs nothing and the journal is left exactly where it was.
 
+*Amended 2026-12-09 by [ADR 0076](0076-a-partial-measurement.md) §4, the
+table and the rule above kept as written.* The header gains one field,
+`partial`, with `JOURNAL_VERSION` 4: the cases and the samples of a partial
+measurement, absent on a run of the suite. It is a fact the run document
+asserts, so it joins the list by the rule above. `--resume` rebuilds the
+partial measurement's suite from it, and `config_hash` and `cases_digest` are
+then compared against that suite. `--case` or `--samples` given beside
+`--resume` is refused.
+
 ### 7. The observation survives the crash; the rule does not change
 
 `ObservedIdentity` already refuses to average a system away. When a provider
