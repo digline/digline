@@ -1226,6 +1226,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{count} differences sit inside both runs' observed intervals, so "
             "no claim can be made about them."
         ),
+        "diff.flips.one": (
+            "1 difference is a pass against a fail, which no interval was "
+            "compared with."
+        ),
+        "diff.flips.many": (
+            "{count} differences are a pass against a fail, which no interval "
+            "was compared with."
+        ),
         "diff.exceeds.one": (
             "1 of {run}'s advantages exceeds both runs' observed intervals."
         ),
@@ -1234,6 +1242,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "diff.detail.scores": "{left_run} {left_score}, {right_run} {right_score}.",
         "diff.detail.flipped": " {pass_run} passes this check and {fail_run} does not.",
+        "diff.detail.flipped.sampled": (
+            " Neither run's observed interval is compared with it: digline has "
+            "no floor for a change of outcome, so this says the two differ, not "
+            "whether the change goes beyond what either run does on its own."
+        ),
+        "diff.detail.flipped.unsampled": (
+            " No interval was measured for it on both sides, and digline has no "
+            "floor for a change of outcome: this says the two differ, not "
+            "whether the change goes beyond what either run does on its own."
+        ),
         "diff.detail.tolerance": " Within the declared tolerance {tolerance}.",
         "diff.detail.overlap": (
             " Observed intervals {left_noise} and {right_noise} overlap, so "
@@ -3590,6 +3608,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{count} differenze ricadono dentro gli intervalli osservati di "
             "entrambe le esecuzioni: non se ne può affermare nulla."
         ),
+        "diff.flips.one": (
+            "1 differenza è un superato contro un non superato, che nessun "
+            "intervallo ha confrontato."
+        ),
+        "diff.flips.many": (
+            "{count} differenze sono un superato contro un non superato, che "
+            "nessun intervallo ha confrontato."
+        ),
         "diff.exceeds.one": (
             "1 dei vantaggi di {run} supera gli intervalli osservati di "
             "entrambe le esecuzioni."
@@ -3600,6 +3626,18 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "diff.detail.scores": "{left_run} {left_score}, {right_run} {right_score}.",
         "diff.detail.flipped": (" {pass_run} supera questo controllo e {fail_run} no."),
+        "diff.detail.flipped.sampled": (
+            " Non è confrontato con l'intervallo osservato di nessuna delle due "
+            "esecuzioni: digline non ha una soglia per un cambio di esito, quindi "
+            "dice che le due sono diverse, non se il cambio va oltre ciò che "
+            "ciascuna esecuzione fa da sola."
+        ),
+        "diff.detail.flipped.unsampled": (
+            " Nessun intervallo è stato misurato su entrambe le parti, e digline "
+            "non ha una soglia per un cambio di esito: dice che le due sono "
+            "diverse, non se il cambio va oltre ciò che ciascuna esecuzione fa "
+            "da sola."
+        ),
         "diff.detail.tolerance": " Entro la tolleranza dichiarata {tolerance}.",
         "diff.detail.overlap": (
             " Gli intervalli osservati {left_noise} e {right_noise} si "

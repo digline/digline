@@ -23,6 +23,12 @@ No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
 
 ### Fixed
 
+- **`diff` says that a pass against a fail was compared with no interval.**
+  The row of a check one run passes and the other fails now adds that no
+  interval was compared with it and that digline has no floor for a change of
+  outcome ([docs/diff.md](docs/diff.md)). Where the head speaks of intervals,
+  it now counts these changes of outcome too, so its clauses add up to the
+  "favours" figure it opened with.
 - **`promote` no longer says a case asked no check *could not be judged*.**
   Since 1.6.1 those words name a case where a check was there and could not
   answer. A run whose every case was asked no check is still refused, and the

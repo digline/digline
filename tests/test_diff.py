@@ -30,6 +30,7 @@ from digline.core import (
 )
 from digline.report import LOCALES, Locale, pages
 from digline.report import diff as diff_report
+from digline.report.text import strings
 from digline.wire import OUTPUT_VERSION
 
 LEFT_AT = "2026-09-04T09:12:33+00:00"
@@ -385,6 +386,69 @@ def test_a_flip_always_counts_and_carries_no_interval() -> None:
     assert not check.intervals_overlap and not check.intervals_disjoint
     said = diff_report.detail(check, locale="en", labels=LABELS)
     assert "Observed intervals" not in said
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+@pytest.mark.parametrize(
+    ("samples", "sampled"),
+    [((), False), ((0.0, 1.0), True)],
+    ids=["samples=1", "samples>1"],
+)
+def test_a_flip_says_it_was_compared_with_no_interval(
+    locale: Locale, samples: tuple[float, ...], sampled: bool
+) -> None:
+    """The row of a pass against a fail says, in place of an interval, that none
+    was compared with it and that digline has no floor for a change of outcome:
+    an absence, never "within the noise". The wording differs by whether both
+    sides were sampled, because at `samples=1` there was no interval to leave
+    out. (B1, defect 2; ADR 0006 §6)"""
+    left = run_of(verdict("rubric", 0.55, samples=samples))
+    right = run_of(verdict("rubric", 0.45, samples=samples), created_at=RIGHT_AT)
+    (check,) = diff(left, right).checks
+    said = diff_report.detail(check, locale=locale, labels=LABELS)
+    table = strings(locale)
+    chosen = table[
+        "diff.detail.flipped.sampled" if sampled else "diff.detail.flipped.unsampled"
+    ]
+    other = table[
+        "diff.detail.flipped.unsampled" if sampled else "diff.detail.flipped.sampled"
+    ]
+    assert said.endswith(chosen)
+    assert other not in said
+
+
+def test_the_head_counts_the_flips_where_it_speaks_of_intervals() -> None:
+    """Three favour the right run: one inside both intervals, one beyond both,
+    and one a flip. Without the flips clause the head's interval clauses account
+    for two of three and leave the reader to assume the third was compared.
+    (B1, defect 1)"""
+    left = run_of(
+        verdict("a", 0.45, samples=(0.4, 0.5)),
+        verdict("b", 0.6, samples=(0.55, 0.7)),
+        verdict("c", 0.6, samples=(0.58, 0.62)),
+    )
+    right = run_of(
+        verdict("a", 0.55, samples=(0.5, 0.6)),
+        verdict("b", 0.68, samples=(0.62, 0.75)),
+        verdict("c", 0.9, samples=(0.88, 0.92)),
+        created_at=RIGHT_AT,
+    )
+    found = diff(left, right)
+    assert (found.favours_right, found.overlapping, found.flips) == (3, 1, 1)
+    assert found.right_exceeds == 1
+    said = diff_report.sentence(found, locale="en", labels=LABELS)
+    assert "1 difference is a pass against a fail, which no interval was" in said
+
+
+def test_the_head_says_nothing_of_flips_at_samples_1() -> None:
+    """At `samples=1` no difference was compared with an interval, so singling
+    the flips out would imply the others were."""
+    left = run_of(verdict("a", 0.4), verdict("b", 0.6))
+    right = run_of(verdict("a", 0.6), verdict("b", 0.9), created_at=RIGHT_AT)
+    found = diff(left, right)
+    assert found.flips == 1
+    said = diff_report.sentence(found, locale="en", labels=LABELS)
+    assert said == "2 of 2 checks differ: 2 favour 2026-09-04 11:40."
 
 
 def test_overlapping_intervals_are_evidence_and_never_an_excuse() -> None:
