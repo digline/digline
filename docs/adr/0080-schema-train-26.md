@@ -175,7 +175,13 @@ that `counts` and `worse` do not read, and a consumer would see a
     none of these, or a refusal with a sentence the step did not declare,
     is red.
 - **Idempotent.** `digline migrate` on a schema-26 document writes nothing.
-- **The journal.** A journal at version 3 is read as it is today.
+- **The journal.** A journal at version 3 is refused by name by a reader
+  at 4, as every journal of another version is: a journal is a work file
+  and nothing migrates it (`src/digline/store/file_store.py`, ADR 0017).
+  A run interrupted under 1.6 is finished by 1.6 or started again. The
+  version moves because a reader at 3 that ignored `partial` in a header
+  would resume a partial measurement as a whole one, which is a misreading
+  and not a miss.
 - **Old readers.** A schema-26 document and a version-4 journal are refused
   by 1.5.3 and by 1.6.1 **on their version**, never on a word:
   `tests/test_one_of.py::test_a_1_5_3_reader_reads_a_run_with_one_of`
