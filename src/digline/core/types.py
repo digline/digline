@@ -631,10 +631,25 @@ class Score:
     #: per-judgement scores leaves such a verdict out and counts it. (ADR 0024
     #: §6.5)
     sample_means: bool = False
+    #: The indices, in sample order, of the samples that could not be judged:
+    #: the ones `samples` and `metadata["scores"]` leave out. Written by
+    #: `combine_samples` alone, and only where at least one sample errored and
+    #: one was judged; empty everywhere else, and absent from the document. A
+    #: field and not a key of `metadata`, which is the assertion's namespace:
+    #: `explain` decides from it which recorded answer it shows. Empty on a
+    #: run written before schema 26, where nothing recorded it. (ADR 0080 §3)
+    errored_at: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("Score.name must not be empty")
+        if any(i < 0 for i in self.errored_at) or any(
+            a >= b for a, b in zip(self.errored_at, self.errored_at[1:], strict=False)
+        ):
+            raise ValueError(
+                "Score.errored_at must be sample indices, ascending and distinct, "
+                f"got {list(self.errored_at)}"
+            )
         if self.sample_means and not self.samples:
             raise ValueError(
                 "Score says its samples are means and carries no samples: the "
@@ -897,6 +912,7 @@ class Verdict:
                         sample_min=self.score.sample_min,
                         sample_max=self.score.sample_max,
                         sample_means=self.score.sample_means,
+                        errored_at=self.score.errored_at,
                     ),
                 )
 

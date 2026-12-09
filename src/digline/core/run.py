@@ -2746,6 +2746,9 @@ def _redact_verdict(verdict: Verdict, disclosure: Disclosure) -> Verdict:
             # about how the scores were stored, never about the case. (ADR 0024
             # §6.5)
             sample_means=verdict.score.sample_means,
+            # Indices, a fact about the fold and never about the case: they
+            # cross where the samples do. (ADR 0080 §3)
+            errored_at=verdict.score.errored_at,
         ),
         threshold=verdict.threshold,
         status=verdict.status,
@@ -3055,6 +3058,11 @@ def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
         # (ADR 0024 §6.5)
         if verdict.score.sample_means:
             payload["sample_means"] = True
+    # Only where a sample errored, so a run with none writes what it wrote at
+    # 25. Beside the samples where there are any; on a fold that refused for
+    # disagreement, beside `metadata["scores"]`. (ADR 0080 §3)
+    if verdict.score.errored_at:
+        payload["errored_at"] = list(verdict.score.errored_at)
     # Omitted, not emptied: a redacted document must carry nothing from which
     # the reason could be guessed, not even its length.
     if not redacted:
@@ -3146,6 +3154,7 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
             sample_min=_optional_number(raw, "sample_min", where),
             sample_max=_optional_number(raw, "sample_max", where),
             sample_means=_sample_means(raw),
+            errored_at=_errored_at(raw, where),
         ),
         threshold=declared_number(raw, "threshold", where),
         # Absent is *none declared*, `None`, which the step from 25 makes of
@@ -3257,6 +3266,28 @@ def _sample_means(raw: Mapping[str, Any]) -> bool:
             f"{raw['sample_means']!r}"
         )
     return True
+
+
+def _errored_at(raw: Mapping[str, Any], where: str) -> tuple[int, ...]:
+    """The samples that errored, or `()` where the key is absent: none did, or
+    the document was written before 26, where nothing recorded it. Anything
+    but a non-empty list of integers is refused by name. (ADR 0080 §3)"""
+    if "errored_at" not in raw:
+        return ()
+    value = raw["errored_at"]
+    if (
+        not isinstance(value, list)
+        or not value
+        or not all(
+            isinstance(i, int) and not isinstance(i, bool)
+            for i in cast(list[object], value)
+        )
+    ):
+        raise ValueError(
+            f"{where}: 'errored_at' is a non-empty list of sample indices, "
+            f"got {value!r}"
+        )
+    return tuple(cast(list[int], value))
 
 
 def run_to_dict(run: Run) -> dict[str, object]:

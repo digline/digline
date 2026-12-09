@@ -26,6 +26,12 @@ file and nothing migrates it.
   no check"*, beside the cases not judged and the cases set aside, and only
   when there is one: a run with none reads as before. `RunTally` carries the
   count as `asked_nothing`, which defaults to `0`.
+- **`explain` names the sample that disagreed even where another sample
+  errored.** A folded verdict records which samples could not be judged, as
+  `errored_at` in the run document, written only where one did
+  ([ADR 0080](docs/adr/0080-schema-train-26.md) §3); `Score.errored_at`
+  carries it. A run written before 1.7.0 says, as before, that which sample
+  disagreed is not recorded.
 
 ### Fixed
 

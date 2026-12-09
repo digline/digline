@@ -134,9 +134,10 @@ def test_a_migrated_file_reads_and_a_second_migration_writes_nothing(
     assert path.read_bytes() == first
 
 
-def test_nothing_the_train_adds_is_written_yet() -> None:
-    """Commit 1 of the train moves the numbers and writes no new key: absent is
-    *not recorded* for every passenger (ADR 0080 §5)."""
+def test_a_suite_that_uses_nothing_new_writes_none_of_the_trains_keys() -> None:
+    """A suite that uses no new feature, run with no sample in error, writes a
+    run whose new keys are all absent: absent is *not recorded* for every
+    passenger (ADR 0080 §5, §8)."""
     document = run_to_dict(execute(a_suite(), answering, created_at=CREATED))
     text = run_to_json(execute(a_suite(), answering, created_at=CREATED))
     assert "partial" not in document
