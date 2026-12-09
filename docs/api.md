@@ -622,6 +622,14 @@ this way, and `steps` beside them for the four checks below. A declarative HTTP
 target derives the names from `tool_calls_path` alone
 ([`declarative.md`](declarative.md)).
 
+**A fourth key, `timings`, is decided and not built yet.**
+[ADR 0077](adr/0077-named-timings-inside-a-sample.md), accepted on
+2026-12-09, adds `metadata["timings"]`: a mapping from a name to the
+milliseconds of a part of the sample, such as the one call that decides. The
+names the suite declares in `Suite.timings` are summarised on the run and kept
+by the reference, and `LatencyBudget(timing=NAME)` gates on one. Until that
+ships, the key is read by no check, recorded nowhere, and absent in a replay.
+
 **The trajectory turn by turn is `metadata["steps"]`.** `Response` has no
 `steps` field: the per-turn trajectory of an agent is a key of
 `Response.metadata`, as the calls are. `response.steps` is the recording

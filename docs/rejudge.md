@@ -134,6 +134,11 @@ the trajectory that was recorded, and nothing else:
 | `unpriced` | the target's | `None` |
 | `metadata["case"]`, `expected`, `context` | the case's | the case's, read from the suite as it is now |
 
+**Decided and not built yet:** [ADR 0077](adr/0077-named-timings-inside-a-sample.md),
+accepted on 2026-12-09, records `metadata["response"]["timings"]` and hands it
+back in a replay as it was recorded, never measured again. Every other key of
+your own stays absent, as the table says.
+
 A target that reported no trajectory hands its checks an empty
 `metadata["response"]` in a replay. A recorded call comes back with its
 `arguments` as the JSON text the run file holds, and with `result` and
