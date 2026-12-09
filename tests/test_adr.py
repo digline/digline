@@ -243,6 +243,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted before its code: no `timings` key on a recorded response or "
         "a run, and no `timing` on `LatencyBudget`, exist in `src/`"
     ),
+    "0079-what-the-person-rejected-from-a-proposal": (
+        "built in this tree and in no release tag: `suite.rejected.toml` is "
+        "read by `suggest` from the pull request that recorded it"
+    ),
 }
 
 
