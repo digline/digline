@@ -35,6 +35,13 @@ file and nothing migrates it.
 - **A `one_of` check records its type**, `"check_type": "one_of"`, like every
   other check of digline's; held out of 1.6, because a reader at schema 25
   refused the whole run for a word it did not know.
+- **[`docs/steps.md`](docs/steps.md), *Checks on the path an agent took*.**
+  The support-agent example's refund that has to wait for an approval, asked
+  of `Before`, `Never` under the example's `WhilePending`, `Subsequence`,
+  `ToolsCalled`, `MaxSteps` and `ToolCalledWith` in turn. Each comes with the
+  sentence it prints when the rule is broken, what the checks do not do, and
+  what a sample that takes another path does to the verdict. Linked from
+  `docs/agents.md`.
 
 ### Changed
 

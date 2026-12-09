@@ -54,7 +54,8 @@ true and useful, and it is one check among several, not the gate.
 ## The checks say what must hold
 
 The rules a business would sign are smaller than the path, and the checks name
-exactly them:
+exactly them, and [`steps.md`](steps.md) asks each of them in turn of the
+refund that has to wait:
 
 ```python
 Before(first="request_approval", then="issue_refund")
@@ -131,6 +132,8 @@ moving under the agent is the question the live run asks: under a ceiling,
 
 ## Where to go next
 
+- [`steps.md`](steps.md): each check on the path, one at a time, on the
+  refund that has to wait for an approval, with what it says when it fails
 - [`metrics.md`](metrics.md): a card per check, including the ones on steps
 - [`api.md`](api.md): `Response.metadata`, the steps, and checks of your own
 - [`record.md`](record.md): recording an agent your application already runs,
