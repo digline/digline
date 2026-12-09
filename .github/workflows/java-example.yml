@@ -16,12 +16,14 @@ on:
       - "examples/langchain4j/app-spring/**"
       - "examples/langchain4j/app-quarkus/**"
       - "examples/langchain4j/prompts/**"
+      - "examples/langchain4j/check_quarkus.py"
       - ".github/workflows/java-example.yml"
   pull_request:
     paths:
       - "examples/langchain4j/app-spring/**"
       - "examples/langchain4j/app-quarkus/**"
       - "examples/langchain4j/prompts/**"
+      - "examples/langchain4j/check_quarkus.py"
       - ".github/workflows/java-example.yml"
   workflow_dispatch:
 
@@ -44,6 +46,14 @@ jobs:
           java-version: "21"
           cache: maven
       # Compiles, packages, and runs whatever tests the service ships. It never
-      # starts the service and never calls a model: there is no key here, and
-      # there is no reason for one.
+      # calls a model: there is no key here, and there is no reason for one.
       - run: mvn -B -f examples/langchain4j/${{ matrix.app }}/pom.xml verify
+      # The one step that starts a service. A build says nothing about the
+      # configuration the extension reads at startup, or about the answer
+      # the endpoint gives, and both moved with Quarkus 4. The script starts
+      # app-quarkus with a fake key: asked nothing, against OpenAI's base URL,
+      # to read which API it chose; then asked one question, against a fake
+      # Chat Completions server on 127.0.0.1, the only question it sends.
+      - if: matrix.app == 'app-quarkus'
+        name: app-quarkus starts, and answers through a fake OpenAI
+        run: python3 examples/langchain4j/check_quarkus.py
