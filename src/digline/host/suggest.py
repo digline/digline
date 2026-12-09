@@ -23,6 +23,12 @@ the fifth step of the `proposing-a-suite` skill, and counts. Digline's own
 words alone: no recorded text reaches standard output or standard error, and
 the lines are built here so that a front end lays them out.
 
+**What the person rejected** (ADR 0079): `suite.rejected.toml`, beside the
+proposal, is read and never written. A check it names whole is not proposed,
+one it names by type and name alone is proposed and marked, and standard
+error counts both. A malformed memo is refused by name, before anything is
+written, and its reasons reach no stream and no proposal.
+
 **The assistant** (§4), where one is declared, is `digline.host.assistant`'s:
 what it costs is said through `say` before the call, and what it wrote is
 merged into the file by `digline.core.suggest.merged`. Its words reach the
@@ -45,15 +51,19 @@ from digline.core.recording import Recording
 from digline.core.refused import RefusedError
 from digline.core.run import RecordedResponse, Run
 from digline.core.suggest import (
+    DIGEST_CHARS,
     PLACEHOLDER,
     Merged,
     Proposed,
+    Rejection,
     budget_checks,
+    check_name,
     declared_tools,
     judged_check,
     measured,
     merged,
     shape_checks,
+    sieved,
     step_checks,
 )
 from digline.host.assistant import (
@@ -76,7 +86,7 @@ from digline.host.importing import (
 )
 from digline.host.proposal import proposed_for
 from digline.host.recording import recorder_status
-from digline.host.toml_suite import PROPOSAL, read_cases
+from digline.host.toml_suite import PROPOSAL, REJECTED, read_cases, read_toml
 from digline.recorder import UNASSIGNED
 from digline.run.suite import Case, Suite
 from digline.store.file_store import FileResultStore, checked_name
@@ -305,10 +315,85 @@ def _names(suite: Suite | None) -> set[str]:
 
 
 def _name(check: Proposed) -> str:
-    inner = check.params.get("inner")
-    if isinstance(inner, Mapping):
-        return str(inner.get("name", check.type))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-    return str(check.params.get("name", check.type))
+    return check_name(check)
+
+
+#: The keys an entry of the memo holds, each a string and none empty.
+_ENTRY = ("type", "name", "params_digest", "reason", "by")
+
+_HEX = frozenset("0123456789abcdef")
+
+
+def _memo(path: Path, suite: str) -> tuple[Rejection, ...] | None:
+    """The rejections the memo at `path` holds, or `None` where there is no
+    memo. Every refusal names the file, the entry by its number and the key,
+    and never a value: a reason is the person's text. (ADR 0079 §6)"""
+    if not path.is_file():
+        return None
+    document = read_toml(path)
+
+    def refuse(what: str) -> RefusedError:
+        return RefusedError(
+            f"{path} {what}, so no proposal was written: fix it, or move it "
+            "away and run again (ADR 0079 §6)"
+        )
+
+    for key in document:
+        if key not in ("suite", "rejected"):
+            raise refuse(f"holds the key {key[:40]!r}, which is not read")
+    named = document.get("suite")
+    if not isinstance(named, str) or not named.strip():
+        raise refuse("names no suite: it needs suite = the name of its suite")
+    if named != suite:
+        raise refuse(f"is for another suite, not {suite!r}")
+    entries = document.get("rejected", [])
+    if not isinstance(entries, list):
+        raise refuse("holds rejected as something other than [[rejected]] tables")
+    rejections: list[Rejection] = []
+    seen: dict[tuple[str, str, str], int] = {}
+    for number, entry in enumerate(cast(list[object], entries), start=1):
+        if not isinstance(entry, Mapping):
+            raise refuse(f"holds entry {number} of rejected as no table")
+        table = cast(Mapping[str, object], entry)
+        for key in table:
+            if key not in _ENTRY:
+                raise refuse(
+                    f"holds the key {key[:40]!r} in entry {number} of rejected, "
+                    "which is not read"
+                )
+        for key in _ENTRY:
+            value = table.get(key)
+            if value is None:
+                raise refuse(f"has no {key} in entry {number} of rejected")
+            if not isinstance(value, str):
+                raise refuse(f"has a {key} that is not a string in entry {number}")
+            if not value.strip():
+                raise refuse(
+                    f"has an empty {key} in entry {number} of rejected"
+                    + (
+                        ": a rejection with no reason is the memory the file "
+                        "exists to keep"
+                        if key == "reason"
+                        else ""
+                    )
+                )
+        digest = cast(str, table["params_digest"])
+        if len(digest) != DIGEST_CHARS or not set(digest) <= _HEX:
+            raise refuse(
+                f"has a params_digest in entry {number} that is not the "
+                f"{DIGEST_CHARS} hexadecimal characters a proposal writes"
+            )
+        rejection = Rejection(
+            type=cast(str, table["type"]),
+            name=cast(str, table["name"]),
+            params_digest=digest,
+        )
+        key = (rejection.type, rejection.name, rejection.params_digest)
+        if key in seen:
+            raise refuse(f"repeats entry {seen[key]} of rejected in entry {number}")
+        seen[key] = number
+        rejections.append(rejection)
+    return tuple(rejections)
 
 
 def _propose(
@@ -332,6 +417,8 @@ def _propose(
             "wrote in a proposal is not the command's to throw away. Move it or "
             "delete it, and run again (ADR 0063 §5)"
         )
+    memo_path = target.parent / REJECTED
+    rejections = _memo(memo_path, source.name)
     store = FileResultStore(root)
     everything, _ = read_recordings(store, source.tenant)
     split = split_recordings(everything, source.name)
@@ -383,7 +470,10 @@ def _propose(
     judged = source.check if source.check is not None else JUDGED
     if judged not in held:
         proposed.append(judged_check(judged, found))
-    kept = [check for check in proposed if _name(check) not in held]
+    sieve = sieved(
+        [check for check in proposed if _name(check) not in held], rejections or ()
+    )
+    kept = list(sieve.checks)
     already = [check for check in proposed if _name(check) in held]
 
     noes = [
@@ -452,6 +542,11 @@ def _propose(
         and assisted.counterexample is not None,
         assisted=assisted is not None,
         groups=_groups(root, source, everything),
+        memo=None if rejections is None else REJECTED,
+        memo_entries=len(rejections or ()),
+        memo_rejected=sieve.rejected,
+        memo_marked=sieve.marked,
+        memo_unmatched=sieve.unmatched,
     )
     return Suggested(
         path=target if write else None, lines=tuple(_lines(facts, told)), facts=facts
@@ -505,6 +600,8 @@ def _lines(found: Suggestion, told: Sequence[str]) -> list[str]:
             f"  each check: {name} is not proposed again: the suite "
             "declares a check of that name"
         )
+    if found.memo is not None:
+        lines.append(_memo_line(found))
     lines.append(f"  each starting number: {_numbers(found)}")
     if found.adopted:
         adopted = found.adopted
@@ -563,6 +660,19 @@ def _lines(found: Suggestion, told: Sequence[str]) -> list[str]:
     lines.extend(_examined(found))
     lines.extend(_unassigned(found))
     return lines
+
+
+def _memo_line(found: Suggestion) -> str:
+    """The memo's counts, in digline's words: never a reason."""
+    return (
+        f"  each check: {found.memo} holds "
+        f"{_many(found.memo_entries, 'rejection')}: "
+        f"{_many(found.memo_rejected, 'check')} not proposed, rejected there "
+        "with these parameters; "
+        f"{_many(found.memo_marked, 'check')} proposed again and marked in the "
+        "file, rejected there with other parameters; "
+        f"{_many(found.memo_unmatched, 'rejection')} matching no check proposed"
+    )
 
 
 def _silent(line: str) -> None:
@@ -921,7 +1031,13 @@ def _check(check: Proposed) -> list[str]:
         "",
         "[[assertions]]",
         *why,
+        *(
+            [f"# rejected before in {REJECTED}, with other parameters"]
+            if check.rejected_before
+            else []
+        ),
         *(said if check.said else []),
+        *([f'# params_digest = "{check.digest}"'] if check.digest else []),
         f'type = "{check.type}"',
     ]
     tables: list[tuple[str, Mapping[str, object]]] = []

@@ -292,8 +292,9 @@ def test_without_a_model_the_output_is_the_rules_alone_byte_for_byte(
 ) -> None:
     """The fixtures are what the command wrote at 4c1a4960, before the
     assistant, regenerated since only for the corrections to its lines that
-    followed it: a model never declared changes nothing, on the file or on
-    standard error."""
+    followed it and for the digest line each check carries (ADR 0079 §3),
+    which left standard error as it was: a model never declared changes
+    nothing, on the file or on standard error."""
     from tests._providers import REGISTERED
 
     looked: list[str] = []

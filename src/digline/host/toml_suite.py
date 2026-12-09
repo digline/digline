@@ -115,6 +115,7 @@ __all__ = [
     "AGGREGATES",
     "ASSERTIONS",
     "PYTHON_ONLY",
+    "REJECTED",
     "SUITE_SUFFIX",
     "assistant_of",
     "check_of",
@@ -129,6 +130,11 @@ SUITE_SUFFIX = ".toml"
 #: The one file `digline suggest` writes, which no command of digline reads
 #: as a suite: a proposal enters no gate on its own. (ADR 0063 §3)
 PROPOSAL = "suite.proposed.toml"
+
+#: The file a person writes beside the proposal, naming the checks they
+#: rejected from it, with a reason: `digline suggest` reads it, and writes
+#: nothing into it. (ADR 0079)
+REJECTED = "suite.rejected.toml"
 
 #: Token → class, for a check about one case. The token is the name the check
 #: already carries in every report and every baseline, so a reader who has seen

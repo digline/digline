@@ -17,6 +17,11 @@ measured number replaces it. A placeholder is never a default that passes
 names of checks. A tool's name or a key read from a recording goes into a
 check's parameters, which is the rule, and into no sentence (ADR 0063 §6).
 
+**What the person rejected is not proposed again** (ADR 0079): `sieved`
+gives each check the digest of its type and parameters, drops one a
+rejection names whole, and marks one a rejection names by type and name
+alone, whose parameters moved since.
+
 **What an assistant replies is merged, never obeyed** (§4): `merged` takes
 from its reply a rubric for a judged check, a sentence of why beside a check,
 a limit in place of a placeholder or stricter than the runs measured, and a
@@ -26,12 +31,15 @@ discarded and counted.
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import cast
 
 from digline.core.run import RecordedResponse, Run, restore_output
+from digline.core.types import canonical
 
 __all__ = [
     "LIMITS",
@@ -40,11 +48,16 @@ __all__ = [
     "Measured",
     "Merged",
     "Proposed",
+    "Rejection",
+    "Sieved",
+    "check_name",
     "declared_tools",
     "judged_check",
     "measured",
     "merged",
+    "params_digest",
     "shape_checks",
+    "sieved",
     "step_checks",
 ]
 
@@ -79,6 +92,12 @@ class Proposed:
     said: str = ""
     #: The parameters the assistant wrote, each marked as its in the file.
     assisted: tuple[str, ...] = ()
+    #: The digest of the type and parameters the rules proposed, before an
+    #: assistant wrote into them, written beside the check. (ADR 0079 §3)
+    digest: str = ""
+    #: Whether a rejection names this check by type and name, with other
+    #: parameters: proposed again, and marked. (ADR 0079 §4)
+    rejected_before: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -604,12 +623,10 @@ def _with(check: Proposed, key: str, value: object) -> Proposed:
         params["inner"] = inner
     else:
         params[key] = value
-    return Proposed(
-        type=check.type,
+    return dataclasses.replace(
+        check,
         params=params,
-        why=check.why,
         placeholders=tuple(p for p in check.placeholders if p != key),
-        said=check.said,
         assisted=(*check.assisted, key),
     )
 
@@ -678,15 +695,7 @@ def merged(checks: Sequence[Proposed], reply: Mapping[str, object]) -> Merged:
         elif not isinstance(text, str) or not _plain(text):
             discard(NOT_TEXT)
         else:
-            check = out[index]
-            out[index] = Proposed(
-                type=check.type,
-                params=check.params,
-                why=check.why,
-                placeholders=check.placeholders,
-                said=_plain(text)[:SAID_CHARS],
-                assisted=check.assisted,
-            )
+            out[index] = dataclasses.replace(out[index], said=_plain(text)[:SAID_CHARS])
             sentences += 1
 
     for name, value in part("limits").items():
@@ -744,4 +753,94 @@ def merged(checks: Sequence[Proposed], reply: Mapping[str, object]) -> Merged:
         rubrics=rubrics,
         sentences=sentences,
         limits=limits,
+    )
+
+
+# What the person rejected. (ADR 0079)
+
+#: How many hexadecimal characters a digest is written with.
+DIGEST_CHARS = 16
+
+
+def check_name(check: Proposed) -> str:
+    """The check's name: its inner check's, for `repeated`, else its own
+    `name`, else its type, as the suite will name it."""
+    inner = check.params.get("inner")
+    if isinstance(inner, Mapping):
+        return str(cast(Mapping[str, object], inner).get("name", check.type))
+    return str(check.params.get("name", check.type))
+
+
+def params_digest(check: Proposed) -> str:
+    """The SHA-256 of the check's type and parameters in their canonical
+    form, the one an assertion is fingerprinted by, cut to `DIGEST_CHARS`.
+    The same rules over the same recordings and runs give the same digest."""
+    payload = json.dumps(
+        canonical({"type": check.type, "params": check.params}),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:DIGEST_CHARS]
+
+
+@dataclass(frozen=True, slots=True)
+class Rejection:
+    """One check the person rejected, as the memo names it. The reason and
+    who rejected it are the person's, and stay in the memo: nothing here
+    carries them."""
+
+    type: str
+    name: str
+    params_digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class Sieved:
+    """The checks left to propose, each with its digest, and the counts:
+    checks not proposed, checks proposed again and marked, and rejections
+    that named no check."""
+
+    checks: tuple[Proposed, ...]
+    rejected: int = 0
+    marked: int = 0
+    unmatched: int = 0
+
+
+def sieved(checks: Sequence[Proposed], rejections: Sequence[Rejection]) -> Sieved:
+    """`checks` with each given its digest, those a rejection names whole
+    dropped, and those a rejection names by type and name alone marked.
+
+    A rejection that matched a check whole marks nothing else: two checks of
+    one type and name, two `before`, are two rejections. One that matched no
+    check whole marks every check of its type and name, whose parameters
+    moved since it was written."""
+    digested = [dataclasses.replace(c, digest=params_digest(c)) for c in checks]
+    whole = {(r.type, r.name, r.params_digest) for r in rejections}
+    used: set[tuple[str, str, str]] = set()
+    kept: list[Proposed] = []
+    for check in digested:
+        key = (check.type, check_name(check), check.digest)
+        if key in whole:
+            used.add(key)
+        else:
+            kept.append(check)
+    named: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+    for key in sorted(whole - used):
+        named.setdefault(key[:2], []).append(key)
+    out: list[Proposed] = []
+    marked = 0
+    for check in kept:
+        keys = named.get((check.type, check_name(check)))
+        if not keys:
+            out.append(check)
+            continue
+        used.update(keys)
+        out.append(dataclasses.replace(check, rejected_before=True))
+        marked += 1
+    return Sieved(
+        checks=tuple(out),
+        rejected=len(digested) - len(kept),
+        marked=marked,
+        unmatched=len(whole - used),
     )

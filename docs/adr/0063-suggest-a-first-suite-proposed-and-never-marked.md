@@ -336,6 +336,13 @@ first and it is never the judge, so no verdict depends on it.
 - **A memory of what the person accepted and rejected.** A file on the model
   of the register (ADR 0021), in a record of its own: it adds an entry to the
   layout, which is fixed decision 2.
+
+  *Noted 2026-12-09, by [ADR 0079](0079-what-the-person-rejected-from-a-proposal.md),
+  the item above kept as written:* **what the person rejected is ruled there,
+  and not in the layout.** `suite.rejected.toml` sits beside the suite, as the
+  proposal does, written by the person and read by `suggest`, which proposes no
+  check rejected there with the same parameters. What the person accepted is
+  the suite itself. Fixed decision 2 is not touched.
 - **Choosing cases, or answers to review**, which amends ADR 0023 §4 and ADR
   0059 §3.
 - **The read-only view** at the page.

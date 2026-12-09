@@ -215,6 +215,59 @@ A reply that is no JSON object is not used at all. Its counterexample is asked
 of the checks that need no judge, and where none refuses it, standard error
 says that only the judge can.
 
+## What you rejected
+
+A check you read in a proposal and refused would come back in the next one.
+Write it into `suite.rejected.toml`, beside your suite, or beside the proposal
+where no suite exists yet, and `digline suggest` stops proposing it. You write
+the file and you commit it; digline reads it and never writes into it
+([ADR 0079](adr/0079-what-the-person-rejected-from-a-proposal.md)).
+
+Every check in a proposal carries its digest, one comment line above its
+`type`:
+
+```toml
+[[assertions]]
+# the model's turns, in an agent's episode; limit is a placeholder, the
+# strictest the check accepts: no run measured it
+# params_digest = "68305f0efbcf111f"
+type = "max_steps"
+limit = 1  # placeholder: yours to write
+count = "model"
+```
+
+To reject it, copy its type, its name as standard error numbers it, and the
+digest, and say why:
+
+```toml
+suite = "triage"
+
+[[rejected]]
+type = "max_steps"
+name = "max_steps"
+params_digest = "68305f0efbcf111f"
+reason = "one model turn per episode is the design: a limit adds nothing"
+by = "Ada"
+```
+
+`suite` names the suite the file is for. Each `[[rejected]]` holds the five
+keys, each a string and none empty, and nothing else.
+
+- **The same check, with the same parameters**, is not proposed again.
+- **A check of the same type and name whose parameters moved** since, a limit
+  read from new runs for instance, is proposed again and marked in the file
+  as rejected before with other parameters. Its reason is in your file, to
+  read again.
+- **An entry no check matches** is counted, and stays where it is.
+
+Standard error counts the three in one line. It never quotes a reason, and
+neither does the proposal: under a `"public"` capture a reason may be what
+the proposal is held not to quote. A file that is not TOML, a key missing or
+unknown, a digest that is not sixteen hexadecimal characters, the same entry
+twice, a file for another suite or an empty `reason` is refused by name, and
+no proposal is written. The digest is of what the rules proposed, before an
+assistant wrote into it, so `--assist` does not change it.
+
 ## What it says
 
 On standard error, what it assumed, in the words of the fifth step of
@@ -235,7 +288,8 @@ Those last two are the rules, and they are in the file's checks.
 ## What it never does
 
 It never writes a reviewed answer, a `good`, a `--by`, a label or a
-promotion, and it writes no file but `suite.proposed.toml`. Your suite is
+promotion, and it writes no file but `suite.proposed.toml`: it reads
+`suite.rejected.toml` and never writes it. Your suite is
 not rewritten, and neither are its limits: a placeholder you adopted stays
 until you replace it, and on the next run the command counts those still at
 their most severe value. Your suite and its cases file are byte for byte what
