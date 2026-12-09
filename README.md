@@ -51,6 +51,8 @@ gate, every step run: [an agent](docs/walkthroughs/an-agent.md),
 [Node](docs/walkthroughs/node.md),
 [Python with three prompts](docs/walkthroughs/python-three-prompts.md).
 
+Coming from another eval tool? [How digline compares](https://digline.dev/comparison/?ref=github).
+
 ## How it works
 
 ### Record
