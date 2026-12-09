@@ -487,14 +487,24 @@ def test_the_status_version_is_the_version_in_pyproject() -> None:
 
 
 #: Where the opening is: from the question to the first suite under it.
-QUESTION = "**Did my change make the agent, or the prompt, worse?**"
+QUESTION = "**Your agent took a different path. Worse, or just noise?**"
 
 #: The claims F-3 found false of the page's own suite, by their stems: that
 #: digline *measures* how much the model varies, and calls a difference a
-#: regression *only when* it is bigger than that. Narrower than every way of
+#: regression *only* when it is bigger than that. Narrower than every way of
 #: saying it, and said so: this holds the sentence the delta-pass found, not
 #: every wording a later edit could reach for.
-NOISE_CLAIMS = ("measur", "only when")
+NOISE_CLAIMS = ("measur", "only")
+
+#: What makes a sentence carrying a stem a claim about the noise, rather than,
+#: say, an agent that "can measure everything and approve nothing": it speaks
+#: of the noise, of a score moving, or of a change called worse.
+NOISE_SUBJECTS = ("noise", "moves", "worse", "regression", "varies")
+
+#: The condition that makes such a sentence true of a suite like the page's:
+#: the floor is there for a check that asks for one, and the page's suite
+#: asks for none.
+NOISE_CONDITION = "asks for a noise floor"
 
 
 def opening() -> str:
@@ -541,5 +551,43 @@ def test_the_opening_claims_nothing_its_own_suite_does_not_show(
 
     said = " ".join(opening().split()).lower()
     assert said.startswith(QUESTION.lower())
-    for claim in NOISE_CLAIMS:
-        assert claim not in said, f"the opening says {claim!r}: {said}"
+    for sentence in noise_sentences():
+        assert NOISE_CONDITION in sentence, (
+            f"the opening claims the noise is measured with no "
+            f"{NOISE_CONDITION!r} in the same sentence: {sentence}"
+        )
+
+
+def opening_sentences() -> list[str]:
+    """The opening's sentences, lowered, with its headings left out: a heading
+    names a step, and a claim is a sentence. Split at a full stop, a colon or a
+    semicolon followed by a space, and at a blank line."""
+    prose = "\n".join(
+        line for line in opening().splitlines() if not line.startswith("#")
+    )
+    parts = re.split(r"(?<=[.;:])\s+|\n\s*\n", prose)
+    return [" ".join(part.split()).lower() for part in parts if part.strip()]
+
+
+def noise_sentences() -> list[str]:
+    """The opening's sentences that carry a stem and speak of the noise."""
+    return [
+        sentence
+        for sentence in opening_sentences()
+        if any(claim in sentence for claim in NOISE_CLAIMS)
+        and any(subject in sentence for subject in NOISE_SUBJECTS)
+    ]
+
+
+def test_the_noise_sentences_in_the_opening_are_found() -> None:
+    """The control: a test that found no such sentence would pass over any
+    opening. The page states the floor, with its condition, twice above its
+    first suite, and the F-3 sentence is one this reading would refuse."""
+    assert len(noise_sentences()) >= 2, noise_sentences()
+    refused = (
+        "digline measures how much the model varies on its own, and calls a "
+        "difference a regression only when it is bigger than that."
+    )
+    assert any(claim in refused for claim in NOISE_CLAIMS)
+    assert any(subject in refused for subject in NOISE_SUBJECTS)
+    assert NOISE_CONDITION not in refused

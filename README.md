@@ -10,24 +10,67 @@
 
 <sub>CI is the merge queue's latest run — the gate a change passes on its way to `main`; a red can mean the queue turned a pull request away while `main` did not move.</sub>
 
+**Your agent took a different path. Worse, or just noise?**
+
+Run it twice and the scores move on their own. A check that asks for a noise
+floor gets one, measured from its reference's own samples, and digline calls a
+change worse only past it.
+
 ```bash
 pip install digline
 ```
 
----
+[**Start**](https://digline.dev/start/) · [**See the agent example**](examples/support-agent/)
 
-**Did my change make the agent, or the prompt, worse?**
+## Where are you starting from?
 
-An agent calls a model, chooses tools, calls again; an application
-calls a model with three prompts. You change one thing and run it
-twice: two different outputs, so reading a few of them cannot tell a
-regression from the model's own noise.
+**Agents.** The path can change from run to run: the checks say what must hold
+on any path, and the noise says when a difference is luck.
+[`docs/agents.md`](docs/agents.md), told on
+[`examples/support-agent`](examples/support-agent/).
 
-digline records what the agent or the prompt sends and receives,
-without changing your code, proposes a first suite from the
-recordings, and freezes a run you approved as the reference. Every
-later run is compared with it: answers, steps, the order of the tools,
-the cost. One suite per prompt, one verdict each.
+**Prompts & RAG.** A prompt, a classifier or a retrieval pipeline, each with
+its own suite and its own verdict, against a run a person approved.
+[`docs/guide.md`](docs/guide.md), and
+[`examples/prompt-first`](examples/prompt-first/),
+[`examples/classifier`](examples/classifier/),
+[`examples/rag`](examples/rag/).
+
+**CI & coding agents.** The GitHub Action gates a pull request against the
+committed baseline, pytest-digline shows the comparison as test rows, and a
+coding agent can measure everything and approve nothing.
+[`digline/digline-action`](https://github.com/digline/digline-action),
+[`docs/pytest.md`](docs/pytest.md), [`docs/mcp.md`](docs/mcp.md) and
+[`AGENTS.md`](AGENTS.md).
+
+Coming from an agent or an application that already exists? Five
+[walkthroughs](docs/walkthroughs/) take one from the first recorded call to a
+gate, every step run: [an agent](docs/walkthroughs/an-agent.md),
+[from the IDE over MCP](docs/walkthroughs/from-the-ide-over-mcp.md),
+[Java on Quarkus with Bedrock](docs/walkthroughs/java-quarkus-bedrock.md),
+[Node](docs/walkthroughs/node.md),
+[Python with three prompts](docs/walkthroughs/python-three-prompts.md).
+
+Coming from another eval tool? [How digline compares](https://digline.dev/comparison/?ref=github).
+
+## How it works
+
+### Record
+
+digline records what your application says to the model and what comes back,
+the code unchanged, and proposes a first suite from those recordings.
+
+### Measure the noise
+
+A check that asks for a noise floor gets one, measured from its reference's own
+samples: how far a score moves with nothing changed.
+
+### Gate
+
+Every change is compared with a run a person approved. A move inside the noise
+is not a regression; past it, the check got worse and the exit code says so.
+
+## A first run
 
 ```python
 from digline.core import Contains
@@ -75,29 +118,6 @@ tenant 'acme', against baseline 2026-12-07T13-57-38-688698-00-00-f849e1e676ebb53
 
 The reference is a file in your repo, reviewed like any other change. The
 answer is an exit code, so the same commands run in CI.
-
-Coming from an agent or an application that already exists? Five
-[walkthroughs](https://digline.dev/product/walkthroughs/?ref=github)
-take one from the first recorded call to a gate, every step run: an
-agent, from the IDE over MCP, Java on Quarkus with Bedrock, Node,
-Python with three prompts.
-
-## Why digline
-
-Most evaluation tools tell you whether an output is below a threshold. digline
-also tells you whether it is *worse than it was* — the drift from 0.91 to 0.78
-that trips no threshold and is the first thing a user feels.
-
-The suite is **Python, not YAML**: a judge is an object, a target is a function,
-and what may leave a perimeter is declared in code — none of which a
-configuration file expresses without reinventing a language. Where a suite *is*
-plain data it can be TOML instead, and the two forms build the same objects —
-what TOML cannot express, it refuses by name rather than half-supporting. Built
-for teams shipping LLM features for someone else, who have to show a customer
-what was tested, when, under which commit, and who approved it.
-
-Wondering how digline differs from promptfoo, DeepEval, or observability
-platforms? See [How digline compares](https://digline.dev/comparison/?ref=github).
 
 ## Quickstart
 
@@ -234,6 +254,43 @@ it cannot read, an `--out` it cannot write, a suite that exits while it loads.
 Everything lands in `.digline/<tenant>/` — `baselines/` committed, `runs/`
 git-ignored through a `.gitignore` digline writes for you, and says so when one
 you already had leaves `runs/` out.
+
+## Examples
+
+The projects in [`examples/`](examples/) each answer a question somebody
+actually arrives with. Every one runs with no API key, carries its committed
+`report.html`, and is a standalone project: copy the directory anywhere and
+`uv sync` works.
+
+- [**A support agent and its approvals**](examples/support-agent/) — does it still wait for the approval?
+- [**A prompt, no application yet**](examples/prompt-first/) — I'm writing a prompt and have no application yet
+- [**A classifier**](examples/classifier/) — how do I keep it under control?
+- [**A RAG**](examples/rag/) — how do I check it doesn't make things up?
+- [**An application digline cannot import**](examples/external-app/) — can I use this?
+- [**A LangChain pipeline**](examples/langchain/) — what changed when I upgraded it?
+- [**A LangGraph agent**](examples/langgraph/) — my agent calls the right tools, but with the right arguments?
+- [**A LangChain4j service**](examples/langchain4j/) — what do I put in my repo?
+- [**A LlamaIndex query engine**](examples/llamaindex/) — is it still answering from the right page?
+- [**A team that does not write Python**](examples/quickstart-toml/) — can we still gate a prompt?
+- [**A suite watched on a schedule**](examples/operator/) — who watches it on Thursday?
+- [**An MCP server you do not control**](examples/mcp-tools/) — how do I know its tool descriptions haven't changed?
+
+## What it does not do
+
+- **No tool simulation.** digline never answers a call on the agent's behalf:
+  it reads what the agent did.
+- **No hosted service.** Prompts, outputs and the judge stay in your perimeter.
+- **No calls of its own.** digline makes no network calls except the ones your
+  suite configures.
+- **No observability platform.** What digline needs from the system under test
+  is a function or an HTTP endpoint, and judging production responses as they
+  arrive is designed and not yet built.
+- **No red-teaming.** digline generates no attacks: once one is found, it
+  becomes a `Case`, and the suite makes sure it never works again.
+- **No YAML.** The suite is Python or, within declared limits, TOML, and the
+  loader names the wall you hit rather than half-supporting it.
+- **No funnel.** There is no data collection, and if digline ever grows paid
+  features, they will run inside your perimeter too.
 
 ## What it checks
 
@@ -405,53 +462,10 @@ the judgement layer beside it. It reaches a test run through
 [`digline/digline-action`](https://github.com/digline/digline-action), and CI
 without a Python toolchain through `ghcr.io/digline/digline`.
 
-From here: the [examples](#examples) below each run with no API key, the
+From here: the [examples](#examples) above each run with no API key, the
 reasoning behind every rule is in [`docs/adr/`](docs/adr/), and
 [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to set up the repository, run the
 tests, and what a change has to show before it lands.
-
-## Examples
-
-The projects in [`examples/`](examples/) each answer a question somebody
-actually arrives with. Every one runs with no API key, carries its committed
-`report.html`, and is a standalone project: copy the directory anywhere and
-`uv sync` works.
-
-- [**I have a classifier: how do I keep it under control?**](examples/classifier/) — labelled cases, an agreement check, `Precision` and `Accuracy` as the gate
-- [**I'm writing a prompt and have no application yet**](examples/prompt-first/) — a prompt in a file, and the report showing its diff next to what it moved
-- [**I have a RAG: how do I check it doesn't make things up?**](examples/rag/) — frozen retrieval, `Faithfulness`, `PiiAbsent`
-- [**My application is Java: can I use this?**](examples/external-app/) — `HttpTarget` against a service digline cannot import
-- [**My app is LangChain4j: what do I put in my repo?**](examples/langchain4j/) — the walkthrough: one endpoint, three files, the CI gate
-- [**My pipeline is LangChain: what changed when I upgraded it?**](examples/langchain/) — the chain called in process, `FakeListChatModel` in CI, one line to a real model
-- [**My agent calls the right tools, but with the right arguments?**](examples/langgraph/) — a LangGraph agent judged on its trajectory: `Before` and `Subsequence` for the order, `Never` and `MaxSteps` on the steps, `ToolCalledWith` for the arguments, the tools real and the model scripted
-- [**My RAG is LlamaIndex: is it still answering from the right page?**](examples/llamaindex/) — a live query engine, retrieval measured by `Faithfulness` against the page each case declares
-- [**My team does not write Python: can we still gate a prompt?**](examples/quickstart-toml/) — a `suite.toml` and a `cases.json`, no code in the suite
-- [**My suite is green today: who watches it on Thursday?**](examples/operator/) — the operator loop: a scheduled re-run, draw told from drift, a declared policy that decides who is woken, and a probe proving each cycle that `promote` is still absent
-- [**My agent uses an MCP server I don't control: how do I know its tool descriptions haven't changed?**](examples/mcp-tools/) — a canonical `tools/list` dump declared as an artifact, and one added clause that stops a tool being called
-- [**My agent handles refunds: does it still wait for the approval?**](examples/support-agent/) — a real model and five fake tools: the steps held by `Before`, `Never`, `Subsequence`, `ToolsCalled` and `MaxSteps`, the email by a judged rubric with its noise measured, and the model's turns replayed so CI needs no key
-
-## What digline is not
-
-- **Not an observability platform.** Dashboards over production traces are a
-  served market. digline asks for none of that: what it needs from the system
-  under test is a function or an HTTP endpoint. What it keeps inside *your*
-  perimeter is narrower: the recorder keeps your application's calls, and an
-  agent's turn as one episode with its steps, and `digline record import`
-  writes the ones a person names, with their yes or no, as cases a suite loads
-  ([`docs/record.md`](docs/record.md)). Judging production responses as they
-  arrive is designed and not yet built.
-- **Not a red-teaming tool.** digline generates no attacks. Once one is found,
-  it becomes a `Case`, and the suite makes sure it never works again.
-- **Not YAML.** The suite is Python — or, within declared limits, TOML: cases
-  were always data, and now the rules can be too. A judge with rules of its own,
-  a computed request body and a custom assertion stay Python, and the loader
-  names the wall you hit rather than half-supporting it.
-- **Not a funnel.** Two commitments, by design and for good: no hosted service
-  that receives your payloads, and no data collection. The baseline lives in
-  your repo; the runs happen on your machines. If digline ever grows paid
-  features, they will run inside your perimeter too. How digline treats its own
-  attack surface — the published advisories and the delta-pass every minor
-  release gets — is in [`SECURITY.md`](SECURITY.md).
 
 ## Status
 
@@ -493,4 +507,8 @@ Python 3.12+. One runtime dependency: `jsonschema`.
 
 ## License
 
-Apache-2.0.
+Apache-2.0. Commercial support and adoption projects by
+[Euretik](https://euretik.com).
+
+[Changelog](CHANGELOG.md) · [Decisions](docs/adr/) ·
+[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
