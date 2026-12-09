@@ -13,6 +13,13 @@
   schema train that leaves with 1.7.0, one bump for every passenger. One added
   key under `OUTPUT_VERSION` 7, which does not move: `common` on an
   aggregate's delta
+  *Corrected 2026-12-09 by [ADR 0080](0080-schema-train-26.md) §4, the line
+  above kept as written:* `OUTPUT_VERSION` moves to 8 with this record's
+  code. §4 makes the comparison on the common cases the delta's `outcome`,
+  so a delta that read `not_compared` reads `regressed` or `unchanged`:
+  a change of what an existing key holds, after 1.6.0 wrote 7, is a bump
+  by the rule above `_BASE` in `src/digline/wire/contract.py`. `common`
+  stays an added key
 - Amends, by a dated note beside the place it amends, the text kept as
   written: [ADR 0012](0012-the-reading.md) §3, as amended 2026-12-07, the
   outcome `not_compared`
