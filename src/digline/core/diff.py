@@ -287,6 +287,18 @@ class Difference:
         return sum(1 for c in self.checks if c.differs and c.intervals_overlap)
 
     @property
+    def flips(self) -> int:
+        """Differing checks where one run passes and the other does not.
+
+        Counted in the "favours" figures and compared with no interval, for
+        ADR 0006 §6's reason: the intervals did not decide it. Where the head
+        speaks of intervals, these are the third population beside the
+        overlapping and the disjoint, and one the head must account for, or
+        its figures do not add up to the "favours" count it opened with.
+        """
+        return sum(1 for c in self.checks if c.differs and c.flipped)
+
+    @property
     def left_exceeds(self) -> int:
         """Differences favouring the left run whose two intervals are disjoint.
 

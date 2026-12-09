@@ -177,6 +177,13 @@ def sentence(difference: Difference, *, locale: Locale, labels: tuple[str, str])
         # correction to a conclusion they have already drawn. (ADR 0018 §8)
         if difference.overlapping:
             exceeds.append(_plural(locale, "diff.overlap", difference.overlapping))
+        # Then the changes of outcome, which neither withdraw a claim nor make
+        # one: no interval was compared with them. Said only where the head
+        # speaks of intervals at all, because at `samples=1` no difference was
+        # compared with one and singling the flips out would imply the others
+        # were. (B1, the head's first defect)
+        if difference.flips:
+            exceeds.append(_plural(locale, "diff.flips", difference.flips))
         for count, label in (
             (difference.left_exceeds, left),
             (difference.right_exceeds, right),
@@ -363,8 +370,23 @@ def _detail_text(
         # No interval rides along, for ADR 0006 §6's reason unchanged: the
         # intervals did not decide this, and printing them would invite a reader
         # to check the scores against them and find both inside.
-        return text + phrase(
-            locale, "diff.detail.flipped", pass_run=passing, fail_run=failing
+        # And it says so: a pass against a fail is counted, and nothing here
+        # says whether it goes beyond what either run does on its own. There is
+        # no floor for a change of outcome, so the sentence is an absence, never
+        # "within the noise".
+        sampled = all(
+            verdict is not None and len(verdict.score.samples) > 1
+            for verdict in (check.left, check.right)
+        )
+        return (
+            text
+            + phrase(locale, "diff.detail.flipped", pass_run=passing, fail_run=failing)
+            + phrase(
+                locale,
+                "diff.detail.flipped.sampled"
+                if sampled
+                else "diff.detail.flipped.unsampled",
+            )
         )
 
     if check.outcome == "same":
