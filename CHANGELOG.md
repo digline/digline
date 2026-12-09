@@ -24,6 +24,10 @@ No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   answer. A run whose every case was asked no check is still refused, and the
   refusal now says no case had a check and names each case *(asked no
   check)*.
+- **In this repository, a local build of the Java example no longer turns a
+  test red.** The test that holds the two services to one shared prompt took
+  the copy a build puts under `target/` for a second prompt; it now leaves
+  the directories a build writes out.
 
 ## 1.6.1 — 2026-12-07
 
