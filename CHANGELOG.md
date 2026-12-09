@@ -6,6 +6,17 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+
+### Added
+
+- **The report's tally names the cases asked no check**, as *"cases asked
+  no check"*, beside the cases not judged and the cases set aside, and only
+  when there is one: a run with none reads as before. `RunTally` carries the
+  count as `asked_nothing`, which defaults to `0`.
+
 ## 1.6.1 — 2026-12-07
 
 digline **1.6.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

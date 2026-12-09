@@ -57,6 +57,7 @@ from digline.core import (
     awaiting_unjudged,
     budget_exceedances,
     case_count,
+    case_judged,
     causes_of_two,
     checked_denominator,
     contradicted,
@@ -735,21 +736,33 @@ class RunTally:
     the report already carries in its labels: one errored case can hold three
     errored verdicts, and both numbers are true. Anything printing them says
     which it is counting.
+
+    `asked_nothing` counts the judged cases that hold no verdict: every check
+    of the suite reads a key of `expect` the case does not declare, so none
+    was asked of it (ADR 0069 §2). They are among `cases` and in no other
+    number, which is why they are counted at all: without them a tally of two
+    cases and one check reads as a case lost. It defaults to 0 so that a
+    `RunTally` built by hand with the four numbers it had keeps meaning what
+    it meant.
     """
 
     cases: int
     checks: int
     unjudged: int
     suspended: int
+    asked_nothing: int = 0
 
 
 def run_tally(run: Run) -> RunTally:
-    """The run's own four numbers."""
+    """The run's own numbers."""
     return RunTally(
         cases=len(run.results),
         checks=sum(len(case.verdicts) for case in run.results),
         unjudged=unjudged_cases(run),
         suspended=suspended_cases(run),
+        asked_nothing=sum(
+            1 for case in run.results if case_judged(case) and not case.verdicts
+        ),
     )
 
 
@@ -4069,6 +4082,12 @@ def _run_answer(run: Run, locale: Locale) -> str:
         ("runtally.checks", tally_of.checks),
         ("runtally.unjudged", tally_of.unjudged),
         ("runtally.suspended", tally_of.suspended),
+        # Only where there is one, so a run with none reads as it always did.
+        *(
+            (("runtally.asked_nothing", tally_of.asked_nothing),)
+            if tally_of.asked_nothing
+            else ()
+        ),
     )
     tally = "".join(
         f"<li>{escape(phrase(locale, key))} <b>{value}</b></li>"

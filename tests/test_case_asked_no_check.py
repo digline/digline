@@ -173,3 +173,60 @@ def test_the_report_counts_it_apart_from_a_pass() -> None:
     )
     tally = run_tally(run)
     assert (tally.cases, tally.checks, tally.unjudged, tally.suspended) == (2, 1, 0, 0)
+    assert tally.asked_nothing == 1
+
+
+def _passed(case_id: str) -> CaseResult:
+    return CaseResult(
+        case_id=case_id,
+        verdicts=(
+            Verdict(
+                score=Score(name="contains", score=1.0),
+                threshold=0.5,
+                status="pass",
+                reason="found",
+                assertion_id="id-c",
+            ),
+        ),
+    )
+
+
+def test_the_tally_counts_only_judged_cases_that_hold_no_verdict() -> None:
+    """A suspended case also holds no verdict, and it is set aside, not asked
+    nothing; an errored case holds a verdict. Neither is counted here."""
+    from digline.report.render import run_tally
+
+    errored = CaseResult(
+        case_id="e",
+        verdicts=(
+            Verdict(
+                score=Score(name="contains", score=None),
+                threshold=0.5,
+                status="error",
+                reason="down",
+                assertion_id="id-c",
+            ),
+        ),
+    )
+    suspended = CaseResult(
+        case_id="s",
+        verdicts=(),
+        suspended="flaky",
+    )
+    run = a_run(_passed("x"), errored, suspended, CaseResult(case_id="y", verdicts=()))
+    tally = run_tally(run)
+    assert (tally.unjudged, tally.suspended, tally.asked_nothing) == (1, 1, 1)
+    assert run_tally(a_run(_passed("x"))).asked_nothing == 0
+
+
+def test_the_report_names_them_only_when_there_are_some() -> None:
+    from digline.report.render import render_run_html
+
+    run = a_run(_passed("x"), CaseResult(case_id="y", verdicts=()))
+    english = render_run_html(run, locale="en")
+    assert "<li>cases asked no check <b>1</b></li>" in english
+    italian = render_run_html(run, locale="it")
+    assert "<li>casi a cui nessun controllo è posto <b>1</b></li>" in italian
+    clean = render_run_html(a_run(_passed("x")), locale="en")
+    assert "<li>cases set aside <b>0</b></li>" in clean, "the probe lost the tally"
+    assert "asked no check" not in clean
