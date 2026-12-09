@@ -36,6 +36,13 @@ file and nothing migrates it.
   other check of digline's; held out of 1.6, because a reader at schema 25
   refused the whole run for a word it did not know.
 
+### Changed
+
+- **`digline view`'s promote button reads *Keep as reference*** (in
+  Italian, *Tieni come riferimento*), where it read *Make baseline*. It does
+  what it did, under `--allow-promote` only, and `digline promote` keeps its
+  name.
+
 ### Fixed
 
 - **A tolerance declared `0` is no longer read as no tolerance** (#1062). A

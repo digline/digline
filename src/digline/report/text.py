@@ -1893,7 +1893,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "For a sampled check the raw votes are shown beneath the combined "
             "score: that is where judge noise is visible."
         ),
-        "view.promote.button": "Make baseline",
+        "view.promote.button": "Keep as reference",
         "view.promote.refused": "Refused: {why}",
         # The runs page when its list cannot be drawn: the baseline, read from
         # the store on its own, still has to reach a person who has just
@@ -4312,7 +4312,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Per un controllo campionato i voti grezzi stanno sotto al punteggio "
             "combinato: è lì che il rumore del giudice si vede."
         ),
-        "view.promote.button": "Rendi riferimento",
+        "view.promote.button": "Tieni come riferimento",
         "view.promote.refused": "Rifiutato: {why}",
         "view.list.unavailable": (
             "L'elenco delle esecuzioni non si può mostrare: {why}"

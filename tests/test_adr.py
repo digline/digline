@@ -256,6 +256,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`errored_at` and the word `one_of` are in `src/`; the keys of ADR "
         "0076, 0077 and 0078 are not written, and `OUTPUT_VERSION` is 7"
     ),
+    "0081-launch-and-a-proposals-numbers-changed-from-the-page": (
+        "accepted before its code: no `--allow-run` on `view` and no `/run` "
+        "route exist in `src/`; Part A waits for ADR 0076, Part B for train 27"
+    ),
 }
 
 
