@@ -267,8 +267,9 @@ $ diff suite.proposed.toml suite.toml
 < # environment = WRITE: mandatory, with no default: where it runs
 ---
 > environment = "dev"
-36,38c36,39
+37,40c37,40
 < # declared to the model and called in none of 3 recordings
+< # params_digest = "25353a7253a827c1"
 < type = "never"
 < tool = "issue_refund"
 ---
@@ -276,11 +277,11 @@ $ diff suite.proposed.toml suite.toml
 > type = "before"
 > first = "lookup_order"
 > then = "issue_refund"
-49c50
+53c53
 < limit = 1  # placeholder: yours to write
 ---
 > limit = 4
-72,73c73,74
+78,79c78,79
 <   rubric = "WRITE: one question a good answer says yes to"  # placeholder: yours to write
 <   judge = "provider/model"  # placeholder: yours to write, docs/declarative.md#the-judge-by-coordinates
 ---

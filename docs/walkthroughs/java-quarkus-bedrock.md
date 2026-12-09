@@ -251,7 +251,7 @@ $ diff suite.proposed.toml suite.toml
 < # environment = WRITE: mandatory, with no default: where it runs
 ---
 > environment = "dev"
-75,76c75,76
+82,83c82,83
 <   rubric = "WRITE: one question a good answer says yes to"  # placeholder: yours to write
 <   judge = "provider/model"  # placeholder: yours to write, docs/declarative.md#the-judge-by-coordinates
 ---
