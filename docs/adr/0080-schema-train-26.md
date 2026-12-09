@@ -201,14 +201,24 @@ that `counts` and `worse` do not read, and a consumer would see a
 
 ### 6. The ritual
 
+**Both halves land with the bump, in the first pull request.** The gates
+refuse a schema that no release row admits:
+`tests/test_example_caps.py::test_the_schema_this_workspace_writes_belongs_to_a_release`
+goes red the moment `SCHEMA_VERSION` moves while `pyproject.toml` names a
+release that wrote 25. Schema 25 did the same: #1034 moved it and the
+version to 1.5.0 on 2026-11-19, and 1.5.0 was tagged on 2026-12-04. The
+version moves early only because the schema does, and what stays for the
+cut is in §7, step 8.
+
 - **The schema half.**
   - `_STEPS`.
   - The twelve example references, migrated.
-  - The examples' caps.
-  - `tests/test_example_caps.py` gains `RELEASED["1.7.0"] = 26`.
+  - `tests/test_example_caps.py` gains `RELEASED["1.7.0"] = 26`. The
+    examples' caps, `<2`, admit a minor and do not move.
   - The tests that assert `SCHEMA_VERSION == 25` and the journal at 3.
-- **The version half.** Done at the cut, by `RELEASING.md`: 1.7.0,
-  `CHANGELOG.md`, `LIVE`, `docker/README.md` and `RECORDED`.
+- **The version half**, by `RELEASING.md`, *Before the tag: moving the
+  number*: 1.7.0, the claims `LIVE` pins, `docker/README.md`'s minor tag,
+  and the literals of 1.6.1 registered in `RECORDED`.
 - **The plugins.** The floor does not move. No source under `packages/`
   reads a passenger. Searched for `.tolerance`, `check_type`,
   `TYPE_OF_CLASS`, `CaseResult`, `timings`, `uncertain_cases`,
@@ -227,6 +237,7 @@ Three pull requests. Each commit is green on its own.
    - `_STEPS[25]` is written.
    - The tests move from 25 to 26 and from 3 to 4.
    - The old readers turn around.
+   - Both halves of the ritual (§6).
    - No new key is written yet.
 2. **#1062.**
    - `tolerance: float | None`.
@@ -235,6 +246,9 @@ Three pull requests. Each commit is green on its own.
    - The wire writes `0`.
 3. **`errored_at`**, and `explain` names the sample.
 4. **`one_of`** in `CheckType` and `TYPE_OF_CLASS`.
+   *Corrected 2026-12-09, before this record landed:* step 8 was *the
+   ritual*, the references, the caps, `RELEASED` and the version, and the
+   gates put all of it in step 1 (§6).
 5. **ADR 0078.**
    - `label`, `group` and `over`.
    - The recount and `common`.
@@ -249,11 +263,9 @@ Three pull requests. Each commit is green on its own.
    - `Suite.partial`.
    - The `partial` key and the refusals.
    - `--run latest`.
-8. **The ritual.**
-   - The references migrated.
-   - The caps.
-   - `RELEASED`.
-   - The version, at the cut.
+8. **The cut**, by `RELEASING.md`: the `Shipped:` lines, the changelog's
+   date, and what follows the tag. The references are migrated again only
+   if a passenger after the bump changed what they hold.
 
 Commits 1 to 4 are the first pull request, 5 the second, 6 to 8 the third.
 
