@@ -1858,7 +1858,9 @@ Suite(
   beside it and no matrix cells. A reference counted over another number of cases is
   not compared with it, in either direction: *measured over 12 cases here and 10 in the
   reference* is not a movement
-  ([ADR 0012](adr/0012-the-reading.md) §3).
+  ([ADR 0012](adr/0012-the-reading.md) §3). *From 1.7.0* the two are compared on the
+  cases both runs judged, where both documents record them
+  ([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
 - **The threshold is mandatory**, and an empty denominator, every case left out, is
   `error` and never `1.0`. `by_group`, the tolerance and a fraction like `"9/10"` work
   as they do on the other aggregates. In `suite.toml` its token is `pass_rate`.
