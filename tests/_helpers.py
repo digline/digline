@@ -10,6 +10,7 @@ test module imports another.
 
 from __future__ import annotations
 
+import copy
 import http.client
 import json
 import secrets
@@ -34,6 +35,7 @@ __all__ = [
     "copy_tracked",
     "git",
     "hand_over",
+    "migrated_to_twenty_six",
     "printing_repo",
     "run_key",
     "runs_page_as_served",
@@ -385,3 +387,20 @@ def runs_page_as_served(
         refused=refused,
         **drawn,  # pyright: ignore[reportArgumentType]
     )
+
+
+def migrated_to_twenty_six(document: Mapping[str, object]) -> dict[str, object]:
+    """`document` as the step from 25 leaves it: every per-case verdict's
+    `"tolerance": 0` taken away, and nothing else (ADR 0080 §2, §5).
+
+    For the tests that hold `upgrade_document(older) == current`: this tree
+    still writes a per-case tolerance of `0` until #1062 makes an undeclared
+    one `None`, which the writer omits, so until then the document a migration
+    produces is `current` without those zeros.
+    """
+    result = copy.deepcopy(dict(document))
+    for case in result.get("results") or []:  # type: ignore[union-attr]
+        for verdict in case.get("verdicts") or []:  # type: ignore[union-attr]
+            if verdict.get("tolerance") == 0:  # type: ignore[union-attr]
+                del verdict["tolerance"]  # type: ignore[index]
+    return result

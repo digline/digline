@@ -462,7 +462,9 @@ jobs:
           tests/test_plugin_calls.py::test_an_unreleased_entry_is_in_no_release_tag
           tests/test_wire_keys.py::test_a_bump_since_the_last_release_leaves_added_empty
           tests/test_wire_keys.py::test_no_added_key_was_shown_by_a_release_under_an_older_version
-          tests/test_one_of.py::test_a_1_5_3_reader_reads_a_run_with_one_of
+          tests/test_one_of.py::test_an_old_reader_refuses_a_run_with_one_of_on_its_version
+          tests/test_schema_train_26.py::test_an_old_reader_refuses_a_run_at_26_on_its_version
+          tests/test_schema_train_26.py::test_an_old_reader_refuses_a_journal_at_4_on_its_version
 
       # The negative half, as `docs` has it: a tag that is certainly missing,
       # because it was just removed, after a fetch that brought the rest. The

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests._helpers import stamp_journal_format
+from tests._helpers import migrated_to_twenty_six, stamp_journal_format
 from tests._tags import archived_source
 from tests.test_recorded_output import CREATED, LATER, suite
 
@@ -325,8 +325,13 @@ def test_the_step_to_thirteen_writes_nothing() -> None:
     # is a reference promoted whole (ADR 0065 §1).
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
-    assert SCHEMA_VERSION == 25
-    assert upgrade_document({**current, "schema_version": 12}) == current
+    # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
+    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
+    # expected document is `current` without it.
+    assert SCHEMA_VERSION == 26
+    assert upgrade_document(
+        {**current, "schema_version": 12}
+    ) == migrated_to_twenty_six(current)
 
 
 def test_a_none_already_recorded_is_neither_rewritten_nor_refused() -> None:
@@ -440,10 +445,11 @@ def test_this_reader_reads_what_0_14_1_wrote(tmp_path: Path) -> None:
     assert old["schema_version"] == 12
     upgraded = upgrade_document(old)
     # 17 -> 18 adds one key, `projected: false`, which every earlier document
-    # is. Nothing else moves.
+    # is. 25 -> 26 removes the per-case `tolerance` of 0 that 0.14.1 wrote,
+    # declared or not (ADR 0080 §2). Nothing else moves.
     assert upgraded.pop("projected") is False
     assert {k: v for k, v in upgraded.items() if k != "schema_version"} == {
-        k: v for k, v in old.items() if k != "schema_version"
+        k: v for k, v in migrated_to_twenty_six(old).items() if k != "schema_version"
     }
     upgraded["projected"] = False
     run = run_from_json(json.dumps(upgraded))

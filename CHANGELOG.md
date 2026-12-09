@@ -6,9 +6,15 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.7.0 — unreleased
 
-No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+digline **1.7.0**. **`SCHEMA_VERSION` moves from 25 to 26 and the journal's
+format from 3 to 4**, the schema train of [ADR 0080](docs/adr/0080-schema-train-26.md). Run
+`digline migrate` on every stored run and reference: it removes each
+per-case `"tolerance": 0`, which before 26 did not say whether a tolerance was
+declared, and writes nothing else, so a migrated run reads as it did. A run
+interrupted under 1.6 is finished by 1.6 or started again: a journal is a work
+file and nothing migrates it.
 
 ### Added
 

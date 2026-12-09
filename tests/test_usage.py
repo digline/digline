@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 import pytest
-from tests._helpers import stamp_journal_format
+from tests._helpers import migrated_to_twenty_six, stamp_journal_format
 
 from digline.core import (
     NO_CALLS,
@@ -363,8 +363,13 @@ def test_the_step_to_fourteen_writes_nothing() -> None:
     # is a reference promoted whole (ADR 0065 §1).
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
-    assert SCHEMA_VERSION == 25
-    assert upgrade_document({**current, "schema_version": 13}) == current
+    # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
+    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
+    # expected document is `current` without it.
+    assert SCHEMA_VERSION == 26
+    assert upgrade_document(
+        {**current, "schema_version": 13}
+    ) == migrated_to_twenty_six(current)
 
 
 def test_a_migrated_document_records_no_bill_and_is_not_a_zero() -> None:

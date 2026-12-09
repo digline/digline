@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests._helpers import migrated_to_twenty_six
 
 from digline.core import (
     Accuracy,
@@ -365,11 +366,14 @@ def test_migrating_a_schema_19_document_writes_nothing() -> None:
     # is a reference promoted whole (ADR 0065 §1).
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
-    assert SCHEMA_VERSION == 25
+    # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
+    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
+    # expected document is `current` without it.
+    assert SCHEMA_VERSION == 26
     current = json.loads(run_to_json(make_run([judged(Contains(needle="hello"))])))
     at_nineteen = {**current, "schema_version": 19}
     upgraded = upgrade_document(at_nineteen)
-    assert upgraded == current
+    assert upgraded == migrated_to_twenty_six(current)
     run_from_dict(upgraded)
 
 

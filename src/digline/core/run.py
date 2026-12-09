@@ -333,7 +333,15 @@ __all__ = [
 #    (ADR 0067 §6). Absent is *nothing accepted*, which is every document
 #    before 25. Outside `config_hash`: something a person did at the
 #    promotion, as `excluded_at_promotion` is.
-SCHEMA_VERSION = 25
+#
+# 26: the schema train of ADR 0080, which lists its passengers and the
+#    records that decide them. The step **removes** `"tolerance": 0` from each
+#    per-case verdict, the first step that removes a value, and writes nothing
+#    for any key the train adds: absent is *not recorded*. A per-case verdict
+#    omits `tolerance` where none was declared; before 26 it wrote one always,
+#    so a `0` did not say whether it was declared (#1062). Until the passengers
+#    land, nothing this tree writes differs from 25 but the number.
+SCHEMA_VERSION = 26
 
 
 class DocumentRefusedError(ValueError):
@@ -3135,7 +3143,10 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
             sample_means=_sample_means(raw),
         ),
         threshold=declared_number(raw, "threshold", where),
-        tolerance=declared_number(raw, "tolerance", where),
+        # Absent is *none declared*, which the step from 25 makes of every `0`
+        # written before 26, and read as `0` here, as a written `0` always was.
+        # The type that tells the two apart arrives with #1062 (ADR 0080 §2).
+        tolerance=_declared_tolerance(raw, where),
         status=_status_from(raw, where),
         # A redacted document has no `reason` to read; the marker keeps the
         # reconstructed verdict valid without inventing content. One that
@@ -3149,6 +3160,16 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
         origin=_origin_from(raw, where),
         check_type=_check_type_from(raw, where),
     )
+
+
+def _declared_tolerance(raw: Mapping[str, Any], where: str) -> float:
+    """A verdict's tolerance: `declared_number`'s rule where it is written, and
+    `0.0` where it is not. Not a silent fallback, which `_required` warns
+    against: at 26 an absent tolerance is a statement, *none declared*, and
+    `0.0` is what every reader before 26 made of the `0` that said the same.
+    (ADR 0080 §2)"""
+    tolerance = _optional_number(raw, "tolerance", where)
+    return 0.0 if tolerance is None else tolerance
 
 
 def _check_type_from(raw: Mapping[str, Any], where: str) -> CheckType | None:

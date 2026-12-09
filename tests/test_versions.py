@@ -510,6 +510,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.6.1": (
+            "the release before 1.7.0, told as history: its paragraph in the "
+            "Status block"
+        ),
         "1.6.0": (
             "the release before 1.6.1, told as history: its paragraph in the "
             "Status block"
@@ -1396,11 +1400,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "digline one. Held to the floor in the example's own pyproject.toml, "
         "langchain>=1.3.18, by tests/test_examples.py, which is where a "
         "third-party version belongs; the lock is read by neither",
-        # "1.6.1", langchain-core beside it, written by hand, is digline's own
-        # version while digline is 1.6.1, so the sweep accepts it and
-        # RECORDED may not name it (test_a_record_may_not_be_the_current_
-        # version). Register it again at the next bump: no test holds it,
-        # since tests/test_examples.py reads the langchain floor alone.
+        "1.6.1": "the langchain-core version the example was run against, "
+        "beside langchain's, not a digline one. Written by hand: no test "
+        "holds it, since tests/test_examples.py reads the langchain floor "
+        "alone. Registered again at 1.7.0, as the note that stood here while "
+        "digline was 1.6.1 asked",
     },
     "examples/langgraph/README.md": {
         "1.2.11": "the langgraph version the example was run against, not a "

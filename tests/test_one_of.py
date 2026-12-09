@@ -26,7 +26,7 @@ from digline.core import (
 )
 from digline.core.assertions import EXPECT_DIGEST, expect_digest
 from digline.core.refused import RefusedError
-from digline.core.run import run_to_json
+from digline.core.run import SCHEMA_VERSION, run_to_json
 from digline.run import Case, Response, Suite, execute
 from digline.run.suite import checks_asked
 
@@ -230,13 +230,19 @@ def test_a_case_s_list_is_held_as_its_texts_are(
         Case(id="a", expect=expect)  # type: ignore[arg-type]
 
 
-def test_a_1_5_3_reader_reads_a_run_with_one_of(tmp_path: Path) -> None:
-    """The reason `one_of` records no type yet: a run this tree writes with a
-    `OneOf` in it is read by digline 1.5.3's own reader, built from its tag.
-    With the word recorded, it refused the whole document, *check_type is not
-    one of digline's words*. Skipped where the tags are absent, as every
-    reader built from a tag is. (ADR 0069 §2, as amended 2026-12-06)"""
-    archived_source("v1.5.3", tmp_path / "old")
+@pytest.mark.parametrize("tag", ["v1.5.3", "v1.6.1"])
+def test_an_old_reader_refuses_a_run_with_one_of_on_its_version(
+    tag: str, tmp_path: Path
+) -> None:
+    """Turned at schema 26 (ADR 0080 §5). Until then `one_of` recorded no type,
+    so that digline 1.5.3's reader, built from its tag, read a run with a
+    `OneOf` in it: with the word recorded at 25, it refused the whole document,
+    *check_type is not one of digline's words* (ADR 0069 §2, as amended
+    2026-12-06). At 26 the run is refused **on its version**, by 1.5.3 and by
+    1.6.1, before any word is read: the refusal names a newer schema, never a
+    damaged check. Skipped where the tags are absent, as every reader built
+    from a tag is."""
+    archived_source(tag, tmp_path / "old")
     suite = Suite(
         tenant="acme",
         environment="dev",
@@ -266,4 +272,9 @@ def test_a_1_5_3_reader_reads_a_run_with_one_of(tmp_path: Path) -> None:
     # `digline.__version__` cannot say it: it reads the installed
     # distribution, which names this tree's version, whatever source ran.
     assert read.stdout.startswith(str(tmp_path / "old")), read.stdout
-    assert read.returncode == 0, read.stderr
+    assert read.returncode != 0
+    # Both releases wrote 25 (`RELEASED` in tests/test_example_caps.py).
+    assert f"schema_version {SCHEMA_VERSION} is not supported (expected 25)" in (
+        read.stderr
+    ), read.stderr
+    assert "check_type" not in read.stderr, read.stderr
