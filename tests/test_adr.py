@@ -235,6 +235,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted as a deferral: no `distance` exists in `digline.core`, and "
         "the record says the two conditions that reopen it"
     ),
+    "0076-a-partial-measurement": (
+        "accepted before its code: no `--case` or `--samples` on `run`, and "
+        "no `partial` key, exist in `src/`"
+    ),
 }
 
 

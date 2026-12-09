@@ -193,6 +193,14 @@ What is read, and where:
 - **No `--exclude` on `run`.** The run records every case it was asked, and a
   run that left a case out by choice would be a measurement of a suite nobody
   declared.
+  *Amended 2026-12-09 by [ADR 0076](0076-a-partial-measurement.md), the
+  bullet above kept as written.* A run that leaves cases out by choice exists
+  from then on, and only declared: `run --case ID` writes a **partial
+  measurement**, whose document says which cases and how many samples. Every
+  reader that takes a run for the suite's refuses it or steps over it:
+  `promote` and `compare` refuse it, and `--run latest`, `where` and the
+  estimate step over it. Still no `--exclude` on `run`: the cases are named,
+  never left out of a run of the suite.
 - **No silent exclusion, anywhere.** A case leaves a reference only by
   `--exclude`, with a name, a person and a time. It is said by every
   `compare` against that reference. Nothing infers an exclusion from the suite
