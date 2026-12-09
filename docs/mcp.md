@@ -43,7 +43,7 @@ The reasoning in full is [ADR 0011](adr/0011-the-mcp-server.md).
 | `compare` | `suite`, `run` | did it get worse? |
 | `diff` | `suite`, `run1`, `run2` | should I switch? |
 | `explain` | `suite`, `run` | the same run read back as typed facts, with the exit code |
-| `run` | `suite`, `acknowledge_calls`, and `series` and `max_cost_series` | measure it now |
+| `run` | `suite`, `acknowledge_calls`, `series` and `max_cost_series`, and `cases`, `samples` and `min_agreement` | measure it now |
 | `where` | `tenant`, `suite` | where the project is, and the command for the next step |
 | `record_status` | `tenant` | whether each tenant records, and how much |
 | `record_listing` | `suite` | the recorded answers, counted by the shape of the output |
@@ -288,6 +288,16 @@ with the same sentence. `where` and `explain` carry `series`, what the
 series of the run they read has spent, in clear; under `--names project` it
 is `null`, because the metadata that names a series is not projected.
 ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
+
+**A partial measurement, from 1.7.0.** `cases` and `samples` measure those
+cases alone, each `samples` times, as `digline run --case ID --samples N`
+does, and `min_agreement` gives the floor where the suite's cannot be
+reached at that count: a floor is never rescaled. Every refusal comes before
+the count is asked, and the count to type back is the partial
+measurement's. The answer's `partial` says what was chosen, its cases the
+tokens the run carries under `--names project`. `compare` refuses the run it
+wrote, naming `diff`, and this server has no `promote` to refuse
+([ADR 0076](adr/0076-a-partial-measurement.md) §5).
 
 `run` also returns **`notes`**: the lines `digline run` prints on stderr before
 the first call. One names the checks `explain`'s shape reading leaves out,

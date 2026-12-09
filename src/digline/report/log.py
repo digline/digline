@@ -193,6 +193,7 @@ class Reference:
 #: nobody can check, which is ADR 0016 §3's rule and the seven absences'.
 type ExclusionKind = Literal[
     "rejudged",
+    "partial",
     "unjudged",
     "scale_lost",
     "config_hash",
@@ -206,6 +207,7 @@ type ExclusionKind = Literal[
 
 EXCLUSIONS: tuple[ExclusionKind, ...] = (
     "rejudged",
+    "partial",
     "unjudged",
     "scale_lost",
     "config_hash",
@@ -552,6 +554,11 @@ def _why_not(latest: Run, run: Run, *, in_span: bool) -> ExclusionKind | None:
         # Zero target variance would narrow the spread with a run that asked
         # the target nothing (ADR 0015 §7).
         return "rejudged"
+    if run.partial is not None:
+        # A few cases at a count chosen at launch: its sighting of the target
+        # and the judge counts above, and its figures are not the suite's.
+        # (ADR 0076 §3)
+        return "partial"
     if unjudged_cases(run):
         return "unjudged"
     if scale_lost(run):

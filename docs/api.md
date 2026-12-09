@@ -148,6 +148,62 @@ and `compare` and `promote` refuse it. Until that ships, a `suite.py` that
 reads its cases or its samples from the environment writes a run that nothing
 marks as partial.
 
+*Noted 2026-12-09, from 1.7.0, the paragraph above kept as written:* built,
+below. The first sentence of this section still holds: `--case` and
+`--samples` choose what `run` measures and pass nothing to the suite. A
+`suite.py` that reads its cases or its samples from the environment still
+writes a run that nothing marks as partial; the marked way is the next
+section's ([ADR 0076](adr/0076-a-partial-measurement.md), *Consequences*).
+
+### A partial measurement: `run --case` and `--samples`
+
+*From 1.7.0.* `digline run --case ID --samples N` measures the cases named,
+each N times, and nothing else. `--case` is repeatable, and either option
+alone makes the measurement partial: `--samples` without `--case` is every
+case at N, and `--case` without `--samples` is those cases at the suite's
+count. In Python the same derivation is `Suite.partial(cases=…, samples=…,
+min_agreement=…)`, which returns the suite to hand to `execute`.
+
+```console
+$ digline run --suite eval/suite.py --case tc-16 --samples 10 --min-agreement 7/10
+digline: tenant 'acme' · 1 case × 10 samples = 10 calls to the target
+digline: A partial measurement: 1 of 40 cases × 10 samples, where the suite asks 3. It is not a run of the suite: promote and compare refuse it, and diff reads it
+digline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost
+digline: target: 10 calls · counts: none · cost: not known
+digline: recorded .digline/acme/runs/support/2026-12-09T17-13-14-987660-00-00-5f441c9e98260344.json
+digline: next: digline explain --suite eval/suite.py --run 2026-12-09T17-13-14-987660-00-00-5f441c9e98260344  # reads this partial measurement back; diff reads it beside another run
+2026-12-09T17-13-14-987660-00-00-5f441c9e98260344
+```
+
+Those are the lines of a suite of forty cases whose target is a function,
+which is why nothing is priced. `next` names the key: `--run latest` steps
+over a partial measurement.
+
+**Refused by name before the first call, at exit `64`, and never rescaled:**
+
+- an id the suite does not declare, and a case it declares suspended;
+- a `min_agreement` that N samples cannot reach. `--min-agreement` is then
+  mandatory, and the floor given enters the measurement's `config_hash`;
+- an `at_least "k/n"` whose n is not N times the repeats, naming the check;
+- a canary, a calibration case or a reviewed answer under fewer than two
+  samples.
+
+**What the run says, and what reads it.** The run document carries
+`partial: {cases, samples, suite_samples, suite_config_hash}`, and `run
+--json` and each row of `list`'s JSON carry it too. `promote` refuses it, and
+so does `digline view --allow-promote`. `compare` refuses it and names
+`diff`, which pairs two partial measurements at one sample count, and a
+partial measurement with a run of the suite on the cases both hold, an
+aggregate read on the cases both runs judged. `--run latest`, `where` and the
+estimate step over it, and `latest` says so on stderr; `latest` steps over a
+re-judge the same way. `list` marks it `%`, `log` leaves it out of the spread
+as `partial`, and `report`, `explain` and `digline view` read it alone, under
+a first line that says what it is. A series counts what it spent. The run's
+own exit code is its own: a partial measurement of a canary alone judged
+nothing of the system, and exits `2`. A killed one is finished by `run
+--resume`, which rebuilds the selection from the journal and refuses `--case`
+or `--samples` beside it ([ADR 0076](adr/0076-a-partial-measurement.md)).
+
 ### `suite.py` runs whenever a command reads the suite
 
 A `suite.py` is a module, and **every command that takes `--suite` executes it**,

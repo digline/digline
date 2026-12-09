@@ -82,6 +82,7 @@ from digline.core.declared import NotPassing
 from digline.core.reviewed import Against
 from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
+from digline.report.partial import partial_line
 from digline.report.sheet import SHEET
 from digline.report.text import Locale, phrase, strings
 from digline.report.timings import run_timing_lines, timing_heading
@@ -4461,6 +4462,7 @@ def render_run_html(
         "</head>\n"
         "<body>\n"
         f"<h1>{escape(title)}</h1>\n"
+        f"{_partial_block(run, locale)}"
         f'<dl class="meta">{_run_meta(run, locale)}</dl>\n'
         f"{_run_answer(run, locale)}\n"
         f"{aggregates}\n"
@@ -4484,6 +4486,15 @@ def render_run_html(
         "</body>\n"
         "</html>\n"
     )
+
+
+def _partial_block(run: Run, locale: Locale) -> str:
+    """The first line of a partial measurement's document, under its title,
+    or nothing for a run of the suite. The suite's case count is not in the
+    document, so the line says how many cases were chosen. (ADR 0076 §3)"""
+    if run.partial is None:
+        return ""
+    return f'<p class="partial">{escape(partial_line(run.partial, None, locale))}</p>\n'
 
 
 def _pointed_down(delta: AssertionDelta) -> bool:

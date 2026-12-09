@@ -75,6 +75,9 @@ __all__ = [
     "SystemConfig",
     "CaseProgress",
     "TimingSummary",
+    "Partial",
+    "partial_from_dict",
+    "partial_to_dict",
     "artifacts_sha",
     "case_from_dict",
     "case_to_dict",
@@ -1334,6 +1337,73 @@ def record_timings(metadata: Mapping[str, object]) -> dict[str, float] | None:
 
 
 @dataclass(frozen=True, slots=True)
+class Partial:
+    """What a partial measurement chose at launch: the cases, the samples, and
+    the suite it was taken from. (ADR 0076 §2)
+
+    A run that carries one is **not a run of the suite**, and every reader
+    that takes a run for one refuses it or steps over it by this mark:
+    `promote` and `compare` refuse it, `--run latest`, `where` and the
+    estimate step over it. `cases` are the selected ids in the suite's order;
+    `samples` is this measurement's count, which its own `config_hash` is
+    computed at; `suite_samples` is the suite's, so a reader says *10 samples
+    where the suite asks 3* without the suite; `suite_config_hash` is the
+    suite's as declared at launch, which ties the measurement to the state of
+    the suite it was taken from. No free text: a reason would be payload.
+    """
+
+    cases: tuple[str, ...]
+    samples: int
+    suite_samples: int
+    suite_config_hash: str
+
+    def __post_init__(self) -> None:
+        if not self.cases:
+            raise ValueError("Partial.cases must name at least one case")
+        if len(set(self.cases)) != len(self.cases):
+            raise ValueError("Partial.cases names a case twice")
+        if self.samples < 1 or self.suite_samples < 1:
+            raise ValueError("Partial.samples and suite_samples are at least 1")
+        if not self.suite_config_hash:
+            raise ValueError("Partial.suite_config_hash must not be empty")
+
+
+def partial_to_dict(partial: Partial) -> dict[str, object]:
+    return {
+        "cases": list(partial.cases),
+        "samples": partial.samples,
+        "suite_samples": partial.suite_samples,
+        "suite_config_hash": partial.suite_config_hash,
+    }
+
+
+def partial_from_dict(raw: object, where: str) -> Partial:
+    """A `partial` held to the types `partial_to_dict` writes: refused, never
+    coerced. A null is refused, as every absent-as-*not partial* key is."""
+    if not isinstance(raw, Mapping):
+        raise DocumentRefusedError(
+            f"{where}: 'partial' is a JSON {_json_type(raw)}, not an object"
+        )
+    held = cast("Mapping[str, Any]", raw)
+    cases = held.get("cases")
+    if not isinstance(cases, list) or not all(
+        isinstance(case, str) for case in cast("list[object]", cases)
+    ):
+        raise DocumentRefusedError(f"{where}: 'partial.cases' is not a list of ids")
+    digest = held.get("suite_config_hash")
+    if not isinstance(digest, str):
+        raise DocumentRefusedError(
+            f"{where}: 'partial.suite_config_hash' is not a string"
+        )
+    return Partial(
+        cases=tuple(cast("list[str]", cases)),
+        samples=declared_integer(held, "samples", f"{where} 'partial'"),
+        suite_samples=declared_integer(held, "suite_samples", f"{where} 'partial'"),
+        suite_config_hash=digest,
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class TimingSummary:
     """One declared timing over a run: how many answers reported it, and the
     median and the worst of them, in milliseconds. (ADR 0077 §3)
@@ -2267,6 +2337,12 @@ class Run:
     #: promotion, as `usage` does; a projection tokenises the names. Outside
     #: `config_hash`. (ADR 0077 §3)
     timings: Mapping[str, TimingSummary] | None = None
+    #: The cases and the samples a partial measurement chose at launch, and
+    #: the suite it was taken from. `None` on a run of the suite, and on every
+    #: document before schema 26: absent is *a run of the suite*. Never on a
+    #: reference: promotion refuses a partial measurement. Not payload; a
+    #: projection tokenises the cases. (ADR 0076 §2)
+    partial: Partial | None = None
 
     def __post_init__(self) -> None:
         if not self.tenant:
@@ -2551,6 +2627,17 @@ def _check_projected(run: Run) -> None:
     # clear. (ADR 0077 §2)
     for name in run.timings or {}:
         token("timing", "a timing's name", name)
+    # A partial measurement's cases are cases: tokens; the suite's digest is
+    # digline's. (ADR 0076 §2)
+    if run.partial is not None:
+        for case_id in run.partial.cases:
+            token("case_id", "a partial measurement's case", case_id)
+        formed(
+            "partial.suite_config_hash",
+            run.partial.suite_config_hash,
+            "a digest",
+            bool(_DIGEST.fullmatch(run.partial.suite_config_hash)),
+        )
 
     def verdict(v: Verdict, where: str, *, grouped: bool) -> None:
         family, group = (
@@ -3200,6 +3287,9 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
         # code declares. The per-answer timings are payload and go with the
         # responses above. (ADR 0077 §3)
         timings=run.timings,
+        # Carried: a mark about our own process, ids a redaction carries as
+        # every case id, and numbers. (ADR 0076 §2)
+        partial=run.partial,
     )
 
 
@@ -3586,6 +3676,11 @@ def run_to_dict(run: Run) -> dict[str, object]:
             {"timings": _timings_to_dict(run.timings)}
             if run.timings is not None
             else {}
+        ),
+        # Absent on a run of the suite, which is what a document before schema
+        # 26 says: absent is *a run of the suite*. (ADR 0076 §2)
+        **(
+            {"partial": partial_to_dict(run.partial)} if run.partial is not None else {}
         ),
     }
 
@@ -4988,6 +5083,13 @@ def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
         # `in` for `usage`'s reason: absent is *not recorded*, a null is
         # refused. (ADR 0077 §3)
         timings=None if "timings" not in raw else _timings_from(raw["timings"]),
+        # `in` for `usage`'s reason: absent is *a run of the suite*, a null is
+        # refused. (ADR 0076 §2)
+        partial=(
+            None
+            if "partial" not in raw
+            else partial_from_dict(raw["partial"], "the run")
+        ),
     )
 
 

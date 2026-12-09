@@ -72,6 +72,7 @@ __all__ = [
     "compare",
     "considered_cases",
     "counted_cases",
+    "recount_common",
     "config_deltas",
     "denominator",
     "expectation_changed",
@@ -1362,6 +1363,15 @@ def _recount(
         Common(len(shared), recounted_now.score.score, recounted_before.score.score),
         None,
     )
+
+
+def recount_common(
+    run: Run, other: Run, now: Verdict, before: Verdict
+) -> Common | None:
+    """`now`, `run`'s aggregate, and `before`, `other`'s, recounted on the
+    cases both runs judged, or `None` where it is not computed. What `diff`
+    reads where one side is a partial measurement. (ADR 0078 §6)"""
+    return _recount(run, other, now, before)[0]
 
 
 def _on_common(common: Common, now: Verdict, before: Verdict) -> tuple[Outcome, str]:

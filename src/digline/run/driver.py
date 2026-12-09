@@ -64,6 +64,7 @@ from digline.core.protocols import AroundTarget, DeclaresPrice
 from digline.core.refused import RefusedError, Written
 from digline.core.reviewed import Reviewed
 from digline.core.run import (
+    Partial,
     RecordedStep,
     record_finish,
     record_steps,
@@ -700,6 +701,21 @@ def live_step(step: RecordedStep) -> dict[str, object]:
             }
         )
     return entry
+
+
+def partial_mark(suite: Suite, *, pricing: str) -> Partial | None:
+    """The `partial` a run of `suite` carries, or `None` for a run of a suite
+    as declared: the cases and the samples chosen, the suite's own count, and
+    its `config_hash` as declared, under the price `pricing`. (ADR 0076 §2)"""
+    if suite.partial_of is None:
+        return None
+    whole = suite.partial_of.whole
+    return Partial(
+        cases=tuple(case.id for case in suite.cases),
+        samples=suite.samples,
+        suite_samples=whole.samples,
+        suite_config_hash=whole.config_hash(pricing=pricing),
+    )
 
 
 def default_mapper(response: Response, case: Case) -> EvaluatorInputs:
@@ -1885,6 +1901,7 @@ def execute(
     if on_undeclared_timing is not None:
         for name in undeclared:
             on_undeclared_timing(name)
+    price = price_digest_of(target) if pricing is None else pricing
     return Run(
         tenant=suite.tenant,
         environment=suite.environment,
@@ -1893,9 +1910,10 @@ def execute(
         # knows it: a replay's target is a wrapper around stored answers and
         # declares nothing, so `rejudge` passes the real target's digest.
         # (ADR 0022 §4)
-        config_hash=suite.config_hash(
-            pricing=price_digest_of(target) if pricing is None else pricing
-        ),
+        config_hash=suite.config_hash(pricing=price),
+        # A partial measurement says so, with the suite it was taken from,
+        # hashed under the same price. (ADR 0076 §2)
+        partial=partial_mark(suite, pricing=price),
         created_at=created_at,
         git_commit=git_commit,
         results=tuple(results),

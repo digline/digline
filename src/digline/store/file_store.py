@@ -86,6 +86,8 @@ from digline.core.run import (
     declared_integer,
     declared_version,
     key_of,
+    partial_from_dict,
+    partial_to_dict,
     run_from_json,
     run_to_json,
     totals_from_dict,
@@ -2021,6 +2023,19 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
         "judge_config": config_to_dict(header.judge_config),
         "pid": header.pid,
         "host": header.host,
+        # Absent for a run of the suite. A reader at journal format 3 that
+        # ignored it would resume a partial measurement as a whole one, which
+        # is why the format moved. (ADR 0076 §4, ADR 0080 §5)
+        **(
+            {
+                "partial": {
+                    **partial_to_dict(header.partial),
+                    "min_agreement": header.partial_min_agreement,
+                }
+            }
+            if header.partial is not None
+            else {}
+        ),
     }
 
 
@@ -2063,7 +2078,26 @@ def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
         # older digline wrote records neither, and is still finished. (#478)
         pid=_recorded_pid(raw.get("pid")),
         host=host if isinstance(host := raw.get("host"), str) else "",
+        partial=(
+            None
+            if "partial" not in raw
+            else partial_from_dict(raw["partial"], "journal header")
+        ),
+        partial_min_agreement=_journalled_agreement(raw.get("partial")),
     )
+
+
+def _journalled_agreement(raw: object) -> str | None:
+    """The `min_agreement` a partial measurement's header recorded, as given,
+    or `None`: a string or nothing, never coerced. (ADR 0076 §4)"""
+    if not isinstance(raw, Mapping):
+        return None
+    given = cast("Mapping[str, object]", raw).get("min_agreement")
+    if given is None:
+        return None
+    if not isinstance(given, str):
+        raise ValueError("journal header: 'partial.min_agreement' is not a string")
+    return given
 
 
 def _recorded_pid(value: object) -> int | None:

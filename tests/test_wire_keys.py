@@ -69,7 +69,7 @@ from digline.core import (
 )
 from digline.core.declared import NotPassing
 from digline.core.register import RecordedOutcome
-from digline.core.run import CallTotals
+from digline.core.run import CallTotals, Partial
 from digline.report import facts, headline
 from digline.report.log import (
     SPREAD_ABSENCES,
@@ -906,6 +906,28 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             errored_checks=0,
             unpriced=("model 'm' ran in a geography with no rate",),
             mint=lambda kind, text: "tok",
+        ),
+    )
+
+    # A partial measurement: `partial` on what `run` wrote and on its row in
+    # the listing. (ADR 0076 §2)
+    chosen = Partial(
+        cases=("a",), samples=10, suite_samples=3, suite_config_hash="f" * 16
+    )
+    yield (
+        "run_json of a partial measurement",
+        "run",
+        run_json(ref, plan, errored_checks=0, partial=chosen),
+    )
+    yield (
+        "runs_json with a partial measurement",
+        "runs",
+        runs_json(
+            [(keys[1], dataclasses.replace(now, partial=chosen))],
+            tenant="acme",
+            suite="qa",
+            baseline_key=None,
+            listing=Listing(runs=(ref,)),
         ),
     )
 

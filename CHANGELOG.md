@@ -34,6 +34,23 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   ([ADR 0080](docs/adr/0080-schema-train-26.md) §3); `Score.errored_at`
   carries it. A run written before 1.7.0 says, as before, that which sample
   disagreed is not recorded.
+- **A partial measurement: `digline run --case ID --samples N`.** A few cases,
+  each at a sample count chosen at launch, without paying for the whole
+  suite; `Suite.partial(cases=…, samples=…, min_agreement=…)` is the same
+  derivation in Python, and the MCP server's `run` takes `cases`, `samples`
+  and `min_agreement`. An id the suite does not declare, a suspended case, a
+  floor the count cannot reach (then `--min-agreement` is mandatory), an
+  `at_least` with another n and a canary under two samples are refused by
+  name before the first call, at exit `64`, and never rescaled. The run
+  document, `run --json` and each row of `list`'s JSON carry `partial: {cases,
+  samples, suite_samples, suite_config_hash}`. `promote` refuses it, `view
+  --allow-promote` included; `compare` refuses it and names `diff`, which
+  pairs two at one sample count and one taken at the suite's count with a run
+  of the suite, on the cases both judged; `where` and the estimate step over
+  it; `list` marks it `%`, `log` excludes it from the spread as `partial`, and
+  `report`, `explain` and `view` read it alone under a first line that says
+  what it is. `run --resume` finishes a killed one as the same measurement
+  ([ADR 0076](docs/adr/0076-a-partial-measurement.md)).
 - **Named timings inside a sample.** A target reports the milliseconds of a
   part of its sample under `Response.metadata["timings"]`, such as the one
   call that decides; the names a suite declares in `Suite.timings` are
@@ -58,6 +75,12 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
 
 ### Changed
 
+- **`--run latest` is the newest run that measured the suite.** A re-judge
+  and a partial measurement are stepped over, and the newest of each is named
+  on stderr, *"a newer re-judge exists: KEY"*. Before, `latest` after a
+  `rejudge` read the re-judge, and `compare --run latest` compared it with the
+  reference; a re-judge is now read by the key `rejudge` prints
+  ([ADR 0076](docs/adr/0076-a-partial-measurement.md) §3).
 - **An aggregate whose count moved is compared on the cases both runs
   judged** ([ADR 0078](docs/adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
   For precision, recall, accuracy, f1 and the pass rate, where a suite grew

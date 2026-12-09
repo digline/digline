@@ -159,6 +159,14 @@ it when the person gave you a budget for the hunt, and say the figure; never
 raise a ceiling to get past it. A run that did not finish is not in the sum,
 and the sentence says so.
 
+`cases` and `samples` make the run a **partial measurement**, as `digline run
+--case ID --samples N` does: those cases alone, each `samples` times. Its
+document says so; `compare` refuses it and `diff` reads it, and it can never
+become the baseline. A floor the count cannot reach is refused, never
+rescaled: then pass `min_agreement`, the floor the person chose for this
+measurement. The count to acknowledge is the partial measurement's. Use it to
+learn whether one failing case is noise, never as the gate.
+
 Before proposing a hunt that means several runs, multiply that line by the
 number of runs and say the figure out loud in your recommendation. Five runs
 over a hundred-call suite is five hundred model calls, and that is a decision

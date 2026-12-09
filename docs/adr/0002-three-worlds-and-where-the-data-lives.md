@@ -556,6 +556,14 @@ list. What the test cannot see is stated in its own docstring.*
    *Added 2026-11-22 by [ADR 0067](0067-calibrating-the-judge-against-a-person.md) §6,
    with Alessandro Prandini's rulings of that day (P-1717), and brought here by the
    change that implements it.*
+15. **`PartialMeasurementError`** — the run declares `partial`: the cases and the
+   samples chosen at launch with `run --case` and `--samples`, which a measurement of
+   the suite is not. Asked first of the run's conditions, because it names what the run
+   is rather than one of its symptoms: 2 and 13 would refuse it too, later and for a
+   reason that does not name it. The store's refusal, as 4 is, so `digline view
+   --allow-promote` meets it.
+   *Added 2026-12-09 by [ADR 0076](0076-a-partial-measurement.md) §3, and brought here
+   by the change that implements it.*
 
 *Proposed 2026-10-13: a tenth condition, `NothingJudgedError`, for a run that judged
 nothing as ADR 0049 §3 defines it, whether or not the suite declares an

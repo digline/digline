@@ -24,6 +24,7 @@ from digline.core import (
     tolerance_or_zero,
 )
 from digline.core.projection import project_check_name
+from digline.core.run import Partial, partial_to_dict
 from digline.report import contradicted_said
 from digline.run import CallPlan
 from digline.store import Listing, RunRef
@@ -250,6 +251,7 @@ def run_json(
     errored_checks: int,
     unpriced: Sequence[str] | None = None,
     mint: Minter | None = None,
+    partial: Partial | None = None,
 ) -> dict[str, object]:
     """The written run, named, with what it cost to make.
 
@@ -298,6 +300,10 @@ def run_json(
         # every reader branch on the absence. Every caller holds the run it
         # counts, so no default stands in for a count nobody took. (#654)
         "errored_checks": errored_checks,
+        # What a partial measurement chose, as its document says it, or `null`
+        # for a run of the suite. Its cases are named as the caller hands
+        # them: in clear, or the tokens of a projected run. (ADR 0076 §2)
+        "partial": None if partial is None else partial_to_dict(partial),
     }
     # Present only where a replay measured the judge's range: the sentence that
     # never states the range without the calibration beside it, for a pipeline
@@ -414,6 +420,11 @@ def runs_json(
                     "environment": run.environment,
                     "git_commit": run.git_commit,
                     "cases": len(run.results),
+                    # A partial measurement, marked as `list` marks it, or
+                    # `null` for a run of the suite. (ADR 0076 §2)
+                    "partial": (
+                        None if run.partial is None else partial_to_dict(run.partial)
+                    ),
                     # Which digline wrote each one. A caller choosing between runs
                     # can see that one of them came from a release it does not have,
                     # which is the same fact the CLI prints on stderr. (ADR 0014 §3)

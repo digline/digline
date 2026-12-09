@@ -143,15 +143,27 @@ def estimate(
     # A replay judged answers it read off another run and called no target,
     # so its bill is a judge's alone and says nothing of what a run costs: it
     # read as 0 USD where it was the newest. (ADR 0064 §1, as amended)
-    measured_runs = [run for run in runs if run.rejudged_from is None]
+    # And a partial measurement measured a case mix nobody chose for the
+    # suite, at a count nobody declared for it. (ADR 0076 §3)
+    measured_runs = [
+        run for run in runs if run.rejudged_from is None and run.partial is None
+    ]
     if not measured_runs:
-        newest_replay = max(runs, key=lambda r: r.created_at)
-        key = key_of(newest_replay.created_at, newest_replay.config_hash)
+        newest_other = max(runs, key=lambda r: r.created_at)
+        key = key_of(newest_other.created_at, newest_other.config_hash)
+        if all(run.partial is None for run in runs):
+            return Estimate(
+                key=None,
+                why=(
+                    f"its stored runs are replays, the newest {key}, and a "
+                    "replay calls no target"
+                ),
+            )
         return Estimate(
             key=None,
             why=(
-                f"its stored runs are replays, the newest {key}, and a replay "
-                "calls no target"
+                f"its stored runs are partial measurements or replays, the "
+                f"newest {key}, and neither is a run of the suite"
             ),
         )
     # The newest of this run's series where the suite has one: a series is a

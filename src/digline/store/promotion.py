@@ -62,6 +62,7 @@ from digline.core.run import (
     AcceptedContradiction,
     CaseResult,
     CrossingRefusedError,
+    Partial,
     Run,
     crossing_refusal,
     key_of,
@@ -76,6 +77,7 @@ from digline.store.protocol import (
     ErroredRunError,
     ExclusionRefusedError,
     NothingJudgedError,
+    PartialMeasurementError,
     ReplayedRunError,
     UnacceptedPinsError,
     UncalibratedRunError,
@@ -98,6 +100,7 @@ __all__ = [
 #: is the point of writing it down rather than returning bare `Exception`.
 type PromotionRefusal = (
     ConfigMismatchError
+    | PartialMeasurementError
     | ReplayedRunError
     | ErroredRunError
     | UncalibratedRunError
@@ -106,6 +109,13 @@ type PromotionRefusal = (
     | CrossingRefusedError
     | NothingJudgedError
 )
+
+
+def partial_cases(partial: Partial) -> str:
+    """`1 case`, `3 cases`: how many a partial measurement chose. The suite's
+    own count is not the store's to read. (ADR 0076 §3)"""
+    count = len(partial.cases)
+    return "1 case" if count == 1 else f"{count} cases"
 
 
 def refusals_for(
@@ -153,6 +163,19 @@ def refusals_for(
     """
     key = key_of(run.created_at, run.config_hash)
     refusals: list[PromotionRefusal] = []
+
+    # First, before the document's own conditions: what the run is, and not
+    # one of its symptoms. The configuration check and condition 13 would
+    # refuse it too, for a reason that does not name it. (ADR 0076 §3)
+    if run.partial is not None:
+        refusals.append(
+            PartialMeasurementError(
+                f"run {key} is a partial measurement "
+                f"({partial_cases(run.partial)} × {run.partial.samples} "
+                "samples): a reference is a measurement of the suite. Run the "
+                "suite"
+            )
+        )
 
     # Condition 9, first of the document's (the docstring says why), and
     # whatever the `Disclosure`: a baseline is the complete run, every

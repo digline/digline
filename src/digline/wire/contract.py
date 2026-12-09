@@ -2465,6 +2465,24 @@ _TIMINGS: tuple[_AddedKey, ...] = (
     _AddedKey("explain", "timings", _k(_map(_Obj("timing")), "null"), _TIMINGS_AT_8),
 )
 
+_PARTIAL_AT_8 = "ADR 0076 §2; a partial measurement, the cases and samples chosen"
+_PARTIAL: tuple[_AddedKey, ...] = (
+    # On what `run` wrote and on each row `list` gives: `null` for a run of
+    # the suite. (ADR 0076 §2, ADR 0080 §1)
+    _AddedKey("run", "partial", _k(_Obj("partial"), "null"), _PARTIAL_AT_8),
+    _AddedKey("runs.row", "partial", _k(_Obj("partial"), "null"), _PARTIAL_AT_8),
+    *_shape_added(
+        "partial",
+        {
+            "cases": _STRINGS,
+            "samples": _INT,
+            "suite_samples": _INT,
+            "suite_config_hash": _STR,
+        },
+        _PARTIAL_AT_8,
+    ),
+)
+
 #: The shape of every document under `OUTPUT_VERSION = 8`: 5's base, what 5
 #: added after it was pinned, what 6 moved, what 6 added after it was pinned,
 #: and what 8 moved and added. 7 moved meaning and one word `Outcome` owns, so
@@ -2472,7 +2490,8 @@ _TIMINGS: tuple[_AddedKey, ...] = (
 #: under `OUTPUT_VERSION = 8` once a release has written 8: an added key then
 #: goes in `_ADDED`, and anything else is a bump.
 _BASE: Mapping[str, Mapping[str, _Key]] = _derive(
-    _BASE_AT_5, (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8, *_TIMINGS)
+    _BASE_AT_5,
+    (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8, *_TIMINGS, *_PARTIAL),
 )
 
 #: Every key added under `OUTPUT_VERSION = 8` since its `_BASE` was pinned, one
@@ -2528,5 +2547,5 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
     8,
-    "a384492c3316166755280d06ce238c8ae8ffced7421a2e5f73a4ec5bbc18f589",
+    "f2c10da02eb12c7bd3d3890f5efc33bbb7852ee93067d7636e9aa5a248c24a8a",
 )

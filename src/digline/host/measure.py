@@ -26,6 +26,7 @@ from digline.core import (
     Run,
     SystemConfig,
 )
+from digline.core.ratio import ratio_as_written
 from digline.core.run import SCHEMA_VERSION, key_of
 from digline.host.environment import this_process
 from digline.host.gate import marking
@@ -44,6 +45,7 @@ from digline.run import (
     price_digest_of,
     target_config,
 )
+from digline.run.driver import partial_mark
 from digline.store import (
     JournalHeader,
     JournalRefusedError,
@@ -175,6 +177,15 @@ def prepare(
         pinned=tuple(pinned),
         target_config=target_config(target),
         judge_config=judge_config(suite),
+        # What a partial measurement chose, as the run will say it, and the
+        # floor given beside its count: what `--resume` rebuilds it from, and
+        # what refuses a resume as another measurement. (ADR 0076 §4)
+        partial=partial_mark(suite, pricing=price_digest_of(target)),
+        partial_min_agreement=(
+            None
+            if suite.partial_of is None or suite.partial_of.min_agreement is None
+            else ratio_as_written(suite.partial_of.min_agreement)
+        ),
     )
     # Which process opens this leg, and on which host: what tells a journal
     # whose process is still running from one that was killed. Read here, where
