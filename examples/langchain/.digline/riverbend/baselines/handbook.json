@@ -30,8 +30,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -40,8 +39,7 @@
           "reason": "'handbook/' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -50,8 +48,7 @@
           "reason": "'```' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -76,8 +73,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -86,8 +82,7 @@
           "reason": "'handbook/' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -96,8 +91,7 @@
           "reason": "'```' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -122,8 +116,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -132,8 +125,7 @@
           "reason": "'handbook/' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -142,8 +134,7 @@
           "reason": "'```' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -168,8 +159,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -178,8 +168,7 @@
           "reason": "'handbook/' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -188,8 +177,7 @@
           "reason": "'```' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -214,8 +202,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -224,8 +211,7 @@
           "reason": "'handbook/' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -234,8 +220,7 @@
           "reason": "'```' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -260,8 +245,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -270,8 +254,7 @@
           "reason": "'handbook/' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -280,8 +263,7 @@
           "reason": "'```' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -306,8 +288,7 @@
           "reason": "conforms to the schema",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -316,8 +297,7 @@
           "reason": "'handbook/' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -326,8 +306,7 @@
           "reason": "'```' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",

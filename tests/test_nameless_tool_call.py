@@ -22,7 +22,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests._helpers import migrated_to_twenty_six, stamp_journal_format
+from tests._helpers import (
+    as_written_before_26,
+    migrated_to_twenty_six,
+    stamp_journal_format,
+)
 from tests._tags import archived_source
 from tests.test_recorded_output import CREATED, LATER, suite
 
@@ -326,12 +330,13 @@ def test_the_step_to_thirteen_writes_nothing() -> None:
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
-    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
-    # expected document is `current` without it.
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
     assert SCHEMA_VERSION == 26
-    assert upgrade_document(
-        {**current, "schema_version": 12}
-    ) == migrated_to_twenty_six(current)
+    assert (
+        upgrade_document({**as_written_before_26(current), "schema_version": 12})
+        == current
+    )
 
 
 def test_a_none_already_recorded_is_neither_rewritten_nor_refused() -> None:
@@ -343,7 +348,7 @@ def test_a_none_already_recorded_is_neither_rewritten_nor_refused() -> None:
     for call in recorded_calls(document):
         call.pop("tool_absence", None)
         call.setdefault("tool", "None")
-    at_twelve = {**document, "schema_version": 12}
+    at_twelve = {**as_written_before_26(document), "schema_version": 12}
     upgraded = upgrade_document(at_twelve)
     assert recorded_calls(upgraded)[0] == {**recorded_calls(at_twelve)[0]}
     assert recorded_calls(upgraded)[0]["tool"] == "None"
@@ -416,6 +421,7 @@ def test_0_14_1_refuses_the_omitted_tool_by_name_at_any_schema(tmp_path: Path) -
             execute(nameless_suite(), unnamed_then_lookup(), created_at=CREATED)
         )
     )
+    written = as_written_before_26(written)
     written["schema_version"] = 12
     document = tmp_path / "run.json"
     document.write_text(json.dumps(written), encoding="utf-8")

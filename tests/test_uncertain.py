@@ -22,9 +22,11 @@ from digline.core import (
     Run,
     uncertain_cases,
 )
+from digline.core.run import run_from_dict, run_to_dict
 from digline.report import render_run_html
 from digline.report.explain import TallyFact, explain_text, facts
 from digline.run import Case, Response, Suite, execute
+from digline.store.migrate import upgrade_document
 from digline.wire import explain_json
 
 TORN: Iterator[float] = itertools.cycle([1.0, 0.0, 1.0])
@@ -40,8 +42,11 @@ def judge(prompt: str) -> JudgeReply:
     return JudgeReply(score=1.0, reason="clearly")
 
 
-@pytest.fixture(scope="module")
-def run() -> Run:
+def judged(*, at_twenty_five: bool) -> Run:
+    """`none?` declares `0.0`. Written at 25, where every verdict wrote a
+    tolerance and `0` was the only way a judge could say *none*, and migrated:
+    the step takes the `0` away, and the check declares none (#1062, ADR 0080
+    §2). Run here, it is a `0` declared."""
     suite = Suite(
         tenant="acme",
         environment="dev",
@@ -54,11 +59,32 @@ def run() -> Run:
         samples=3,
         min_agreement="2/3",
     )
-    return execute(
+    ran = execute(
         suite,
         lambda case: Response(output=case.id, cost_usd=0.0),
         created_at="2026-11-14T00:00:00+00:00",
     )
+    if not at_twenty_five:
+        return ran
+    return run_from_dict(upgrade_document({**run_to_dict(ran), "schema_version": 25}))
+
+
+@pytest.fixture(scope="module")
+def run() -> Run:
+    return judged(at_twenty_five=True)
+
+
+def test_a_tolerance_of_0_declared_is_a_margin_of_0() -> None:
+    """The other half of #1062: a judge that declares `0` on purpose is not
+    held to a margin it did not choose. `close` sits 0.02 over the threshold,
+    near under `0.05` and not under `0`."""
+    found = uncertain_cases(judged(at_twenty_five=False))
+    assert all(item.declared for item in found)
+    assert {(item.case_id, item.margin) for item in found} == {
+        ("torn", 0.05),
+        ("torn", 0.0),
+        ("close", 0.05),
+    }
 
 
 def test_a_split_and_a_mean_at_the_threshold_are_found_and_a_firm_one_is_not(

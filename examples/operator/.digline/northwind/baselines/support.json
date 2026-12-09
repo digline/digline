@@ -21,8 +21,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "starts_capitalised",
@@ -31,8 +30,7 @@
           "reason": "pattern /^[A-Z]/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -45,8 +43,7 @@
           "reason": "145 characters, within bounds (at most 400)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -116,8 +113,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "starts_capitalised",
@@ -126,8 +122,7 @@
           "reason": "pattern /^[A-Z]/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -140,8 +135,7 @@
           "reason": "142 characters, within bounds (at most 400)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",
@@ -211,8 +205,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "starts_capitalised",
@@ -221,8 +214,7 @@
           "reason": "pattern /^[A-Z]/ matched",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -235,8 +227,7 @@
           "reason": "119 characters, within bounds (at most 400)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "llm_rubric",

@@ -19,6 +19,7 @@ import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any, cast
 
 from digline.cli import EXIT_OK
 from digline.core import NO_BASELINE, Run, key_of, project
@@ -35,6 +36,7 @@ __all__ = [
     "copy_tracked",
     "git",
     "hand_over",
+    "as_written_before_26",
     "migrated_to_twenty_six",
     "printing_repo",
     "run_key",
@@ -178,8 +180,11 @@ def stamp_journal_format(
 
     So a test can build the file an *older* digline wrote out of the one this
     digline writes — a format-1 journal, of which every 0.15.x one is an
-    example. Only the header is edited: the case lines keep whatever they hold,
-    which is what a reader that ignores unknown keys would have met anyway.
+    example. The header is edited, and the case lines keep whatever they hold,
+    which is what a reader that ignores unknown keys would have met anyway, but
+    for one thing: below format 4 a leg was written by a digline before schema
+    26, which wrote a `"tolerance"` on every verdict, so a verdict without one
+    gets `0` (#1062, ADR 0080 §2).
 
     It asserts that it found a leg. A rewrite that silently matched nothing
     would leave the test asserting the *current* format while claiming to assert
@@ -192,9 +197,24 @@ def stamp_journal_format(
         lines = leg.read_text(encoding="utf-8").splitlines()
         header = json.loads(lines[0])
         header["journal_version"] = version
-        leg.write_text(
-            "\n".join([json.dumps(header), *lines[1:]]) + "\n", encoding="utf-8"
-        )
+        body = lines[1:]
+        if version < 4:
+            body = [json.dumps(_with_tolerances(json.loads(line))) for line in body]
+        leg.write_text("\n".join([json.dumps(header), *body]) + "\n", encoding="utf-8")
+
+
+def _with_tolerances(value: Any) -> Any:
+    """`value` with `"tolerance": 0` on every verdict that has none, at any
+    depth: a verdict is a mapping under a `verdicts` list."""
+    if isinstance(value, dict):
+        out = {k: _with_tolerances(v) for k, v in cast(dict[str, Any], value).items()}
+        for verdict in cast(list[object], out.get("verdicts") or []):
+            if isinstance(verdict, dict):
+                cast(dict[str, Any], verdict).setdefault("tolerance", 0)
+        return out
+    if isinstance(value, list):
+        return [_with_tolerances(v) for v in cast(list[Any], value)]
+    return value
 
 
 def hand_over(port: int, launch: str) -> str:
@@ -389,14 +409,26 @@ def runs_page_as_served(
     )
 
 
+def as_written_before_26(document: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of `document`, a run this tree wrote, as a digline before 26
+    wrote it: a per-case `"tolerance": 0` wherever none was declared, because
+    every verdict wrote one (#1062, ADR 0080 §2). For a test that lowers a
+    document's `schema_version`: without it, the step from 25 refuses the
+    document, as it refuses any verdict that no digline before 26 wrote."""
+    older = copy.deepcopy(dict(document))
+    for case in cast(list[dict[str, Any]], older.get("results") or []):
+        for verdict in cast(list[dict[str, Any]], case.get("verdicts") or []):
+            verdict.setdefault("tolerance", 0)
+    return older
+
+
 def migrated_to_twenty_six(document: Mapping[str, object]) -> dict[str, object]:
     """`document` as the step from 25 leaves it: every per-case verdict's
     `"tolerance": 0` taken away, and nothing else (ADR 0080 §2, §5).
 
-    For the tests that hold `upgrade_document(older) == current`: this tree
-    still writes a per-case tolerance of `0` until #1062 makes an undeclared
-    one `None`, which the writer omits, so until then the document a migration
-    produces is `current` without those zeros.
+    For a test that holds a document an old digline wrote against what the
+    migration makes of it: that digline wrote `0` for every per-case
+    tolerance, declared or not.
     """
     result = copy.deepcopy(dict(document))
     for case in result.get("results") or []:  # type: ignore[union-attr]

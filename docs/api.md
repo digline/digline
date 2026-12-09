@@ -2091,7 +2091,7 @@ class MaxWords(AssertionBase):
     limit: int
     name: str = "max_words"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     accepts: frozenset[OutputKind] = TEXT_ONLY
 
     def __call__(self, inputs: EvaluatorInputs) -> Verdict:
@@ -2106,7 +2106,10 @@ class MaxWords(AssertionBase):
 `_graded(value, reason, metadata=...)`, plus `_accept(output)` which applies
 `accepts`. **Threshold and tolerance are excluded from the identity**: they are
 *how* you judge, not *what* you check, so raising a threshold leaves the
-verdicts paired and the comparison says so.
+verdicts paired and the comparison says so. A `tolerance` of `None` declares
+none, which the run document omits; `0.0` declares `0`, which it writes. Only
+the [uncertain reading](explain.md#a-verdict-that-is-not-firm) tells the two
+apart; a check typed `tolerance: float` is accepted as before.
 
 **A judge is in the identity by its type, not its value.** Two functions are
 one judge to it, and so are two `AnthropicJudge`s on different models; a model

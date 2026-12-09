@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 import pytest
-from tests._helpers import migrated_to_twenty_six
+from tests._helpers import as_written_before_26
 
 from digline.core import (
     NO_CALLS,
@@ -547,15 +547,15 @@ def test_migrating_a_schema_20_line_writes_no_marker() -> None:
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
-    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
-    # expected document is `current` without it.
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
     assert SCHEMA_VERSION == 26
     current = run_to_dict(execute(suite(), Answering(), created_at=CREATED))
     for line in lines(current).values():
         line.pop("every_call_seen")
         line.pop("every_cost_known")
-    upgraded = upgrade_document({**current, "schema_version": 20})
-    assert upgraded == migrated_to_twenty_six(current)
+    upgraded = upgrade_document({**as_written_before_26(current), "schema_version": 20})
+    assert upgraded == current
     usage = run_from_json(json.dumps(upgraded)).usage
     assert usage is not None
     assert usage.target.every_call_seen is None

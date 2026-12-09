@@ -459,7 +459,14 @@ def test_each_step_keeps_its_declared_nature(version: int) -> None:
     step = _STEPS[version]
     full = _before(version, step)
     outcome = _holds(step, full)
-    expected = {Adds: "added", Removes: "removed"}.get(type(step.nature), "same")
+    nature = step.nature
+    expected = (
+        "added"
+        if isinstance(nature, Adds)
+        else "removed"
+        if isinstance(nature, Removes)
+        else "same"
+    )
     assert outcome == expected
     if isinstance(step.nature, Adds):
         after = _apply(step, full)

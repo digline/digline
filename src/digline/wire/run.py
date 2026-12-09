@@ -21,6 +21,7 @@ from digline.core import (
     Withheld,
     contradicted,
     crossing_refusal,
+    tolerance_or_zero,
 )
 from digline.core.projection import project_check_name
 from digline.report import contradicted_said
@@ -429,7 +430,7 @@ def runs_json(
                             "status": verdict.status,
                             "score": verdict.score.score,
                             "threshold": verdict.threshold,
-                            "tolerance": verdict.tolerance,
+                            "tolerance": tolerance_or_zero(verdict.tolerance),
                         }
                         for verdict in run.aggregate
                     ],
@@ -469,7 +470,7 @@ def _verdict_document(verdict: Verdict, disclosure: Disclosure) -> dict[str, obj
         "status": verdict.status,
         "score": verdict.score.score,
         "threshold": verdict.threshold,
-        "tolerance": verdict.tolerance,
+        "tolerance": tolerance_or_zero(verdict.tolerance),
         # The instrument's own readings, as recorded. A score of 0.667 with no
         # interval beside it cannot say whether it was measured once or five
         # times, and telling a wobble from a drift — AGENTS.md §3 — is the

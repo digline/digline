@@ -49,6 +49,7 @@ from digline.core.types import (
     declared_floor,
     floor_width_refusal,
     output_kind,
+    tolerance_or_zero,
     travels,
 )
 
@@ -339,8 +340,8 @@ __all__ = [
 #    per-case verdict, the first step that removes a value, and writes nothing
 #    for any key the train adds: absent is *not recorded*. A per-case verdict
 #    omits `tolerance` where none was declared; before 26 it wrote one always,
-#    so a `0` did not say whether it was declared (#1062). Until the passengers
-#    land, nothing this tree writes differs from 25 but the number.
+#    so a `0` did not say whether it was declared (#1062). Each key of the
+#    train is written by the commit that brings its passenger.
 SCHEMA_VERSION = 26
 
 
@@ -2648,7 +2649,8 @@ def config_hash(
     """
     assertions = tuple(assertions)
     entries = sorted(
-        (a.identity, _num(a.threshold), _num(a.tolerance)) for a in assertions
+        (a.identity, _num(a.threshold), _num(tolerance_or_zero(a.tolerance)))
+        for a in assertions
     )
     # `samples` belongs here and not in any assertion's identity: it changes how
     # confidently every check is judged, exactly as a threshold changes where
@@ -3033,9 +3035,12 @@ def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
         "score": None if verdict.score.score is None else _num(verdict.score.score),
         "status": verdict.status,
         "threshold": _num(verdict.threshold),
-        "tolerance": _num(verdict.tolerance),
         "metadata": canonical(verdict.score.metadata),
     }
+    # Omitted where none was declared, so that a `0` written is a `0` declared.
+    # (#1062, ADR 0080 §2)
+    if verdict.tolerance is not None:
+        payload["tolerance"] = _num(verdict.tolerance)
     # Absent when there is one sample, never `null`: an unsampled check records
     # nothing, so a run file from a suite left at `samples=1` is byte for byte
     # the file that suite produced before ADR 0006. (ADR 0006 §4)
@@ -3143,9 +3148,9 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
             sample_means=_sample_means(raw),
         ),
         threshold=declared_number(raw, "threshold", where),
-        # Absent is *none declared*, which the step from 25 makes of every `0`
-        # written before 26, and read as `0` here, as a written `0` always was.
-        # The type that tells the two apart arrives with #1062 (ADR 0080 §2).
+        # Absent is *none declared*, `None`, which the step from 25 makes of
+        # every `0` written before 26; a `0` written is a `0` declared. (#1062,
+        # ADR 0080 §2)
         tolerance=_declared_tolerance(raw, where),
         status=_status_from(raw, where),
         # A redacted document has no `reason` to read; the marker keeps the
@@ -3162,14 +3167,12 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
     )
 
 
-def _declared_tolerance(raw: Mapping[str, Any], where: str) -> float:
+def _declared_tolerance(raw: Mapping[str, Any], where: str) -> float | None:
     """A verdict's tolerance: `declared_number`'s rule where it is written, and
-    `0.0` where it is not. Not a silent fallback, which `_required` warns
-    against: at 26 an absent tolerance is a statement, *none declared*, and
-    `0.0` is what every reader before 26 made of the `0` that said the same.
-    (ADR 0080 §2)"""
-    tolerance = _optional_number(raw, "tolerance", where)
-    return 0.0 if tolerance is None else tolerance
+    `None` where it is not. Not a silent fallback, which `_required` warns
+    against: at 26 an absent tolerance is a statement, *none declared*, which
+    `migrate` made of every `0` written before 26. (#1062, ADR 0080 §2)"""
+    return _optional_number(raw, "tolerance", where)
 
 
 def _check_type_from(raw: Mapping[str, Any], where: str) -> CheckType | None:

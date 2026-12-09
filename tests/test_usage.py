@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 import pytest
-from tests._helpers import migrated_to_twenty_six, stamp_journal_format
+from tests._helpers import as_written_before_26, stamp_journal_format
 
 from digline.core import (
     NO_CALLS,
@@ -364,12 +364,13 @@ def test_the_step_to_fourteen_writes_nothing() -> None:
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
-    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
-    # expected document is `current` without it.
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
     assert SCHEMA_VERSION == 26
-    assert upgrade_document(
-        {**current, "schema_version": 13}
-    ) == migrated_to_twenty_six(current)
+    assert (
+        upgrade_document({**as_written_before_26(current), "schema_version": 13})
+        == current
+    )
 
 
 def test_a_migrated_document_records_no_bill_and_is_not_a_zero() -> None:
@@ -390,7 +391,7 @@ def test_the_hash_survives_the_migration() -> None:
     configuration without re-promotion."""
     declared = suite()
     run = execute(declared, Counting(), created_at=CREATED)
-    at_thirteen = {**run_to_dict(run), "schema_version": 13}
+    at_thirteen = {**as_written_before_26(run_to_dict(run)), "schema_version": 13}
     upgraded = upgrade_document(at_thirteen)
     assert upgraded["config_hash"] == declared.config_hash()
 

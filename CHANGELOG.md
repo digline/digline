@@ -29,6 +29,13 @@ file and nothing migrates it.
 
 ### Fixed
 
+- **A tolerance declared `0` is no longer read as no tolerance** (#1062). A
+  check that declares none now writes no `tolerance`, and one that declares
+  `0` writes it, so an uncertain verdict is held to the default margin of
+  0.05 only where no tolerance was declared, and to `0` where `0` was. A
+  judge's tolerance is mandatory, so a judge declaring `0.0` is now held to
+  `0`. The `--json` output still writes `0` where none was declared, and no
+  suite's `config_hash` moves.
 - **`promote` no longer says a case asked no check *could not be judged*.**
   Since 1.6.1 those words name a case where a check was there and could not
   answer. A run whose every case was asked no check is still refused, and the

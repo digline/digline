@@ -45,6 +45,7 @@ from digline.core import (
     redact,
     run_from_json,
     run_to_json,
+    tolerance_or_zero,
     with_noise_interval,
 )
 from digline.core.run import SCHEMA_VERSION, run_from_dict
@@ -744,11 +745,15 @@ def with_aggregates(run: Run) -> Run:
     for recorded in run.aggregate:
         assertion = (
             Precision(
-                over=AGREES, threshold=recorded.threshold, tolerance=recorded.tolerance
+                over=AGREES,
+                threshold=recorded.threshold,
+                tolerance=tolerance_or_zero(recorded.tolerance),
             )
             if recorded.score.name == "precision"
             else Accuracy(
-                over=AGREES, threshold=recorded.threshold, tolerance=recorded.tolerance
+                over=AGREES,
+                threshold=recorded.threshold,
+                tolerance=tolerance_or_zero(recorded.tolerance),
             )
         )
         verdict = with_noise_interval(assertion, outcomes)

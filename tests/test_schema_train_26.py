@@ -8,22 +8,36 @@ file.
 
 from __future__ import annotations
 
+import copy
+import itertools
 import json
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from tests._tags import archived_source
 
-from digline.core import Contains, Precision
-from digline.core.run import SCHEMA_VERSION, run_to_dict, run_to_json
+from digline.core import (
+    Contains,
+    JudgeReply,
+    LlmRubric,
+    Precision,
+    Run,
+    compare,
+)
+from digline.core.run import SCHEMA_VERSION, run_from_dict, run_to_dict, run_to_json
 from digline.host import measure, prepare
+from digline.report import headline, render_html, render_run_html
+from digline.report.explain import explain_text, facts
 from digline.run import Case, Response, Suite, execute
 from digline.store import JOURNAL_VERSION, FileResultStore, journal_key
 from digline.store.migrate import NonAdditiveError, migrate_file, upgrade_document
+from digline.wire import compare_json, explain_json
 
 CREATED = "2026-12-09T00:00:00+00:00"
 
@@ -59,11 +73,21 @@ def tolerances(document: dict[str, Any]) -> list[object]:
     ]
 
 
+def as_twenty_five(document: dict[str, Any]) -> dict[str, Any]:
+    """`document` as a digline at 25 wrote it: stamped 25, and a per-case
+    tolerance of `0` written wherever none was declared, because before 26 every
+    verdict wrote one (#1062)."""
+    older = copy.deepcopy(document)
+    for case in older["results"]:
+        for verdict in case["verdicts"]:
+            verdict.setdefault("tolerance", 0)
+    return {**older, "schema_version": 25}
+
+
 def at_twenty_five() -> dict[str, Any]:
-    """A run this tree writes, stamped 25: until #1062 the writer still writes
-    every tolerance, which is what a schema-25 document holds."""
-    document = run_to_dict(execute(a_suite(), answering, created_at=CREATED))
-    return {**document, "schema_version": 25}
+    return as_twenty_five(
+        run_to_dict(execute(a_suite(), answering, created_at=CREATED))
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -119,8 +143,131 @@ def test_nothing_the_train_adds_is_written_yet() -> None:
     assert "timings" not in text
     assert "errored_at" not in text
     assert '"over"' not in text
-    for case in document["results"]:
+    for case in cast(list[dict[str, object]], document["results"]):
         assert "label" not in case and "group" not in case
+
+
+# --------------------------------------------------------------------------- #
+# A migrated document reads as before: report, explain and compare, byte for
+# byte (ADR 0080 §8)
+# --------------------------------------------------------------------------- #
+
+TORN: Iterator[float] = itertools.cycle([1.0, 0.0, 1.0])
+
+
+def judge(prompt: str) -> JudgeReply:
+    """`torn` splits its samples, `close` sits 0.02 over the threshold, `firm`
+    is far above it: the cases `uncertain` reads."""
+    if "torn" in prompt:
+        return JudgeReply(score=next(TORN), reason="it depends")
+    if "close" in prompt:
+        return JudgeReply(score=0.52, reason="barely")
+    return JudgeReply(score=1.0, reason="clearly")
+
+
+def judged_run(created_at: str) -> Run:
+    """Two judges. One declares `0.05`; the other was written `0.0` by an author
+    at 25, where that said *none*: no judge could say it otherwise."""
+    suite = Suite(
+        tenant="acme",
+        environment="dev",
+        name="support",
+        assertions=[
+            LlmRubric(rubric="declared?", judge=judge, threshold=0.5, tolerance=0.05),
+            LlmRubric(rubric="none?", judge=judge, threshold=0.5, tolerance=0.0),
+            Contains(needle="o"),
+        ],
+        cases=[Case(id="torn"), Case(id="close"), Case(id="firm")],
+        samples=3,
+        min_agreement="2/3",
+    )
+    return execute(
+        suite,
+        lambda case: Response(output=case.id, cost_usd=0.0),
+        created_at=created_at,
+    )
+
+
+def read_at_twenty_five(run: Run) -> Run:
+    """`run` as a reader at 25 took it from a file: written and read back, as a
+    reading of a stored run always is, with every per-case `0` read as *none
+    declared*, which is the `None` a 26 reader holds for it."""
+    run = run_from_dict(json.loads(run_to_json(run)))
+    return replace(
+        run,
+        results=tuple(
+            replace(
+                case,
+                verdicts=tuple(
+                    replace(verdict, tolerance=None)
+                    if verdict.tolerance == 0
+                    else verdict
+                    for verdict in case.verdicts
+                ),
+            )
+            for case in run.results
+        ),
+    )
+
+
+def readings(run: Run, baseline: Run) -> dict[str, str]:
+    """Every surface §8 names, as text: the run's report, its explain in prose
+    and in JSON, and the comparison's report, explain and JSON."""
+    comparison = compare(run, baseline)
+    alone = facts(run)
+    paired = facts(run, comparison)
+    head = headline(comparison, run, baseline, locale="en", declared=None)
+    return {
+        "report": render_run_html(run, locale="en"),
+        "explain": "\n".join(explain_text(alone, locale="en")),
+        "explain --json": json.dumps(
+            explain_json(alone, reading="run", exit_code=0, run=run), sort_keys=True
+        ),
+        "compare report": render_html(
+            comparison, run, baseline, locale="en", declared=None
+        ),
+        "compare explain": "\n".join(explain_text(paired, locale="en")),
+        "compare --json": json.dumps(
+            compare_json(comparison, head, baseline=baseline, full=True, run=run),
+            sort_keys=True,
+        ),
+    }
+
+
+def migrated(run: Run, *, removing: bool) -> Run:
+    """`run` written at 25 and read back at 26: through the step, or, for the
+    control, stamped 26 with every `0` left where 25 wrote it."""
+    older = as_twenty_five(run_to_dict(run))
+    if removing:
+        return run_from_dict(upgrade_document(older))
+    return run_from_dict({**older, "schema_version": SCHEMA_VERSION})
+
+
+def test_a_migrated_document_reads_as_it_did_at_25_byte_for_byte() -> None:
+    run = judged_run("2026-12-09T01:00:00+00:00")
+    baseline = judged_run("2026-12-09T00:00:00+00:00")
+    before = readings(read_at_twenty_five(run), read_at_twenty_five(baseline))
+    after = readings(migrated(run, removing=True), migrated(baseline, removing=True))
+    assert (
+        "a margin of 0.05, because the check declares no tolerance"
+        in (before["explain"])
+    )
+    for surface, text in before.items():
+        assert after[surface] == text, surface
+
+
+def test_the_control_without_the_removal_moves_the_uncertain_reading() -> None:
+    """The same document stamped 26 and left with its `0`s reads them as
+    declared: the judge that said *none* loses its margin, and `close` is no
+    longer uncertain under it. This is what the removal is for."""
+    run = judged_run("2026-12-09T01:00:00+00:00")
+    baseline = judged_run("2026-12-09T00:00:00+00:00")
+    before = readings(read_at_twenty_five(run), read_at_twenty_five(baseline))
+    kept = readings(migrated(run, removing=False), migrated(baseline, removing=False))
+    assert kept["explain"] != before["explain"]
+    assert "because the check declares no tolerance" in before["explain"]
+    assert "because the check declares no tolerance" not in kept["explain"]
+    assert kept["report"] != before["report"]
 
 
 # --------------------------------------------------------------------------- #

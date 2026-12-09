@@ -186,7 +186,10 @@ def dataclass_identity(
         value: object = getattr(obj, f.name)
         if value is None and omitted_while_none(f):
             continue
-        if nested:
+        if nested or (is_dataclass(value) and not isinstance(value, type)):
+            # Every dataclass a field holds goes through `_without`, which
+            # reaches the bytes `asdict` reached: with no `nested`, the only
+            # difference is the tolerance it reads as `0.0` (below).
             value = _without(value, nested)
         payload[f.name] = cast(Any, canonical(value))
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
@@ -202,12 +205,20 @@ def _without(value: object, keys: frozenset[str]) -> object:
     """
     if is_dataclass(value) and not isinstance(value, type):
         return {
-            f.name: _without(getattr(value, f.name), keys)
+            f.name: _nested_tolerance(f.name, _without(getattr(value, f.name), keys))
             for f in fields(cast(Any, value))
             if f.name not in keys
             and not (omitted_while_none(f) and getattr(value, f.name) is None)
         }
     return value
+
+
+def _nested_tolerance(name: str, value: object) -> object:
+    """A nested check's `tolerance` of `None`, *declared none*, read as the
+    `0.0` it was before #1062, so no identity that fingerprints a check whole
+    moves with the default. A field that existed before it could be `None` is
+    not one omitted while `None`: it was always there. (ADR 0080 §2)"""
+    return 0.0 if name == "tolerance" and value is None else value
 
 
 def _expect_field() -> Any:
@@ -308,8 +319,15 @@ class AssertionBase:
 
     name: str
     threshold: float
-    tolerance: float
     accepts: frozenset[OutputKind]
+
+    # No `tolerance` here, on purpose. A subclass declares its own, and pyright
+    # strict would refuse one of two kinds whichever this said: a judge's
+    # mandatory `tolerance: float` and a check of the user's own narrow a
+    # `float | None`, a builtin's `float | None = None` widens a `float`, and an
+    # attribute may do neither, because it can be written. `_tolerance` reads it
+    # for the exits below. `None` is *declared none*. (#1062, ADR 0080 §2)
+
     #: What kind of check this is (see `CheckKind`). Declared without a value
     #: here so that a concrete class must say it: a default would make every
     #: new check `deterministic` by omission. Optional for a check of your own —
@@ -317,6 +335,14 @@ class AssertionBase:
     #: (a calibration case may only name a `judged` check) refuses a class that
     #: declares nothing rather than guessing. (ADR 0024 §4.2)
     KIND: ClassVar[CheckKind]
+
+    def _tolerance(self) -> float | None:
+        """The subclass's declared tolerance. `getattr` because this class does
+        not declare the field (see above); the contract that a subclass does is
+        the same as for `name` and `threshold`."""
+        # `getattr` with a constant name, which B009 would rewrite to the
+        # attribute: the attribute is what pyright cannot see on this class.
+        return cast("float | None", getattr(self, "tolerance"))  # noqa: B009
 
     #: Fields deliberately outside `identity`. They describe *how* a result is
     #: judged, not *what* is checked, and they already travel in every `Verdict`.
@@ -400,7 +426,7 @@ class AssertionBase:
         return Verdict(
             score=Score(name=self.name, score=value, metadata=dict(metadata or {})),
             threshold=self.threshold,
-            tolerance=self.tolerance,
+            tolerance=self._tolerance(),
             status="pass" if meets(value, self.threshold) else "fail",
             reason=reason,
             assertion_id=self.identity,
@@ -482,7 +508,7 @@ class Equals(AssertionBase):
     name: str = "equals"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = ALL_KINDS
 
@@ -523,7 +549,7 @@ class Contains(AssertionBase):
     name: str = "contains"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
     needle_from: str | None = _expect_field()
@@ -608,7 +634,7 @@ class OneOf(AssertionBase):
     name: str = "one_of"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     accepts: frozenset[OutputKind] = TEXT_OR_STRUCTURED
 
     def __post_init__(self) -> None:
@@ -751,7 +777,7 @@ class NotContains(AssertionBase):
     name: str = "not_contains"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
     #: The key in a case's `expect` whose value must be absent, in place of
@@ -830,7 +856,7 @@ class Affix(AssertionBase):
     name: str = ""
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
     #: The key in a case's `expect` whose value is the affix, in place of
@@ -912,7 +938,7 @@ class IsJson(AssertionBase):
     name: str = "is_json"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
 
@@ -978,7 +1004,7 @@ class Length(AssertionBase):
     name: str = "length"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
 
@@ -1101,7 +1127,7 @@ class Levenshtein(AssertionBase):
     name: str = "levenshtein"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 0.9
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
 
@@ -1154,7 +1180,7 @@ class Regex(AssertionBase):
     name: str = "regex"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
 
@@ -1193,7 +1219,7 @@ class JsonSchema(AssertionBase):
     name: str = "json_schema"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_OR_STRUCTURED
 
@@ -1528,7 +1554,7 @@ class PiiAbsent(AssertionBase):
     name: str = "pii_absent"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = TEXT_ONLY
 
@@ -1727,7 +1753,7 @@ class ToolsCalled(AssertionBase):
     name: str = "tools_called"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = ALL_KINDS
 
@@ -1883,7 +1909,7 @@ class ToolCalledWith(AssertionBase):
     name: str = "tool_called_with"
     KIND: ClassVar[CheckKind] = "deterministic"
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = ALL_KINDS
 
@@ -2245,7 +2271,7 @@ class Subsequence(AssertionBase):
     KIND: ClassVar[CheckKind] = "deterministic"
     SAYS_EACH_SAMPLE: ClassVar[bool] = True
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = ALL_KINDS
 
@@ -2335,7 +2361,7 @@ class Before(AssertionBase):
     KIND: ClassVar[CheckKind] = "deterministic"
     SAYS_EACH_SAMPLE: ClassVar[bool] = True
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = ALL_KINDS
 
@@ -2415,7 +2441,7 @@ class Never(AssertionBase):
     KIND: ClassVar[CheckKind] = "deterministic"
     SAYS_EACH_SAMPLE: ClassVar[bool] = True
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = ALL_KINDS
 
@@ -2467,7 +2493,7 @@ class MaxSteps(AssertionBase):
     KIND: ClassVar[CheckKind] = "deterministic"
     SAYS_EACH_SAMPLE: ClassVar[bool] = True
     threshold: float = 1.0
-    tolerance: float = 0.0
+    tolerance: float | None = None
     floor_standard_errors: float | None = field(default=None, kw_only=True)
     accepts: frozenset[OutputKind] = ALL_KINDS
 

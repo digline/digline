@@ -33,8 +33,7 @@
           "reason": "called 'lookup_customer', expected 'lookup_customer'",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -43,8 +42,7 @@
           "reason": "'lookup_customer' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         }
       ]
     },
@@ -64,8 +62,7 @@
           "reason": "called 'lookup_customer', expected 'lookup_customer'",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "contains",
@@ -74,8 +71,7 @@
           "reason": "'lookup_customer' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         }
       ]
     }

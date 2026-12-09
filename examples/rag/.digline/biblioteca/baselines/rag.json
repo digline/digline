@@ -44,8 +44,7 @@
           "reason": "no identifier found (checked: codice_fiscale, email, iban, partita_iva, phone_it)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -95,8 +94,7 @@
           "reason": "no identifier found (checked: codice_fiscale, email, iban, partita_iva, phone_it)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -146,8 +144,7 @@
           "reason": "no identifier found (checked: codice_fiscale, email, iban, partita_iva, phone_it)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -197,8 +194,7 @@
           "reason": "no identifier found (checked: codice_fiscale, email, iban, partita_iva, phone_it)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -248,8 +244,7 @@
           "reason": "no identifier found (checked: codice_fiscale, email, iban, partita_iva, phone_it)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -299,8 +294,7 @@
           "reason": "no identifier found (checked: codice_fiscale, email, iban, partita_iva, phone_it)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",

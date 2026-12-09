@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
-from tests._helpers import baseline_in, cli, migrated_to_twenty_six
+from tests._helpers import baseline_in, cli
 from tests._tags import archived_source
 from tests._vocabulary import ADVICE, SPECULATION, spoken
 
@@ -811,10 +811,10 @@ def test_the_migration_to_twelve_writes_nothing() -> None:
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
-    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
-    # expected document is `current` without it.
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
     assert SCHEMA_VERSION == 26
-    assert upgrade_document(at_eleven) == migrated_to_twenty_six(current)
+    assert upgrade_document(at_eleven) == current
 
 
 def test_a_suite_without_one_writes_no_new_byte() -> None:

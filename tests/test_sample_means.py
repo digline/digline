@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests._helpers import migrated_to_twenty_six, stamp_journal_format
+from tests._helpers import stamp_journal_format
 from tests._tags import archived_source
 
 from digline.core import (
@@ -227,12 +227,10 @@ def test_the_step_writes_nothing() -> None:
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
-    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
-    # expected document is `unstamped` without it.
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
     assert SCHEMA_VERSION == 26
-    assert upgrade_document(
-        {**unstamped, "schema_version": 12}
-    ) == migrated_to_twenty_six(unstamped)
+    assert upgrade_document({**unstamped, "schema_version": 12}) == unstamped
 
 
 # --------------------------------------------------------------------------- #

@@ -657,7 +657,7 @@ class Repeated(AssertionBase):
     # apart, and the wrapper has no opinion of its own about where the bar sits.
     # `init=False` makes it impossible to pass one that contradicts the inner.
     threshold: float = field(init=False, default=0.0)
-    tolerance: float = field(init=False, default=0.0)
+    tolerance: float | None = field(init=False, default=None)
     floor_standard_errors: float | None = field(init=False, default=None)
     accepts: frozenset[OutputKind] = field(init=False, default=frozenset())
 

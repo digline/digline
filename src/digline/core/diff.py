@@ -41,7 +41,7 @@ from digline.core.compare import (
 )
 from digline.core.refused import RefusedError
 from digline.core.run import Run
-from digline.core.types import Verdict, at_precision, within
+from digline.core.types import Verdict, at_precision, tolerance_or_zero, within
 
 __all__ = [
     "CheckDifference",
@@ -350,7 +350,7 @@ def _tolerance(left: Verdict, right: Verdict) -> float:
     data supports: **a difference counts only if it exceeds both declared
     tolerances.**
     """
-    return max(left.tolerance, right.tolerance)
+    return max(tolerance_or_zero(left.tolerance), tolerance_or_zero(right.tolerance))
 
 
 def _overlap(left: Noise, right: Noise) -> tuple[bool, bool]:

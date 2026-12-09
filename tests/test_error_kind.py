@@ -20,7 +20,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
-from tests._helpers import migrated_to_twenty_six
+from tests._helpers import as_written_before_26, migrated_to_twenty_six
 
 from digline.core import (
     CaseProgress,
@@ -243,14 +243,15 @@ def test_migrating_a_schema_20_case_writes_no_kind() -> None:
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
-    # (ADR 0080 §2, §5): this tree still writes that 0 until #1062, so the
-    # expected document is `current` without it.
+    # (ADR 0080 §2, §5). This suite's judge declares `0`, which this tree
+    # writes and 25 wrote too; the step cannot tell it from none, and takes it
+    # away, so the migrated document is the current one without its zeros.
     assert SCHEMA_VERSION == 26
     run, _ = measured(suite(), raising)
     current = run_to_dict(run)
     for case in cases_of(current):
         case.pop("error_kind")
-    upgraded = upgrade_document({**current, "schema_version": 20})
+    upgraded = upgrade_document({**as_written_before_26(current), "schema_version": 20})
     assert upgraded == migrated_to_twenty_six(current)
     assert run_from_json(json.dumps(upgraded)).results[0].error_kind is None
     assert run_from_dict(upgraded).results[0].error_kind is None

@@ -32,6 +32,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from tests._helpers import as_written_before_26
 
 from digline.core import (
     NOTHING_EXTRA,
@@ -476,6 +477,7 @@ def test_a_document_of_the_previous_schema_migrates_to_not_recorded() -> None:
     are migrated: a document written before the field records nothing about
     it."""
     document = run_to_dict(a_run(()))
+    document = as_written_before_26(document)
     document["schema_version"] = SCHEMA_VERSION - 1
     document.pop("modules_unchecked", None)
     migrated = run_from_dict(upgrade_document(document))
