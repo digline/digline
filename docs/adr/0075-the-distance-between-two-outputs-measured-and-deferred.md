@@ -79,7 +79,7 @@ Python.
 | **Jaccard on word sets** | O(n): 14 µs | shared vocabulary | order and negation: *not* weighs as any word | text; JSON and steps as a dump, where the keys inflate the overlap |
 | **Jaccard on word 3-grams** | O(n): 21 µs | shared phrases | synonyms. It saturates near 1 on free text: the median between samples of one case was 0.77 to 0.93 | as above |
 | **length ratio plus shared sentences**, half each | O(n): 16 µs | identical sentences, length | anything inside a sentence | text only. No use on JSON |
-| **structural JSON**: leaves flattened by path, distance = 1 − Σ leaf similarity / \|union of paths\|, shape = Jaccard of the paths | O(leaves): 3 µs, more with long string leaves | shape and values apart, numbers by proportion | the text inside a leaf, which falls back to edit distance | JSON only; *not applicable* where either side does not parse |
+| **structural JSON**: leaves flattened by path, distance = 1 − (the leaves' similarities, summed) / \|union of paths\|, shape = Jaccard of the paths | O(leaves): 3 µs, more with long string leaves | shape and values apart, numbers by proportion | the text inside a leaf, which falls back to edit distance | JSON only; *not applicable* where either side does not parse |
 | **trajectory sequence**: edit distance over the steps' `actor:tool` | O(k²), k the number of steps | which tools, in which order | arguments, results | steps only |
 | **trajectory structure**: structural JSON over the steps with their arguments | as structural JSON | tools and arguments | the text the model wrote | steps only |
 
