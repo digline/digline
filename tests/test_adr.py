@@ -239,6 +239,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted before its code: no `--case` or `--samples` on `run`, and "
         "no `partial` key, exist in `src/`"
     ),
+    "0077-named-timings-inside-a-sample": (
+        "accepted before its code: no `timings` key on a recorded response or "
+        "a run, and no `timing` on `LatencyBudget`, exist in `src/`"
+    ),
 }
 
 
