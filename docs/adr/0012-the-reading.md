@@ -407,6 +407,8 @@ three shapes:
   check of the user's own, and of a side written before schema 26. The flip
   from `pass` to `fail` is untouched. The sentence on a moved count names its
   causes, cases added or removed and cases not judged on either side.
+  *Built 2026-12-09*, by the fifth step of [ADR 0080](0080-schema-train-26.md)
+  §7, the note above kept as written.
 
   *Amended 2026-11-14, by Alessandro Prandini's decision (P-1685), from a first
   use outside the project, on an application with a judged suite.* **`uncertain`

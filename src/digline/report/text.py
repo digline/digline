@@ -1058,6 +1058,31 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             " The difference is cases the judge could not judge: {now} here, "
             "{before} in the reference."
         ),
+        # The aggregate recounted on the cases both runs judged, then both
+        # whole-run figures with what each counted. (ADR 0078 §5)
+        "detail.common": (
+            "On the {cases} cases both runs judged: {before} → {now} (whole "
+            "runs: {whole_before} over {reference_considered} → {whole_now} "
+            "over {considered})."
+        ),
+        # What moved a count, said wherever it moved. (ADR 0078 §5)
+        "detail.causes": (
+            " Cases: {added} added, {removed} removed, {errored_now} not judged "
+            "in this run, {errored_before} not judged in the reference."
+        ),
+        # Why a moved count was not recounted. (ADR 0078 §3)
+        "detail.uncounted.unlabelled_reference": (
+            " The reference records no labels, so the cases both runs judged "
+            "are not recounted."
+        ),
+        "detail.uncounted.unlabelled_run": (
+            " This run records no labels, so the cases both runs judged are not "
+            "recounted."
+        ),
+        "detail.uncounted.own": (
+            " The check is the suite's own: its figure on the cases both runs "
+            "judged is said, not computed."
+        ),
         "noise.interval": "{low}–{high} across {count} samples",
         # A floor from the mean, printed with what it was computed from: a
         # declared width cannot be checked by eye otherwise. (ADR 0050)
@@ -2308,6 +2333,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{reference_considered} in the reference, so {before} and {now} "
             "are not a movement of one another."
         ),
+        # (ADR 0078 §5)
+        "explain.check.common": (
+            "{where}, on the {cases} cases both runs judged: {before} → {now} "
+            "(whole runs: {whole_before} over {reference_considered} → "
+            "{whole_now} over {considered})."
+        ),
         "explain.check.unchanged": (
             "{where} moved from {before} to {now}, inside the tolerance the "
             "suite declares."
@@ -3451,6 +3482,28 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "detail.incomparable.unjudged": (
             " La differenza sono i casi che il giudice non ha potuto giudicare: "
             "{now} qui, {before} nel riferimento."
+        ),
+        "detail.common": (
+            "Sui {cases} casi giudicati da entrambe le esecuzioni: {before} → "
+            "{now} (esecuzioni intere: {whole_before} su {reference_considered} "
+            "→ {whole_now} su {considered})."
+        ),
+        "detail.causes": (
+            " Casi: {added} aggiunti, {removed} tolti, {errored_now} non "
+            "giudicati in questa esecuzione, {errored_before} non giudicati nel "
+            "riferimento."
+        ),
+        "detail.uncounted.unlabelled_reference": (
+            " Il riferimento non registra etichette, quindi i casi giudicati da "
+            "entrambe le esecuzioni non sono ricontati."
+        ),
+        "detail.uncounted.unlabelled_run": (
+            " Questa esecuzione non registra etichette, quindi i casi giudicati "
+            "da entrambe le esecuzioni non sono ricontati."
+        ),
+        "detail.uncounted.own": (
+            " Il controllo è della suite: la sua cifra sui casi giudicati da "
+            "entrambe le esecuzioni è detta, non calcolata."
         ),
         "noise.interval": "{low}–{high} su {count} campioni",
         "noise.mean": (
@@ -4712,6 +4765,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{where}: misurato su {considered} casi qui e "
             "{reference_considered} nel riferimento, quindi {before} e {now} "
             "non sono un movimento l'uno dell'altro."
+        ),
+        "explain.check.common": (
+            "{where}, sui {cases} casi giudicati da entrambe le esecuzioni: "
+            "{before} → {now} (esecuzioni intere: {whole_before} su "
+            "{reference_considered} → {whole_now} su {considered})."
         ),
         "explain.check.unchanged": (
             "{where} si è spostato da {before} a {now}, entro la tolleranza "

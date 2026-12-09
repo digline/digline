@@ -98,6 +98,16 @@ def fact_json(
                 # `compare --json full` beside it.
                 # (the delta-pass over 0.15.1)
                 "denominator_moved": fact.denominator_moved,
+                # The aggregate on the cases both runs judged, as `compare
+                # --json` carries it on the delta; `null` everywhere else.
+                # (ADR 0078 §4, ADR 0080 §1)
+                "common": None
+                if fact.common is None
+                else {
+                    "cases": fact.common.cases,
+                    "score_now": fact.common.score_now,
+                    "score_before": fact.common.score_before,
+                },
                 # Only on a contradiction, so every other check is byte for
                 # byte what it was: what the person said. (ADR 0059 §1)
                 **({} if fact.good is None else {"good": fact.good}),

@@ -929,7 +929,12 @@ so 0.666667 and 0.727273 are not a movement of one another.
 ```
 
 — and has since `0.15.3` closed [GHSA-8c38-f965-cgww][adv], the advisory about
-exactly this.
+exactly this. *Since 1.7.0* it goes one step further where both runs were
+written by 1.7.0 or later: it compares the figure on the cases both runs
+judged, prints it beside the two whole-run figures, and says how many cases
+were added, removed and not judged on each side. Against a reference written
+before 1.7.0 it reads as above, and says that the reference records no labels
+([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
 
 **The refusal protects the reading digline produces. It cannot protect one you
 compute yourself**, and this chapter is the one that tells you to compute a

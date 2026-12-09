@@ -363,8 +363,12 @@ def test_a_verdict_with_no_recorded_matrix_gets_no_invented_count() -> None:
 # Why the two counts differ, where the judge's errors are the whole of it
 # --------------------------------------------------------------------------- #
 
+#: From 1.7 the causes of a moved count say it, for every cause: the clause
+#: P-1790 added for the judge's errors alone is the one a delta that carries
+#: no causes still gets. (ADR 0078 §5)
 UNJUDGED = (
-    " The difference is cases the judge could not judge: 7 here, 0 in the reference."
+    " Cases: 0 added, 0 removed, 7 not judged in this run, 0 not judged in the "
+    "reference."
 )
 
 
@@ -407,7 +411,7 @@ def test_the_clause_in_italian() -> None:
     comparison = compare(run, reference)
     lines = summary_lines(comparison, run, reference, locale="it")
     assert any(
-        "La differenza sono i casi che il giudice non ha potuto giudicare: 7 qui, "
-        "0 nel riferimento." in line
+        "Casi: 0 aggiunti, 0 tolti, 7 non giudicati in questa esecuzione, 0 non "
+        "giudicati nel riferimento." in line
         for line in lines
     ), lines

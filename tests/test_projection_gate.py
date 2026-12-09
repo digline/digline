@@ -129,6 +129,12 @@ STRINGS: dict[str, tuple[str, Check]] = {
     "$.results[].reviewed.failing[]": ("a", _form(_DIGEST)),
     "$.results[].reviewed.blind_failing[]": ("a", _form(_DIGEST)),
     "$.results[].error_kind": ("a", _ERROR_KINDS.__contains__),
+    # A case's mark, digline's two words, in clear; its group the author's
+    # name, a token; and the check an aggregate counted, a digest as its own
+    # identity is. (ADR 0078 §1)
+    "$.results[].label": ("a", {"positive", "negative"}.__contains__),
+    "$.results[].group": ("c", is_token),
+    "$.aggregate[].over": ("a", _form(_DIGEST)),
     "$.results[].verdicts[].origin": ("a", _ORIGINS.__contains__),
     "$.aggregate[].origin": ("a", _ORIGINS.__contains__),
     # A check's type, in digline's closed vocabulary of them, which crosses in
@@ -214,6 +220,8 @@ FIELDS: dict[str, str] = {
     "CaseResult.case_id": "$.results[].case_id",
     "CaseResult.suspended": _REDACTED + "; the fact travels as a boolean",
     "CaseResult.error_kind": "$.results[].error_kind",
+    "CaseResult.label": "$.results[].label",
+    "CaseResult.group": "$.results[].group",
     "RecordedResponse.output": _REDACTED + "; the count travels",
     "RecordedResponse.input": _REDACTED + "; the count travels",
     "RecordedResponse.kind": _REDACTED + "; a withheld answer carries no kind",
@@ -261,6 +269,7 @@ FIELDS: dict[str, str] = {
     "Verdict.status": "$.results[].verdicts[].status",
     "Verdict.origin": "$.results[].verdicts[].origin",
     "Verdict.check_type": "$.results[].verdicts[].check_type",
+    "Verdict.over": "$.aggregate[].over",
 }
 
 
@@ -281,13 +290,24 @@ def _projected() -> dict[str, object]:
         ),
     )
     aggregate = (
-        replace(base.aggregate[0], origin="builtin", check_type="precision"),
+        replace(
+            base.aggregate[0],
+            origin="builtin",
+            check_type="precision",
+            over=first.verdicts[0].assertion_id,
+        ),
         *base.aggregate[1:],
     )
     run = replace(
         base,
         results=(
-            replace(first, error_kind="raised", verdicts=(foreign,)),
+            replace(
+                first,
+                error_kind="raised",
+                verdicts=(foreign,),
+                label="positive",
+                group="rossi-accounts",
+            ),
             *base.results[1:],
         ),
         aggregate=aggregate,

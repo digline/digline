@@ -1858,7 +1858,9 @@ Suite(
   beside it and no matrix cells. A reference counted over another number of cases is
   not compared with it, in either direction: *measured over 12 cases here and 10 in the
   reference* is not a movement
-  ([ADR 0012](adr/0012-the-reading.md) §3).
+  ([ADR 0012](adr/0012-the-reading.md) §3). *From 1.7.0* the two are compared on the
+  cases both runs judged, where both documents record them
+  ([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
 - **The threshold is mandatory**, and an empty denominator, every case left out, is
   `error` and never `1.0`. `by_group`, the tolerance and a fraction like `"9/10"` work
   as they do on the other aggregates. In `suite.toml` its token is `pass_rate`.
@@ -3457,6 +3459,27 @@ is never `not_compared`: it fails against its own threshold and stays
 `regressed`. A program that matches on `Outcome` meets a seventh word, and
 `OUTPUT_VERSION` is 7 for it
 ([ADR 0012](adr/0012-the-reading.md) §3, as amended 2026-12-07).
+
+**From 1.7.0 such a delta is compared on the cases both runs judged**, where
+both documents record what that needs: each case's `label` and `group` on
+`CaseResult`, and the identity of the check each aggregate counted as
+`Verdict.over`, all three written from schema 26 on. For the five aggregates
+digline ships, `compare` recounts each side on the cases it shares with the
+other and judged, through each class's own formula, and puts the result on
+the delta as `common`, a `Common(cases, score_now, score_before)`. That figure
+decides `outcome` as any delta's score does: a flip on each side's threshold,
+then the tolerance, then the sign. So a drop there reads `regressed` and
+exits 1. A flip from `pass` to `fail` over the whole runs still reads
+`regressed`, with `common` beside it. `causes`, a `Causes(added, removed,
+errored_now, errored_before)`, says what moved the count, on every aggregate
+whose count moved. Where nothing was recounted, `uncounted` says why:
+`unlabelled_reference` or `unlabelled_run` for a document written before 26,
+and `own` for an aggregate of the suite's own, which is said and never
+recomputed. The delta then reads `not_compared`, as in 1.6.
+`AssertionDelta.incomparable` is true on those alone, and
+`Comparison.incomparable` lists them. `OUTPUT_VERSION` is 8 for it, and
+`compare --json` and `explain --json` carry `common`
+([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
 
 ### Boundaries
 

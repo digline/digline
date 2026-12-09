@@ -15,7 +15,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, cast, get_args
 
-from digline.core.aggregate import RunAssertion, split_grouped_name
+from digline.core.aggregate import Label, RunAssertion, split_grouped_name
 from digline.core.calibration import CalibrationBand
 from digline.core.protocols import Assertion
 from digline.core.refused import NameRef, RefusedError, Said, Withheld, Written
@@ -1590,10 +1590,39 @@ class CaseResult:
     #: so it crosses every boundary the case does, a projection included.
     #: `shape` is the target's alone (`ErrorKind`). (#425)
     error_kind: ErrorKind | None = None
+    #: The case's mark, `positive` or `negative`, copied from the suite's case
+    #: by the driver, and `None` for a case with none and on every document
+    #: written before schema 26. Recorded on the run so that `compare()` can
+    #: recount an aggregate over the cases both runs judged without reading the
+    #: suite, which it never does (ADR 0065). A word of digline's vocabulary,
+    #: so a projection crosses it in clear. (ADR 0078 §1)
+    label: Label | None = None
+    #: The case's group, copied from the suite's case, for the same reason:
+    #: a grouped aggregate is recounted over its group's common cases. `None`
+    #: for a case in no group and before schema 26. The author's string, so a
+    #: projection makes it a token, the kind an aggregate's group already is.
+    #: (ADR 0078 §1)
+    group: str | None = None
 
     def __post_init__(self) -> None:
         if not self.case_id:
             raise ValueError("CaseResult.case_id must not be empty")
+        if cast(object, self.label) not in (None, "positive", "negative"):
+            raise ValueError(
+                Written.said(
+                    "case ",
+                    NameRef("case_id", self.case_id),
+                    " carries a label that is neither positive nor negative",
+                )
+            )
+        if self.group is not None and not self.group:
+            raise ValueError(
+                Written.said(
+                    "case ",
+                    NameRef("case_id", self.case_id),
+                    " carries an empty group: absent is no group",
+                )
+            )
         if self.canary and self.calibration is not None:
             raise ValueError(
                 Written.said(
@@ -2421,6 +2450,10 @@ def _check_projected(run: Run) -> None:
     for case in run.results:
         token("case_id", "a case id", case.case_id)
         where = f"of a case {case.case_id!r}"
+        # The mark is digline's word, held by `CaseResult`; the group is the
+        # author's name. (ADR 0078 §1)
+        if case.group is not None:
+            token("group", f"the group {where}", case.group)
         formed(
             f"the error kind {where}",
             case.error_kind or "",
@@ -2470,6 +2503,13 @@ def _check_projected(run: Run) -> None:
                 )
     for v in run.aggregate:
         verdict(v, "in the aggregate", grouped=True)
+        # An identity, crossed in clear as `assertion_id` is. (ADR 0078 §1)
+        formed(
+            f"the identity the aggregate {v.assertion_id!r} counted",
+            v.over or "",
+            "a digest",
+            bool(_DIGEST.fullmatch(v.over or "")),
+        )
     if run.metadata:
         # A projection is redacted with no `Disclosure`, and under none the
         # run's metadata travels not at all, numbers included.
@@ -2766,6 +2806,8 @@ def _redact_verdict(verdict: Verdict, disclosure: Disclosure) -> Verdict:
         origin=verdict.origin,
         # A fact about the check, as `judged` is. (ADR 0067 §1 (d))
         check_type=verdict.check_type,
+        # An identity, which crosses as `assertion_id` does. (ADR 0078 §1)
+        over=verdict.over,
     )
 
 
@@ -2926,6 +2968,11 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
                 # sentence that says it is the reason, which stays behind.
                 # (#425)
                 error_kind=case.error_kind,
+                # Carried: the mark is digline's word and the group a name a
+                # projection makes a token, and an aggregate's recount reads
+                # both. (ADR 0078 §1)
+                label=case.label,
+                group=case.group,
             )
             for case in run.results
         ),
@@ -3086,6 +3133,10 @@ def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
     # (ADR 0067 §1 (d), as noted 2026-11-22)
     if verdict.check_type is not None:
         payload["check_type"] = verdict.check_type
+    # Absent on a per-case verdict and on every aggregate before 26, which is
+    # *not recorded*: `compare()` then says the delta as before. (ADR 0078 §1)
+    if verdict.over is not None:
+        payload["over"] = verdict.over
     return payload
 
 
@@ -3173,7 +3224,20 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
         floor_standard_errors=_declared_width(raw, where),
         origin=_origin_from(raw, where),
         check_type=_check_type_from(raw, where),
+        over=_over_from(raw, where),
     )
+
+
+def _over_from(raw: Mapping[str, Any], where: str) -> str | None:
+    """The identity an aggregate counted, or absent for *not recorded*. A
+    non-empty string; its form, a digest, is held where a projection would
+    cross it. (ADR 0078 §1)"""
+    value = raw.get("over")
+    if value is None:
+        return None
+    if isinstance(value, str) and value:
+        return value
+    raise ValueError(f"{where}: `over` is not a non-empty string")
 
 
 def _declared_tolerance(raw: Mapping[str, Any], where: str) -> float | None:
@@ -3585,6 +3649,13 @@ def case_to_dict(case: CaseResult, *, redacted: bool) -> dict[str, object]:
     # target or the mapper, and a document before 21. (#425)
     if case.error_kind is not None:
         payload["error_kind"] = case.error_kind
+    # Written only when present: absent is a case with no mark or no group,
+    # and every document before 26. The journal writes its case lines with
+    # this function, so it holds them too. (ADR 0078 §1)
+    if case.label is not None:
+        payload["label"] = case.label
+    if case.group is not None:
+        payload["group"] = case.group
     return payload
 
 
@@ -4229,7 +4300,31 @@ def case_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> CaseResult:
         calibration=_calibration_from_dict(raw.get("calibration")),
         reviewed=_reviewed_from_dict(raw, where),
         error_kind=_error_kind_from(raw, where),
+        label=_label_from(raw, where),
+        group=_group_from(raw, where),
     )
+
+
+def _label_from(raw: Mapping[str, Any], where: str) -> Label | None:
+    """`positive`, `negative`, or absent for *not recorded*. Anything else is
+    refused by the field's name. (ADR 0078 §1)"""
+    value = raw.get("label")
+    if value is None:
+        return None
+    if value == "positive" or value == "negative":
+        return value
+    raise ValueError(f"{where}: `label` is neither positive nor negative")
+
+
+def _group_from(raw: Mapping[str, Any], where: str) -> str | None:
+    """A non-empty string, or absent for *no group* and *not recorded*.
+    (ADR 0078 §1)"""
+    value = raw.get("group")
+    if value is None:
+        return None
+    if isinstance(value, str) and value:
+        return value
+    raise ValueError(f"{where}: `group` is not a non-empty string")
 
 
 #: Read off the type, so the words are written once, in `ErrorKind`.
