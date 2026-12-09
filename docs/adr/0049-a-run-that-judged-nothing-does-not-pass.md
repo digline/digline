@@ -322,6 +322,13 @@ judged nothing when none of the cases that count was judged*.
   and `2` from `compare`, `report` and `explain`. The public names stay:
   `nothing_judged`, `unjudged_cases` and `NothingJudgedError`. So does every
   printed sentence.
+  *Annotated 2026-12-09:* one printed sentence moved after this, in #1149
+  (merge `d9f21f79`). The refusal of a promotion under condition 10 named a
+  case asked no check *(could not be judged)*. It now names it *(asked no
+  check)*, and where every case that counts was asked no check, it says no
+  case had a check. That is the direction of the definition above, corrected
+  2026-12-07: such a case is judged, with an empty outcome, and is not one
+  that could not be judged.
 - **On the wire, a bump.** `nothing_judged` keeps its key and its type and
   changes what it means, so `OUTPUT_VERSION` moves to `7` by the rule beside
   `_BASE` in `src/digline/wire/contract.py`. ADR 0012 §3's amendment of the
