@@ -364,6 +364,36 @@ def test_the_refusal_says_which_state_each_case_is_in() -> None:
     assert "fix the case or remove it from the suite" in text.lower()
 
 
+def test_a_run_whose_cases_were_asked_no_check_is_refused_for_that() -> None:
+    """Every case holds no verdict, so each is judged with an empty outcome
+    and none could fail to answer: the refusal says no case had a check, and
+    never *could not be judged*, which since 1.6.1 names a check that was
+    there and could not answer. (ADR 0049 §3, as amended and corrected
+    2026-12-07)"""
+    declared = Declared(subject=frozenset({"s1", "s2"}), watching=frozenset())
+    document = run(CaseResult("s1", ()), CaseResult("s2", ()))
+    first, *_ = refusals_for(document, CFG, declared=declared)
+    assert isinstance(first, NothingJudgedError)
+    text = str(first)
+    assert "s1 (asked no check)" in text and "s2 (asked no check)" in text
+    assert "no case had a check" in text
+    assert "could not be judged" not in text
+    assert "judged none" not in text
+
+
+def test_a_case_asked_no_check_beside_an_errored_one_keeps_both_states() -> None:
+    """The errored case keeps its words and its remedy; the other is named
+    for what it is."""
+    declared = Declared(subject=frozenset({"s1", "s2"}), watching=frozenset())
+    document = run(CaseResult("s1", ()), subject("s2", "error"))
+    first, *_ = refusals_for(document, CFG, declared=declared)
+    assert isinstance(first, NothingJudgedError)
+    text = str(first)
+    assert "s1 (asked no check)" in text
+    assert "s2 (could not be judged)" in text
+    assert "no case had a check" not in text
+
+
 def test_a_run_with_one_judged_subject_case_is_not_refused() -> None:
     """Declared as the run's own cases: since ADR 0065 §2 a run that lacks a
     declared case is refused by 13, which this does not test. It read

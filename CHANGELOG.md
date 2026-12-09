@@ -17,6 +17,14 @@ No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   when there is one: a run with none reads as before. `RunTally` carries the
   count as `asked_nothing`, which defaults to `0`.
 
+### Fixed
+
+- **`promote` no longer says a case asked no check *could not be judged*.**
+  Since 1.6.1 those words name a case where a check was there and could not
+  answer. A run whose every case was asked no check is still refused, and the
+  refusal now says no case had a check and names each case *(asked no
+  check)*.
+
 ## 1.6.1 — 2026-12-07
 
 digline **1.6.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
