@@ -54,6 +54,7 @@ __all__ = [
     "Usage",
     "Verdict",
     "at_precision",
+    "tolerance_or_zero",
     "canonical",
     "declared_fields",
     "omitted_while_none",
@@ -188,6 +189,7 @@ type CheckType = Literal[
     "json_schema",
     "length",
     "levenshtein",
+    "one_of",
     "regex",
     "tool_called_with",
     "tools_called",
@@ -327,6 +329,14 @@ FLOAT_PRECISION = 6
 #: survives being written to a baseline and read back. Anything smaller is the
 #: same number as the limit by the time a comparison sees it.
 STORAGE_STEP = 10.0**-FLOAT_PRECISION
+
+
+def tolerance_or_zero(tolerance: float | None) -> float:
+    """A tolerance as every reading but one takes it: `None`, *declared none*,
+    is `0`, which is what a `0` written for an undeclared tolerance meant before
+    schema 26. `uncertain_cases` alone tells the two apart, and the writer, which
+    omits the key. (#1062, ADR 0080 §2)"""
+    return 0.0 if tolerance is None else tolerance
 
 
 def at_precision(value: float) -> float:
@@ -622,10 +632,25 @@ class Score:
     #: per-judgement scores leaves such a verdict out and counts it. (ADR 0024
     #: §6.5)
     sample_means: bool = False
+    #: The indices, in sample order, of the samples that could not be judged:
+    #: the ones `samples` and `metadata["scores"]` leave out. Written by
+    #: `combine_samples` alone, and only where at least one sample errored and
+    #: one was judged; empty everywhere else, and absent from the document. A
+    #: field and not a key of `metadata`, which is the assertion's namespace:
+    #: `explain` decides from it which recorded answer it shows. Empty on a
+    #: run written before schema 26, where nothing recorded it. (ADR 0080 §3)
+    errored_at: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("Score.name must not be empty")
+        if any(i < 0 for i in self.errored_at) or any(
+            a >= b for a, b in zip(self.errored_at, self.errored_at[1:], strict=False)
+        ):
+            raise ValueError(
+                "Score.errored_at must be sample indices, ascending and distinct, "
+                f"got {list(self.errored_at)}"
+            )
         if self.sample_means and not self.samples:
             raise ValueError(
                 "Score says its samples are means and carries no samples: the "
@@ -769,7 +794,12 @@ class Verdict:
     threshold: float
     status: Status
     reason: str
-    tolerance: float = 0.0
+    #: `None` is *declared none*: the check declared no tolerance, and the
+    #: document omits the key. Every reading takes it as `0` through
+    #: `tolerance_or_zero`, but `uncertain_cases`, which gives an undeclared
+    #: tolerance a margin of its own and a declared `0` none. (#1062, ADR 0080
+    #: §2)
+    tolerance: float | None = None
     # `kw_only` so the field can have no default while sitting after two that
     # do: a positional field without a default may not follow one with.
     #
@@ -863,7 +893,8 @@ class Verdict:
         # value instead of a courtesy of one caller: a Verdict and its
         # round-tripped copy are indistinguishable.
         object.__setattr__(self, "threshold", at_precision(self.threshold))
-        object.__setattr__(self, "tolerance", at_precision(self.tolerance))
+        if self.tolerance is not None:
+            object.__setattr__(self, "tolerance", at_precision(self.tolerance))
         if self.score.score is not None:
             rounded = at_precision(self.score.score)
             if rounded != self.score.score:
@@ -882,6 +913,7 @@ class Verdict:
                         sample_min=self.score.sample_min,
                         sample_max=self.score.sample_max,
                         sample_means=self.score.sample_means,
+                        errored_at=self.score.errored_at,
                     ),
                 )
 
@@ -894,7 +926,7 @@ class Verdict:
             raise ValueError(
                 f"Verdict.threshold must be within [0, 1], got {self.threshold}"
             )
-        if self.tolerance < 0.0:
+        if self.tolerance is not None and self.tolerance < 0.0:
             raise ValueError(
                 f"Verdict.tolerance must not be negative, got {self.tolerance}"
             )
@@ -902,7 +934,7 @@ class Verdict:
         # both through. An infinite tolerance holds every movement within it:
         # a drop from 0.95 to 0.6 compared as *unchanged*, and `compare` stayed
         # green — a vacuous green, which decision 3 forbids. (#379)
-        if not math.isfinite(self.tolerance):
+        if self.tolerance is not None and not math.isfinite(self.tolerance):
             raise ValueError(
                 f"Verdict.tolerance must be a finite number, got {self.tolerance}"
             )

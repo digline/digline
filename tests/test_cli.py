@@ -19,7 +19,14 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from tests._helpers import baseline_in, cli, run_key, suite_source, write_suite
+from tests._helpers import (
+    as_written_before_26,
+    baseline_in,
+    cli,
+    run_key,
+    suite_source,
+    write_suite,
+)
 
 from digline.cli import (
     EXIT_OK,
@@ -1624,6 +1631,7 @@ def downgrade(path: Path, to_version: int) -> None:
         for case in raw["results"]:
             case.pop("suspended", None)
             case.pop("suspended_reason", None)
+    raw = as_written_before_26(raw)
     raw["schema_version"] = to_version
     path.write_text(json.dumps(raw, sort_keys=True, indent=2), encoding="utf-8")
 
@@ -1723,6 +1731,7 @@ def test_a_non_additive_bump_is_refused_with_what_is_missing(repo: Path) -> None
     path = runs_dir(repo) / f"{key}.json"
     raw = json.loads(path.read_text(encoding="utf-8"))
     raw.pop("environment")
+    raw = as_written_before_26(raw)
     raw["schema_version"] = 3
     path.write_text(json.dumps(raw, sort_keys=True), encoding="utf-8")
 

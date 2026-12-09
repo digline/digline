@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from tests._helpers import baseline_in, cli, git
+from tests._helpers import as_written_before_26, baseline_in, cli, git
 
 from digline.core import (
     NOTHING_EXTRA,
@@ -412,6 +412,7 @@ def test_a_schema_six_file_is_migrated_to_an_empty_artifact_map(project: Path) -
     path = project / ".digline" / "acme-bank" / "runs" / "qa" / f"{key}.json"
     document = json.loads(path.read_text(encoding="utf-8"))
     del document["artifacts"]
+    document = as_written_before_26(document)
     document["schema_version"] = 6
     path.write_text(json.dumps(document), encoding="utf-8")
 

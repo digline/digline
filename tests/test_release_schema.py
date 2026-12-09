@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests._helpers import baseline_in, cli, run_key
+from tests._helpers import as_written_before_26, baseline_in, cli, run_key
 
 from digline import __version__
 from digline.core import CaseResult, Contains, Score, Verdict, release_tuple
@@ -263,6 +263,7 @@ def test_a_migrated_baseline_dates_no_signature() -> None:
 def nine() -> dict[str, object]:
     """A schema 9 document, as 0.9.0 wrote them."""
     raw = json.loads(run_to_json(run(digline_version="")))
+    raw = as_written_before_26(raw)
     raw["schema_version"] = 9
     return raw
 
@@ -296,6 +297,7 @@ def test_a_migrated_run_still_promotes_under_the_hash_it_carries(
     ref = store.write_run(document)
     path = store.run_path(ref)
     raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = as_written_before_26(raw)
     raw["schema_version"] = 9
     raw.pop("digline_version", None)
     path.write_text(json.dumps(raw), encoding="utf-8")
@@ -365,6 +367,7 @@ def test_the_listing_still_says_migrate_for_an_older_one(repo: Path) -> None:
     key = run_key(repo)
     path = repo / ".digline" / "acme-bank" / "runs" / "qa" / f"{key}.json"
     raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = as_written_before_26(raw)
     raw["schema_version"] = 5
     path.write_text(json.dumps(raw), encoding="utf-8")
 

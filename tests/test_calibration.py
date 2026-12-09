@@ -810,7 +810,10 @@ def test_the_migration_to_twelve_writes_nothing() -> None:
     # is a reference promoted whole (ADR 0065 §1).
     # 24 -> 25 writes nothing either: a reviewed answer's record before 25
     # is a blind verdict, held in, about its check (ADR 0067).
-    assert SCHEMA_VERSION == 25
+    # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
+    # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
+    # (#1062): the migrated document is the current one.
+    assert SCHEMA_VERSION == 26
     assert upgrade_document(at_eleven) == current
 
 

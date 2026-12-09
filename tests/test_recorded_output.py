@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests._helpers import baseline_in, cli, run_key
+from tests._helpers import as_written_before_26, baseline_in, cli, run_key
 from tests._tags import archived_source
 
 from digline.core import (
@@ -1012,6 +1012,7 @@ def test_a_0_12_reader_refuses_not_reported_by_name(tmp_path: Path) -> None:
     written = json.loads(
         run_to_json(execute(trajectory_suite(), asking(), created_at=CREATED))
     )
+    written = as_written_before_26(written)
     written["schema_version"] = 11
     document = tmp_path / "run.json"
     document.write_text(json.dumps(written), encoding="utf-8")

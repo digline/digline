@@ -1119,13 +1119,14 @@ def _disagreeing_answers(
 
     - **No answer recorded**: one line that says so.
     - **One answer**: the samples were the judge's, over that answer.
-    - **One score per answer, none errored**: each sample's verdict is its
+    - **One score per sample judged**: each judged sample's verdict is its
       score against the threshold, and the answers in the minority are shown,
-      every one where the two sides are even.
-    - **Otherwise** the scores cannot be put against the answers, because the
-      folded verdict keeps the scores of the samples that were judged and not
-      which ones errored: every answer is shown, numbered, under a line that
-      says so.
+      every judged one where the two sides are even. The samples that errored
+      are the ones `Score.errored_at` names, and are not shown. (ADR 0080 §3)
+    - **Otherwise** the scores cannot be put against the answers: a run
+      written before schema 26 kept the scores of the samples that were
+      judged and not which ones errored. Every answer is shown, numbered,
+      under a line that says so.
     """
     responses = case.responses
     if not responses:
@@ -1140,15 +1141,18 @@ def _disagreeing_answers(
         )
     metadata = verdict.score.metadata
     scores = metadata.get("scores")
+    errored = set(verdict.score.errored_at)
+    # The samples the scores belong to, in order: every one but those that
+    # errored. Before schema 26 nothing said which errored, so the scores line
+    # up only where none did. (ADR 0080 §3)
+    judged = [i for i in range(len(responses)) if i not in errored]
     shown: list[int]
     lines: list[str] = []
     if (
         isinstance(scores, list)
-        # One score per answer. A sample that errored has no score, so this
-        # is also the test that none errored: `errored_samples` is the
-        # difference. (`combine_samples`)
-        and len(cast(list[object], scores)) == len(responses)
+        and len(cast(list[object], scores)) == len(judged)
         and all(isinstance(s, int | float) for s in cast(list[object], scores))
+        and all(i < len(responses) for i in errored)
     ):
         passed = [
             meets(float(cast(float, s)), verdict.threshold)
@@ -1157,10 +1161,10 @@ def _disagreeing_answers(
         in_favour = sum(passed)
         against = len(passed) - in_favour
         if in_favour == against:
-            shown = list(range(len(responses)))
+            shown = judged
         else:
             minority = in_favour < against
-            shown = [i for i, p in enumerate(passed) if p == minority]
+            shown = [i for i, p in zip(judged, passed, strict=True) if p == minority]
     else:
         shown = list(range(len(responses)))
         lines.append(f"  {phrase(locale, 'explain.judge.answer.unaligned')}")

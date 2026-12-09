@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests._helpers import as_written_before_26
 from tests.test_review import CAPTURED, LONG_ID, cases_in, press
 from tests.test_view_recorder import (
     WRITES,
@@ -293,6 +294,7 @@ def test_the_record_of_today_s_form_is_written_as_schema_24_wrote_it() -> None:
 def test_a_schema_24_document_reads_as_a_blind_verdict_held_in() -> None:
     _, found = run(Case(id="today", reviewed_answer=answer(RIGHT, good=False)))
     document = run_to_dict(found)
+    document = as_written_before_26(document)
     document["schema_version"] = 24
     back = run_from_dict(upgrade_document(document))
     reviewed = next(r for r in back.results if r.case_id == "today").reviewed

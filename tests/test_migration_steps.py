@@ -1,8 +1,10 @@
 """`_STEPS` read as a family: each step declares its nature, and keeps it.
 
 ADR 0055 §7 and ADR 0056 §6 owe this gate before the first step that renames
-or transforms lands. Each entry of `_STEPS` declares one of four natures: it
-writes nothing, it adds, it renames, or it transforms. What it touches is
+or transforms lands. Each entry of `_STEPS` declares one of five natures: it
+writes nothing, it adds, it renames, it transforms, or it removes. The fifth
+arrived with schema 26 (ADR 0080 §5; ADR 0056 §6, noted 2026-12-09): a removal
+is not a transformation, and its gate is its own. What it touches is
 declared as paths in the schema, never as names, because a name is written at
 more than one position: `withheld` is a configuration's list and, in three
 other places, a boolean meaning *kept back*. One of those three, a verdict's
@@ -39,6 +41,7 @@ from digline.store.migrate import (
     _STEPS,  # pyright: ignore[reportPrivateUsage]
     Adds,
     NonAdditiveError,
+    Removes,
     Renames,
     SchemaPath,
     Step,
@@ -191,8 +194,21 @@ def _faults(step: object) -> list[str]:
                 "a step that transforms declares no sentence to refuse with "
                 "(ADR 0056 §3)"
             )
+    elif isinstance(nature, Removes):
+        paths(nature.path)
+        if not isinstance(cast(object, nature.path), SchemaPath):
+            return faults
+        if "metadata" in nature.path.segments:
+            faults.append(
+                f"{nature.path} is under a verdict's metadata, where the key may be "
+                "a third party's own field: it is not removed"
+            )
+        if not nature.refusals:
+            faults.append(
+                "a step that removes declares no sentence to refuse with (ADR 0080 §5)"
+            )
     else:
-        faults.append(f"{nature!r} is none of the four natures")
+        faults.append(f"{nature!r} is none of the five natures")
     return faults
 
 
@@ -262,20 +278,42 @@ def _holds_transforms(nature: Transforms, before: Document, after: Document) -> 
     )
 
 
+def _removed(nature: Removes, before: Document) -> list[Position]:
+    """The positions a removal takes away, computed from the declaration alone:
+    the key at the path, where it holds exactly the declared value."""
+    return [
+        at
+        for at in _matches(before, nature.path)
+        if not isinstance(_at(before, at), bool) and _at(before, at) == nature.value
+    ]
+
+
+def _holds_removes(nature: Removes, before: Document, after: Document) -> None:
+    gone = _removed(nature, before)
+    for at in gone:
+        assert at not in _matches(after, nature.path), (
+            f"{at} holds {nature.value!r} and is still there (ADR 0080 §5)"
+        )
+    assert _same(after, _delete(before, gone)), (
+        "a key other than the declared value at the declared path changed (ADR 0080 §5)"
+    )
+
+
 def _holds(step: Step, before: Document) -> str:
     """Apply `step` to `before` and hold it to its declared nature.
 
     Returns the outcome, so a test can say which one it expected: `"same"`,
-    `"added"`, `"renamed"`, `"transformed"` or `"refused"`. A refusal by a step
-    that transforms must carry one of its declared sentences; any other step
-    that refuses is reported as refused, and the caller decides.
+    `"added"`, `"renamed"`, `"transformed"`, `"removed"` or `"refused"`. A
+    refusal by a step that transforms or removes must carry one of its declared
+    sentences; any other step that refuses is reported as refused, and the
+    caller decides.
     """
     assert _faults(step) == [], _faults(step)
     nature = step.nature
     try:
         after = _apply(step, before)
     except NonAdditiveError as refusal:
-        if isinstance(nature, Transforms):
+        if isinstance(nature, Transforms | Removes):
             assert any(s in str(refusal) for s in nature.refusals), (
                 f"refused with a sentence the step did not declare: {refusal}"
             )
@@ -289,6 +327,9 @@ def _holds(step: Step, before: Document) -> str:
     if isinstance(nature, Renames):
         _holds_renames(nature, before, after)
         return "same" if _same(after, before) else "renamed"
+    if isinstance(nature, Removes):
+        _holds_removes(nature, before, after)
+        return "removed" if _removed(nature, before) else "same"
     if not _matches(before, nature.domain):
         assert _same(after, before), (
             "outside its domain, and the document changed (ADR 0056 §1)"
@@ -337,6 +378,7 @@ def _document(version: int) -> Document:
                         "samples": [0.7, 0.9],
                         "sample_min": 0.7,
                         "sample_max": 0.9,
+                        "tolerance": 0,
                     }
                 ],
                 "calibration": {
@@ -357,6 +399,7 @@ def _document(version: int) -> Document:
                 "samples": [0.5, 0.6],
                 "sample_min": 0.5,
                 "sample_max": 0.6,
+                "tolerance": 0,
             }
         ],
         "artifacts": {
@@ -392,18 +435,21 @@ def _before(version: int, step: Step) -> Document:
 
 
 def test_every_entry_declares_a_nature_and_the_counts_are_fixed() -> None:
-    """21 entries, 7 that add and 14 that write nothing; the twelfth is 22 -> 23,
-    `finish`, `tools` and `steps` on a recorded response (ADR 0057, ADR 0060
-    §5): three passengers on one step, so the count does not move. The
-    thirteenth is 23 -> 24, `excluded_at_promotion` on a reference (ADR 0065
-    §1), and the fourteenth 24 -> 25, a reviewed answer's new shape (ADR 0067
+    """22 entries, 7 that add, 14 that write nothing and 1 that removes: the
+    twenty-second is 25 -> 26, which removes a per-case `"tolerance": 0` and
+    writes nothing for the rest of its train (ADR 0080 §5). Before it, 21;
+    the twelfth is 22 -> 23, `finish`, `tools` and `steps` on a recorded response
+    (ADR 0057, ADR 0060 §5): three passengers on one step, so the count does not
+    move. The thirteenth is 23 -> 24, `excluded_at_promotion` on a reference (ADR
+    0065 §1), and the fourteenth 24 -> 25, a reviewed answer's new shape (ADR 0067
     §1, §2, §4). A new entry moves a count, so it cannot join without saying what it
-    is; and the day the first rename or transformation lands, this is the line
-    that says so."""
+    is; and the day the first rename or transformation lands, this is the line that
+    says so.
+    """
     faults = {version: _faults(step) for version, step in _STEPS.items()}
     assert {v: f for v, f in faults.items() if f} == {}
     natures = Counter(type(step.nature).__name__ for step in _STEPS.values())
-    assert natures == {"Adds": 7, "WritesNothing": 14}
+    assert natures == {"Adds": 7, "WritesNothing": 14, "Removes": 1}
 
 
 @pytest.mark.parametrize("version", sorted(_STEPS))
@@ -413,7 +459,14 @@ def test_each_step_keeps_its_declared_nature(version: int) -> None:
     step = _STEPS[version]
     full = _before(version, step)
     outcome = _holds(step, full)
-    expected = "added" if isinstance(step.nature, Adds) else "same"
+    nature = step.nature
+    expected = (
+        "added"
+        if isinstance(nature, Adds)
+        else "removed"
+        if isinstance(nature, Removes)
+        else "same"
+    )
     assert outcome == expected
     if isinstance(step.nature, Adds):
         after = _apply(step, full)
@@ -693,3 +746,93 @@ def _left_as_it_was(
     with pytest.raises(NonAdditiveError):
         migrate_file(path)
     assert path.read_bytes() == written
+
+
+# -- the step that removes: 25 -> 26 ---------------------------------------------
+
+
+REMOVING = _STEPS[25]
+
+
+def _removes() -> Removes:
+    nature = REMOVING.nature
+    assert isinstance(nature, Removes)
+    return nature
+
+
+def test_the_removal_takes_the_declared_value_and_keeps_the_aggregate() -> None:
+    """The per-case `0` goes; the aggregate's `0` is outside the path and
+    stays, because an aggregate's tolerance is mandatory (ADR 0080 §2)."""
+    assert _faults(REMOVING) == []
+    before = _document(25)
+    assert _holds(REMOVING, before) == "removed"
+    after = _apply(REMOVING, before)
+    assert "tolerance" not in after["results"][0]["verdicts"][0]
+    assert after["aggregate"][0]["tolerance"] == 0
+
+
+@pytest.mark.parametrize("kept", [0.05, 1, 0.000001])
+def test_the_removal_keeps_any_other_number_as_written(kept: float) -> None:
+    before = _document(25)
+    before["results"][0]["verdicts"][0]["tolerance"] = kept
+    assert _holds(REMOVING, before) == "same"
+    assert _apply(REMOVING, before)["results"][0]["verdicts"][0]["tolerance"] == kept
+
+
+@pytest.mark.parametrize(
+    ("value", "absent"), [(None, True), ("0", False), (False, False), (None, False)]
+)
+def test_the_removal_refuses_an_absent_key_or_one_that_is_not_a_number(
+    value: object, absent: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Absent, or `"0"`, `false` or `null` where a number stands: refused with
+    a declared sentence, and the file is left byte-identical. `false == 0` in
+    Python, and a step that removed it would remove a boolean nobody wrote as
+    a tolerance."""
+    before = _document(25)
+    verdict = before["results"][0]["verdicts"][0]
+    if absent:
+        del verdict["tolerance"]
+    else:
+        verdict["tolerance"] = value
+    assert _holds(REMOVING, before) == "refused"
+    _left_as_it_was(tmp_path, monkeypatch, REMOVING, before)
+
+
+def test_the_removal_touches_nothing_where_the_path_has_no_position() -> None:
+    assert _holds(REMOVING, _bare(25)) == "same"
+    before = _document(25)
+    before["results"] = [{"case_id": "c2", "suspended": False, "verdicts": []}]
+    assert _holds(REMOVING, before) == "same"
+
+
+def test_a_removal_that_took_another_value_is_caught() -> None:
+    """The broken copy: it also removes a declared `0.05`. The gate sees a key
+    change that the declaration does not name."""
+
+    def too_wide(raw: Document) -> Document:
+        for at in _matches(raw, _removes().path):
+            del _at(raw, at[:-1])[at[-1]]
+        return raw
+
+    before = _document(25)
+    before["results"][0]["verdicts"].append(
+        {**before["results"][0]["verdicts"][0], "assertion_id": "a2", "tolerance": 0.05}
+    )
+    with pytest.raises(AssertionError, match="ADR 0080 §5"):
+        _holds(Step(too_wide, _removes()), before)
+
+
+def test_a_removal_under_a_verdicts_metadata_is_refused_before_any_document() -> None:
+    under = Step(
+        REMOVING.apply,
+        Removes(
+            SchemaPath.of("results[].verdicts[].metadata.withheld"),
+            0.0,
+            _removes().refusals,
+        ),
+    )
+    assert _faults(under) == [
+        "results[].verdicts[].metadata.withheld is under a verdict's metadata, where "
+        "the key may be a third party's own field: it is not removed"
+    ]

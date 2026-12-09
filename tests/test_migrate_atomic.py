@@ -23,6 +23,7 @@ from types import TracebackType
 from typing import Any, Self
 
 import pytest
+from tests._helpers import as_written_before_26
 
 from digline.core import CaseResult, Contains, Score, Verdict
 from digline.core.run import SCHEMA_VERSION, Run
@@ -93,6 +94,7 @@ def _old_run(tmp_path: Path) -> Path:
     )
     path = store.run_path(ref)
     raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = as_written_before_26(raw)
     raw["schema_version"] = 9
     raw.pop("digline_version", None)
     path.write_text(json.dumps(raw), encoding="utf-8")

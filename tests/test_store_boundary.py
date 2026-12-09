@@ -25,7 +25,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests._helpers import baseline_in, cli, run_key
+from tests._helpers import as_written_before_26, baseline_in, cli, run_key
 
 from digline.store import FileResultStore, RunRef
 
@@ -138,6 +138,7 @@ def _older(path: Path) -> bytes:
     it, and return its bytes: the write-through needs an older schema to fire,
     and the assertion is that those bytes never change."""
     document = json.loads(path.read_text(encoding="utf-8"))
+    document = as_written_before_26(document)
     document["schema_version"] = document["schema_version"] - 1
     path.write_text(json.dumps(document), encoding="utf-8")
     return path.read_bytes()

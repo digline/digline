@@ -42,6 +42,7 @@ from digline.core import (
     judged,
     project_check_name,
     tolerance_is_blind,
+    tolerance_or_zero,
 )
 from digline.core.aggregate import RUN_ASSERTION_MEMBERS
 from digline.core.assertions import ASSERTION_MEMBERS, check_shape, expectation_key
@@ -1827,10 +1828,17 @@ def _blind(
     """`blind_tolerances` over one kind of check, so that `suite_notes` can
     name a per-case check and an aggregate each by its own rule. (#1106)"""
     return tuple(
-        BlindTolerance(check.name, float(check.threshold), float(check.tolerance))
+        BlindTolerance(check.name, float(check.threshold), _margin(check))
         for check in checks
-        if tolerance_is_blind(float(check.threshold), float(check.tolerance))
+        if tolerance_is_blind(float(check.threshold), _margin(check))
     )
+
+
+def _margin(check: Assertion | RunAssertion) -> float:
+    """A check's tolerance as a number: an aggregate's `Ratio`, or a per-case
+    check's, where `None` is *declared none* and reads `0`. (#1062)"""
+    tolerance = check.tolerance
+    return tolerance_or_zero(None if tolerance is None else float(tolerance))
 
 
 def checks_asked(suite: Suite, case: Case) -> frozenset[str]:

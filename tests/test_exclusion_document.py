@@ -12,6 +12,7 @@ import json
 from dataclasses import replace
 
 import pytest
+from tests._helpers import as_written_before_26
 from tests.test_projection import Table, promoted
 
 from digline.core import (
@@ -80,7 +81,9 @@ def test_an_exclusion_names_a_person() -> None:
 
 def test_the_step_from_twenty_three_writes_nothing() -> None:
     current = json.loads(run_to_json(promoted()))
-    older = {**current, "schema_version": 23}
+    older = {**as_written_before_26(current), "schema_version": 23}
+    # 25 -> 26 removes a per-case `tolerance` of 0 (ADR 0080 §2), which
+    # this tree no longer writes for a tolerance never declared (#1062).
     assert upgrade_document(older) == current
 
 

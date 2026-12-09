@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests._helpers import baseline_in, cli, run_key
+from tests._helpers import as_written_before_26, baseline_in, cli, run_key
 
 from digline.core.run import run_from_dict
 from digline.store import FileResultStore, RunRef, SuiteMismatchError
@@ -124,7 +124,16 @@ def test_migrate_lists_a_malformed_document_as_refused_and_carries_on(
     good = run_key(repo)
     bad = run_key(repo)
     stored(repo, bad).write_text("[]\n", encoding="utf-8")
-    rewrite(stored(repo, good), schema_version=15)
+    path = stored(repo, good)
+    path.write_text(
+        json.dumps(
+            {
+                **as_written_before_26(json.loads(path.read_text(encoding="utf-8"))),
+                "schema_version": 15,
+            }
+        ),
+        encoding="utf-8",
+    )
 
     done = cli(repo, "migrate", "--suite", "suite_qa.py")
 

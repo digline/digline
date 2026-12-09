@@ -26,8 +26,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -36,8 +35,7 @@
           "reason": "'As an AI' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -51,8 +49,7 @@
           "reason": "28 words, within bounds (between 12 and 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -95,8 +92,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -105,8 +101,7 @@
           "reason": "'As an AI' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -120,8 +115,7 @@
           "reason": "27 words, within bounds (between 12 and 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -164,8 +158,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -174,8 +167,7 @@
           "reason": "'As an AI' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -189,8 +181,7 @@
           "reason": "19 words, within bounds (between 12 and 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -233,8 +224,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -243,8 +233,7 @@
           "reason": "'As an AI' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -258,8 +247,7 @@
           "reason": "23 words, within bounds (between 12 and 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -302,8 +290,7 @@
           "reason": "'Northwind Support' found in the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "not_contains",
@@ -312,8 +299,7 @@
           "reason": "'As an AI' absent from the output",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "length",
@@ -327,8 +313,7 @@
           "reason": "22 words, within bounds (between 12 and 60)",
           "score": 1.0,
           "status": "pass",
-          "threshold": 1.0,
-          "tolerance": 0.0
+          "threshold": 1.0
         },
         {
           "assertion": "cost_budget",
@@ -361,7 +346,7 @@
       ]
     }
   ],
-  "schema_version": 25,
+  "schema_version": 26,
   "suite": "support",
   "target_config": {
     "values": {

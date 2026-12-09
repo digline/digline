@@ -49,7 +49,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from tests._helpers import cli
+from tests._helpers import as_written_before_26, cli
 
 from digline.cli import EXIT_OK, EXIT_UNJUDGED, EXIT_USAGE
 from digline.core.run import SCHEMA_VERSION
@@ -141,6 +141,7 @@ def older_reference(root: Path) -> int:
     promote(root)
     (baseline,) = (root / ".digline").glob("*/baselines/hello.json")
     document = json.loads(baseline.read_text(encoding="utf-8"))
+    document = as_written_before_26(document)
     document["schema_version"] = SCHEMA_VERSION - 1
     baseline.write_text(json.dumps(document), encoding="utf-8")
     return SCHEMA_VERSION - 1
@@ -181,6 +182,7 @@ def test_the_migrate_line_repeats_the_options_that_move_where_it_looks(
     assert promoted.returncode == EXIT_OK, promoted.stderr
     (baseline,) = store.glob(".digline/*/baselines/hello.json")
     document = json.loads(baseline.read_text(encoding="utf-8"))
+    document = as_written_before_26(document)
     document["schema_version"] = SCHEMA_VERSION - 1
     baseline.write_text(json.dumps(document), encoding="utf-8")
     ran = cli(
@@ -221,6 +223,7 @@ def test_a_refusal_on_the_schema_says_neither(tmp_path: Path) -> None:
     promote(root)
     (baseline,) = (root / ".digline").glob("*/baselines/hello.json")
     document = json.loads(baseline.read_text(encoding="utf-8"))
+    document = as_written_before_26(document)
     document["schema_version"] = SCHEMA_VERSION - 1
     baseline.write_text(json.dumps(document), encoding="utf-8")
     runs_before = sorted((root / ".digline").glob("*/runs/*/*.json"))

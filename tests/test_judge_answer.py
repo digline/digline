@@ -7,6 +7,8 @@ read said what that sample had answered. Four cases, as ruled: one answer
 recorded; one score per answer and none errored, where the answers in the
 minority are shown; scores that cannot be put against the answers, where every
 answer is shown, numbered; and a case a judged check failed in every sample.
+Since schema 26 the third arises only on a run written before it, because the
+fold records which samples errored (ADR 0080 §3, `test_errored_at.py`).
 """
 
 from __future__ import annotations
@@ -115,20 +117,18 @@ def test_aligned_scores_even_on_both_sides_show_every_answer() -> None:
     )
 
 
-def test_scores_that_cannot_be_aligned_show_every_answer_numbered() -> None:
-    """A sample errored: the folded verdict keeps the scores of the two that
-    were judged and not which one errored, so it cannot say whose answer
-    disagreed, and says so."""
+def test_a_sample_that_errored_is_set_aside_and_the_rest_aligned() -> None:
+    """A sample errored: since schema 26 the fold records which one, so the two
+    judged are put against their answers, even on both sides, and the one that
+    errored is not shown. A run written before 26 says which is not recorded,
+    held in `test_errored_at.py`. (ADR 0080 §3)"""
     lines = lines_of(
         suite(judging([1.0, "MARK-boom", 0.0]), samples=3, min_agreement="1/3"),
         answering("ANSWER-1", "ANSWER-2", "ANSWER-3"),
     )
     assert lines[3:] == (
-        "  which sample disagreed is not recorded",
         "  the answer in sample 1:",
         "    ANSWER-1",
-        "  the answer in sample 2:",
-        "    ANSWER-2",
         "  the answer in sample 3:",
         "    ANSWER-3",
     )

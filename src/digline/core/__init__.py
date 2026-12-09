@@ -310,6 +310,7 @@ from digline.core.types import (
     meets,
     output_kind,
     tolerance_is_blind,
+    tolerance_or_zero,
     travels,
     within,
 )
@@ -492,6 +493,7 @@ __all__ = [
     "index_verdicts",
     "STORAGE_STEP",
     "at_precision",
+    "tolerance_or_zero",
     "NEVER_LANGUAGE",
     "json_visible",
     "canonical",

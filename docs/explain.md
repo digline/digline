@@ -410,8 +410,10 @@ named — the known hole, described in the
 
 A judged check on a case is **uncertain** when its samples did not all reach
 the same verdict, or when its mean sits within a margin of its threshold. The
-margin is the check's tolerance where it declares one above 0, and 0.05 where
-it does not, and each case says which:
+margin is the check's tolerance where it declares one, `0` included, and 0.05
+where it does not, and each case says which. A judge's tolerance is mandatory,
+so the 0.05 reaches a check of your own that declares none, and a run written
+before 1.7.0, where a `0` said *none* (`digline migrate` keeps that reading):
 
 ```text
 2 judged checks on cases are uncertain, and their verdicts could have gone the other way: torn · llm_rubric: the samples did not all agree, 0.67 of them on the majority verdict; close · llm_rubric: the mean 0.520000 is within 0.05 of the threshold 0.500000, a margin of 0.05, because the check declares no tolerance.
