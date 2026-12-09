@@ -1022,7 +1022,10 @@ class ViewHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if baseline is None:
+        if baseline is None or run.partial is not None:
+            # A partial measurement is read alone, as `digline report` reads
+            # it: the reference is a measurement of the suite. (ADR 0076 §3)
+            #
             # The run on its own, which is what `digline report` writes in the
             # same state — not a 404. The first baseline is promoted from this
             # server, and a refusal here left the aggregates as the only thing

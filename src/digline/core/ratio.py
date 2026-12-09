@@ -23,7 +23,14 @@ from fractions import Fraction
 from digline.core.refused import RefusedError
 from digline.core.types import at_precision
 
-__all__ = ["Ratio", "as_agreement", "as_count", "as_ratio", "reachable_agreements"]
+__all__ = [
+    "Ratio",
+    "as_agreement",
+    "as_count",
+    "as_ratio",
+    "ratio_as_written",
+    "reachable_agreements",
+]
 
 #: What a "k out of n" quantity may be written as. A plain float still works;
 #: the other two forms exist so the intent survives being read six months later.
@@ -40,6 +47,17 @@ def as_ratio(value: Ratio, *, field: str) -> float:
                 f'{field} is {value!r}, which is not a number or a fraction like "2/3"'
             ) from exc
     return float(value)
+
+
+def ratio_as_written(value: Ratio) -> str:
+    """A ratio as a string `as_ratio` reads back to the same float: a string
+    as given, a fraction as `"2/3"`, a float as its shortest repr. What a work
+    file keeps of a floor somebody typed. (ADR 0076 §4)"""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, Fraction):
+        return str(value)
+    return repr(float(value))
 
 
 #: The most digits either number of a count may be written with. (`as_count`)

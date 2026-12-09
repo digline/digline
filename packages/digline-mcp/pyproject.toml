@@ -202,6 +202,11 @@ dependencies = [
     # package's own release, 0.11.0, after 1.5.0 was on PyPI, because the
     # core's tag published the core alone (P-1771) and a floor may not name a
     # release that does not exist yet.
+    #
+    # Owed at the cut: 1.7.0 (ADR 0076 §5). `compare` imports
+    # `refuse_partial`, and `run` calls `Suite.partial` and reads
+    # `Run.partial`, all first in 1.7.0. Raised in this package's own release,
+    # after 1.7.0 is on PyPI, by RELEASING.md's table.
     "digline>=1.5.0,<2",
     # Both halves matter. Unpinned, a resolver could hand somebody 1.x, where
     # `MCPServer` does not exist and `mcp.server.fastmcp` raises on import: the

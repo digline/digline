@@ -836,6 +836,7 @@ def _actions_cell(
 #: then the pins'. `tests/test_view.py` holds it equal to the types
 #: `promotion_refusal` can return.
 REFUSAL_CHIPS: Mapping[str, tuple[str, str]] = {
+    "PartialMeasurementError": ("view.chip.partial", "view.promote.partial"),
     "CrossingRefusedError": ("view.chip.crossing", "view.promote.crossing"),
     "ConfigMismatchError": ("view.chip.older_config", "view.promote.older"),
     "ReplayedRunError": ("view.chip.replayed", "view.promote.replayed"),

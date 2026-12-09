@@ -453,6 +453,19 @@ LatencyBudget(max_ms=2000.0, tolerance=0.10)
 **Watch out** measure what you can control. If your target includes a network
 you do not own, tolerance is doing more work than the threshold.
 
+*From 1.7.0*, `timing="decision"` reads a timing the target reports under
+`Response.metadata["timings"]` instead of the whole sample's latency: the
+call that decides, inside a sample of many. A sample that did not report the
+name errors, as a sample without a latency does. `latency_ms` in the
+metadata then holds the timing, and the name is not written there: the
+check's name and its identity say which one it read. A budget declared
+without `timing` keeps its identity
+([ADR 0077](adr/0077-named-timings-inside-a-sample.md) §4).
+
+```python
+LatencyBudget(max_ms=1000.0, tolerance=0.10, timing="decision", name="decision_budget")
+```
+
 ### `ToolsCalled`
 
 **Use it when** the target is an agent and the answer being right is not the

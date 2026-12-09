@@ -510,6 +510,9 @@ COMPARE_KEYS = {
     "reference_failing_cases",
     "reference_failing_checks",
     "added_failing",
+    # ADR 0077 §5: the declared timings, both sides, or null where the run
+    # records none. Read, never an exit code.
+    "timings",
 }
 
 

@@ -14,6 +14,7 @@ from digline.core.run import (
     CaseProgress,
     CaseResult,
     DocumentRefusedError,
+    Partial,
     Run,
     SystemConfig,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "Removal",
     "RemovedRun",
     "ReplayedRunError",
+    "PartialMeasurementError",
     "UncalibratedRunError",
     "ContradictedRunError",
     "CasesChangedError",
@@ -117,6 +119,15 @@ class ErroredRunError(Exception):
     apart from a new failure — the remedy for a flaky case is to fix it or to
     remove it, not to enshrine it.
     """
+
+
+class PartialMeasurementError(Exception):
+    """Raised when promoting a partial measurement: the cases and the samples
+    chosen at launch, which a run of the suite is not. A reference is a
+    measurement of the suite, and every reader that takes one for it would
+    take a few cases at another count for the whole. Asked first, before
+    every condition below, because it names what the run is rather than one
+    of its symptoms. (ADR 0076 §3)"""
 
 
 class ReplayedRunError(Exception):
@@ -851,6 +862,11 @@ class ResultStore(Protocol):
             the judge having gone against her on every judgement of every run
             read. Accepted, a contradiction is passed over by 12 and recorded
             on the reference; it holds for this run alone (ADR 0067 §6).
+        15. `PartialMeasurementError`, **first** of the run's, if the run
+            declares `partial`: a few cases at a count chosen at launch are
+            not a measurement of the suite. Condition 13 and 2 would refuse
+            it as well, later and for a reason that does not name it
+            (ADR 0076 §3).
 
         **Where each is met, and what this protocol obliges you to write
         yourself.** They are three questions, not one list:
@@ -1049,6 +1065,14 @@ class JournalHeader:
     #: read; `JOURNAL_VERSION` does not move for them. (#478)
     pid: int | None = None
     host: str = ""
+    #: What a partial measurement chose, as the run document will say it, and
+    #: the `min_agreement` given beside its count, as given: what `--resume`
+    #: rebuilds the measurement from, so a partial measurement that was killed
+    #: is finished as the same one. `None` for a run of the suite. The floor
+    #: is the journal's own, a work file's: the document says it through its
+    #: `config_hash`. (ADR 0076 §4)
+    partial: Partial | None = None
+    partial_min_agreement: str | None = None
 
     def differences(self, other: JournalHeader) -> tuple[str, ...]:
         """Which asserted facts differ from `other`'s, in the order read.
@@ -1078,6 +1102,10 @@ class JournalHeader:
                 "judge_config",
                 "record_responses",
                 "git_commit",
+                # A partial measurement resumed as a whole one, or as another
+                # selection, would be a second measurement. (ADR 0076 §4)
+                "partial",
+                "partial_min_agreement",
             )
             if getattr(mine, name) != getattr(theirs, name)
         )
@@ -1125,6 +1153,13 @@ class Pending:
     #: new leg's totals so the finished document states the whole run's bill and
     #: is byte for byte the one the kill prevented (ADR 0017 §10).
     spent: CallTotals = field(default_factory=CallTotals)
+    #: `case_id` -> the declared timings its answers reported, as the last
+    #: record for the case wrote them: the record `done` keeps, so a resumed
+    #: run summarises the answers its document holds, as an uninterrupted run
+    #: would. (ADR 0077 §3)
+    timed: Mapping[str, tuple[Mapping[str, float], ...]] = field(
+        default_factory=dict[str, tuple[Mapping[str, float], ...]]
+    )
     #: The run file already exists: the process was killed after `write_run` and
     #: before the delete. Not resumable and not evidence of anything.
     finished: bool = False

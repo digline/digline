@@ -155,6 +155,20 @@ cannot be established that the two were graded by the same instrument, and
 temperatures, two prompts, two endpoints — that is the question `diff` exists to
 answer, so it is never a refusal.
 
+**A partial measurement is read, from 1.7.0.** `digline run --case ID
+--samples N` writes one ([the API page](api.md#a-partial-measurement-run-case-and-samples)),
+and `compare` refuses it; `diff` reads it on either side. Two partial
+measurements are paired at one sample count, the rule above: at two counts
+the `config_hash` differs, and the pair is refused. A partial measurement
+taken at the suite's count, `--case` alone, pairs with a run of the suite:
+the cases both runs hold are paired and the rest are listed on one side,
+and an aggregate is read on the cases both runs judged, by `compare`'s rule
+([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md) §6).
+The header names the side that is partial first: *"right is a partial
+measurement: 1 case × 3 samples, where the suite asks 3. An aggregate is read
+on the cases both runs judged"*
+([ADR 0076](adr/0076-a-partial-measurement.md) §3).
+
 ## `--json`
 
 ```console

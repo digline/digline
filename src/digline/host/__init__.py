@@ -122,8 +122,10 @@ from digline.host.resolve import (
     Resolved,
     need_baseline,
     read_run,
+    refuse_partial,
     replacing,
     resolve_key,
+    stepped_over,
 )
 from digline.host.series import (
     SERIES_KEY,
@@ -256,7 +258,9 @@ __all__ = [
     "recorder_status",
     "replacing",
     "reported",
+    "refuse_partial",
     "resolve_key",
+    "stepped_over",
     "seed_observed",
     "suite_runs",
     "suggest_for",

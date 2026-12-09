@@ -64,11 +64,14 @@ from digline.core.protocols import AroundTarget, DeclaresPrice
 from digline.core.refused import RefusedError, Written
 from digline.core.reviewed import Reviewed
 from digline.core.run import (
+    Partial,
     RecordedStep,
     record_finish,
     record_steps,
+    record_timings,
     record_tools,
     step_calls,
+    summarise_timings,
 )
 from digline.core.sampling import counted, declared_at_least
 from digline.run.suite import (
@@ -700,6 +703,21 @@ def live_step(step: RecordedStep) -> dict[str, object]:
     return entry
 
 
+def partial_mark(suite: Suite, *, pricing: str) -> Partial | None:
+    """The `partial` a run of `suite` carries, or `None` for a run of a suite
+    as declared: the cases and the samples chosen, the suite's own count, and
+    its `config_hash` as declared, under the price `pricing`. (ADR 0076 §2)"""
+    if suite.partial_of is None:
+        return None
+    whole = suite.partial_of.whole
+    return Partial(
+        cases=tuple(case.id for case in suite.cases),
+        samples=suite.samples,
+        suite_samples=whole.samples,
+        suite_config_hash=whole.config_hash(pricing=pricing),
+    )
+
+
 def default_mapper(response: Response, case: Case) -> EvaluatorInputs:
     """The obvious mapping, for a target that returns what it was asked.
 
@@ -779,6 +797,10 @@ def recorded(response: Response) -> RecordedResponse:
         finish=finish,
         tools=tools,
         steps=steps,
+        # Every name the target reported, declared or not: the answer is
+        # payload, and so is a name chosen at run time. Dropped with the text
+        # over the ceiling, above. (ADR 0077 §3)
+        timings=record_timings(response.metadata),
     )
 
 
@@ -949,8 +971,15 @@ def _run_case(
     declared: Declared,
     unpriced: dict[str, None],
     around_target: AroundTarget[Response] | None = None,
+    timed: list[dict[str, float]] | None = None,
+    undeclared: dict[str, None] | None = None,
 ) -> tuple[CaseResult, Cause, CallTotals]:
     """The case, which layer errored it, and what its calls consumed.
+
+    `timed` collects, per answer, the timings the suite declares, and
+    `undeclared` the names the target reported beyond them, in the order first
+    met: both as `unpriced` collects, so an answer that arrived before a later
+    call of the case raised is still counted. (ADR 0077 §2, §3)
 
     The cause rather than the result alone because the journal records it and
     the run document has no field for it (ADR 0017 §3). It is read once, by the
@@ -1058,6 +1087,18 @@ def _run_case(
                 line.plus(tokens=None, spent_usd=None),
             )
         line = line.plus(tokens=response.usage, spent_usd=response.cost_usd)
+        # Read for every answer, whatever the suite records: the summary is
+        # over every answer the target gave, and a malformed value is refused
+        # here as a trajectory that contradicts itself is. (ADR 0077 §1, §3)
+        reported = record_timings(response.metadata)
+        if reported:
+            kept = {k: v for k, v in reported.items() if k in suite.timings}
+            if kept and timed is not None:
+                timed.append(kept)
+            if undeclared is not None:
+                for name in reported:
+                    if name not in suite.timings:
+                        undeclared.setdefault(name, None)
         if response.unpriced is not None:
             # Kept for the person who ran the command, once per sentence, in
             # the order first met; never on the document. (ADR 0004 §8.3)
@@ -1556,8 +1597,17 @@ def execute(
     spent: CallTotals | None = None,
     around_target: AroundTarget[Response] | None = None,
     max_cost: float | None = None,
+    timed: Mapping[str, Sequence[Mapping[str, float]]] | None = None,
+    on_undeclared_timing: Callable[[str], None] | None = None,
 ) -> Run:
     """Run `suite` against `target` and return the resulting `Run`.
+
+    `timed` maps a case in `done` to the declared timings its answers
+    reported, as the journal wrote them, so a resumed run summarises every
+    leg and not only this one. `on_undeclared_timing` is called after the last
+    case, once per name the target reported and the suite does not declare,
+    in the order first met: the sentence is for the person who ran the
+    command, and the name never reaches the summary. (ADR 0077 §2, §3)
 
     Serial on purpose in this first round: concurrency against real providers
     needs rate-limit keys, adaptive backoff and a single layer owning retries,
@@ -1738,10 +1788,16 @@ def execute(
     # calls are already inside `spent`, and counting them again out of its
     # recorded answers would bill them twice. (ADR 0025 §11)
     billed = spent or NO_CALLS
+    # Per case, the declared timings each answer reported: the earlier legs'
+    # from the journal, this leg's as they arrive. (ADR 0077 §3)
+    timings: dict[str, tuple[Mapping[str, float], ...]] = {}
+    undeclared: dict[str, None] = {}
     for case in suite.cases:
         if case.id in reuse:
             results.append(_marked(case, reuse[case.id]))
+            timings[case.id] = tuple((timed or {}).get(case.id, ()))
             continue
+        collected: list[dict[str, float]] = []
         result, cause, line = _run_case(
             suite,
             target,
@@ -1751,7 +1807,10 @@ def execute(
             declared,
             unpriced,
             around_target,
+            collected,
+            undeclared,
         )
+        timings[case.id] = tuple(collected)
         result = _marked(case, result)
         results.append(result)
         billed = billed + line
@@ -1771,6 +1830,8 @@ def execute(
                     # money is spent either way, and a leg that did not say so
                     # is a leg the resumed document cannot bill. (ADR 0025 §11)
                     usage=line,
+                    # And the timings, for the same reason. (ADR 0077 §3)
+                    timings=timings[case.id],
                 )
             )
         if max_cost is not None:
@@ -1837,6 +1898,10 @@ def execute(
                 unpriced.setdefault(sentence, None)
         for sentence in unpriced:
             on_unpriced(sentence)
+    if on_undeclared_timing is not None:
+        for name in undeclared:
+            on_undeclared_timing(name)
+    price = price_digest_of(target) if pricing is None else pricing
     return Run(
         tenant=suite.tenant,
         environment=suite.environment,
@@ -1845,9 +1910,10 @@ def execute(
         # knows it: a replay's target is a wrapper around stored answers and
         # declares nothing, so `rejudge` passes the real target's digest.
         # (ADR 0022 §4)
-        config_hash=suite.config_hash(
-            pricing=price_digest_of(target) if pricing is None else pricing
-        ),
+        config_hash=suite.config_hash(pricing=price),
+        # A partial measurement says so, with the suite it was taken from,
+        # hashed under the same price. (ADR 0076 §2)
+        partial=partial_mark(suite, pricing=price),
         created_at=created_at,
         git_commit=git_commit,
         results=tuple(results),
@@ -1889,5 +1955,15 @@ def execute(
             # which is what made it ride the record. (ADR 0025 §3)
             target=NO_CALLS if _replaying(target) else billed,
             judge=_judge_share(judging_before, judge_totals(suite)),
+        ),
+        # The declared names, over every answer that reported them; absent
+        # where the suite declares none. A replay's are the recorded ones,
+        # handed back by the replay, never new. (ADR 0077 §3, §6)
+        timings=(
+            summarise_timings(
+                (t for case in timings.values() for t in case), suite.timings
+            )
+            if suite.timings
+            else None
         ),
     )

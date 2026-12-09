@@ -62,6 +62,7 @@ from digline.store.protocol import (
     MisfiledRunError,
     NotAReferenceError,
     NothingJudgedError,
+    PartialMeasurementError,
     PathRefusedError,
     PromotedRunError,
     RegisterRefusedError,
@@ -104,6 +105,7 @@ REFUSALS: tuple[type[Exception], ...] = (
     # store
     ConfigMismatchError,
     ErroredRunError,
+    PartialMeasurementError,
     ReplayedRunError,
     UncalibratedRunError,
     ContradictedRunError,

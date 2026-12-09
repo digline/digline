@@ -300,7 +300,8 @@ produces them, so nothing here replays this block.
   "output_version": 8,
   "reading": "comparison",
   "run_key": "2026-10-21T07-41-16-853431-00-00-c9092e23876f6e60",
-  "series": null
+  "series": null,
+  "timings": null
 }
 ```
 

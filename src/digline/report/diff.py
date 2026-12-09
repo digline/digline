@@ -26,6 +26,7 @@ from digline.core import (
     Difference,
     Noise,
 )
+from digline.report.partial import partial_cases
 from digline.report.render import (
     SUMMARY_SEPARATOR,
     diff_lines,
@@ -210,7 +211,23 @@ def header_lines(
     the ordering is more load-bearing still, because *what differs about the
     systems* is the whole reason the reader opened the report.
     """
-    lines = list(system_lines(difference, locale=locale, labels=labels))
+    # Which side is a partial measurement, first: it is what decides how the
+    # rest is read. (ADR 0076 §3)
+    lines = [
+        phrase(
+            locale,
+            "partial.side",
+            side=label,
+            cases=partial_cases(chosen, None, locale),
+            samples=chosen.samples,
+            suite_samples=chosen.suite_samples,
+        )
+        for label, chosen in zip(
+            labels, (difference.left_partial, difference.right_partial), strict=True
+        )
+        if chosen is not None
+    ]
+    lines.extend(system_lines(difference, locale=locale, labels=labels))
     lines.extend(artifact_lines(difference, locale=locale, labels=labels))
     if difference.judges:
         # Identical on both sides by §3, so it is context and not a delta. It

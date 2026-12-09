@@ -60,6 +60,7 @@ __all__ = [
     "CallPlan",
     "Case",
     "HeldIn",
+    "PartialOf",
     "Revised",
     "ReviewedAnswer",
     "judged_names",
@@ -74,6 +75,17 @@ __all__ = [
     "suite_notes",
     "undeclared_kinds",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class PartialOf:
+    """The mark `Suite.partial` puts on the suite it derives: the suite as
+    declared, and the `min_agreement` given beside the sample count, as given.
+    The driver stamps `Run.partial` from it, and a journal's header records it
+    so that `--resume` rebuilds the same measurement. (ADR 0076 §1, §4)"""
+
+    whole: Suite
+    min_agreement: Ratio | None = None
 
 
 def _watching(case: Case) -> bool:
@@ -931,6 +943,19 @@ class Suite:
     #: `review_rule` is: it changes how a run is read, not what is checked.
     #: (ADR 0067 §5, P-1713)
     criteria: Mapping[str, Sequence[str]] | None = None
+    #: The names of the timings the target reports under
+    #: `Response.metadata["timings"]` that this suite reads: each is
+    #: summarised on the run, as `{samples, median_ms, max_ms}`, and kept by
+    #: the reference. A name the target reports and this does not declare stays
+    #: on the recorded answer and is said once by `run`: only a name the code
+    #: declares crosses. Outside `config_hash`, for the reason `review_rule`
+    #: is: it declares what is read, not a rule. (ADR 0077 §2)
+    timings: Sequence[str] = ()
+    #: Set by `Suite.partial` alone, on the suite it derives: the suite as
+    #: declared. `None` on every suite a person declares. Outside
+    #: `config_hash`: the derived suite's own hash is computed at its own
+    #: sample count, and the declared one is carried here. (ADR 0076 §1)
+    partial_of: PartialOf | None = None
 
     def __post_init__(self) -> None:
         # **Frozen first, because every check below is made once.** A list
@@ -950,6 +975,22 @@ class Suite:
             raise RefusedError("Suite.environment must not be empty")
         if not self.name:
             raise RefusedError("Suite.name must not be empty")
+        # A string is a sequence of names one character long, which is never
+        # what was meant. (ADR 0077 §2)
+        if isinstance(self.timings, str) or not all(
+            isinstance(name, str) and name  # pyright: ignore[reportUnnecessaryIsInstance]
+            for name in self.timings
+        ):
+            raise RefusedError(
+                f"suite {self.name!r}: timings is a list of non-empty names, "
+                'such as ["decision"]'
+            )
+        object.__setattr__(self, "timings", tuple(self.timings))
+        if len(set(self.timings)) != len(self.timings):
+            raise RefusedError(
+                f"suite {self.name!r} declares a timing twice: a name is "
+                "summarised once"
+            )
         if self.capture is not None and not isinstance(self.capture, CaptureSource):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise RefusedError(
                 "Suite.capture must be a CaptureSource(cases_file=..., "
@@ -1116,6 +1157,125 @@ class Suite:
             self,
             "run_assertions",
             expand_by_group(self.run_assertions, self.groups()),
+        )
+
+    def partial(
+        self,
+        *,
+        cases: Sequence[str] | None = None,
+        samples: int | None = None,
+        min_agreement: Ratio | None = None,
+    ) -> Suite:
+        """A partial measurement of this suite: the cases named, in the order
+        the suite declares them, each `samples` times. (ADR 0076 §1)
+
+        Either alone makes the measurement partial: `samples` without `cases`
+        is every case at that count, and `cases` without `samples` is those
+        cases at the suite's count. The suite it returns carries the mark the
+        driver stamps on the run, so the run says it is not a run of the suite.
+
+        **Refused by name, before anything is called, and never rescaled:**
+        an id the suite does not declare, a case it declares suspended, a
+        `min_agreement` the count cannot reach (`min_agreement` is then
+        mandatory, and enters the measurement's `config_hash`), an `at_least`
+        whose n is not the count times the repeats, and a canary, a
+        calibration case or a reviewed answer under fewer than two samples.
+        """
+        if self.partial_of is not None:
+            raise RefusedError(
+                f"suite {self.name!r} is already a partial measurement: derive "
+                "the partial measurement from the suite as declared"
+            )
+        if cases is None and samples is None:
+            raise RefusedError(
+                f"suite {self.name!r}: a partial measurement chooses its cases, "
+                "its samples, or both"
+            )
+        declared = {case.id: case for case in self.cases}
+        if cases is not None:
+            if isinstance(cases, str) or not cases:
+                raise RefusedError(
+                    f"suite {self.name!r}: a partial measurement names its cases "
+                    "as a list of ids, at least one"
+                )
+            unknown = [case_id for case_id in cases if case_id not in declared]
+            if unknown:
+                raise RefusedError(
+                    Written.said(
+                        f"suite {self.name!r} declares no case ",
+                        *_listed("case_id", unknown),
+                        ": a partial measurement measures cases the suite declares",
+                    )
+                )
+            if len(set(cases)) != len(cases):
+                raise RefusedError(
+                    f"suite {self.name!r}: a partial measurement names a case twice"
+                )
+            suspended = [c for c in cases if declared[c].suspended is not None]
+            if suspended:
+                raise RefusedError(
+                    Written.said(
+                        f"suite {self.name!r} declares ",
+                        *_listed("case_id", suspended),
+                        " suspended: measuring a case the suite sets aside "
+                        "would measure nothing",
+                    )
+                )
+            wanted = set(cases)
+            selected = tuple(case for case in self.cases if case.id in wanted)
+        else:
+            selected = tuple(self.cases)
+        count = self.samples if samples is None else samples
+        if count < 1:
+            raise RefusedError(
+                f"suite {self.name!r}: --samples is {count}; at least one call "
+                "per case is needed to judge anything"
+            )
+        watching = [c for c in selected if _watching(c)]
+        if count < 2 and watching:
+            raise RefusedError(
+                Written.said(
+                    f"suite {self.name!r}: ",
+                    *_listed("case_id", [c.id for c in watching]),
+                    f" watches the model or the judge (a canary, a calibration "
+                    f"case or a reviewed answer), and at {count} sample there "
+                    "is no noise to measure. Give --samples 2 or more",
+                )
+            )
+        agreement = min_agreement
+        if agreement is None and count > 1:
+            agreement = self.min_agreement
+            if agreement is not None:
+                try:
+                    as_agreement(agreement, samples=count, field="min_agreement")
+                except RefusedError as exc:
+                    raise RefusedError(
+                        f"suite {self.name!r} declares min_agreement "
+                        f"{float(agreement):.6g}, which {count} samples cannot "
+                        "reach, and a floor is never rescaled: give "
+                        "--min-agreement for this measurement"
+                    ) from exc
+            else:
+                raise RefusedError(
+                    f"suite {self.name!r}: {count} samples need a floor, and the "
+                    "suite declares none: give --min-agreement"
+                )
+        elif agreement is not None:
+            as_agreement(agreement, samples=count, field="--min-agreement")
+        # An `at_least` whose n is not `count` times the repeats is refused by
+        # the derived suite's own load, naming the check, as at load: the same
+        # sentence, so it is not written twice. (ADR 0067 §7)
+        return replace(
+            self,
+            cases=selected,
+            samples=count,
+            min_agreement=agreement,
+            # The aggregates as declared, and expanded again over the groups
+            # the selected cases hold.
+            run_assertions=tuple(
+                a for a in self.run_assertions if getattr(a, "group", None) is None
+            ),
+            partial_of=PartialOf(whole=self, min_agreement=min_agreement),
         )
 
     def groups(self) -> tuple[str, ...]:

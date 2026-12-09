@@ -27,21 +27,31 @@ from typing import Literal
 from digline.core.compare import (
     AGREEMENT_FIELD,
     ArtifactDelta,
+    Common,
     ConfigDelta,
     DifferentTenantsError,
     Noise,
     Scope,
     SuiteDelta,
+    TimingLine,
     artifact_deltas,
     config_deltas,
     expectation_changed,
     expectations_unread,
     index_verdicts,
+    recount_common,
     suite_deltas,
+    timing_lines,
 )
 from digline.core.refused import RefusedError
-from digline.core.run import Run
-from digline.core.types import Verdict, at_precision, tolerance_or_zero, within
+from digline.core.run import Partial, Run
+from digline.core.types import (
+    Verdict,
+    at_precision,
+    meets,
+    tolerance_or_zero,
+    within,
+)
 
 __all__ = [
     "CheckDifference",
@@ -178,6 +188,12 @@ class CheckDifference:
     #: two values differ. A fact beside the outcome, as in `compare()`, read
     #: from the two digests and never from a value. (ADR 0069 §2)
     expectation_changed: bool = False
+    #: An aggregate read on the cases both runs judged, `score_now` the right
+    #: run's and `score_before` the left's, where either run is a partial
+    #: measurement: then `delta`, `flipped` and the outcome are the common
+    #: figures', and no interval rides beside them. `None` otherwise.
+    #: (ADR 0076 §3, ADR 0078 §6)
+    common: Common | None = None
 
     @property
     def differs(self) -> bool:
@@ -221,6 +237,13 @@ class Difference:
     #: One run read values from its cases' `expect` and the other is redacted,
     #: so whether an expectation changed cannot be read. (ADR 0069 §2)
     expectations_unread: bool = False
+    #: The timings the two runs summarise, `now` the right run's and `before`
+    #: the left's, as the columns are. Printed, never a verdict. (ADR 0077 §5)
+    timings: tuple[TimingLine, ...] = ()
+    #: What each side chose, where it is a partial measurement, so the header
+    #: says which side is, over how many cases and samples. (ADR 0076 §3)
+    left_partial: Partial | None = None
+    right_partial: Partial | None = None
 
     @property
     def expectations_changed(self) -> tuple[CheckDifference, ...]:
@@ -502,6 +525,18 @@ def diff(left: Run, right: Run) -> Difference:
         named = one if one is not None else other
         assert named is not None
         row = _check(case_id, named.score.name, scope, one, other)
+        # A partial measurement on either side: an aggregate is read on the
+        # cases both runs judged, by `compare`'s rule. (ADR 0078 §6)
+        if (
+            scope == "run"
+            and (left.partial is not None or right.partial is not None)
+            and one is not None
+            and other is not None
+            and row.outcome != "errored"
+        ):
+            common = recount_common(right, left, other, one)
+            if common is not None:
+                row = _on_common(row, common, one, other)
         # Once, beside whatever rule decided the row. (ADR 0069 §2)
         if expectation_changed(one, other):
             row = replace(row, expectation_changed=True)
@@ -520,6 +555,42 @@ def diff(left: Run, right: Run) -> Difference:
         # Identical on both sides by §3, so either one is the answer.
         judges=left.judge_config.identities,
         expectations_unread=expectations_unread(left, right),
+        # `left` is `before`, as in every column of this report. (ADR 0077 §5)
+        timings=timing_lines(right, left),
+        left_partial=left.partial,
+        right_partial=right.partial,
+    )
+
+
+def _on_common(
+    row: CheckDifference, common: Common, left: Verdict, right: Verdict
+) -> CheckDifference:
+    """`row` decided again on the common figures: a flip on each side's own
+    threshold, then the tolerance, then the sign, as `_check` decides it on
+    the whole-run figures. No interval: none was measured on these cases."""
+    delta = at_precision(common.score_now - common.score_before)
+    passes_right = meets(common.score_now, right.threshold)
+    passes_left = meets(common.score_before, left.threshold)
+    flipped = passes_right != passes_left
+    if flipped:
+        outcome: DiffOutcome = "differs"
+        favours: Favours = "right" if passes_right else "left"
+    elif within(abs(delta), row.tolerance):
+        outcome, favours = "same", "neither"
+    else:
+        outcome, favours = "differs", "right" if delta > 0 else "left"
+    return CheckDifference(
+        row.case_id,
+        row.assertion,
+        row.scope,
+        outcome,
+        left,
+        right,
+        favours,
+        delta=delta,
+        tolerance=row.tolerance,
+        flipped=flipped,
+        common=common,
     )
 
 

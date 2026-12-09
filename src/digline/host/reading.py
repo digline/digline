@@ -107,7 +107,8 @@ def explained(
     """
     run = read_run(store, suite, key)
     baseline = store.read_baseline(suite.tenant, suite.name)
-    declared = suite.declared()
+    # A partial measurement is about the cases it chose. (ADR 0076 §3)
+    declared = suite.declared().of(run)
     source = _source(store, suite, run)
     others, unread = _others(store, suite, run)
     # Read before the projection, which drops the metadata that names it,
@@ -124,9 +125,11 @@ def explained(
         others = tuple(project_served(other, table) for other in others)
     rubrics = _rubrics(source, run)
     stability = _stability(run, others, unread)
-    if baseline is None:
+    if baseline is None or run.partial is not None:
         # A lost scale needs no reference either: it compares a score with a
         # declared band, not with a past. (ADR 0024 §4.5)
+        # And a partial measurement is read alone: the reference is a
+        # measurement of the suite, which it is not. (ADR 0076 §3)
         return Explained(
             run,
             None,
@@ -247,7 +250,11 @@ def reported(
     # runs: names, identities and statuses, no reason. (ADR 0067 §3)
     stability = _stability(read, *_others(store, suite, read))
 
-    if baseline is None:
+    if baseline is None or read.partial is not None:
+        # A partial measurement is read alone, under a first line that says
+        # what it is: the reference is a measurement of the suite, which it is
+        # not. (ADR 0076 §3)
+        #
         # Not a refusal, and this is the whole point of the command existing.
         # `need_baseline` — which `compare` still uses, rightly — says "run it,
         # look at the result, then promote", and `report` *was* the only way to
@@ -346,7 +353,9 @@ def _reported_single(
     )
     # And so does a lost scale: a band is declared, not referenced. (ADR 0024
     # §4.5)
-    return Reported(document, run_exit_code(run, declared=suite.declared()), read, None)
+    return Reported(
+        document, run_exit_code(run, declared=suite.declared().of(read)), read, None
+    )
 
 
 def history(

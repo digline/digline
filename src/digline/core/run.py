@@ -74,6 +74,10 @@ __all__ = [
     "RunUsage",
     "SystemConfig",
     "CaseProgress",
+    "TimingSummary",
+    "Partial",
+    "partial_from_dict",
+    "partial_to_dict",
     "artifacts_sha",
     "case_from_dict",
     "case_to_dict",
@@ -83,6 +87,7 @@ __all__ = [
     "record_finish",
     "record_output",
     "record_steps",
+    "record_timings",
     "record_tools",
     "record_trajectory",
     "recorded_step_to_dict",
@@ -90,6 +95,7 @@ __all__ = [
     "step_calls",
     "steps_as_reported",
     "steps_of",
+    "summarise_timings",
     "totals_from_dict",
     "totals_to_dict",
     "trajectory_chars",
@@ -1285,6 +1291,183 @@ def steps_as_reported(
     return reported
 
 
+def record_timings(metadata: Mapping[str, object]) -> dict[str, float] | None:
+    """The named timings a target reported, or `None` where it reported none.
+    (ADR 0077 §1)
+
+    Reads `metadata["timings"]`, a mapping from a name to milliseconds. `None`
+    is *not reported*, never `{}`. **Strict about shape, as `record_steps` is**,
+    and for its reason: a value silently dropped would summarise a run on
+    fewer answers than the checks were given, so a name that is not a
+    non-empty string, or a value that is not a finite, non-negative number, is
+    refused naming the key.
+    """
+    found = metadata.get("timings")
+    if found is None:
+        return None
+    if not isinstance(found, Mapping):
+        raise RefusedError(
+            f"a target reported its timings as a {type(found).__name__}, not a "
+            "mapping from a name to milliseconds: the key 'timings' is "
+            "reserved for that"
+        )
+    timings: dict[str, float] = {}
+    for name, value in cast("Mapping[object, object]", found).items():
+        if not isinstance(name, str) or not name:
+            raise RefusedError(
+                "a target reported a timing whose name is not a non-empty "
+                "string, under the key 'timings'"
+            )
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise RefusedError(
+                Written.said(
+                    "a target reported the timing ",
+                    NameRef("timing", name),
+                    " under the key 'timings' as something that is not a "
+                    "finite, non-negative number of milliseconds",
+                )
+            )
+        timings[name] = float(value)
+    return timings
+
+
+@dataclass(frozen=True, slots=True)
+class Partial:
+    """What a partial measurement chose at launch: the cases, the samples, and
+    the suite it was taken from. (ADR 0076 §2)
+
+    A run that carries one is **not a run of the suite**, and every reader
+    that takes a run for one refuses it or steps over it by this mark:
+    `promote` and `compare` refuse it, `--run latest`, `where` and the
+    estimate step over it. `cases` are the selected ids in the suite's order;
+    `samples` is this measurement's count, which its own `config_hash` is
+    computed at; `suite_samples` is the suite's, so a reader says *10 samples
+    where the suite asks 3* without the suite; `suite_config_hash` is the
+    suite's as declared at launch, which ties the measurement to the state of
+    the suite it was taken from. No free text: a reason would be payload.
+    """
+
+    cases: tuple[str, ...]
+    samples: int
+    suite_samples: int
+    suite_config_hash: str
+
+    def __post_init__(self) -> None:
+        if not self.cases:
+            raise ValueError("Partial.cases must name at least one case")
+        if len(set(self.cases)) != len(self.cases):
+            raise ValueError("Partial.cases names a case twice")
+        if self.samples < 1 or self.suite_samples < 1:
+            raise ValueError("Partial.samples and suite_samples are at least 1")
+        if not self.suite_config_hash:
+            raise ValueError("Partial.suite_config_hash must not be empty")
+
+
+def partial_to_dict(partial: Partial) -> dict[str, object]:
+    return {
+        "cases": list(partial.cases),
+        "samples": partial.samples,
+        "suite_samples": partial.suite_samples,
+        "suite_config_hash": partial.suite_config_hash,
+    }
+
+
+def partial_from_dict(raw: object, where: str) -> Partial:
+    """A `partial` held to the types `partial_to_dict` writes: refused, never
+    coerced. A null is refused, as every absent-as-*not partial* key is."""
+    if not isinstance(raw, Mapping):
+        raise DocumentRefusedError(
+            f"{where}: 'partial' is a JSON {_json_type(raw)}, not an object"
+        )
+    held = cast("Mapping[str, Any]", raw)
+    cases = held.get("cases")
+    if not isinstance(cases, list) or not all(
+        isinstance(case, str) for case in cast("list[object]", cases)
+    ):
+        raise DocumentRefusedError(f"{where}: 'partial.cases' is not a list of ids")
+    digest = held.get("suite_config_hash")
+    if not isinstance(digest, str):
+        raise DocumentRefusedError(
+            f"{where}: 'partial.suite_config_hash' is not a string"
+        )
+    return Partial(
+        cases=tuple(cast("list[str]", cases)),
+        samples=declared_integer(held, "samples", f"{where} 'partial'"),
+        suite_samples=declared_integer(held, "suite_samples", f"{where} 'partial'"),
+        suite_config_hash=digest,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class TimingSummary:
+    """One declared timing over a run: how many answers reported it, and the
+    median and the worst of them, in milliseconds. (ADR 0077 §3)
+
+    Not payload: numbers, under a name the suite's code declares. So a run
+    keeps it through `redact()` and a reference through `promote`, as the bill
+    is kept. `samples` is at least one: a name no answer reported is not on
+    the run at all.
+    """
+
+    samples: int
+    median_ms: float
+    max_ms: float
+
+    def __post_init__(self) -> None:
+        if self.samples < 1:
+            raise ValueError(
+                "TimingSummary.samples must be at least 1: a timing no answer "
+                "reported is not summarised"
+            )
+        for value in (self.median_ms, self.max_ms):
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(
+                    "TimingSummary holds a median or a maximum that is not a "
+                    "finite, non-negative number of milliseconds"
+                )
+        if self.median_ms > self.max_ms:
+            raise ValueError(
+                "TimingSummary.median_ms is above its max_ms: a median is "
+                "never above the worst"
+            )
+
+
+def summarise_timings(
+    reported: Iterable[Mapping[str, float]], names: Sequence[str]
+) -> dict[str, TimingSummary]:
+    """The summary of each declared name, over every answer that reported it.
+
+    A name no answer reported is left out, and a name the suite does not
+    declare is never read: only a name the code declares crosses. (ADR 0077
+    §2, §3)
+    """
+    seen: dict[str, list[float]] = {name: [] for name in names}
+    for timings in reported:
+        for name, value in timings.items():
+            if name in seen:
+                seen[name].append(value)
+    summary: dict[str, TimingSummary] = {}
+    for name in names:
+        values = sorted(seen[name])
+        if not values:
+            continue
+        middle = len(values) // 2
+        median = (
+            values[middle]
+            if len(values) % 2
+            else (values[middle - 1] + values[middle]) / 2
+        )
+        summary[name] = TimingSummary(
+            samples=len(values), median_ms=_num(median), max_ms=_num(values[-1])
+        )
+    return summary
+
+
 def record_steps(metadata: Mapping[str, object]) -> tuple[RecordedStep, ...] | None:
     """The steps a target reported, as the document will hold them, or `None`.
     (ADR 0060 §5)
@@ -1434,6 +1617,14 @@ class RecordedResponse:
     #: schema 23. Recorded under `record_responses`, on `usage`'s model, whole
     #: or nothing with the text. Last in the field order. (ADR 0060 §5)
     steps: tuple[RecordedStep, ...] | None = None
+    #: The named timings the target reported for this answer, every name it
+    #: reported, declared or not. Payload, as the answer is: a name chosen at
+    #: run time can be built out of the answer, so it is recorded under
+    #: `record_responses`, whole or nothing with the text, and dropped by
+    #: `redact()` and by promotion. `None` is *not recorded*: a target that
+    #: reported none, or a document before schema 26. Last in the field order.
+    #: (ADR 0077 §3)
+    timings: Mapping[str, float] | None = None
 
     def __post_init__(self) -> None:
         if self.withheld and self.oversize:
@@ -1447,6 +1638,7 @@ class RecordedResponse:
             or self.tools is not None
             or self.finish is not None
             or self.steps is not None
+            or self.timings is not None
             or any(
                 value is not None
                 for value in (
@@ -1477,6 +1669,9 @@ class RecordedResponse:
             or self.tools is not None
             or self.finish is not None
             or self.steps is not None
+            # Names, which may carry the answer, so whole or nothing with it.
+            # (ADR 0077 §3)
+            or self.timings is not None
         ):
             raise ValueError(
                 "RecordedResponse declares itself oversize but carries text: "
@@ -1906,6 +2101,12 @@ class CaseProgress:
     #: `Suite.record_responses`, which governs the *answer*. (ADR 0025 §11,
     #: corrected 2026-09-18)
     usage: CallTotals = field(default_factory=CallTotals)
+    #: The declared timings each of this case's answers reported, one mapping
+    #: per answer that reported any, for the journal to write down. **Written
+    #: whatever the suite records**, for `usage`'s reason: a resumed run
+    #: summarises every leg, and the answers of the earlier legs are gone with
+    #: their process. (ADR 0077 §3)
+    timings: tuple[Mapping[str, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -2129,6 +2330,19 @@ class Run:
     #: projection tokenises the case, the check and the person. Outside
     #: `config_hash`. (ADR 0067 §6)
     accepted_contradictions: tuple[AcceptedContradiction, ...] = ()
+    #: The timings the suite declares, each summarised over every answer the
+    #: target gave in the run that reported it: `{name: TimingSummary}`.
+    #: `None` is *not recorded*: a suite that declares no timing, and every
+    #: document before schema 26. Not payload, so it survives `redact()` and
+    #: promotion, as `usage` does; a projection tokenises the names. Outside
+    #: `config_hash`. (ADR 0077 §3)
+    timings: Mapping[str, TimingSummary] | None = None
+    #: The cases and the samples a partial measurement chose at launch, and
+    #: the suite it was taken from. `None` on a run of the suite, and on every
+    #: document before schema 26: absent is *a run of the suite*. Never on a
+    #: reference: promotion refuses a partial measurement. Not payload; a
+    #: projection tokenises the cases. (ADR 0076 §2)
+    partial: Partial | None = None
 
     def __post_init__(self) -> None:
         if not self.tenant:
@@ -2409,6 +2623,21 @@ def _check_projected(run: Run) -> None:
         token("verdict_name", "an accepted contradiction's check", accepted.check)
         token("person", "the person who accepted a contradiction", accepted.by)
         formed("an acceptance time", accepted.at, "a time", _is_time(accepted.at))
+    # A timing's name is a word of the suite's: a token here, its numbers in
+    # clear. (ADR 0077 §2)
+    for name in run.timings or {}:
+        token("timing", "a timing's name", name)
+    # A partial measurement's cases are cases: tokens; the suite's digest is
+    # digline's. (ADR 0076 §2)
+    if run.partial is not None:
+        for case_id in run.partial.cases:
+            token("case_id", "a partial measurement's case", case_id)
+        formed(
+            "partial.suite_config_hash",
+            run.partial.suite_config_hash,
+            "a digest",
+            bool(_DIGEST.fullmatch(run.partial.suite_config_hash)),
+        )
 
     def verdict(v: Verdict, where: str, *, grouped: bool) -> None:
         family, group = (
@@ -3054,6 +3283,13 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
         # Carried for the same reason: a person's acceptance at the promotion
         # is a fact about our own process. (ADR 0067 §6)
         accepted_contradictions=run.accepted_contradictions,
+        # Carried in clear, as `usage` is: numbers, under names the suite's
+        # code declares. The per-answer timings are payload and go with the
+        # responses above. (ADR 0077 §3)
+        timings=run.timings,
+        # Carried: a mark about our own process, ids a redaction carries as
+        # every case id, and numbers. (ADR 0076 §2)
+        partial=run.partial,
     )
 
 
@@ -3434,7 +3670,54 @@ def run_to_dict(run: Run) -> dict[str, object]:
             if run.accepted_contradictions
             else {}
         ),
+        # Absent where the suite declares no timing, which is what a document
+        # before schema 26 says: absent is *not recorded*. (ADR 0077 §3)
+        **(
+            {"timings": _timings_to_dict(run.timings)}
+            if run.timings is not None
+            else {}
+        ),
+        # Absent on a run of the suite, which is what a document before schema
+        # 26 says: absent is *a run of the suite*. (ADR 0076 §2)
+        **(
+            {"partial": partial_to_dict(run.partial)} if run.partial is not None else {}
+        ),
     }
+
+
+def _timings_to_dict(timings: Mapping[str, TimingSummary]) -> dict[str, object]:
+    return {
+        name: {
+            "samples": summary.samples,
+            "median_ms": _num(summary.median_ms),
+            "max_ms": _num(summary.max_ms),
+        }
+        for name, summary in sorted(timings.items())
+    }
+
+
+def _timings_from(raw: object) -> dict[str, TimingSummary]:
+    """A run's `timings`, read strictly: an object of objects, each with a
+    count and two numbers. A null is refused, as every absent-as-not-recorded
+    key is. (ADR 0077 §3)"""
+    if not isinstance(raw, Mapping):
+        raise DocumentRefusedError(
+            f"the run's 'timings' is a JSON {_json_type(raw)}, not an object"
+        )
+    summary: dict[str, TimingSummary] = {}
+    for name, entry in cast("Mapping[str, object]", raw).items():
+        if not isinstance(entry, Mapping):
+            raise DocumentRefusedError(
+                f"a timing in the run's 'timings' is a JSON {_json_type(entry)}, "
+                "not an object"
+            )
+        held = cast("Mapping[str, Any]", entry)
+        summary[str(name)] = TimingSummary(
+            samples=declared_integer(held, "samples", "a timing of the run"),
+            median_ms=declared_number(held, "median_ms", "a timing of the run"),
+            max_ms=declared_number(held, "max_ms", "a timing of the run"),
+        )
+    return summary
 
 
 def _accepted_to_dict(item: AcceptedContradiction) -> dict[str, object]:
@@ -3929,6 +4212,12 @@ def _response_to_dict(response: RecordedResponse) -> dict[str, object]:
     # wherever it is kept. (ADR 0060 §5)
     if response.steps is not None:
         payload["steps"] = [recorded_step_to_dict(step) for step in response.steps]
+    # Absent where not recorded, never `{}`; every name the target reported.
+    # (ADR 0077 §3)
+    if response.timings is not None:
+        payload["timings"] = {
+            name: _num(value) for name, value in sorted(response.timings.items())
+        }
     return payload
 
 
@@ -4142,6 +4431,26 @@ def _recorded_tools(raw: Mapping[str, Any]) -> tuple[str | None, ...] | None:
     return tuple(cast("Sequence[str | None]", entries))
 
 
+def _recorded_timings(raw: Mapping[str, Any]) -> dict[str, float] | None:
+    """A recorded answer's timings, absent as *not recorded*, a null refused,
+    and each value held to `declared_number`'s rule. (ADR 0077 §3)"""
+    if "timings" not in raw:
+        return None
+    found = raw["timings"]
+    if not isinstance(found, Mapping):
+        raise ValueError(
+            f"recorded response: 'timings' is a {_json_type(found)}, not an "
+            "object: a response whose target reported none omits the key"
+        )
+    timings: dict[str, float] = {}
+    for name, value in cast("Mapping[str, object]", found).items():
+        number = _number_from(value, "timings", "recorded response")
+        if number < 0:
+            raise ValueError("recorded response: a timing is negative")
+        timings[str(name)] = number
+    return timings
+
+
 def recorded_steps_from_list(found: object) -> tuple[RecordedStep, ...]:
     """Steps as `recorded_step_to_dict` writes them, read back with the run
     document's own reader, so a reviewed answer's steps in a cases file have
@@ -4252,6 +4561,7 @@ def _response_from_dict(raw: Mapping[str, Any]) -> RecordedResponse:
             finish=_recorded_finish(raw),
             tools=_recorded_tools(raw),
             steps=_recorded_steps(raw),
+            timings=_recorded_timings(raw),
         )
     except DocumentRefusedError:
         # Already says where it is: `declared_integer` was told. (#379)
@@ -4769,6 +5079,16 @@ def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
             ()
             if "accepted_contradictions" not in raw
             else _accepted_from(raw["accepted_contradictions"])
+        ),
+        # `in` for `usage`'s reason: absent is *not recorded*, a null is
+        # refused. (ADR 0077 §3)
+        timings=None if "timings" not in raw else _timings_from(raw["timings"]),
+        # `in` for `usage`'s reason: absent is *a run of the suite*, a null is
+        # refused. (ADR 0076 §2)
+        partial=(
+            None
+            if "partial" not in raw
+            else partial_from_dict(raw["partial"], "the run")
         ),
     )
 

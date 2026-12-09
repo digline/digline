@@ -1463,6 +1463,36 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "view.where.unread.held": "{count} at schema {version}",
         "per_sample.this_run": "this run",
+        "timing.both": (
+            "{name}: median {before_median} ms → {now_median} ms, worst "
+            "{before_max} → {now_max} ms ({before_samples} and {now_samples} "
+            "samples)"
+        ),
+        "timing.one": (
+            "{name}: median {median} ms, worst {max} ms ({samples} samples)"
+        ),
+        "timing.alone": (
+            "{name}: median {median} ms, worst {max} ms ({samples} samples), in "
+            "{side} alone"
+        ),
+        "timing.no_reference": "the reference records no timings",
+        "timing.reference": "the reference",
+        "timing.none_in": "{side} records no timings",
+        "timing.heading": "Timings",
+        "timing.heading.replayed": "Timings, as recorded by the run replayed",
+        "partial.cases.of": "{count} of {declared} cases",
+        "partial.side": (
+            "{side} is a partial measurement: {cases} × {samples} samples, "
+            "where the suite asks {suite_samples}. An aggregate is read on the "
+            "cases both runs judged"
+        ),
+        "partial.cases.one": "1 case",
+        "partial.cases.many": "{count} cases",
+        "partial.line": (
+            "A partial measurement: {cases} × {samples} samples, where the "
+            "suite asks {suite_samples}. It is not a run of the suite: promote "
+            "and compare refuse it, and diff reads it"
+        ),
         "per_sample.cost": "cost mean {mean}, median {median}",
         "per_sample.time": "time mean {mean}, median {median}",
         "per_sample.recorded.one": (
@@ -1851,6 +1881,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.promote.unnamed": (
             "The store would refuse to promote this run, for a reason this page "
             "has no marker for yet: digline promote names it."
+        ),
+        "view.chip.partial": "partial",
+        "view.promote.partial": (
+            "This run is a partial measurement, the cases and the samples "
+            "chosen at launch, so it cannot become a baseline: a reference is "
+            "a measurement of the suite. Run the suite."
         ),
         "view.chip.replayed": "replay",
         "view.promote.replayed": (
@@ -2532,6 +2568,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         # scout's store printed. (ADR 0024 §7.4, amended 2026-09-22)
         "log.spread.excluded": "; excluded: {excluded}",
         "log.spread.excluded.rejudged": "{count} re-judged",
+        "log.spread.excluded.partial": "{count} partial measurements",
         "log.spread.excluded.unjudged": "{count} not fully judged",
         "log.spread.excluded.scale_lost": "{count} uncalibrated",
         "log.spread.excluded.config_hash": "{count} measuring other rules",
@@ -3891,6 +3928,36 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "view.where.unread.held": "{count} allo schema {version}",
         "per_sample.this_run": "questa esecuzione",
+        "timing.both": (
+            "{name}: mediana {before_median} ms → {now_median} ms, peggiore "
+            "{before_max} → {now_max} ms ({before_samples} e {now_samples} "
+            "campioni)"
+        ),
+        "timing.one": (
+            "{name}: mediana {median} ms, peggiore {max} ms ({samples} campioni)"
+        ),
+        "timing.alone": (
+            "{name}: mediana {median} ms, peggiore {max} ms ({samples} campioni), "
+            "solo in {side}"
+        ),
+        "timing.no_reference": "il riferimento non registra tempi",
+        "timing.reference": "il riferimento",
+        "timing.none_in": "{side} non registra tempi",
+        "timing.heading": "Tempi",
+        "timing.heading.replayed": "Tempi, come li registrò l'esecuzione riprodotta",
+        "partial.cases.of": "{count} di {declared} casi",
+        "partial.side": (
+            "{side} è una misura parziale: {cases} × {samples} campioni, dove "
+            "la suite ne chiede {suite_samples}. Un aggregato è letto sui casi "
+            "che entrambe le esecuzioni hanno giudicato"
+        ),
+        "partial.cases.one": "1 caso",
+        "partial.cases.many": "{count} casi",
+        "partial.line": (
+            "Una misura parziale: {cases} × {samples} campioni, dove la suite "
+            "ne chiede {suite_samples}. Non è un'esecuzione della suite: promote "
+            "e compare la rifiutano, e diff la legge"
+        ),
         "per_sample.cost": "costo medio {mean}, mediano {median}",
         "per_sample.time": "tempo medio {mean}, mediano {median}",
         "per_sample.recorded.one": (
@@ -4298,6 +4365,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.promote.unnamed": (
             "Lo store rifiuterebbe di promuovere questo run, per un motivo per cui "
             "questa pagina non ha ancora un marcatore: digline promote lo nomina."
+        ),
+        "view.chip.partial": "parziale",
+        "view.promote.partial": (
+            "Questo run è una misura parziale, i casi e i campioni scelti al "
+            "lancio, quindi non può diventare un riferimento: un riferimento è "
+            "una misura della suite. Esegui la suite."
         ),
         "view.chip.replayed": "replay",
         "view.promote.replayed": (
@@ -4942,6 +5015,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "log.spread.excluded": "; escluse: {excluded}",
         "log.spread.excluded.rejudged": "{count} rigiudicate",
+        "log.spread.excluded.partial": "{count} misure parziali",
         "log.spread.excluded.unjudged": "{count} non giudicate del tutto",
         "log.spread.excluded.scale_lost": "{count} non calibrate",
         "log.spread.excluded.config_hash": "{count} che misurano altre regole",

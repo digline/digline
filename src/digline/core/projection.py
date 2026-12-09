@@ -211,7 +211,10 @@ def rename(run: Run, name: Rename, *, projected: bool) -> Run:
       person who left it out: `person` (ADR 0065 §1);
     - a metadata key on a verdict that is not `builtin`: `metadata_key`.
       **Except the keys the driver writes**, `DRIVER_METADATA_KEYS`, which stay
-      as they are on every verdict (ADR 0034 §17.3, §17.4).
+      as they are on every verdict (ADR 0034 §17.3, §17.4);
+    - a timing's name on the run's summary: `timing`, its numbers as they are
+      (ADR 0077 §2);
+    - a partial measurement's cases: `case_id` (ADR 0076 §2).
     """
     return replace(
         run,
@@ -246,6 +249,24 @@ def rename(run: Run, name: Rename, *, projected: bool) -> Run:
                 by=name("person", item.by),
             )
             for item in run.accepted_contradictions
+        ),
+        # A timing's name is the suite's word, a token; the numbers cross as
+        # they are. (ADR 0077 §2)
+        timings=(
+            None
+            if run.timings is None
+            else {name("timing", key): value for key, value in run.timings.items()}
+        ),
+        # A partial measurement's cases are case ids, tokens as every case id
+        # is; its numbers and the suite's digest cross as they are.
+        # (ADR 0076 §2)
+        partial=(
+            None
+            if run.partial is None
+            else replace(
+                run.partial,
+                cases=tuple(name("case_id", c) for c in run.partial.cases),
+            )
         ),
         target_config=_config(
             run.target_config,

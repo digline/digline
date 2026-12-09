@@ -32,6 +32,7 @@ from digline.core.run import (
     Exclusion,
     Run,
     SystemConfig,
+    TimingSummary,
 )
 from digline.core.types import (
     ConfigValue,
@@ -43,6 +44,8 @@ from digline.core.types import (
 )
 
 __all__ = [
+    "TimingLine",
+    "timing_lines",
     "AGREEMENT_FIELD",
     "IDENTITY_FIELD",
     "ArtifactDelta",
@@ -69,6 +72,7 @@ __all__ = [
     "compare",
     "considered_cases",
     "counted_cases",
+    "recount_common",
     "config_deltas",
     "denominator",
     "expectation_changed",
@@ -579,6 +583,16 @@ class Comparison:
     #: carries none. Said rather than left silent, which would read as *no
     #: expectation changed*. (ADR 0069 §2, point 2)
     expectations_unread: bool = False
+    #: The timings the two runs summarise, one line per name either side
+    #: holds, in the order of the names. Read and printed, never an outcome
+    #: and never an exit code: a timing gates only through a `LatencyBudget`.
+    #: (ADR 0077 §5)
+    timings: tuple[TimingLine, ...] = ()
+    #: Whether the run records timings, and whether the reference does: a run
+    #: with timings against a reference without them says *the reference
+    #: records no timings*. (ADR 0077 §5)
+    timings_recorded: bool = False
+    reference_timings_recorded: bool = False
 
     @property
     def expectations_changed(self) -> tuple[AssertionDelta, ...]:
@@ -1351,6 +1365,15 @@ def _recount(
     )
 
 
+def recount_common(
+    run: Run, other: Run, now: Verdict, before: Verdict
+) -> Common | None:
+    """`now`, `run`'s aggregate, and `before`, `other`'s, recounted on the
+    cases both runs judged, or `None` where it is not computed. What `diff`
+    reads where one side is a partial measurement. (ADR 0078 §6)"""
+    return _recount(run, other, now, before)[0]
+
+
 def _on_common(common: Common, now: Verdict, before: Verdict) -> tuple[Outcome, str]:
     """The outcome on the common cases, read as any delta is: a flip on each
     side's own threshold, then the tolerance, then the sign. Its reason ends
@@ -2005,6 +2028,30 @@ def compare(run: Run, baseline: Run) -> Comparison:
         # one question; and it is `()` on an unchanged suite anyway, because
         # there is nothing for it to find.
         suite_deltas=suite_deltas(run, baseline),
+        timings=timing_lines(run, baseline),
+        timings_recorded=run.timings is not None,
+        reference_timings_recorded=baseline.timings is not None,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class TimingLine:
+    """One declared timing, on both sides of a reading: `now` the run's,
+    `before` the other side's, `None` on a side that holds none of that name.
+    Never an outcome. (ADR 0077 §5)"""
+
+    name: str
+    now: TimingSummary | None
+    before: TimingSummary | None
+
+
+def timing_lines(run: Run, other: Run) -> tuple[TimingLine, ...]:
+    """A line per timing name either run summarises, sorted by name: what
+    `compare` and `diff` print, from the two documents alone. (ADR 0077 §5)"""
+    now, before = run.timings or {}, other.timings or {}
+    return tuple(
+        TimingLine(name=name, now=now.get(name), before=before.get(name))
+        for name in sorted(set(now) | set(before))
     )
 
 

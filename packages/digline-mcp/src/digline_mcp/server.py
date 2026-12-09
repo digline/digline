@@ -164,16 +164,18 @@ MEASURES = ToolAnnotations(
 
 
 #: The core this server reads, by the newest thing it reads that an older core
-#: does not carry: `slow_import_notes`, which `digline.host` exports from the
-#: release after 1.4.0 (ADR 0071). Until 2026-12-03 it was `where`'s
-#: `idle_checks`, from 1.3.0, and the newer name implies it. The floor in
-#: `pyproject.toml` is the rule, owed at the cut until that release; this is
-#: the alarm, for an environment that installed around it, so that the server
-#: says so at start and not in the middle of a call. (P-1683, P-1762)
-NEEDS_CORE = "1.5.0"
+#: does not carry: `refuse_partial`, which `digline.host` exports from 1.7.0
+#: (ADR 0076 §5). Until 2026-12-09 it was `slow_import_notes`, which
+#: `digline.host` exports from the release after 1.4.0 (ADR 0071), and before
+#: 2026-12-03 `where`'s `idle_checks`, from 1.3.0; the newer name implies
+#: both. The floor in `pyproject.toml` is the rule, owed at the cut until that
+#: release; this is the alarm, for an environment that installed around it,
+#: so that the server says so at start and not in the middle of a call.
+#: (P-1683, P-1762)
+NEEDS_CORE = "1.7.0"
 
 #: The name `core_missing` looks for, in `digline.host`.
-_NEWEST_READ = "slow_import_notes"
+_NEWEST_READ = "refuse_partial"
 
 
 def core_missing() -> str | None:
@@ -435,7 +437,15 @@ def build_server(
     def compare(suite: str, run: str = "latest") -> dict[str, Any]:
         loaded_suite = loaded(suite)
         found, resolved = named(loaded_suite, run)
+        # As the command line refuses it, before anything is composed: a
+        # partial measurement is read by `diff`. (ADR 0076 §3, §5) Imported
+        # here and not at the top, as `slow_import_notes` is: an older core
+        # never reaches `core_missing` otherwise. (ADR 0011 §2)
+        from digline.host import refuse_partial
+
+        refuse_partial(found, side="run")
         baseline = need_baseline(store, loaded_suite)
+        refuse_partial(baseline, side="the baseline")
         declared = loaded_suite.declared()
         # Every input through one table before anything is composed from it,
         # so the headline's sentence names checks and cases by the tokens the
@@ -705,11 +715,26 @@ def build_server(
         accepting_baseline_schema: int | None = None,
         series: str | None = None,
         max_cost_series: float | None = None,
+        cases: list[str] | None = None,
+        samples: int | None = None,
+        min_agreement: str | None = None,
     ) -> dict[str, Any]:
         # One `opened` for the whole tool: the plan below needs the suite and
         # the target needs the module, and they come from the same load.
         open_ = opened(suite, calls_target=True)
         loaded_suite = open_.loaded.suite
+        # A partial measurement, as `digline run --case … --samples N`, refused
+        # by name before the count is asked: the count a caller types back is
+        # the partial measurement's. (ADR 0076 §5)
+        if cases or samples is not None:
+            loaded_suite = loaded_suite.partial(
+                cases=cases or None, samples=samples, min_agreement=min_agreement
+            )
+        elif min_agreement is not None:
+            refuse(
+                "min_agreement is the floor of a partial measurement, given with "
+                "samples or cases; the suite's own is declared in it"
+            )
 
         # The clock and git are read here, once, and passed down as values, so
         # the run is a function of them rather than of when it happened to look.
@@ -866,6 +891,13 @@ def build_server(
             # (ADR 0004 §8.0, item 2; ADR 0011 §6)
             unpriced=measured.unpriced,
             mint=table_,
+            # What a partial measurement chose, its cases named by the tokens
+            # the run carries under `project`. (ADR 0076 §2, §5)
+            partial=(
+                measured.run.partial
+                if table_ is None
+                else project_served(measured.run, table_).partial
+            ),
         )
 
     # Registered here rather than through `@server.tool(...)` on each

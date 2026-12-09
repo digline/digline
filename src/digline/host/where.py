@@ -475,11 +475,19 @@ def runs_of(
 ) -> list[tuple[str, Run]]:
     """The suite's readable runs, oldest first, or none without a suite: the
     newest is the last. Read by `where` and by the state of a suite in
-    `digline view`, which name the same newest run. (ADR 0066 §1)"""
+    `digline view`, which name the same newest run. (ADR 0066 §1)
+
+    A partial measurement is not among them: it is not a run of the suite,
+    and read as one it would put the suite in `cases_changed` and send the
+    person to run the suite again. A replay stays, which `where` names as
+    one. (ADR 0076 §3)"""
     if suite is None:
         return []
     listed = suite_runs(store, tenant, suite.name, mint=None)
-    return sorted(listed.runs, key=lambda pair: (pair[1].created_at, pair[0]))
+    return sorted(
+        ((key, run) for key, run in listed.runs if run.partial is None),
+        key=lambda pair: (pair[1].created_at, pair[0]),
+    )
 
 
 def _waiting(

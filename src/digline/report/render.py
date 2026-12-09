@@ -82,8 +82,10 @@ from digline.core.declared import NotPassing
 from digline.core.reviewed import Against
 from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
+from digline.report.partial import partial_line
 from digline.report.sheet import SHEET
 from digline.report.text import Locale, phrase, strings
+from digline.report.timings import run_timing_lines, timing_heading
 
 __all__ = [
     "causes_text",
@@ -2536,6 +2538,18 @@ def _unfailed_block(run: Run, locale: Locale) -> str:
     return f'<section class="unfailed"><h2>{title}</h2><ul>{items}</ul></section>\n'
 
 
+def _timings_block(run: Run, locale: Locale) -> str:
+    """The run's declared timings as a section, one line per name, or nothing
+    where the run records none: a report of a suite that declares no timing
+    is byte for byte what it was. Read, never judged. (ADR 0077 §5)"""
+    found = run_timing_lines(run, locale=locale)
+    if not found:
+        return ""
+    title = escape(timing_heading(run, locale=locale))
+    items = "".join(f"<li>{escape(line)}</li>" for line in found)
+    return f'<section class="timings"><h2>{title}</h2><ul>{items}</ul></section>\n'
+
+
 #: The confidence the bound below is stated at.
 _CONFIDENCE = 0.95
 
@@ -4046,6 +4060,7 @@ def render_html(
         }"
         f"{_uncertain_block(run, locale)}"
         f"{_unfailed_block(run, locale)}"
+        f"{_timings_block(run, locale)}"
         "</body>\n"
         "</html>\n"
     )
@@ -4447,6 +4462,7 @@ def render_run_html(
         "</head>\n"
         "<body>\n"
         f"<h1>{escape(title)}</h1>\n"
+        f"{_partial_block(run, locale)}"
         f'<dl class="meta">{_run_meta(run, locale)}</dl>\n'
         f"{_run_answer(run, locale)}\n"
         f"{aggregates}\n"
@@ -4465,10 +4481,20 @@ def render_run_html(
         }"
         f"{_uncertain_block(run, locale)}"
         f"{_unfailed_block(run, locale)}"
+        f"{_timings_block(run, locale)}"
         f"{_recorded_answers(run, locale)}\n"
         "</body>\n"
         "</html>\n"
     )
+
+
+def _partial_block(run: Run, locale: Locale) -> str:
+    """The first line of a partial measurement's document, under its title,
+    or nothing for a run of the suite. The suite's case count is not in the
+    document, so the line says how many cases were chosen. (ADR 0076 §3)"""
+    if run.partial is None:
+        return ""
+    return f'<p class="partial">{escape(partial_line(run.partial, None, locale))}</p>\n'
 
 
 def _pointed_down(delta: AssertionDelta) -> bool:

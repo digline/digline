@@ -26,6 +26,7 @@ from digline.core import (
     Run,
     SystemConfig,
 )
+from digline.core.ratio import ratio_as_written
 from digline.core.run import SCHEMA_VERSION, key_of
 from digline.host.environment import this_process
 from digline.host.gate import marking
@@ -44,6 +45,7 @@ from digline.run import (
     price_digest_of,
     target_config,
 )
+from digline.run.driver import partial_mark
 from digline.store import (
     JournalHeader,
     JournalRefusedError,
@@ -102,6 +104,11 @@ class Prepared:
     #: errored them. Named rather than counted so the announcement can say
     #: which, and digline can go on not deciding for the user. (ADR 0017 §9)
     retrying: Mapping[str, str] = field(default_factory=dict[str, str])
+    #: The declared timings of the cases in `done`, from the journal, so the
+    #: finished run summarises every leg. (ADR 0077 §3)
+    timed: Mapping[str, tuple[Mapping[str, float], ...]] = field(
+        default_factory=dict[str, tuple[Mapping[str, float], ...]]
+    )
 
     @property
     def created_at(self) -> str:
@@ -120,6 +127,10 @@ class Measured:
     #: sentence. Beside the run and never in it: the person who ran the command
     #: reads it, after the bill. (ADR 0004 §8.3)
     unpriced: tuple[str, ...] = ()
+    #: The names of the timings the target reported and the suite does not
+    #: declare, once each, in the order first met: said to the person who ran
+    #: the command, and in no summary. (ADR 0077 §2)
+    undeclared_timings: tuple[str, ...] = ()
     #: Whether a baseline file stood for this suite when the run began, as
     #: `refuse_unreadable_baseline` found it: `True` for a file, readable or
     #: not, `False` for none. `None` where nobody looked, so a `Measured`
@@ -166,6 +177,15 @@ def prepare(
         pinned=tuple(pinned),
         target_config=target_config(target),
         judge_config=judge_config(suite),
+        # What a partial measurement chose, as the run will say it, and the
+        # floor given beside its count: what `--resume` rebuilds it from, and
+        # what refuses a resume as another measurement. (ADR 0076 §4)
+        partial=partial_mark(suite, pricing=price_digest_of(target)),
+        partial_min_agreement=(
+            None
+            if suite.partial_of is None or suite.partial_of.min_agreement is None
+            else ratio_as_written(suite.partial_of.min_agreement)
+        ),
     )
     # Which process opens this leg, and on which host: what tells a journal
     # whose process is still running from one that was killed. Read here, where
@@ -258,6 +278,7 @@ def prepare(
         spent=resume.spent,
         resume=resume,
         retrying=retrying,
+        timed={case_id: resume.timed.get(case_id, ()) for case_id in keep},
     )
 
 
@@ -491,6 +512,7 @@ def measure(
         seed_observed(suite, target, prepared.resume)
     journal = store.open_journal(prepared.header)
     unpriced: list[str] = []
+    undeclared: list[str] = []
     # Inside `running()`: the recorder, on or off, writes nothing of a run's
     # calls, the target's or a judge's, which are the gate's and not the
     # application's traffic.
@@ -522,6 +544,8 @@ def measure(
             on_unpriced=unpriced.append,
             around_target=around_target(target),
             max_cost=max_cost,
+            timed=prepared.timed,
+            on_undeclared_timing=undeclared.append,
         )
     ref = store.write_run(run)
     journal.complete()
@@ -530,5 +554,6 @@ def measure(
         run=run,
         plan=prepared.plan,
         unpriced=tuple(unpriced),
+        undeclared_timings=tuple(undeclared),
         baseline_found=baseline_found,
     )

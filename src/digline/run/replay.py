@@ -164,6 +164,11 @@ def _reported_trajectory(answer: RecordedResponse) -> Mapping[str, object]:
     # document before schema 23. (ADR 0060 §5)
     if answer.steps is not None:
         found["steps"] = [live_step(step) for step in answer.steps]
+    # The timings that were recorded, never new ones: a replay measures no
+    # time. Absent where not recorded, which is every document before schema
+    # 26. (ADR 0077 §6)
+    if answer.timings is not None:
+        found["timings"] = dict(answer.timings)
     return found
 
 

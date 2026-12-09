@@ -50,6 +50,23 @@ class Declared:
         """Every case the suite declares, of either kind."""
         return self.subject | self.watching
 
+    def of(self, run: Run) -> Declared:
+        """What `run` is about: the cases the suite declares, or, for a
+        partial measurement, the ones it chose. (ADR 0076 §3)
+
+        **A selection with no subject case, of a suite that declares some,
+        counts nothing**, and so judged nothing: the canaries it chose watch
+        the model, and ADR 0049 §3 counts them only for a suite that declares
+        no subject case. Both sets are then empty, which is the one
+        declaration under which no case counts."""
+        if run.partial is None:
+            return self
+        chosen = frozenset(run.partial.cases)
+        subject = self.subject & chosen
+        if self.subject and not subject:
+            return Declared(subject=frozenset(), watching=frozenset())
+        return Declared(subject=subject, watching=self.watching & chosen)
+
 
 @dataclass(frozen=True, slots=True)
 class CasesChanged:

@@ -95,6 +95,7 @@ from digline.host import (
     record,
     record_compare,
     recorder_status,
+    refuse_partial,
     refuse_unreadable_baseline,
     refused_exit,
     reported,
@@ -149,12 +150,19 @@ from digline.report import (
 )
 from digline.report import diff as diff_report
 from digline.report.pages import VIEW_PORT
+from digline.report.partial import partial_line
 from digline.report.per_sample import compare_per_sample, diff_per_sample
 from digline.report.render import (
     commits_fact,
     nothing_judged_text,
     tolerance_fraction_lines,
     unfailed_lines,
+)
+from digline.report.timings import (
+    compare_timing_lines,
+    diff_timing_lines,
+    run_timing_lines,
+    timing_heading,
 )
 from digline.run import (
     CostCeilingReached,
@@ -421,6 +429,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     now = utc_now_iso()
 
     suite, loaded, store = _load(args)
+    # A partial measurement, chosen at launch and refused by name before
+    # anything is opened or called: the selection is the suite's to check.
+    # (ADR 0076 §1, §4)
+    suite = _partial(args, suite)
     target = load_target(args.target, loaded, args.suite)
     artifacts = read_artifacts(
         suite, target, Path(args.suite).resolve().parent, root=Path(args.root)
@@ -440,6 +452,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     resume = _resume(
         store, suite, args.resume, finishing=lambda key: _finishing(args, key)
     )
+    # A killed partial measurement is finished as the same one: its header
+    # says which cases and how many samples. (ADR 0076 §4)
+    suite = _resumed_partial(suite, resume)
 
     try:
         prepared = prepare(
@@ -462,6 +477,16 @@ def cmd_run(args: argparse.Namespace) -> int:
     # provider is asked, nothing is priced, and the figure that surprises people
     # is the multiplication itself. (ADR 0006 §8)
     say(f"digline: {prepared.plan.sentence()}", err=True)
+    # What this measurement is, beside what it costs: not a run of the suite.
+    # (ADR 0076 §3)
+    if prepared.header.partial is not None and suite.partial_of is not None:
+        say(
+            "digline: "
+            + partial_line(
+                prepared.header.partial, len(suite.partial_of.whole.cases), "en"
+            ),
+            err=True,
+        )
     # And what it is likely to cost, read from the suite's newest stored run,
     # or the sentence that says there is no figure: an estimate, never a
     # bound, and never compared with --max-cost. (ADR 0064 §1)
@@ -543,6 +568,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         say(f"digline: {WORKTREE_NOTE}", err=True)
 
     errored = len(errored_verdicts(measured.run))
+    # A name the target reported and the suite does not declare, once each:
+    # it stays on the recorded answer and enters no summary, and the person
+    # who ran the command is told, on stderr whatever the output. (ADR 0077 §2)
+    for name in measured.undeclared_timings:
+        say(
+            f"digline: the target reported a timing the suite does not declare: {name}",
+            err=True,
+        )
     if args.json:
         emit(
             json.dumps(
@@ -550,6 +583,9 @@ def cmd_run(args: argparse.Namespace) -> int:
                     measured.ref,
                     measured.plan,
                     resumed=resume is not None,
+                    # What a partial measurement chose, from its document.
+                    # (ADR 0076 §2)
+                    partial=measured.run.partial,
                     usage=measured.run.usage,
                     # And the contradiction the terminal says beside the bill,
                     # from the same function. (P-1582)
@@ -624,6 +660,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             measured.baseline_found,
             promotable=promotable and exit_of_run == EXIT_OK,
             contradicted=exit_of_run == EXIT_WORSE,
+            partial_key=None if measured.run.partial is None else measured.ref.key,
         ):
             say(f"digline: next: {command}", err=True)
     # `0` asserts that a measurement was made, and a run that judged none of
@@ -660,6 +697,7 @@ def _next_commands(
     *,
     promotable: bool,
     contradicted: bool = False,
+    partial_key: str | None = None,
 ) -> list[str]:
     """The commands after this run, each with a shell comment saying what it
     does, in the order to type them.
@@ -693,7 +731,18 @@ def _next_commands(
     a hand-written agent in Python was promoted unread. The report is the
     document a person reads it in, so it is named before the promotion, and
     the promotion stays one line further down.
+
+    **A partial measurement is read back by its key**, `partial_key`, and by
+    nothing else: `latest` steps over it, `compare` and `promote` refuse it.
+    (ADR 0076 §3)
     """
+    if partial_key is not None:
+        words = ["digline", "explain", "--suite", args.suite, "--run", partial_key]
+        words += _where(args, target=False)
+        return [
+            f"{shlex.join(words)}  # reads this partial measurement back; "
+            "diff reads it beside another run"
+        ]
     if baseline_found and args.accepting_baseline_schema is not None:
         words = ["digline", "migrate", "--suite", args.suite]
         does = "brings the store to this digline's schema"
@@ -718,6 +767,53 @@ def _next_commands(
     read = ["digline", "report", "--suite", args.suite, "--run", "latest"]
     read += ["--locale", "en", "--out", "report.html", *_where(args, target=False)]
     return [f"{shlex.join(read)}  # read it before you promote", *following]
+
+
+def _partial(args: argparse.Namespace, suite: Suite) -> Suite:
+    """The suite `run` measures: as declared, or the partial measurement
+    `--case` and `--samples` choose, refused by name at 64 before the first
+    call. Beside `--resume` neither is taken: the journal's header already
+    says which cases and how many samples. (ADR 0076 §1, §4)"""
+    chosen = bool(args.case) or args.samples is not None
+    if args.resume is not None and (chosen or args.min_agreement is not None):
+        raise UsageError(
+            "--case, --samples and --min-agreement are not taken beside "
+            "--resume: the journal's header already says which cases and how "
+            "many samples, and a second answer would be a second measurement"
+        )
+    if not chosen:
+        if args.min_agreement is not None:
+            raise UsageError(
+                "--min-agreement is the floor of a partial measurement, given "
+                "with --samples or --case; the suite's own is declared in it"
+            )
+        return suite
+    try:
+        return suite.partial(
+            cases=args.case or None,
+            samples=args.samples,
+            min_agreement=args.min_agreement,
+        )
+    except RefusedError as exc:
+        raise UsageError(Written.of(exc, "", named=False)) from exc
+
+
+def _resumed_partial(suite: Suite, resume: Pending | None) -> Suite:
+    """The partial measurement a journal's header records, rebuilt from the
+    suite as declared, or `suite` where it records none. (ADR 0076 §4)"""
+    if resume is None or resume.header is None or resume.header.partial is None:
+        return suite
+    recorded = resume.header.partial
+    try:
+        return suite.partial(
+            cases=list(recorded.cases),
+            samples=recorded.samples,
+            min_agreement=resume.header.partial_min_agreement,
+        )
+    except RefusedError as exc:
+        raise UsageError(
+            Written.of(exc, f"--resume {resume.key}: ", named=False)
+        ) from exc
 
 
 def _finishing(args: argparse.Namespace, key: str) -> str:
@@ -978,7 +1074,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
     suite, loaded, store = _load(args)
     resolved = _resolved(store, suite, args.run)
     run = read_run(store, suite, resolved.key)
+    # Before anything is compared, and before the reference is looked for: a
+    # partial measurement on either side is read by `diff`. (ADR 0076 §3)
+    refuse_partial(run, side="run")
     baseline = need_baseline(store, suite)
+    refuse_partial(baseline, side="the baseline")
     _warn_if_ahead(run, baseline)
 
     comparison = compare(run, baseline)
@@ -1063,6 +1163,13 @@ def cmd_compare(args: argparse.Namespace) -> int:
     if spent is not None:
         say()
         say(spent)
+    # And the declared timings, both sides, after it: read, never an exit
+    # code. (ADR 0077 §5)
+    timed = compare_timing_lines(comparison, locale=args.locale)
+    if timed:
+        say()
+        for line in timed:
+            say(line)
     return exit_code(head)
 
 
@@ -1154,6 +1261,12 @@ def cmd_diff(args: argparse.Namespace) -> int:
     if spent is not None:
         say()
         say(spent)
+    # The same timing lines as `compare`'s, from both runs. (ADR 0077 §5)
+    timed = diff_timing_lines(difference, labels=labels, locale=args.locale)
+    if timed:
+        say()
+        for line in timed:
+            say(line)
     return EXIT_OK
 
 
@@ -1205,7 +1318,7 @@ def cmd_list(args: argparse.Namespace) -> int:
     # did not (friction 64).
     say(f"tenant {suite.tenant!r} · {suite.name}")
     say(f"  {'KEY':<49}  {'CREATED':<33}  {'ENV':<12}  {'COMMIT':<14}  CASES")
-    replayed = False
+    replayed = partial = False
     for run in rows:
         key = key_of(run.created_at, run.config_hash)
         # Two markers sharing one column, which they can do because they cannot
@@ -1215,8 +1328,12 @@ def cmd_list(args: argparse.Namespace) -> int:
         # precedent — the row already carries a key, a date, an environment, a
         # commit and a count, and a sixth field would push the line past a
         # terminal, which is how a marker stops being read.
+        # A third that cannot collide either: `promote` refuses a partial
+        # measurement (`PartialMeasurementError`). (ADR 0076 §3)
         if run.rejudged_from is not None:
             mark, replayed = "~", True
+        elif run.partial is not None:
+            mark, partial = "%", True
         elif key == baseline_key:
             mark = "*"
         else:
@@ -1234,6 +1351,11 @@ def cmd_list(args: argparse.Namespace) -> int:
         legend.append(
             "~ = rejudged: another run's recorded answers judged again, "
             "not a measurement"
+        )
+    if partial:
+        legend.append(
+            "% = partial measurement: the cases and the samples chosen at "
+            "launch, not a run of the suite"
         )
     if legend:
         say()
@@ -1721,6 +1843,11 @@ def cmd_explain(args: argparse.Namespace) -> int:
     # The suite's review rule, under the agreement reading and in the
     # terminal alone, as the judge's words are. (ADR 0067 §2, ADR 0012 §4)
     rule = rule_words(suite.review_rule, locale=args.locale)
+    # What a partial measurement is, first, in the locale asked: it is read
+    # alone, and never stands for the suite. (ADR 0076 §3)
+    if read.run.partial is not None:
+        say(partial_line(read.run.partial, len(suite.cases), args.locale))
+        say()
     for line in explain_text(
         read.facts,
         locale=args.locale,
@@ -1739,6 +1866,14 @@ def cmd_explain(args: argparse.Namespace) -> int:
     if read.series is not None:
         say()
         say(series_said(read.series, args.locale))
+    # The run's declared timings, in a section of their own after the facts:
+    # a summary over the run's answers, read and never judged. (ADR 0077 §5)
+    timed = run_timing_lines(read.run, locale=args.locale)
+    if timed:
+        say()
+        say(timing_heading(read.run, locale=args.locale))
+        for line in timed:
+            say(f"  {line}")
     # The judge's words, after the facts and in the terminal alone: read off
     # the run, never a fact, never in --json. (ADR 0012 §4, as amended
     # 2026-11-12)
@@ -2871,6 +3006,33 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep-errors",
         action="store_true",
         help="with --resume: keep journalled errors instead of retrying them",
+    )
+    run_p.add_argument(
+        "--case",
+        action="append",
+        default=[],
+        metavar="ID",
+        help=(
+            "repeatable: measure this case alone, a partial measurement that "
+            "promote and compare refuse and diff reads"
+        ),
+    )
+    run_p.add_argument(
+        "--samples",
+        type=int,
+        metavar="N",
+        help=(
+            "a partial measurement at N samples a case; without --case, every "
+            "case. A floor N cannot reach is refused, never rescaled"
+        ),
+    )
+    run_p.add_argument(
+        "--min-agreement",
+        metavar="RATIO",
+        help=(
+            'with --samples: the floor of this measurement, e.g. "7/10", where '
+            "the suite's cannot be reached at N"
+        ),
     )
     run_p.add_argument(
         "--max-cost",

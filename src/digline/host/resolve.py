@@ -34,8 +34,10 @@ __all__ = [
     "Resolved",
     "need_baseline",
     "read_run",
+    "refuse_partial",
     "replacing",
     "resolve_key",
+    "stepped_over",
 ]
 
 LATEST = "latest"
@@ -126,12 +128,80 @@ def resolve_key(store: ResultStore, suite: Suite, key: str) -> Resolved:
             f"no runs stored for suite {suite.name!r} in tenant {suite.tenant!r}, "
             "so there is no latest one. Run it first."
         )
-    newest = max(
+    runs = sorted(
         (store.read_run(ref) for ref in listing.runs), key=lambda r: r.created_at
     )
+    # The newest run *of the suite*: the newest that measured it. A partial
+    # measurement and a replay are stepped over, each said, and reached by
+    # the key `run` and `rejudge` print. (ADR 0076 §3; the replay was not
+    # stepped over before it, which P-1821 found.)
+    measured = [run for run in runs if stepped_over(run) is None]
+    if not measured:
+        kinds = sorted({str(stepped_over(run)) for run in runs})
+        raise UsageError(
+            f"no run of suite {suite.name!r} in tenant {suite.tenant!r} "
+            f"measured the suite, so there is no latest one: what is stored is "
+            f"{' and '.join(kinds)} alone, each reached by its key. Run the "
+            "suite."
+        )
+    newest = measured[-1]
     key = key_of(newest.created_at, newest.config_hash)
-    notes = [listing.note(), *_newer_on_record(store, suite, newest, key)]
+    notes = [
+        listing.note(),
+        *_newer_stepped_over(runs, newest),
+        *_newer_on_record(store, suite, newest, key),
+    ]
     return Resolved(key, "; ".join(note for note in notes if note))
+
+
+def stepped_over(run: Run) -> str | None:
+    """Why `latest`, `where` and the estimate step over `run`, as the words
+    their sentences use, or `None` for a run that measured the suite.
+    (ADR 0076 §3)"""
+    if run.partial is not None:
+        return "partial measurements"
+    if run.rejudged_from is not None:
+        return "re-judges"
+    return None
+
+
+def _newer_stepped_over(runs: list[Run], picked: Run) -> list[str]:
+    """The newest partial measurement and the newest re-judge newer than the
+    pick, one sentence each: what `latest` stepped over is said."""
+    found: list[str] = []
+    for word, kind in (
+        ("partial measurement", "partial measurements"),
+        ("re-judge", "re-judges"),
+    ):
+        newer = [
+            run
+            for run in runs
+            if stepped_over(run) == kind and run.created_at > picked.created_at
+        ]
+        if newer:
+            last = newer[-1]
+            found.append(
+                f"a newer {word} exists: {key_of(last.created_at, last.config_hash)}"
+            )
+    return found
+
+
+def refuse_partial(run: Run, *, side: str) -> None:
+    """`compare`'s refusal of a partial measurement, on either side, at 64:
+    `compare` gives a verdict against a reference somebody signed, and a
+    partial measurement is not what a reference is a measurement of.
+    `diff` reads it. (ADR 0076 §3)"""
+    if run.partial is None:
+        return
+    count = len(run.partial.cases)
+    raise UsageError(
+        f"{side} {key_of(run.created_at, run.config_hash)} is a partial "
+        f"measurement ({count} case{'' if count == 1 else 's'} × "
+        f"{run.partial.samples} samples, where the suite asks "
+        f"{run.partial.suite_samples}): compare gives a verdict against the "
+        "reference, which is a measurement of the suite. Read it against "
+        "another run with `digline diff`"
+    )
 
 
 def _newer_on_record(

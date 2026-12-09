@@ -13,6 +13,14 @@ digline: 12 cases × 1 recorded answer = 12 answers replayed; no call to the tar
 2026-09-11T14-02-55-018244-00-00-6f2a1c4e5b7d9a01
 ```
 
+*From 1.7.0*, `--run latest` is the newest run that measured the suite: a
+re-judge and a partial measurement are stepped over, and the newest of each
+is named on stderr, *"a newer re-judge exists: KEY"*. So a second `rejudge
+--run latest` judges the run that measured again, not the first re-judge,
+and `compare --run latest` after a re-judge compares the run that measured. A
+re-judge is read by the key `rejudge` prints
+([ADR 0076](adr/0076-a-partial-measurement.md) §3).
+
 **`--root`** names the root, the directory that holds `.digline/`, where the
 stored run is read and the new one written. Without it, the root is the
 working directory, or, where a `digline.toml` at the repository's top declares
@@ -138,6 +146,12 @@ the trajectory that was recorded, and nothing else:
 accepted on 2026-12-09, records `metadata["response"]["timings"]` and hands it
 back in a replay as it was recorded, never measured again. Every other key of
 your own stays absent, as the table says.
+
+*Noted 2026-12-09, from 1.7.0, the paragraph above kept as written:* built.
+In a replay `metadata["response"]["timings"]` is the mapping the answer
+recorded, absent where it recorded none, and a re-judge's summary of the
+declared names is computed from it: its report says the timings are the ones
+the run it replayed recorded.
 
 A target that reported no trajectory hands its checks an empty
 `metadata["response"]` in a replay. A recorded call comes back with its

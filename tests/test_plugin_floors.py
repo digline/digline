@@ -75,6 +75,10 @@ PACKAGES = ROOT / "packages"
 #: is the first release, and anything claiming it should be a name that has
 #: been there from the start.
 INTRODUCED: dict[str, str] = {
+    # The core release after 1.6.1, in no tag yet: `compare`'s refusal of a
+    # partial measurement (ADR 0076 §5). digline-mcp's `compare` imports it,
+    # and its floor is owed at the cut, in RELEASING.md's table.
+    "refuse_partial": "1.7.0",
     # The core release after 1.4.0, in no tag yet: `digline.host.layout`, which
     # chooses the root from `digline.toml` (ADR 0070). pytest-digline chooses
     # its root with them; its floor is owed at the cut, in RELEASING.md's table.
@@ -559,7 +563,12 @@ UNDATED: dict[tuple[str, str, str], str] = {}
 #: the release that carries it (RELEASING.md, *Before the tag: moving the
 #: number*). `test_plugin_calls.py` holds that every entry here is in no tag,
 #: so a name the cut forgot to move fails there rather than staying here.
-UNRELEASED: dict[tuple[str, str, str], str] = {}
+UNRELEASED: dict[tuple[str, str, str], str] = {
+    # ADR 0076: digline-mcp's `run` derives a partial measurement and hands
+    # back what it chose. On `main` from the pull request that built it.
+    ("digline.core.run", "Run", "partial"): "ADR 0076, train 26",
+    ("digline.run.suite", "Suite", "partial"): "ADR 0076, train 26",
+}
 
 
 def plugins() -> list[Path]:
