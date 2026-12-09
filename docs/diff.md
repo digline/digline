@@ -90,6 +90,29 @@ baseline is the promoted, reviewed measurement and has the standing to say what
 its own noise is. Here neither run has that standing, so no interval is allowed
 to overrule a difference — it is reported beside it and you weigh it.
 
+A check one run passes and the other fails is counted as a difference, and
+**no interval is compared with it**, for the reason
+[ADR 0006 §6](adr/0006-repeated-samples-and-the-noise-floor.md) gives: the
+intervals did not decide the change of outcome, so they are not printed beside
+it. The row says so in place of an interval:
+
+> 2026-09-04 11:40 passes this check and 2026-09-04 09:12 does not. No interval
+> was measured for it on both sides, and digline has no floor for a change of
+> outcome: this says the two differ, not whether the change goes beyond what
+> either run does on its own.
+
+Where both sides were sampled the second sentence names the intervals instead,
+and it is the same absence. **There is no floor for a change of outcome**: no
+figure in `diff` says how many repeats of each run it would take before a pass
+against a fail stops being something either run might do on its own. Where the
+head speaks of intervals, it counts these apart, so that the "favours" figure
+it opened with adds up:
+
+> 3 of 3 checks differ: 3 favour 2026-09-04 11:40. 1 difference sits inside both
+> runs' observed intervals, so no claim can be made about it. 1 difference is a
+> pass against a fail, which no interval was compared with. 1 of 2026-09-04
+> 11:40's advantages exceeds both runs' observed intervals.
+
 ## What it refuses
 
 Two runs are only worth diffing if they were measured the same way. Two

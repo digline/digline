@@ -45,6 +45,12 @@ file and nothing migrates it.
   judge's tolerance is mandatory, so a judge declaring `0.0` is now held to
   `0`. The `--json` output still writes `0` where none was declared, and no
   suite's `config_hash` moves.
+- **`diff` says that a pass against a fail was compared with no interval.**
+  The row of a check one run passes and the other fails now adds that no
+  interval was compared with it and that digline has no floor for a change of
+  outcome ([docs/diff.md](docs/diff.md)). Where the head speaks of intervals,
+  it now counts these changes of outcome too, so its clauses add up to the
+  "favours" figure it opened with.
 - **`promote` no longer says a case asked no check *could not be judged*.**
   Since 1.6.1 those words name a case where a check was there and could not
   answer. A run whose every case was asked no check is still refused, and the
