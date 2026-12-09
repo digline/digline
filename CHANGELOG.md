@@ -12,6 +12,10 @@ No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
 
 ### Added
 
+- **`digline suggest` reads what you rejected**, from `suite.rejected.toml`
+  beside your suite, and proposes no check you rejected there with the same
+  parameters; each check of a proposal now carries a `params_digest`
+  comment to name it by ([ADR 0079](docs/adr/0079-what-the-person-rejected-from-a-proposal.md)).
 - **The report's tally names the cases asked no check**, as *"cases asked
   no check"*, beside the cases not judged and the cases set aside, and only
   when there is one: a run with none reads as before. `RunTally` carries the

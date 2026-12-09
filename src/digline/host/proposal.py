@@ -64,6 +64,9 @@ _FIRST_LINE = re.compile(
     r'(?: of tenant ("(?:[^"\\]|\\.)*"))?'
 )
 
+#: The comment `suggest` writes on each check, its digest. (ADR 0079 §3)
+_DIGEST = "params_digest = "
+
 #: The marks `suggest` puts after a value, by what they say of it.
 MarkKind = Literal["placeholder", "assistant", "draft"]
 _MARKS: tuple[tuple[str, MarkKind], ...] = (
@@ -246,6 +249,10 @@ def read_proposal(path: Path) -> ProposalFile:
                 notes.append(said)
             else:
                 block = blocks[-1]
+                if said.startswith(_DIGEST) and not block.keyed:
+                    # What a person copies into the memo, not why the check
+                    # is there. (ADR 0079 §3)
+                    continue
                 if block.keyed:
                     block.after.append(said)
                 elif said.startswith("the assistant: ") or block.said:

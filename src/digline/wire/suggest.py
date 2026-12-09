@@ -12,6 +12,11 @@ checks by their number, type and name, the setups by their digests and the
 shapes of the groups. The rules read from the recordings, a tool's name or a
 key, are in the file the command writes, and are not here; neither is a
 check's sentence of why, which a program can read off the counts.
+
+**One exception, declared.** The counts of the memo of rejected checks (ADR
+0079) are rendered on standard error and are not in `suggest_json`: the
+output's contract has no key for them, and none is added outside a train.
+The checks the memo leaves are in both.
 """
 
 from __future__ import annotations
@@ -99,6 +104,15 @@ class Suggestion:
     assisted: bool = False
     groups: tuple[SuggestGroup, ...] = ()
     unassigned: int = 0
+    #: The memo of rejected checks, where one is beside the proposal, and
+    #: its counts: entries, checks not proposed, checks proposed again and
+    #: marked, entries that matched nothing. Standard error's alone: the
+    #: output's contract has no key for them yet. (ADR 0079 §5, §7)
+    memo: str | None = None
+    memo_entries: int = 0
+    memo_rejected: int = 0
+    memo_marked: int = 0
+    memo_unmatched: int = 0
 
 
 def suggest_json(
