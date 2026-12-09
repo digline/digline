@@ -198,6 +198,7 @@ def rename(run: Run, name: Rename, *, projected: bool) -> Run:
     - a case's id: `case_id`;
     - a verdict's name, and an aggregate's family: `verdict_name`;
     - the group inside `family[group=…]`: `group`, rebuilt with `grouped_name`;
+      and a case's own `group`, the same kind (ADR 0078 §1);
     - a calibration band's check, and a reviewed answer's: `calibration_check`;
     - artifact paths, as keys and in `pinned`: `artifact_path`;
     - configuration keys, in `values` and in `withheld`, and string values:
@@ -362,6 +363,9 @@ def _case(case: CaseResult, name: Rename) -> CaseResult:
     return replace(
         case,
         case_id=name("case_id", case.case_id),
+        # The author's name for a group, the kind an aggregate's group already
+        # takes; the mark is digline's word and stays. (ADR 0078 §1)
+        group=None if case.group is None else name("group", case.group),
         verdicts=tuple(
             _verdict(v, name("verdict_name", v.score.name), name) for v in case.verdicts
         ),

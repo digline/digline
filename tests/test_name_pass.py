@@ -92,18 +92,40 @@ def test_the_values_pass_finds_the_check_under_assertion_and_name(value: str) ->
     assert {"assertion", "name"} <= shared[value], shared[value]
 
 
+#: The keys that hold another key's value **by reference**, each declared: an
+#: aggregate's `over` is the `assertion_id` of the check it counted (ADR 0078
+#: §1). A value under exactly these keys is one thing and a pointer to it, not
+#: one thing under two names; a third key beside them is still listed.
+REFERENCES: dict[str, frozenset[str]] = {
+    "assertion_id": frozenset({"assertion_id", "over"}),
+}
+
+
 @pytest.mark.parametrize("key", ["case_id", "assertion_id"])
 def test_the_values_pass_does_not_list_a_name_every_document_shares(
     found: list[Any], shared: dict[str, frozenset[str]], key: str
 ) -> None:
     """Held at several paths in several sources, so a reading by the whole path
-    would list it; held under one key, so this one does not."""
+    would list it; held under one key, so this one does not. Or under the key
+    and a declared reference to it, `REFERENCES`."""
     held = [item for item in found if item.path.endswith(f".{key}")]
     paths = {item.path for item in held}
     sources = {item.source for item in held}
     assert len(paths) > 1 and len(sources) > 1, (paths, sources)
-    listed = sorted(value for value, keys in shared.items() if key in keys)
+    listed = sorted(
+        value
+        for value, keys in shared.items()
+        if key in keys and keys != REFERENCES.get(key)
+    )
     assert not listed, f"{key} is listed for {listed}"
+
+
+def test_the_reference_the_values_pass_lets_through_is_there(found: list[Any]) -> None:
+    """The control of `REFERENCES`: the fixture does hold an `assertion_id`
+    under `over`, so the exemption above is exercised, not idle."""
+    held = {item.value for item in found if item.path.endswith(".over")}
+    ids = {item.value for item in found if item.path.endswith(".assertion_id")}
+    assert held and held <= ids, (held, ids)
 
 
 def test_the_static_pass_finds_a_key_whose_types_differ() -> None:

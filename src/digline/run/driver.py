@@ -1380,6 +1380,24 @@ def _repair(
     )
 
 
+def _over_id(suite: Suite, run_assertion: RunAssertion) -> str:
+    """The identity of the check an aggregate's `over` names, which `Suite`
+    has already resolved to exactly one declared assertion by its declared
+    name. Recorded on the aggregate's verdict as `over`. (ADR 0027 §6, ADR
+    0078 §1)"""
+    return next(a.identity for a in suite.assertions if a.name == run_assertion.over)
+
+
+def _marked(case: Case, result: CaseResult) -> CaseResult:
+    """`result` with the case's mark and group, as the suite declares them,
+    so the run records what an aggregate counted by and `compare()` can
+    recount it without the suite. Before the journal has the case, which
+    writes them too. (ADR 0078 §1)"""
+    if result.label == case.label and result.group == case.group:
+        return result
+    return replace(result, label=case.label, group=case.group)
+
+
 def _outcomes(
     suite: Suite, results: Sequence[CaseResult], run_assertion: RunAssertion
 ) -> tuple[CaseOutcome, ...]:
@@ -1404,12 +1422,11 @@ def _outcomes(
     """
     # Annotated: inferring the dict would widen the Literal to `str`.
     labels: dict[str, Label | None] = {c.id: c.label for c in suite.cases}
-    over = run_assertion.over
     # By identity, not by `score.name`: `Suite` resolved `over` to exactly one
     # declared assertion by its *declared* name, and a third-party assertion
     # may name its `Score` otherwise — which counted its cases as set aside
     # when nobody had set them aside. (ADR 0027 §6)
-    over_id = next(a.identity for a in suite.assertions if a.name == over)
+    over_id = _over_id(suite, run_assertion)
     # `getattr` rather than an attribute, for the reason `expand_by_group` reads
     # the flag that way: `RunAssertion` is a structural Protocol and a custom
     # aggregate that never heard of groups must go on satisfying it.
@@ -1723,7 +1740,7 @@ def execute(
     billed = spent or NO_CALLS
     for case in suite.cases:
         if case.id in reuse:
-            results.append(reuse[case.id])
+            results.append(_marked(case, reuse[case.id]))
             continue
         result, cause, line = _run_case(
             suite,
@@ -1735,6 +1752,7 @@ def execute(
             unpriced,
             around_target,
         )
+        result = _marked(case, result)
         results.append(result)
         billed = billed + line
         if on_case is not None:
@@ -1779,6 +1797,10 @@ def execute(
     # Before the aggregates, so a gap is counted in them as what it is — a
     # check that could not be judged — and never as a case set aside.
     results = _reconciled(suite, results)
+    marks = {c.id: c for c in suite.cases}
+    results = [
+        _marked(marks[r.case_id], r) if r.case_id in marks else r for r in results
+    ]
     # The judge is asked again too. Its observed identity — which instrument
     # *actually* graded, as the provider reported it — does not exist until it
     # has been asked something, and a judge whose alias rolled is ADR 0005 §4's
@@ -1802,6 +1824,9 @@ def execute(
             # wrote, or one the suite did. (ADR 0034 §17.3)
             origin=origin(run_assertion),
             check_type=check_type(run_assertion),
+            # Which check it counted, so `compare()` can recount it over the
+            # cases both runs judged. (ADR 0078 §1)
+            over=_over_id(suite, run_assertion),
         )
         for run_assertion in suite.run_assertions
     )

@@ -137,15 +137,34 @@ def test_a_migrated_file_reads_and_a_second_migration_writes_nothing(
 def test_a_suite_that_uses_nothing_new_writes_none_of_the_trains_keys() -> None:
     """A suite that uses no new feature, run with no sample in error, writes a
     run whose new keys are all absent: absent is *not recorded* for every
-    passenger (ADR 0080 §5, §8)."""
-    document = run_to_dict(execute(a_suite(), answering, created_at=CREATED))
-    text = run_to_json(execute(a_suite(), answering, created_at=CREATED))
+    passenger (ADR 0080 §5, §8). With no aggregate, no mark and no group,
+    which are what `over`, `label` and `group` record (§8, as noted
+    2026-12-09)."""
+    plain = a_suite(run_assertions=[], cases=[Case(id="one"), Case(id="two")])
+    document = run_to_dict(execute(plain, answering, created_at=CREATED))
+    text = run_to_json(execute(plain, answering, created_at=CREATED))
     assert "partial" not in document
     assert "timings" not in text
     assert "errored_at" not in text
     assert '"over"' not in text
     for case in cast(list[dict[str, object]], document["results"]):
         assert "label" not in case and "group" not in case
+
+
+def test_a_suite_with_an_aggregate_and_marks_records_them() -> None:
+    """The control of the test above: what a suite already declares is
+    recorded, the marks on its cases and the check each aggregate counted,
+    with no new feature asked for (ADR 0078 §1)."""
+    run = execute(a_suite(), answering, created_at=CREATED)
+    document = run_to_dict(run)
+    cases = cast(list[dict[str, object]], document["results"])
+    assert [c.get("label") for c in cases] == ["positive", "negative"]
+    assert all("group" not in c for c in cases)
+    (aggregate,) = cast(list[dict[str, object]], document["aggregate"])
+    contains = next(
+        v.assertion_id for v in run.results[0].verdicts if v.score.name == "contains"
+    )
+    assert aggregate["over"] == contains
 
 
 # --------------------------------------------------------------------------- #

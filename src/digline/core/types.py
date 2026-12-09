@@ -840,6 +840,13 @@ class Verdict:
     #: never pairs two verdicts of one name whose types differ or are not
     #: recorded. (ADR 0067 §1 (d), as noted 2026-11-22)
     check_type: CheckType | None = field(default=None, kw_only=True)
+    #: On an aggregate's verdict, the `assertion_id` of the per-case check it
+    #: counted, which its `over` names; `None` on a per-case verdict and where
+    #: not recorded, every aggregate written before schema 26. Stamped by the
+    #: driver beside `check_type`, outside `identity` and `config_hash`: it is
+    #: what lets `compare()` recount the aggregate over the cases both runs
+    #: judged, and a digest, so a projection crosses it in clear. (ADR 0078 §1)
+    over: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.assertion_id:
