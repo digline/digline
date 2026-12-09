@@ -9,16 +9,30 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from statistics import stdev
 from typing import Literal
 
-from digline.core.aggregate import split_grouped_name
+from digline.core.aggregate import (
+    F1,
+    Accuracy,
+    CaseOutcome,
+    PassRate,
+    Precision,
+    Recall,
+    RunAssertion,
+    split_grouped_name,
+)
 from digline.core.assertions import EXPECT_DIGEST
 from digline.core.declared import CasesChanged, NotPassing, cases_changed, not_passing
 from digline.core.reconcile import unreconciled
-from digline.core.run import AcceptedContradiction, Exclusion, Run, SystemConfig
+from digline.core.run import (
+    AcceptedContradiction,
+    Exclusion,
+    Run,
+    SystemConfig,
+)
 from digline.core.types import (
     ConfigValue,
     Verdict,
@@ -35,6 +49,8 @@ __all__ = [
     "ArtifactOutcome",
     "AssertionDelta",
     "CaseCount",
+    "Causes",
+    "Common",
     "Comparison",
     "ConfigDelta",
     "Denominator",
@@ -289,6 +305,38 @@ class _Rule:
 
 
 @dataclass(frozen=True, slots=True)
+class Common:
+    """An aggregate recounted on the cases both runs judged: how many, and the
+    figure each side gives over them. Each side is recounted from its own
+    document, through its verdict's `over` and its cases' `label`, by the
+    formula its `check_type` names. (ADR 0078 §2, §4)"""
+
+    cases: int
+    score_now: float
+    score_before: float
+
+
+#: Why an aggregate whose count moved carries no `Common`: a side written
+#: before schema 26 records no labels (`unlabelled_run`, `unlabelled_reference`),
+#: or the check is the suite's own, whose code is not in a document (`own`).
+#: (ADR 0078 §3)
+Uncounted = Literal["unlabelled_run", "unlabelled_reference", "own"]
+
+
+@dataclass(frozen=True, slots=True)
+class Causes:
+    """What moved an aggregate's count, read off the two documents: cases the
+    run holds and the reference does not, the reverse, and the cases each side
+    could not judge. For a grouped aggregate, its group's, where both sides
+    record groups. Needs no key: it is said, never sent. (ADR 0078 §5)"""
+
+    added: int
+    removed: int
+    errored_now: int
+    errored_before: int
+
+
+@dataclass(frozen=True, slots=True)
 class AssertionDelta:
     """The comparison outcome for one assertion on one case.
 
@@ -415,6 +463,27 @@ class AssertionDelta:
     #: and moves no exit code. False where either side carries no digest,
     #: which a redacted or projected document never does. (ADR 0069 §2)
     expectation_changed: bool = False
+    #: The aggregate recounted on the cases both runs judged, where its two
+    #: sides counted different cases and both documents let it be recounted.
+    #: Where present it decides `outcome`, and the delta is compared again:
+    #: `regressed` on the common cases exits 1. A flip from `pass` to `fail`
+    #: over the whole runs keeps its rule, and carries this beside it. `None`
+    #: where the count did not move, or where `uncounted` says why not.
+    #: (ADR 0078 §4)
+    common: Common | None = None
+    #: Why a moved count carries no `common`, or `None`. (ADR 0078 §3)
+    uncounted: Uncounted | None = None
+    #: What moved the count, wherever it moved, for every aggregate. (ADR 0078
+    #: §5)
+    causes: Causes | None = None
+
+    @property
+    def incomparable(self) -> bool:
+        """The two sides counted different cases and nothing compared them:
+        `denominator_moved` with no `common`. A delta compared on the common
+        cases is a comparison, and is selected by its outcome as any other.
+        (ADR 0078 §4)"""
+        return self.denominator_moved and self.common is None
 
     @property
     def instrument(self) -> bool:
@@ -809,7 +878,7 @@ class Comparison:
         renderer that wants them asks for them, and nothing has to know the
         predicate to find them.
         """
-        return tuple(d for d in self.deltas if d.denominator_moved)
+        return tuple(d for d in self.deltas if d.incomparable)
 
     @property
     def calibration_deltas(self) -> Sequence[AssertionDelta]:
@@ -1206,6 +1275,149 @@ def _denominator_moved(now: Verdict, before: Verdict) -> bool:
     return here is not None and there is not None and here != there
 
 
+#: The aggregates `compare` recounts on the common cases, by the word their
+#: verdict's `check_type` records: the five digline ships, whose code is this
+#: package's. A check of the suite's own is said and not computed. The formula
+#: is each class's own, called on the common cases, so it is written once.
+#: (ADR 0078 §3)
+_RECOUNTED: dict[str, Callable[[float], RunAssertion]] = {
+    "precision": lambda bar: Precision(over="", threshold=bar, tolerance=0.0),
+    "recall": lambda bar: Recall(over="", threshold=bar, tolerance=0.0),
+    "accuracy": lambda bar: Accuracy(over="", threshold=bar, tolerance=0.0),
+    "f1": lambda bar: F1(over="", threshold=bar, tolerance=0.0),
+    "pass_rate": lambda bar: PassRate(over="", threshold=bar, tolerance=0.0),
+}
+
+
+def _judged_outcomes(
+    run: Run, verdict: Verdict, group: str | None, *, labelled: bool
+) -> dict[str, CaseOutcome]:
+    """The cases `verdict`'s aggregate counted in `run` and judged, each as the
+    aggregate saw it, by case id: held, set aside on no count (canary,
+    calibration, reviewed, suspended, not asked), judged by the check `over`
+    names, and marked where the formula needs a mark. For a grouped aggregate,
+    its group's. Read from the document alone. (ADR 0078 §2)"""
+    over = verdict.over
+    counted: dict[str, CaseOutcome] = {}
+    for case in run.results:
+        if (
+            case.canary
+            or case.calibration is not None
+            or case.reviewed is not None
+            or case.suspended is not None
+            or (group is not None and case.group != group)
+            or (labelled and case.label is None)
+        ):
+            continue
+        judged = next((v for v in case.verdicts if v.assertion_id == over), None)
+        # Absent is a case not asked the check; in error, one not judged.
+        if judged is None or judged.status == "error":
+            continue
+        counted[case.case_id] = CaseOutcome(case.case_id, case.label, judged)
+    return counted
+
+
+def _recount(
+    run: Run, baseline: Run, now: Verdict, before: Verdict
+) -> tuple[Common | None, Uncounted | None]:
+    """The aggregate on the cases both runs judged, or why it is not computed.
+
+    `None` and `None` where the two sides judged no case in common, or the
+    common cases leave the formula an empty denominator: nothing to measure,
+    and the delta stays as it was. (ADR 0078 §2, §3)"""
+    if now.over is None:
+        return None, "unlabelled_run"
+    if before.over is None:
+        return None, "unlabelled_reference"
+    kind = now.check_type
+    formula = _RECOUNTED.get(kind or "")
+    if formula is None or before.check_type != kind:
+        return None, "own"
+    _, group = split_grouped_name(now.score.name)
+    labelled = kind != "pass_rate"
+    here = _judged_outcomes(run, now, group, labelled=labelled)
+    there = _judged_outcomes(baseline, before, group, labelled=labelled)
+    shared = sorted(here.keys() & there.keys())
+    if not shared:
+        return None, None
+    aggregate = formula(now.threshold)
+    recounted_now = aggregate([here[case] for case in shared])
+    recounted_before = aggregate([there[case] for case in shared])
+    if recounted_now.score.score is None or recounted_before.score.score is None:
+        return None, None
+    return (
+        Common(len(shared), recounted_now.score.score, recounted_before.score.score),
+        None,
+    )
+
+
+def _on_common(common: Common, now: Verdict, before: Verdict) -> tuple[Outcome, str]:
+    """The outcome on the common cases, read as any delta is: a flip on each
+    side's own threshold, then the tolerance, then the sign. Its reason ends
+    on both whole-run figures. (ADR 0078 §4)"""
+    was, is_now = f"{common.score_before:.6f}", f"{common.score_now:.6f}"
+    on = f"on the {common.cases} cases both runs judged"
+    passes_now = meets(common.score_now, now.threshold)
+    passed_before = meets(common.score_before, before.threshold)
+    moved = at_precision(common.score_now - common.score_before)
+    tolerance = tolerance_or_zero(now.tolerance)
+    outcome: Outcome
+    if passes_now != passed_before:
+        outcome = "improved" if passes_now else "regressed"
+        why = (
+            f"{on}, outcome flipped from '{'pass' if passed_before else 'fail'}' "
+            f"to '{'pass' if passes_now else 'fail'}', the score from {was} to "
+            f"{is_now}"
+        )
+    elif within(abs(moved), tolerance):
+        outcome = "unchanged"
+        why = f"{on}, delta {moved:+.6f} within tolerance {tolerance:.6f}"
+    elif moved < 0:
+        outcome = "regressed"
+        why = f"{on}, score dropped from {was} to {is_now}"
+    else:
+        outcome = "improved"
+        why = f"{on}, score rose from {was} to {is_now}"
+    return outcome, why + _whole_runs(now, before)
+
+
+def _whole_runs(now: Verdict, before: Verdict) -> str:
+    """Both whole-run figures, each with the cases it counted. (ADR 0078 §5)"""
+    assert now.score.score is not None and before.score.score is not None
+    return (
+        f" (whole runs: {before.score.score:.6f} over {counted_cases(before)} "
+        f"-> {now.score.score:.6f} over {counted_cases(now)})"
+    )
+
+
+def _causes(run: Run, baseline: Run, now: Verdict, before: Verdict) -> Causes:
+    """What moved the count. Cases held by one run and not the other, of the
+    aggregate's group where it has one and both runs record groups, and the
+    cases each side's aggregate could not judge. (ADR 0078 §5)"""
+    _, group = split_grouped_name(now.score.name)
+    by_group = group is not None and all(
+        any(c.group is not None for c in r.results) for r in (run, baseline)
+    )
+
+    def held(r: Run) -> set[str]:
+        return {c.case_id for c in r.results if not by_group or c.group == group}
+
+    here, there = held(run), held(baseline)
+    return Causes(
+        added=len(here - there),
+        removed=len(there - here),
+        errored_now=_errored_excluded(now),
+        errored_before=_errored_excluded(before),
+    )
+
+
+def _errored_excluded(verdict: Verdict) -> int:
+    value = verdict.score.metadata.get("errored_excluded", 0)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return 0
+    return value
+
+
 def counted_cases(verdict: Verdict) -> int | None:
     """The cases an aggregate counted, with a label or without one, or `None`
     where the verdict is not an aggregate.
@@ -1589,11 +1801,26 @@ def compare(run: Run, baseline: Run) -> Comparison:
                 )
             else:
                 why = f"outcome flipped from '{before.status}' to '{now.status}'"
-            if flipped_incomparably:
+            # Recounted on the cases both runs judged wherever the count
+            # moved, in either direction. Down, the flip keeps its rule and the
+            # line says both figures; up, the common cases decide. (ADR 0078
+            # §4)
+            common: Common | None = None
+            uncounted: Uncounted | None = None
+            if scope == "run" and (
+                _denominator_moved(now, before) or _counted_moved(now, before)
+            ):
+                common, uncounted = _recount(run, baseline, now, before)
+            if flipped_incomparably and common is not None:
+                outcome, on_common = _on_common(common, now, before)
+                why += f", but {on_common}"
+            elif flipped_incomparably:
                 why += _incomparable_clause(now, before)
                 # A claim of improvement about a pair that counted different
                 # cases is no claim. (ADR 0012 §3, as amended 2026-12-07)
                 outcome = "not_compared"
+            elif common is not None:
+                why += f"; {_on_common(common, now, before)[1]}"
             deltas.append(
                 AssertionDelta(
                     case_id,
@@ -1608,6 +1835,8 @@ def compare(run: Run, baseline: Run) -> Comparison:
                     calibration=case_id in calibrated,
                     reviewed=case_id in reviewed,
                     denominator_moved=flipped_incomparably,
+                    common=common,
+                    uncounted=uncounted if flipped_incomparably else None,
                 )
             )
             continue
@@ -1635,7 +1864,15 @@ def compare(run: Run, baseline: Run) -> Comparison:
             delta > 0 and _counted_moved(now, before)
         )
 
+        common = uncounted = None
         if denominator_moved:
+            common, uncounted = _recount(run, baseline, now, before)
+        if common is not None:
+            # Two different case sets, compared on the cases they share: a
+            # comparison, whose outcome counts and exits as any other.
+            # (ADR 0078 §4)
+            moved_to, why = _on_common(common, now, before)
+        elif denominator_moved:
             # Not a regression and not an improvement: the delta between two
             # different measurements is not a number about the system, and the
             # reason says why rather than quoting a tolerance that never
@@ -1681,6 +1918,8 @@ def compare(run: Run, baseline: Run) -> Comparison:
                 delta,
                 why,
                 denominator_moved=denominator_moved,
+                common=common,
+                uncounted=uncounted,
                 within_noise=within_noise,
                 noise_min=floor.low,
                 noise_max=floor.high,
@@ -1704,6 +1943,19 @@ def compare(run: Run, baseline: Run) -> Comparison:
         delta
         if delta.current is None
         else replace(delta, counted=checked_denominator(delta.current, cases))
+        for delta in deltas
+    ]
+    # What moved a count, on every aggregate whose count moved, whichever
+    # branch decided its row. (ADR 0078 §5)
+    deltas = [
+        replace(delta, causes=_causes(run, baseline, delta.current, delta.baseline))
+        if delta.scope == "run"
+        and delta.current is not None
+        and delta.baseline is not None
+        and counted_cases(delta.current) is not None
+        and counted_cases(delta.baseline) is not None
+        and counted_cases(delta.current) != counted_cases(delta.baseline)
+        else delta
         for delta in deltas
     ]
     # Here too, for the same reason: a fact about the pair, whatever branch

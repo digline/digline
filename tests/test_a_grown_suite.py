@@ -5,6 +5,11 @@ Found on a hand-written agent with a suite of its own: twelve cases were
 added after the reference was promoted, an accuracy split by group fell from
 1.0 to 0.84 over the larger set, and `compare` said *2 checks got worse* and
 exited 1. Two scores over different case sets are not the same measurement.
+
+*From 1.7* they are compared on the cases both runs judged, and the line says
+that figure, both whole runs and what moved the count: on the 26 the
+reference holds, accuracy did not move, so the run exits 0 and says so.
+(ADR 0078)
 """
 
 from __future__ import annotations
@@ -79,13 +84,16 @@ def test_twelve_cases_added_are_not_a_regression(tmp_path: Path) -> None:
     assert done.returncode == EXIT_OK, out
     assert out.startswith("Nothing got worse compared with the reference."), out
     assert (
-        "whole run · accuracy · Measured over 38 cases here and 26 in the "
-        "reference, so 1.000000 and 0.842105 are not a movement of one another."
+        "whole run · accuracy · On the 26 cases both runs judged: 1.000000 → "
+        "1.000000 (whole runs: 1.000000 over 26 → 0.842105 over 38). Cases: 12 "
+        "added, 0 removed, 0 not judged in this run, 0 not judged in the "
+        "reference."
     ) in out
     assert (
-        "accuracy[group=orders] · Measured over 19 cases here and 13 in the reference"
+        "accuracy[group=orders] · On the 13 cases both runs judged: 1.000000 → "
+        "1.000000 (whole runs: 1.000000 over 13 → 0.684211 over 19). Cases: 6 "
+        "added"
     ) in out
-    assert "12 added" in out
     # Nothing ties the fall to the code: no fingerprint, no commit, no module.
     assert "commit" not in out and "fingerprint" not in out
 

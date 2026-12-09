@@ -27,6 +27,8 @@ from digline.core import (
     ArtifactDelta,
     AssertionDelta,
     CaseResult,
+    Causes,
+    Common,
     Comparison,
     Composite,
     ConfigDelta,
@@ -72,6 +74,7 @@ from digline.report.render import (
     added_failing_fact,
     agreement_lines,
     cases_changed_fact,
+    causes_text,
     contradicted_answers,
     contradicted_said,
     denominator_sentence,
@@ -322,6 +325,12 @@ class CheckFact:
     #: reference (`render.errored_counts`); `None` everywhere else. Off the
     #: wire, like the two numbers above it. (P-1790)
     unjudged: tuple[int, int] | None = None
+    #: The aggregate on the cases both runs judged, what moved its count, and
+    #: why a moved count was not recounted, as the delta carries them. Off the
+    #: wire here; `compare --json` carries `common`. (ADR 0078 §4, §5)
+    common: Common | None = None
+    causes: Causes | None = None
+    uncounted: str | None = None
     #: What this run's aggregate counted and what it left out, by name, for the
     #: sentence that says "43 of 50 cases counted; 7 could not be judged" after
     #: the figure. Only on a run-level check, where there is a denominator to
@@ -534,7 +543,7 @@ def _tallies(run: Run, comparison: Comparison | None) -> list[Fact]:
     incomparable = (
         0
         if comparison is None
-        else sum(1 for delta in comparison.deltas if delta.denominator_moved)
+        else sum(1 for delta in comparison.deltas if delta.incomparable)
     )
     if incomparable:
         out.append(TallyFact("denominator_moved", count=incomparable))
@@ -860,13 +869,19 @@ def _check_fact(delta: AssertionDelta) -> CheckFact:
         # finds a use for, which is how a reading starts saying more than it
         # read. (the delta-pass over 0.15.1)
         considered=(
-            counted_cases(now) if delta.denominator_moved and now is not None else None
+            counted_cases(now)
+            if (delta.denominator_moved or delta.common is not None) and now is not None
+            else None
         ),
         reference_considered=(
             counted_cases(before)
-            if delta.denominator_moved and before is not None
+            if (delta.denominator_moved or delta.common is not None)
+            and before is not None
             else None
         ),
+        common=delta.common,
+        causes=delta.causes,
+        uncounted=delta.uncounted,
         counted=_counted(delta),
         unjudged=(
             errored_counts(now, before)
@@ -1729,6 +1744,27 @@ def _check_line(
     return f"{said} {counted}" if counted else said
 
 
+def _common_said(fact: CheckFact, where: str | None, locale: Locale) -> str:
+    """`explain.check.common` for `where`, or `detail.common` where there is
+    none, the clause a flip carries; `""` where the fact carries no `common`.
+    (ADR 0078 §5)"""
+    common = fact.common
+    if common is None or fact.before is None or fact.after is None:
+        return ""
+    return phrase(
+        locale,
+        "detail.common" if where is None else "explain.check.common",
+        **({} if where is None else {"where": where}),
+        cases=common.cases,
+        before=fmt_score(common.score_before),
+        now=fmt_score(common.score_now),
+        whole_before=fmt_score(fact.before),
+        whole_now=fmt_score(fact.after),
+        reference_considered=fact.reference_considered,
+        considered=fact.considered,
+    )
+
+
 def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
     where = _where(fact, locale)
     before = ABSENT if fact.before is None else fmt_score(fact.before)
@@ -1748,6 +1784,13 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
     # From 1.6 the kind is `not_compared` wherever the flag is true; the flag
     # is still read, so a fact built by hand says the same. (ADR 0012 §3, as
     # amended 2026-12-07)
+    # Compared on the cases both runs judged: the figure that decided the
+    # kind, both whole runs, and what moved the count. A flip from `pass` to
+    # `fail` keeps its own sentence, with this beside it. (ADR 0078 §5)
+    # `common` without the flag is that flip: the flag never rides down.
+    common = _common_said(fact, where, locale)
+    if common and fact.denominator_moved:
+        return common + causes_text(fact.causes, locale)
     if fact.denominator_moved or fact.kind == "not_compared":
         said = phrase(
             locale,
@@ -1758,6 +1801,10 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
             considered=fact.considered,
             reference_considered=fact.reference_considered,
         )
+        if fact.uncounted is not None:
+            said += phrase(locale, f"detail.uncounted.{fact.uncounted}")
+        if fact.causes is not None:
+            return said + causes_text(fact.causes, locale)
         if fact.unjudged is None:
             return said
         here, there = fact.unjudged
@@ -1775,11 +1822,16 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
                 now=now,
                 delta=moved,
             )
+            # A flip from `pass` to `fail` over a moved count: the figure on
+            # the cases both runs judged beside it. (ADR 0078 §4)
+            flip = _common_said(fact, None, locale)
             return (
                 said
                 + _beyond(fact, locale)
                 + _bar(fact, locale, compared=compared)
                 + _on_line(fact, locale)
+                + (f" {flip}" if flip else "")
+                + causes_text(fact.causes, locale)
             )
         case "unchanged" | "within_noise":
             if fact.kind == "within_noise" and fact.noise.from_the_mean:

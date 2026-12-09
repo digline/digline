@@ -28,6 +28,7 @@ from digline.core import (
     CaseResult,
     CasesChanged,
     CauseOfTwo,
+    Causes,
     CheckAgreement,
     Comparison,
     Composite,
@@ -85,6 +86,7 @@ from digline.report.sheet import SHEET
 from digline.report.text import Locale, phrase, strings
 
 __all__ = [
+    "causes_text",
     "fmt_score",
     "agreement_lines",
     "agreement_section",
@@ -1177,7 +1179,7 @@ def headline(
     # the reason that one is read from the run: whether two aggregates counted
     # the same cases is a fact about a pair, which no run alone can answer.
     incomparable = sum(
-        1 for d in comparison.deltas if d.denominator_moved and not d.instrument
+        1 for d in comparison.deltas if d.incomparable and not d.instrument
     )
     if incomparable == 0:
         incomparable_text = ""
@@ -2668,7 +2670,7 @@ def _incomparable_section(
     rows = [
         _row(d, locale, reasons=reasons)
         for d in comparison.deltas
-        if d.denominator_moved and not d.instrument
+        if d.incomparable and not d.instrument
     ]
     if not rows:
         return ""
@@ -2871,15 +2873,30 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
     # numbers themselves are already in the document, under every aggregate,
     # which is what makes printing them here a second reading of one fact rather
     # than a disclosure. (ADR 0012 §3; the delta-pass over 0.15.1)
+    # Compared on the cases both runs judged: the figure that decided the
+    # outcome, then both whole runs, then what moved the count. (ADR 0078 §5)
+    # A flip from `pass` to `fail` is said as a flip, below.
+    flipped_down = before.status == "pass" and now.status == "fail"
+    if delta.common is not None and not flipped_down:
+        return common_text(delta, locale) + causes_text(delta.causes, locale)
+
     if delta.denominator_moved:
-        return phrase(
-            locale,
-            "detail.incomparable",
-            before=was,
-            now=is_now,
-            considered=counted_cases(now),
-            reference_considered=counted_cases(before),
-        ) + errored_clause(now, before, locale)
+        return (
+            phrase(
+                locale,
+                "detail.incomparable",
+                before=was,
+                now=is_now,
+                considered=counted_cases(now),
+                reference_considered=counted_cases(before),
+            )
+            + (
+                causes_text(delta.causes, locale)
+                if delta.causes is not None
+                else errored_clause(now, before, locale)
+            )
+            + uncounted_text(delta.uncounted, locale)
+        )
 
     if now.status != before.status:
         key = (
@@ -2905,7 +2922,12 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
                 before_threshold=fmt_score(before.threshold),
                 now_threshold=fmt_score(now.threshold),
             )
-        return text
+        # A flip from `pass` to `fail` over a moved count keeps its rule, and
+        # says the figure on the cases both runs judged beside it. (ADR 0078
+        # §4)
+        if delta.common is not None:
+            text += " " + common_text(delta, locale)
+        return text + causes_text(delta.causes, locale)
 
     # The measured floor, where there is one. Three sentences rather than a
     # clause appended to the existing three: "outside the range" changes what
@@ -3107,16 +3129,23 @@ def _summarized(comparison: Comparison) -> Sequence[AssertionDelta]:
     regressed = [
         d
         for d in comparison.deltas
-        if d.outcome == "regressed" and not d.instrument and not d.denominator_moved
+        if d.outcome == "regressed" and not d.instrument and not d.incomparable
     ]
+    # And an aggregate compared on the cases both runs judged and found
+    # unchanged there: the figure is the reading its reader asked for, and a
+    # line that left it out would say nothing of a count that moved. (ADR 0078
+    # §5, *Consequences*)
     incomparable = [
-        d for d in comparison.deltas if d.denominator_moved and not d.instrument
+        d
+        for d in comparison.deltas
+        if not d.instrument
+        and (d.incomparable or (d.common is not None and d.outcome == "unchanged"))
     ]
     unjudged = [
         d
         for d in comparison.deltas
         if d.outcome != "regressed"
-        and not d.denominator_moved
+        and not d.incomparable
         and d.current is not None
         and d.current.status == "error"
     ]
@@ -3127,7 +3156,7 @@ def _summarized(comparison: Comparison) -> Sequence[AssertionDelta]:
     improved = [
         d
         for d in comparison.deltas
-        if d.outcome == "improved" and not d.instrument and not d.denominator_moved
+        if d.outcome == "improved" and not d.instrument and not d.incomparable
     ]
     return (*regressed, *incomparable, *unjudged, *improved)
 
@@ -3376,7 +3405,7 @@ def _section(
             d
             for d in comparison.deltas
             if d.outcome in wanted
-            and not d.denominator_moved
+            and not d.incomparable
             and (not d.instrument or _errored_now(d))
         ]
         # Read from the run, which is where a case says of what kind it errored:
@@ -4461,6 +4490,47 @@ def _pointed_down(delta: AssertionDelta) -> bool:
         and delta.delta is not None
         and delta.delta < 0
     )
+
+
+def common_text(delta: AssertionDelta, locale: Locale) -> str:
+    """The figure on the cases both runs judged and both whole-run figures,
+    or `""` where the delta carries no `common`. (ADR 0078 §5)"""
+    common, now, before = delta.common, delta.current, delta.baseline
+    if common is None or now is None or before is None:
+        return ""
+    assert now.score.score is not None and before.score.score is not None
+    return phrase(
+        locale,
+        "detail.common",
+        cases=common.cases,
+        before=fmt_score(common.score_before),
+        now=fmt_score(common.score_now),
+        whole_before=fmt_score(before.score.score),
+        whole_now=fmt_score(now.score.score),
+        reference_considered=counted_cases(before),
+        considered=counted_cases(now),
+    )
+
+
+def causes_text(causes: Causes | None, locale: Locale) -> str:
+    """What moved the count, or `""` where it did not move. (ADR 0078 §5)"""
+    if causes is None:
+        return ""
+    return phrase(
+        locale,
+        "detail.causes",
+        added=causes.added,
+        removed=causes.removed,
+        errored_now=causes.errored_now,
+        errored_before=causes.errored_before,
+    )
+
+
+def uncounted_text(uncounted: str | None, locale: Locale) -> str:
+    """Why a moved count was not recounted, or `""`. (ADR 0078 §3)"""
+    if uncounted is None:
+        return ""
+    return phrase(locale, f"detail.uncounted.{uncounted}")
 
 
 def errored_clause(now: Verdict, before: Verdict, locale: Locale) -> str:

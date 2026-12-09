@@ -445,7 +445,7 @@ __all__ = [
 #: *Since 2026-10-02 (#312), the paragraph above kept as written:* when you add
 #: a key, the record is an entry in `_ADDED` at the end of this module, and a
 #: test refuses the key until it is there. A paragraph here may still say why.
-OUTPUT_VERSION = 7
+OUTPUT_VERSION = 8
 
 EXIT_OK = 0
 EXIT_WORSE = 1
@@ -786,10 +786,11 @@ class _AddedWord:
     ref: str
 
 
-#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 7`, with
+#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 8`, with
 #: the issue or ADR that added it. Appended to, never edited, like `_ADDED`. The
 #: word added under 2, `projected` on `log.spread_absence`, is in `_BASE`'s
-#: vocabulary (#669). None was added under 3, none under 5 and none under 6.
+#: vocabulary (#669). None was added under 3, none under 5, none under 6 and
+#: none under 7.
 _ADDED_WORDS: tuple[_AddedWord, ...] = ()
 
 
@@ -2412,19 +2413,40 @@ _ADDED_UNDER_6: tuple[_AddedKey, ...] = (
     ),
 )
 
-#: The shape of every document under `OUTPUT_VERSION = 7`: 5's base, what 5
-#: added after it was pinned, what 6 moved, and what 6 added after it was
-#: pinned. 7 moved meaning and one word `Outcome` owns, so it adds no table
-#: here. **It does not move** under `OUTPUT_VERSION = 7` once a release has
-#: written 7: an added key then goes in `_ADDED`, and anything else is a bump.
-_BASE: Mapping[str, Mapping[str, _Key]] = _derive(
-    _BASE_AT_5, (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6)
+#: What `OUTPUT_VERSION = 8` moved and added. 8 changes what `outcome` holds
+#: on an aggregate's delta whose count moved: compared on the cases both runs
+#: judged, it reads `regressed`, `improved` or `unchanged` where 7 read
+#: `not_compared`, a change of what an existing key holds (ADR 0080 §4). And
+#: it adds `common` beside it, on `compare`'s delta and on `explain`'s check,
+#: `null` where nothing was recounted (ADR 0080 §1). Nothing was added under 7
+#: after the release that wrote it, so the fold of `_ADDED` into `_BASE` moves
+#: no key. `common` ships first in the release that writes 8, so it is
+#: part of its base, not of `_ADDED`.
+_COMMON_AT_8 = "ADR 0078 §4; the aggregate over the cases both runs judged"
+_AT_8: tuple[_AddedKey, ...] = (
+    _AddedKey("delta", "common", _k(_Obj("common"), "null"), _COMMON_AT_8),
+    _AddedKey("fact.check", "common", _k(_Obj("common"), "null"), _COMMON_AT_8),
+    *_shape_added(
+        "common",
+        {"cases": _INT, "score_now": _NUM, "score_before": _NUM},
+        _COMMON_AT_8,
+    ),
 )
 
-#: Every key added under `OUTPUT_VERSION = 7` since its `_BASE` was pinned, one
+#: The shape of every document under `OUTPUT_VERSION = 8`: 5's base, what 5
+#: added after it was pinned, what 6 moved, what 6 added after it was pinned,
+#: and what 8 moved and added. 7 moved meaning and one word `Outcome` owns, so
+#: it adds no table here, and nothing was added under it. **It does not move**
+#: under `OUTPUT_VERSION = 8` once a release has written 8: an added key then
+#: goes in `_ADDED`, and anything else is a bump.
+_BASE: Mapping[str, Mapping[str, _Key]] = _derive(
+    _BASE_AT_5, (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8)
+)
+
+#: Every key added under `OUTPUT_VERSION = 8` since its `_BASE` was pinned, one
 #: entry each, with the issue or ADR that added it. Appended to, never edited:
 #: changing an entry's types is a change a consumer can see, and the rule for
-#: that is a bump. Empty until a release has written 7
+#: that is a bump. Empty until a release has written 8
 #: (`test_a_bump_since_the_last_release_leaves_added_empty`).
 _ADDED: tuple[_AddedKey, ...] = ()
 
@@ -2473,6 +2495,6 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: both: a `_BASE` that moved under the same version is a rename, a removal or
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
-    7,
-    "d7fd985e6a38b7b8a59b3e9b10df0e62c80e3e25be87c53f6326877122f1fd63",
+    8,
+    "ea2fe8aec8c723b58e86a96bb420528bb190cbcd67aba147f4574c2d00be1ee9",
 )

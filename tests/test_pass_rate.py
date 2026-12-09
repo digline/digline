@@ -228,8 +228,9 @@ def test_by_group_puts_each_group_beside_the_whole_run() -> None:
 
 
 def test_a_suite_that_grew_is_not_a_movement() -> None:
-    """Measured over 12 cases here and 10 in the reference: not compared,
-    in either direction, and nothing got worse. (ADR 0012 §3, A30)"""
+    """Measured over 12 cases here and 10 in the reference: not a movement,
+    and nothing got worse. (ADR 0012 §3, A30) *From 1.7* compared on the ten
+    cases both runs judged, where the rate did not move. (ADR 0078)"""
     reference = ran(10, 0, threshold=0.8)
     grown = ran(10, 2, created_at="2026-01-02T00:00:00+00:00", threshold=0.8)
     comparison = compare(grown, reference)
@@ -237,7 +238,14 @@ def test_a_suite_that_grew_is_not_a_movement() -> None:
     assert delta.denominator_moved is True
     # The arithmetic's direction is kept on the row, and counted nowhere.
     assert comparison.counts.get("regressed", 0) == 0
-    assert "measured over 12 cases against 10 in the reference" in delta.reason
+    assert delta.outcome == "unchanged"
+    assert delta.common is not None
+    assert (delta.common.cases, delta.common.score_before, delta.common.score_now) == (
+        10,
+        1.0,
+        1.0,
+    )
+    assert "(whole runs: 1.000000 over 10 -> 0.833333 over 12)" in delta.reason
 
 
 def test_the_json_carries_it_as_an_aggregate() -> None:

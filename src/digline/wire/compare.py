@@ -133,6 +133,16 @@ def delta_json(delta: AssertionDelta) -> dict[str, object]:
         # The case's expectation changed since the reference, read from the
         # two digests and never from a value. An added key. (ADR 0069 §2)
         "expectation_changed": delta.expectation_changed,
+        # The aggregate on the cases both runs judged, where its count moved
+        # and both documents let it be recounted; `null` everywhere else. Where
+        # it is an object, `outcome` was decided on it. (ADR 0078 §4)
+        "common": None
+        if delta.common is None
+        else {
+            "cases": delta.common.cases,
+            "score_now": delta.common.score_now,
+            "score_before": delta.common.score_before,
+        },
     }
 
 

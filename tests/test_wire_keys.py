@@ -41,10 +41,12 @@ from tests._tags import tags_absent
 
 from digline.core import (
     AcceptedContradiction,
+    Accuracy,
     Artifact,
     CalibrationBand,
     CaseResult,
     Composite,
+    Contains,
     Disclosure,
     Exclusion,
     Instability,
@@ -79,7 +81,7 @@ from digline.report.log import (
     Roll,
     Sighting,
 )
-from digline.run import CallPlan
+from digline.run import CallPlan, Case, Response, Suite, execute
 from digline.store import Listing, RunRef
 from digline.wire import (
     OUTPUT_VERSION,
@@ -509,6 +511,29 @@ def _log() -> IdentityLog:
     )
 
 
+def _grown() -> tuple[Run, Run]:
+    """A run whose suite grew past its reference's, so its accuracy counted
+    different cases and is recounted on the ones both judged: the pair that
+    reaches `common`. (ADR 0078 §4)"""
+
+    def suite(*ids: str) -> Suite:
+        return Suite(
+            tenant="acme",
+            environment="dev",
+            name="qa",
+            assertions=[Contains(needle="ok")],
+            run_assertions=[Accuracy(over="contains", threshold=0.5, tolerance=0)],
+            cases=[Case(id=i, label="positive") for i in ids],
+        )
+
+    def answering(case: Case) -> Response:
+        return Response(output="ok" if case.id != "c" else "no")
+
+    reference = execute(suite("a", "b"), answering, created_at=CREATED)
+    grown = execute(suite("a", "b", "c"), answering, created_at=LATER)
+    return grown, reference
+
+
 def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
     """Every top-level document, with the shape it must be, by the builder that
     makes it. The nested builders are reached through these."""
@@ -524,6 +549,20 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         "compare_json full",
         "compare.full",
         compare_json(comparison, head, baseline=before, full=True, run=now),
+    )
+    # A suite that grew: its aggregate's delta carries `common`. (ADR 0078 §4)
+    grown, reference = _grown()
+    recounted = compare(grown, reference)
+    yield (
+        "compare_json full of a suite that grew",
+        "compare.full",
+        compare_json(
+            recounted,
+            headline(recounted, grown, reference, locale="en", declared=None),
+            baseline=reference,
+            full=True,
+            run=grown,
+        ),
     )
     # A caller written before `run_key`, which passes no run: the optional key
     # absent, and nothing else missing. (#448)

@@ -260,6 +260,7 @@ produces them, so nothing here replays this block.
       "assertion_id": "4e7ba5d3e226025c",
       "before": 1.0,
       "case_id": "gift-wrap",
+      "common": null,
       "delta": -0.3,
       "denominator_moved": false,
       "kind": "regressed",
@@ -280,6 +281,7 @@ produces them, so nothing here replays this block.
       "assertion_id": "9831ae8fdaf2e736",
       "before": 1.0,
       "case_id": "opening-hours",
+      "common": null,
       "delta": -0.363636,
       "denominator_moved": false,
       "kind": "regressed",
@@ -295,7 +297,7 @@ produces them, so nothing here replays this block.
     }
   ],
   "note": "",
-  "output_version": 7,
+  "output_version": 8,
   "reading": "comparison",
   "run_key": "2026-10-21T07-41-16-853431-00-00-c9092e23876f6e60",
   "series": null
