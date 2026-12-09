@@ -119,6 +119,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         # numbers that differ need to say what they are counting.
         "runtally.unjudged": "cases not judged",
         "runtally.suspended": "cases set aside",
+        "runtally.asked_nothing": "cases asked no check",
         "answer.question": "Did it get worse?",
         "answer.yes": "Yes",
         "answer.no": "No",
@@ -2594,6 +2595,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "runtally.checks": "controlli",
         "runtally.unjudged": "casi non giudicati",
         "runtally.suspended": "casi messi da parte",
+        "runtally.asked_nothing": "casi a cui nessun controllo è posto",
         "answer.question": "È peggiorato?",
         "answer.yes": "Sì",
         "answer.no": "No",

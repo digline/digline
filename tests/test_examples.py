@@ -1108,6 +1108,23 @@ def test_the_two_java_services_answer_the_same_shape() -> None:
     )
 
 
+#: Directories a build writes, by name: Maven's `target`, Gradle's `build`
+#: and `.gradle`, and an IDE's `out`. What is in them was put there by a
+#: build, from the sources, so it is no copy anybody keeps.
+BUILD_DIRS = frozenset({"target", "build", ".gradle", "out"})
+
+
+def kept_copies(app: Path, name: str) -> list[Path]:
+    """Every file called `name` under `app`, outside the directories a build
+    writes. A local `mvn package` puts the shared prompt into
+    `target/classes`, and that is the packaging working, not a second copy."""
+    return [
+        path
+        for path in app.rglob(name)
+        if not BUILD_DIRS & set(path.relative_to(app).parts[:-1])
+    ]
+
+
 def test_the_prompt_is_shared_by_both_services_and_owned_by_neither() -> None:
     """One file, packaged by both builds. Two copies would drift, and the suite
     can only name one of them as the thing under test."""
@@ -1115,9 +1132,23 @@ def test_the_prompt_is_shared_by_both_services_and_owned_by_neither() -> None:
     for app in JAVA_ENDPOINTS:
         pom = (LANGCHAIN4J / app / "pom.xml").read_text(encoding="utf-8")
         assert "../prompts" in pom, f"{app} does not package the shared prompt"
-        assert not list((LANGCHAIN4J / app).rglob("system.txt")), (
+        assert not kept_copies(LANGCHAIN4J / app, "system.txt"), (
             f"{app} carries its own copy of the prompt"
         )
+
+
+def test_a_build_output_is_not_a_copy_and_a_source_is(tmp_path: Path) -> None:
+    """The prompt a build packaged is left out, in each directory a build
+    writes; one put in the sources is found."""
+    for build in sorted(BUILD_DIRS):
+        packaged = tmp_path / build / "classes" / "prompts" / "system.txt"
+        packaged.parent.mkdir(parents=True)
+        packaged.write_text("You are support.", encoding="utf-8")
+    assert kept_copies(tmp_path, "system.txt") == []
+    kept = tmp_path / "src" / "main" / "resources" / "prompts" / "system.txt"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("You are support.", encoding="utf-8")
+    assert kept_copies(tmp_path, "system.txt") == [kept]
 
 
 # --------------------------------------------------------------------------- #

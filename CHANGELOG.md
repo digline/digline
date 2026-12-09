@@ -6,6 +6,29 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+
+### Added
+
+- **The report's tally names the cases asked no check**, as *"cases asked
+  no check"*, beside the cases not judged and the cases set aside, and only
+  when there is one: a run with none reads as before. `RunTally` carries the
+  count as `asked_nothing`, which defaults to `0`.
+
+### Fixed
+
+- **`promote` no longer says a case asked no check *could not be judged*.**
+  Since 1.6.1 those words name a case where a check was there and could not
+  answer. A run whose every case was asked no check is still refused, and the
+  refusal now says no case had a check and names each case *(asked no
+  check)*.
+- **In this repository, a local build of the Java example no longer turns a
+  test red.** The test that holds the two services to one shared prompt took
+  the copy a build puts under `target/` for a second prompt; it now leaves
+  the directories a build writes out.
+
 ## 1.6.1 — 2026-12-07
 
 digline **1.6.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

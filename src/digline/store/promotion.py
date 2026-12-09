@@ -55,7 +55,7 @@ from digline.core.declared import (
     cases_that_count,
     nothing_judged,
 )
-from digline.core.gate import causes_of_two, pins_implicated
+from digline.core.gate import case_judged, causes_of_two, pins_implicated
 from digline.core.reconcile import unreconciled
 from digline.core.reviewed import Contradiction, contradicted
 from digline.core.run import (
@@ -221,12 +221,19 @@ def refusals_for(
         carried = {case.case_id: case for case in run.results}
         states: list[str] = []
         unjudgeable = False
+        asked_nothing = 0
         for case_id in sorted(cases_that_count(run, declared)):
             case = carried.get(case_id)
             if case is None:
                 states.append(f"{case_id} (absent)")
             elif case.suspended is not None:
                 states.append(f"{case_id} (suspended)")
+            elif case_judged(case) and not case.verdicts:
+                # Judged, with an empty outcome: no check was there to fail
+                # to answer, so it is not a case that could not be judged.
+                # (ADR 0049 §3, as amended and corrected 2026-12-07)
+                asked_nothing += 1
+                states.append(f"{case_id} (asked no check)")
             else:
                 unjudgeable = True
                 states.append(f"{case_id} (could not be judged)")
@@ -236,14 +243,24 @@ def refusals_for(
             if unjudgeable
             else ""
         )
-        refusals.append(
-            NothingJudgedError(
+        if states and asked_nothing == len(states):
+            said = (
+                f"run {key} asked no check of any of the {len(states)} case(s) "
+                f"its suite measures: {', '.join(states)}. A reference is a "
+                "measurement, and this run measured nothing: no case had a "
+                "check to pass or fail. A check that reads its value from a "
+                "key of `expect` is asked only of a case that declares the "
+                "key. Run the suite with at least one of its cases asked a "
+                "check"
+            )
+        else:
+            said = (
                 f"run {key} judged none of the {len(states)} case(s) its suite "
                 f"measures: {', '.join(states)}. A reference is a measurement, "
                 f"and this run measured nothing.{remedy} Run the suite with at "
                 "least one of its cases judged"
             )
-        )
+        refusals.append(NothingJudgedError(said))
 
     # Condition 13, after 10 and before 3, 5 and 12: a case the suite
     # dropped is named as dropped, with the flag that leaves it out, and never
