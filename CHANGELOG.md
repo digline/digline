@@ -14,7 +14,9 @@ format from 3 to 4**, the schema train of [ADR 0080](docs/adr/0080-schema-train-
 per-case `"tolerance": 0`, which before 26 did not say whether a tolerance was
 declared, and writes nothing else, so a migrated run reads as it did. A run
 interrupted under 1.6 is finished by 1.6 or started again: a journal is a work
-file and nothing migrates it.
+file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
+`outcome` on an aggregate's delta can now read `regressed`, `improved` or
+`unchanged` where 7 read `not_compared` (below).
 
 ### Added
 
@@ -38,6 +40,27 @@ file and nothing migrates it.
 
 ### Changed
 
+- **An aggregate whose count moved is compared on the cases both runs
+  judged** ([ADR 0078](docs/adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
+  For precision, recall, accuracy, f1 and the pass rate, where a suite grew
+  or a case could not be judged, `compare` recounts the aggregate on the
+  cases both runs counted and judged, and that figure decides the outcome: a
+  drop there reads `regressed` and **exits 1**, where 1.6 read
+  `not_compared` and exited 0. A flip from pass to fail over the whole runs
+  still exits 1. The line says both figures, *"On the 32 cases both runs
+  judged: 0.937500 → 0.875000 (whole runs: 0.968750 over 32 → 0.886364 over
+  44)"*, and what moved the count, *"2 added, 0 removed, 1 not judged in this
+  run, 0 not judged in the reference"*. To do it, a run records each case's
+  `label` and `group` and each aggregate's `over`; a reference written before
+  1.7.0 records none, and its line says so and exits as before. An aggregate
+  of your own is said and not recomputed. `compare --json` and `explain
+  --json` carry the figure as `common`.
+- **After `digline migrate`, a per-case tolerance of `0` written before
+  1.7.0 reads as no tolerance.** Before schema 26 the document wrote `0`
+  for a check that declared none and for one that declared `0`, and the
+  migration removes it, so an uncertain verdict of a check that did declare
+  `0` is held to the default margin of 0.05 when that run is read, as 1.6
+  held it. A run made by 1.7.0 records `0` where `0` was declared.
 - **`digline view`'s promote button reads *Keep as reference*** (in
   Italian, *Tieni come riferimento*), where it read *Make baseline*. It does
   what it did, under `--allow-promote` only, and `digline promote` keeps its

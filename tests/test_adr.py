@@ -244,8 +244,9 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "a run, and no `timing` on `LatencyBudget`, exist in `src/`"
     ),
     "0078-the-aggregate-over-the-cases-both-runs-judged": (
-        "accepted before its code: no `label` or `group` on a case's result, "
-        "and no `over` on an aggregate's verdict, exist in `src/`"
+        "built in this tree and in no release tag: `label` and `group` on a "
+        "case's result, `over` on an aggregate's verdict and `common` on its "
+        "delta are written from the pull request that built it"
     ),
     "0079-what-the-person-rejected-from-a-proposal": (
         "built in this tree and in no release tag: `suite.rejected.toml` is "
@@ -253,8 +254,8 @@ UNRELEASED_RECORDS: dict[str, str] = {
     ),
     "0080-schema-train-26": (
         "partly built: schema 26, journal format 4, #1062's tolerance, "
-        "`errored_at` and the word `one_of` are in `src/`; the keys of ADR "
-        "0076, 0077 and 0078 are not written, and `OUTPUT_VERSION` is 7"
+        "`errored_at`, the word `one_of`, ADR 0078's keys and `OUTPUT_VERSION` "
+        "8 are in `src/`; the keys of ADR 0076 and 0077 are not written"
     ),
     "0081-launch-and-a-proposals-numbers-changed-from-the-page": (
         "accepted before its code: no `--allow-run` on `view` and no `/run` "

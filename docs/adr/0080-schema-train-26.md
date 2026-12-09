@@ -123,6 +123,14 @@ It is a field and not a key of `metadata`, for three reasons:
 
 A nested fold (`sample_means`) indexes its outer samples.
 
+*Noted 2026-12-09, by the maintainer's ruling that day (P-1836), the text
+above kept as written:* `errored_at` is also written on the fold refused for
+disagreement, the verdict in `error` whose samples did not agree, beside
+`metadata["scores"]`. That verdict has no `samples`, because its score is
+`None`, and `metadata["scores"]` is where its judged values are, so the
+indices sit beside those. `combine_samples` writes both, and nothing else
+does.
+
 ### 4. `OUTPUT_VERSION` 7 → 8
 
 [ADR 0078](0078-the-aggregate-over-the-cases-both-runs-judged.md) §4 makes
@@ -279,6 +287,12 @@ Commits 1 to 4 are the first pull request, 5 the second, 6 to 8 the third.
 - **`migrate` on 26** writes nothing.
 - **A suite that uses no new feature** writes a run whose new keys are all
   absent.
+  *Noted 2026-12-09, by the session that built ADR 0078 (P-1836), the line
+  above kept as written:* `label`, `group` and `over` record what a suite
+  already declares, a mark, a group and an aggregate, and ask for nothing
+  new. So the line holds for a suite with no aggregate, no mark and no
+  group. A suite that declares any of them writes them from 26 on, and
+  `tests/test_schema_train_26.py` holds both halves.
 - **The old readers**, as §5 says.
 - **The projection gate** classifies every new string.
 - **Under `OUTPUT_VERSION` 8**, `_ADDED` is empty.

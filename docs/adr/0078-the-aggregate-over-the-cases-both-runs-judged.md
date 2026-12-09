@@ -155,6 +155,11 @@ the document alone, through `over` and `label`, and applies the formula its
   ships, and can exit `1` on the cases it shares with the reference.
 - A run's case results grow by two words each where the suite declares
   labels or groups. A suite with neither writes the bytes it wrote before.
+  *Noted 2026-12-09, by the session that built this record (P-1836), the
+  two sentences above kept as written:* the second holds only for a suite
+  with no aggregate as well. `over` is written on every aggregate's
+  verdict, so a suite with an aggregate and no label, a pass rate, writes
+  `over` from 26 on.
 
 ## Alternatives considered
 
