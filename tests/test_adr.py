@@ -231,6 +231,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "no step in `_STEPS` transforms a shape; the gate its §6 owes is "
         "`tests/test_migration_steps.py`, run on a transforming step built there"
     ),
+    "0075-the-distance-between-two-outputs-measured-and-deferred": (
+        "accepted as a deferral: no `distance` exists in `digline.core`, and "
+        "the record says the two conditions that reopen it"
+    ),
     "0076-a-partial-measurement": (
         "accepted before its code: no `--case` or `--samples` on `run`, and "
         "no `partial` key, exist in `src/`"
