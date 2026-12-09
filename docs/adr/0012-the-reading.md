@@ -398,6 +398,16 @@ three shapes:
   - **Not here.** `diff()`'s `DiffOutcome` is a vocabulary of its own and
     does not move.
 
+  *Amended 2026-12-09 by [ADR 0078](0078-the-aggregate-over-the-cases-both-runs-judged.md),
+  accepted that day and not built yet; the paragraphs above kept as written.*
+  For the five aggregates digline ships, a delta whose denominator moved is
+  compared on the cases both runs judged, from a case's `label` and `group`
+  and an aggregate's `over`, recorded from schema 26, and its outcome is that
+  comparison's: `regressed` exits `1`. `not_compared` stays the outcome of a
+  check of the user's own, and of a side written before schema 26. The flip
+  from `pass` to `fail` is untouched. The sentence on a moved count names its
+  causes, cases added or removed and cases not judged on either side.
+
   *Amended 2026-11-14, by Alessandro Prandini's decision (P-1685), from a first
   use outside the project, on an application with a judged suite.* **`uncertain`
   joins the list**: the judged checks on a case whose verdict is not firm,

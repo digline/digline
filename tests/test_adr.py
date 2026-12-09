@@ -243,6 +243,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted before its code: no `timings` key on a recorded response or "
         "a run, and no `timing` on `LatencyBudget`, exist in `src/`"
     ),
+    "0078-the-aggregate-over-the-cases-both-runs-judged": (
+        "accepted before its code: no `label` or `group` on a case's result, "
+        "and no `over` on an aggregate's verdict, exist in `src/`"
+    ),
 }
 
 
