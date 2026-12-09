@@ -21,6 +21,13 @@ No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   when there is one: a run with none reads as before. `RunTally` carries the
   count as `asked_nothing`, which defaults to `0`.
 
+### Changed
+
+- **`digline view`'s promote button reads *Keep as reference*** (in
+  Italian, *Tieni come riferimento*), where it read *Make baseline*. It does
+  what it did, under `--allow-promote` only, and `digline promote` keeps its
+  name.
+
 ### Fixed
 
 - **`diff` says that a pass against a fail was compared with no interval.**

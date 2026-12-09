@@ -187,6 +187,13 @@ package added (§5), the name of the package that added it.
    kept: the name is typed by the person, never read from git or the
    environment.
 
+   *Noted 2026-12-09, by [ADR 0081](0081-launch-and-a-proposals-numbers-changed-from-the-page.md), the list above kept as
+   written.* **One write more, under a flag of its own.** On a server started
+   with `--allow-run`, the page may change the numbers of a check already in
+   `suite.proposed.toml` (Part B there, after schema train 27), and nothing
+   else in that file. The two writes above are unchanged, and neither needs
+   the new flag.
+
 **The same host code, and under every button the line of the command.** Each
 form posts to a route that calls the host function the command calls, with the
 arguments the command would pass. Every refusal the function raises reaches
@@ -220,6 +227,12 @@ one. The writes above change what the next run will find: the switch, and the
 cases file. They decide nothing about a run that has already happened.
 Promotion stays where ADR 0032 and ADR 0033 put it: absent, unless the server
 was started with `--allow-promote`.
+
+*Noted 2026-12-09, by [ADR 0081](0081-launch-and-a-proposals-numbers-changed-from-the-page.md), the paragraph above kept as
+written.* **No route runs a suite except `/run`, under `--allow-run`, and only
+as a partial measurement (ADR 0076); none re-judges a run or returns a
+verdict.** The page still has no exit code, and a partial measurement decides
+nothing about the reference.
 
 ### 4. Security
 

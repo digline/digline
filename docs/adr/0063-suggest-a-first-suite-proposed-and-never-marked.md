@@ -149,6 +149,12 @@ proposal. **No command of digline reads that file** until the person adopts
 its lines into the suite: a proposal enters no gate on its own, and nothing it
 says is a verdict.
 
+*Noted 2026-12-09, by [ADR 0081](0081-launch-and-a-proposals-numbers-changed-from-the-page.md), the paragraph above kept as
+written:* **except `/run`**, on a server started with `--allow-run`, which
+measures the proposal's checks beside the suite in force and never loads the
+file as a suite (Part B there, after schema train 27). `load_suite` still
+refuses the file by its name.
+
 *Decided here:* **every check it proposes can fail**, by fixed decision 3:
 a placeholder is a number that a measured answer can fall short of, never a
 default that passes, and the counterexample of §2 is the proof that the
@@ -246,6 +252,12 @@ are the skill's fifth step, said by the command.
 
 **No third write at the page.** ADR 0061 §2's two writes stay two. A
 read-only view, through `digline.views` (ADR 0061 §5), is for after.
+
+*Noted 2026-12-09, by [ADR 0081](0081-launch-and-a-proposals-numbers-changed-from-the-page.md), the paragraph above kept as
+written:* **one third write, under `--allow-run`: the numbers of a check
+already in `suite.proposed.toml`, and nothing else.** No check is added or
+removed and no comment is rewritten, and the page neither creates the file nor
+deletes it.
 
 *Decided here:* a `suite.proposed.toml` already there is not overwritten: the
 command refuses by name, and the person moves it or deletes it. What a person

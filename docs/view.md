@@ -45,9 +45,9 @@ Every action belongs to a row; there is nothing to select first.
 |---|---|
 | `Compare` | this run against the baseline — `GET /compare?run=KEY` |
 | `Open` | before the first promotion, in place of `Compare`: the run on its own, at the same address |
-| `Make baseline` | promotes it — only under `--allow-promote` |
+| `Keep as reference` | promotes it — only under `--allow-promote` |
 
-On a server started without the flag there is no `Make baseline` anywhere, and
+On a server started without the flag there is no `Keep as reference` anywhere, and
 nothing stands in its place: that is a fact about the **server**, not about a
 run, so it is said once in the header beside the suite name and never down a
 column of rows. The markers below are the other kind — *this run* cannot be
@@ -347,7 +347,7 @@ digline view on http://127.0.0.1:7373/?launch=… — promotion enabled, for the
 ```
 
 Open **that** address. The server trades the `launch` value for a cookie and
-sends you to `/` without it, and from then on `Make baseline` works
+sends you to `/` without it, and from then on `Keep as reference` works
 in that browser until the server stops. A POST without that cookie — a
 `curl`, a script, an agent's shell, another browser — is refused with `403`.
 

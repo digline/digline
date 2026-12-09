@@ -255,6 +255,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted before its code: `SCHEMA_VERSION` is 25 and "
         "`JOURNAL_VERSION` is 3 in `src/`"
     ),
+    "0081-launch-and-a-proposals-numbers-changed-from-the-page": (
+        "accepted before its code: no `--allow-run` on `view` and no `/run` "
+        "route exist in `src/`; Part A waits for ADR 0076, Part B for train 27"
+    ),
 }
 
 

@@ -1852,7 +1852,7 @@ def test_every_row_carries_its_own_actions() -> None:
     assert '<a class="action" href="/compare?run=key-b&amp;locale=en"' in cell
     assert '<form method="post" action="/promote">' in cell
     assert '<input type="hidden" name="run" value="key-b">' in cell
-    assert "Make baseline" in cell
+    assert "Keep as reference" in cell
 
 
 def test_the_promotion_button_is_absent_wherever_the_store_would_refuse() -> None:
