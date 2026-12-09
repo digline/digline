@@ -140,6 +140,14 @@ changed a check, a threshold or a tolerance, and the target's configuration
 moves if the target reports what the value changed. Two runs under two values
 that changed neither carry nothing that tells them apart.
 
+**Choosing a few cases, or the number of samples, is decided and not built
+yet.** [ADR 0076](adr/0076-a-partial-measurement.md), accepted on
+2026-12-09, adds `digline run --case ID --samples N`. It runs the cases named,
+at the samples chosen, as a **partial measurement**: the document says so,
+and `compare` and `promote` refuse it. Until that ships, a `suite.py` that
+reads its cases or its samples from the environment writes a run that nothing
+marks as partial.
+
 ### `suite.py` runs whenever a command reads the suite
 
 A `suite.py` is a module, and **every command that takes `--suite` executes it**,
