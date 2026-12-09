@@ -375,8 +375,7 @@ def _detail_text(
         # no floor for a change of outcome, so the sentence is an absence, never
         # "within the noise".
         sampled = all(
-            verdict is not None and len(verdict.score.samples) > 1
-            for verdict in (check.left, check.right)
+            len(verdict.score.samples) > 1 for verdict in (check.left, check.right)
         )
         return (
             text
