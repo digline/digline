@@ -156,7 +156,7 @@ temperatures, two prompts, two endpoints — that is the question `diff` exists 
 answer, so it is never a refusal.
 
 **A partial measurement is read, from 1.7.0.** `digline run --case ID
---samples N` writes one ([the API page](api.md#a-partial-measurement-run---case-and---samples)),
+--samples N` writes one ([the API page](api.md#a-partial-measurement-run-case-and-samples)),
 and `compare` refuses it; `diff` reads it on either side. Two partial
 measurements are paired at one sample count, the rule above: at two counts
 the `config_hash` differs, and the pair is refused. A partial measurement
