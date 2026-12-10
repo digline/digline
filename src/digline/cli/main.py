@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shlex
 import signal
@@ -41,7 +42,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from digline import __version__
 from digline.cli.output import emit, flush, own_stdout, say
-from digline.cli.view import LiveSuite, serve
+from digline.cli.view import Launchable, LiveSuite, Runner, serve
 from digline.core import (
     DISPOSITIONS,
     Run,
@@ -1703,6 +1704,7 @@ def cmd_view(args: argparse.Namespace) -> int:
     promotes only for the browser that opens the address it prints. There is
     no option for the key, by design — it is not a second control. (ADR 0033)
     """
+    _allowed_run(args)
     if args.suite is None:
         return _view_tenant(args)
     suite, loaded, store = _load(args)
@@ -1727,8 +1729,87 @@ def cmd_view(args: argparse.Namespace) -> int:
             watched=_suite_directory(args.suite, loaded.module),
             load=reload,
         ),
+        runner=_runner(args) if args.allow_run else None,
     )
     return EXIT_OK
+
+
+def _allowed_run(args: argparse.Namespace) -> None:
+    """`--allow-run` refused without `--suite` and without `--max-cost`, and
+    `--max-cost` refused without `--allow-run`, before anything is served.
+
+    The page runs a partial measurement of the suite in force, so a server of
+    a tenant's pages, or of a proposal with no suite, has nothing to run. And
+    a page that spends money does it under a ceiling it cannot move: the
+    server's, given at its start. (ADR 0081 §1, §5)"""
+    if args.allow_run and args.suite is None:
+        raise UsageError(
+            "--allow-run launches a partial measurement of a suite, and no "
+            "--suite was given: start digline view with --suite and the "
+            "suite's file. A proposal with no suite is never run"
+        )
+    if args.allow_run and args.max_cost is None:
+        raise UsageError(
+            "--allow-run needs --max-cost USD: every run the page launches "
+            "stops above it, and the page's form cannot raise it"
+        )
+    if args.max_cost is not None and not args.allow_run:
+        raise UsageError(
+            "--max-cost on digline view is the ceiling of the runs --allow-run "
+            "launches from the page, and --allow-run was not given"
+        )
+    if args.max_cost is not None and not (
+        math.isfinite(args.max_cost) and args.max_cost > 0
+    ):
+        raise UsageError(
+            f"--max-cost is {args.max_cost!r}: a cost ceiling is a positive "
+            "number of USD"
+        )
+
+
+def _runner(args: argparse.Namespace) -> Runner:
+    """What the page launches, composed as `digline run --case ID…
+    --samples N` composes it: the clock and git read at the launch, the suite
+    loaded as it stands, the selection asked of `Suite.partial`, and the plan
+    from `plan_run`, the function `cmd_run` calls (ADR 0061 §2, ADR 0081 §6).
+    The command line under the button is the same run, with the server's
+    ceiling in it."""
+    base = ["digline", "run", "--suite", args.suite, "--max-cost", f"{args.max_cost:g}"]
+    base += _where(args, target=True)
+
+    def plan(
+        cases: Sequence[str], samples: int | None, min_agreement: str | None
+    ) -> Launchable:
+        commit = git_commit(Path(args.root))
+        now = utc_now_iso()
+        suite, loaded, store = _load(args)
+        chosen = suite.partial(
+            cases=list(cases) or None, samples=samples, min_agreement=min_agreement
+        )
+        target = load_target(args.target, loaded, args.suite)
+        planned = plan_run(
+            chosen,
+            target,
+            store,
+            base=Path(args.suite).resolve().parent,
+            root=Path(args.root),
+            now=now,
+            commit=commit,
+        )
+        return Launchable(
+            planned=planned,
+            store=store,
+            modules_unchecked=tuple(loaded.modules_unchecked),
+            marker_root=Path(args.root),
+            declared=len(suite.cases),
+        )
+
+    return Runner(
+        max_cost=args.max_cost,
+        plan=plan,
+        base=base,
+        finishing=lambda key: _finishing(args, key),
+    )
 
 
 def _suite_directory(spec: str, module: ModuleType | None) -> Path | None:
@@ -3274,6 +3355,26 @@ def build_parser() -> argparse.ArgumentParser:
             "serve the recorder's two writes, the switch on and off and "
             "recorded answers imported, for the browser that opens the address "
             "it prints; without it the recorder's pages only read"
+        ),
+    )
+    view_p.add_argument(
+        "--allow-run",
+        action="store_true",
+        help=(
+            "serve the form that launches a partial measurement of the suite, "
+            "a few cases at the samples chosen, and POST /run, for the browser "
+            "that opens the address it prints; needs --suite and --max-cost, "
+            "and without it the page runs nothing"
+        ),
+    )
+    view_p.add_argument(
+        "--max-cost",
+        type=float,
+        metavar="USD",
+        help=(
+            "with --allow-run, the ceiling of every run the page launches: each "
+            "stops, between two cases, once what it has measured it spent is "
+            "above USD. The page's form cannot raise it"
         ),
     )
     view_p.set_defaults(func=cmd_view)

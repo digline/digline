@@ -112,6 +112,8 @@ def test_the_runs_page_says_it_escaped() -> None:
         suite="support",
         allow_promote=False,
         refused={},
+        partial=frozenset(),
+        launch=None,
         excluded=(Exclusion(case_id="said-no", by="<b>Ada</b>", at=AT),),
     )
     assert "excluded at promotion from the reference: said-no, by" in page
@@ -128,5 +130,7 @@ def test_the_runs_page_says_nothing_where_nothing_was_excluded() -> None:
         suite="support",
         allow_promote=False,
         refused={},
+        partial=frozenset(),
+        launch=None,
     )
     assert "excluded at promotion" not in page

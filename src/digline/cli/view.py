@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import hmac
 import secrets
+import shlex
 import threading
 import urllib.parse
 
@@ -73,6 +74,7 @@ import urllib.parse
 from collections.abc import Callable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
+from dataclasses import replace as dataclasses_replace
 from email.message import Message
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -83,12 +85,14 @@ from types import ModuleType
 
 from digline.cli import recorder_pages
 from digline.cli.output import flush, say
-from digline.core import RefusedError, key_of
+from digline.core import RefusedError, Run, key_of
 from digline.host import (
     REFUSALS,
+    Planned,
     ProposalFile,
     SuiteRuns,
     UsageError,
+    count_refusal,
     found_proposal,
     import_elect,
     import_listing,
@@ -102,6 +106,7 @@ from digline.host import (
     recorder_status,
     revise,
     revise_file,
+    run_planned,
     suggest_lines,
     suite_file_of,
     suite_runs,
@@ -112,6 +117,7 @@ from digline.host import (
     utc_now_iso,
     where,
 )
+from digline.host.measure import JournallingStore
 from digline.report import (
     SHEET,
     Locale,
@@ -123,9 +129,11 @@ from digline.report import (
     pages,
 )
 from digline.report.pages import VIEW_PORT
+from digline.report.partial import partial_line
 from digline.report.render import accepted_fact, excluded_fact
 from digline.report.views import GROUP, NAME, address
 from digline.run import Suite
+from digline.run.driver import CostCeilingReached
 from digline.run.suite import judged_names
 from digline.store import PathRefusedError, ResultStore, RunRef, checked_name
 
@@ -343,6 +351,147 @@ class LiveSuite:
             return self._current
 
 
+@dataclass(frozen=True, slots=True)
+class Launchable:
+    """A partial measurement planned for the page, with what its run needs:
+    the store it is written to, the modules the suite's import left
+    unchecked, and the root the gate's marker goes under. Built by the front
+    end that started the server, as `digline run` builds its own."""
+
+    planned: Planned
+    store: JournallingStore
+    modules_unchecked: tuple[str, ...]
+    marker_root: Path
+    #: How many cases the suite declares, for the line that says what this
+    #: measurement is: *1 of 4 cases*.
+    declared: int
+
+
+#: How a front end plans a partial measurement for the page: the cases, the
+#: samples, the floor, as the form carries them. It loads the suite as it
+#: stands, the way `digline run` would, and raises what `Suite.partial` and
+#: the readers of a suite's files refuse.
+Planner = Callable[[Sequence[str], "int | None", "str | None"], Launchable]
+
+
+class Runner:
+    """The runs one server launches from its page: one at a time, each under
+    the server's ceiling, in a thread of their own (ADR 0081 §5, §6).
+
+    **The ceiling is the server's, `--max-cost`, and nothing a request
+    carries reaches it.** A form that names one is refused before anything
+    is read. **One run at a time**: a second launch while one is in flight is
+    refused by name, and the page that says the state is `/run`.
+
+    The suite's code runs inside this process. What it prints reaches
+    standard error, because the whole command runs under `own_stdout`
+    (decision 9, ADR 0043 §8); a refusal or a crash in it reaches the state
+    page as a sentence, never as a connection closed with no answer.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_cost: float,
+        plan: Planner,
+        base: Sequence[str],
+        finishing: Callable[[str], str],
+    ) -> None:
+        self.max_cost = max_cost
+        self.plan = plan
+        #: The command line's words before a form's fields: `digline run
+        #: --suite …`, the ceiling, and the options that move where it looks.
+        self.base = tuple(base)
+        self._finishing = finishing
+        self._lock = threading.Lock()
+        self._state: pages.LaunchState = pages.LaunchState(state="none")
+
+    def state(self) -> pages.LaunchState:
+        with self._lock:
+            return self._state
+
+    def busy(self) -> bool:
+        return self.state().state == "running"
+
+    def start(self, launchable: Launchable, *, command: str) -> bool:
+        """Start `launchable` in a thread, or `False` where one is in flight."""
+        plan = launchable.planned.plan
+        with self._lock:
+            if self._state.state == "running":
+                return False
+            self._state = pages.LaunchState(
+                state="running",
+                cases=plan.cases,
+                samples=plan.samples,
+                command=command,
+            )
+        thread = threading.Thread(
+            target=self._run,
+            args=(launchable, command),
+            name="digline-view-run",
+            # A server stopped with ctrl-c does not wait for a run: its
+            # journal holds what was paid for, and `--resume` finishes it.
+            daemon=True,
+        )
+        thread.start()
+        return True
+
+    def _run(self, launchable: Launchable, command: str) -> None:
+        prepared = launchable.planned.prepared
+        plan = prepared.plan
+        base = pages.LaunchState(
+            state="running", cases=plan.cases, samples=plan.samples, command=command
+        )
+        try:
+            measured = run_planned(
+                launchable.planned,
+                store=launchable.store,
+                marker_root=launchable.marker_root,
+                modules_unchecked=launchable.modules_unchecked,
+                max_cost=self.max_cost,
+            )
+        except CostCeilingReached as stopped:
+            # ADR 0064 §2's stop, and the command that finishes it, said and
+            # never run: a resume spends money, and the page asks for that
+            # count anew. (ADR 0081 §5)
+            key = key_of(prepared.created_at, prepared.header.config_hash)
+            ended = dataclasses_replace(
+                base, state="stopped", said=str(stopped), resume=self._finishing(key)
+            )
+        except Exception as exc:  # noqa: BLE001 — the page says it, whatever it is
+            ended = dataclasses_replace(base, state="failed", said=str(exc))
+        else:
+            ended = dataclasses_replace(
+                base,
+                state="done",
+                run_key=measured.ref.key,
+                diff_against=_diff_against(
+                    launchable.store, measured.ref.key, measured.run
+                ),
+            )
+        with self._lock:
+            self._state = ended
+
+
+def _diff_against(store: ResultStore, key: str, run: Run) -> str:
+    """The newest other partial measurement of the same suite at the same
+    samples and configuration, which `diff` pairs with this one, or empty.
+    `diff` refuses two runs under two configurations (ADR 0008 §3), so a
+    partial at the same samples under another floor is not offered."""
+    if run.partial is None:
+        return ""
+    listed = suite_runs(store, run.tenant, run.suite, mint=None)
+    found = [
+        (other.created_at, other_key)
+        for other_key, other in listed.runs
+        if other_key != key
+        and other.partial is not None
+        and other.partial.samples == run.partial.samples
+        and other.config_hash == run.config_hash
+    ]
+    return max(found)[1] if found else ""
+
+
 @dataclass
 class Launch:
     """One start's launch key, and the session it is traded for — once.
@@ -506,6 +655,7 @@ class ViewHandler(BaseHTTPRequestHandler):
         suite_arg: str = "",
         live: LiveSuite | None = None,
         tenant: str = "",
+        runner: Runner | None = None,
         **kwargs: object,
     ) -> None:
         #: The suite as it stood when this request began: `live` refreshes it
@@ -550,6 +700,11 @@ class ViewHandler(BaseHTTPRequestHandler):
         #: `promote` is false on a server started with `--allow-record` alone,
         #: where the key serves the recorder's writes and not promotion.
         self.allow_promote = launch is not None and promote
+        #: The runs this server launches, under `--allow-run`, or `None`:
+        #: **one fact read twice** again, by the runs page that draws the form
+        #: and by `do_POST` that finds `/run`, and only with a key to answer
+        #: to and a suite to measure (ADR 0081 §1, §2).
+        self.runner = runner if launch is not None and suite is not None else None
         #: The netlocs that name this server, from where it bound — not from
         #: anything the request says. `serve()` computes them once.
         self.known = known
@@ -851,6 +1006,14 @@ class ViewHandler(BaseHTTPRequestHandler):
                 self._screen_where(locale, path)
             elif path.startswith("/proposal/"):
                 self._screen_proposal(locale, path)
+            elif path == "/run" and self.runner is not None:
+                # Under `--allow-run` alone, like the POST. (ADR 0081 §2, §6)
+                self._page(
+                    pages.launch_page(
+                        self.runner.state(), suite=self.suite.name, locale=locale
+                    ),
+                    locale=locale,
+                )
             elif path in STATIC:
                 self._static(path)
             elif path.startswith(EXTENSION_PREFIX):
@@ -913,6 +1076,8 @@ class ViewHandler(BaseHTTPRequestHandler):
                 suite=self.suite.name,
                 allow_promote=self.allow_promote,
                 refused=refused,
+                partial=listed.partial,
+                launch=self._launch_form(),
                 ignored=left_out_parts(listed, locale=locale),
                 excluded=(() if reference is None else reference.excluded_at_promotion),
                 state=pages.state_address(self.suite.tenant, self.suite.name),
@@ -1593,11 +1758,10 @@ class ViewHandler(BaseHTTPRequestHandler):
             # indistinguishable from a promotion that happened.
             self._error(403, "refused: this request came from another origin")
             return
-        act = (
-            "promotes"
-            if route[0] == "promote"
-            else "writes the recorder's switch and a suite's cases"
-        )
+        act = {
+            "promote": "promotes",
+            "run": "launches a partial measurement",
+        }.get(route[0], "writes the recorder's switch and a suite's cases")
         refused = self._without_the_session(act)
         if refused:
             # After the origin check, so a cross-origin POST is still refused
@@ -1611,6 +1775,10 @@ class ViewHandler(BaseHTTPRequestHandler):
             return
         form = urllib.parse.parse_qs(body)
         locale: Locale = pages.locale_of(form)
+        if route[0] == "run":
+            assert self.runner is not None
+            self._post_run(locale, self.runner, form)
+            return
         if route[0] == "review":
             tenant = self._tenant(locale, route[1], write=True)
             if tenant is None:
@@ -1683,6 +1851,10 @@ class ViewHandler(BaseHTTPRequestHandler):
         """
         if path == "/promote":
             return ("promote", "") if self.allow_promote else None
+        if path == "/run":
+            # Under `--allow-run` alone: without it `/run` is the 404 every
+            # unknown path gets. (ADR 0081 §2)
+            return ("run", "") if self.runner is not None else None
         if not self.allow_record:
             return None
         if path.startswith("/recorder/"):
@@ -1834,6 +2006,116 @@ class ViewHandler(BaseHTTPRequestHandler):
             f"{address}?{urllib.parse.urlencode({'after': answer})}", locale
         )
 
+    def _launch_form(self) -> pages.LaunchForm | None:
+        """The form under the runs, on a server that launches them: the cases
+        the suite declares and does not hold suspended, in its order."""
+        if self.runner is None:
+            return None
+        return pages.LaunchForm(
+            cases=tuple(c.id for c in self.suite.cases if c.suspended is None),
+            samples=self.suite.samples,
+            max_cost=self.runner.max_cost,
+            base=self.runner.base,
+        )
+
+    def _post_run(
+        self, locale: Locale, runner: Runner, form: Mapping[str, Sequence[str]]
+    ) -> None:
+        """`digline run --case ID… --samples N`, from the page, in two steps.
+
+        **The first POST is the probe**: it plans the run, calls nothing, and
+        answers the page that says the plan of calls and the estimate, with a
+        form that asks for the count of calls to the target. **The second
+        carries the count back**, and the run starts only where it is the
+        plan's, asked by `count_refusal`, the MCP server's own check (ADR 0081
+        §4, ADR 0011 §2). The plan is made again for the second, as `run`
+        makes it when it starts, so the count is held against the suite as it
+        stands then.
+
+        Refused, by name and before anything is called: a form that names a
+        ceiling (the ceiling is the server's, §5); no case chosen, or every
+        case at the suite's samples, which is a run of the suite (§3); a
+        second run while one is in flight (§6); and whatever `Suite.partial`
+        refuses (ADR 0076 §1).
+        """
+        for name in ("max_cost", "max-cost", "ceiling"):
+            if name in form:
+                usd = pages.phrase(
+                    locale, "view.run.ceiling_field", usd=f"{runner.max_cost:g}"
+                )
+                self._error(400, usd)
+                return
+        cases = [case for case in form.get("case", []) if case]
+        if not cases:
+            self._error(400, pages.phrase(locale, "view.run.no_cases"))
+            return
+        samples_said = (form.get("samples") or [""])[0].strip()
+        samples: int | None = None
+        if samples_said:
+            if not (samples_said.isascii() and samples_said.isdigit()):
+                self._error(
+                    400, pages.phrase(locale, "view.run.samples", value=samples_said)
+                )
+                return
+            samples = int(samples_said)
+        floor = (form.get("min_agreement") or [""])[0].strip()
+        offered = {c.id for c in self.suite.cases if c.suspended is None}
+        if (
+            set(cases) == offered
+            and samples in (None, self.suite.samples)
+            and not floor
+        ):
+            self._error(400, pages.phrase(locale, "view.run.whole"))
+            return
+        calls_said = form.get("calls")
+        if calls_said is not None and runner.busy():
+            # Before the suite is loaded again: a run in flight is the answer,
+            # whatever the form says.
+            self._error(409, pages.phrase(locale, "view.run.busy"))
+            return
+        try:
+            launchable = runner.plan(cases, samples, floor or None)
+        except Exception as exc:  # noqa: BLE001 — the suite's code is the user's
+            # A refusal of the selection, or a suite that no longer loads: a
+            # 400 with its sentence, never a connection closed. (ADR 0081,
+            # Consequences)
+            self._refused(locale, str(exc))
+            return
+        plan = launchable.planned.plan
+        words = pages.launch_words(runner.base, cases, samples_said, floor)
+        if calls_said is None:
+            header = launchable.planned.prepared.header
+            self._page(
+                pages.probe_page(
+                    suite=self.suite.name,
+                    locale=locale,
+                    plan=plan.sentence(),
+                    partial=""
+                    if header.partial is None
+                    else partial_line(header.partial, launchable.declared, locale),
+                    estimate=launchable.planned.estimate.sentence(),
+                    max_cost=runner.max_cost,
+                    base=runner.base,
+                    cases=cases,
+                    samples=samples_said,
+                    min_agreement=floor,
+                ),
+                locale=locale,
+            )
+            return
+        typed = calls_said[0].strip()
+        if not (typed.isascii() and typed.isdigit()):
+            self._error(400, pages.phrase(locale, "view.run.calls", value=typed))
+            return
+        refused = count_refusal(plan, int(typed), field="calls")
+        if refused is not None:
+            self._refused(locale, refused)
+            return
+        if not runner.start(launchable, command=shlex.join(words)):
+            self._error(409, pages.phrase(locale, "view.run.busy"))
+            return
+        self._see_other("/run", locale)
+
     def _refused(self, locale: Locale, why: str) -> None:
         """A write the host refused, in the sentence the command prints, and
         nothing written: a 400, never the 303 of a write that happened."""
@@ -1941,6 +2223,7 @@ def serve(
     suite_arg: str = "",
     live: LiveSuite | None = None,
     tenant: str = "",
+    runner: Runner | None = None,
 ) -> None:
     """Serve until interrupted, on loopback and nowhere else: this server has
     no authentication because it has no user, only a developer at the same
@@ -1964,7 +2247,11 @@ def serve(
     known: set[str] = set()
     # One key for whichever writes the flags enable: the person who started
     # the server opens one browser, and that browser is the one that writes.
-    launch = Launch.minted() if allow_promote or allow_record else None
+    # `--allow-run` mints it too: a run spends money, and the browser that
+    # launches one is the one the person opened. (ADR 0081 §1)
+    launch = (
+        Launch.minted() if allow_promote or allow_record or runner is not None else None
+    )
     # Read before the bind, so a package that declares a view digline cannot
     # serve stops the start with its name rather than a page later.
     extensions = installed_extensions()
@@ -1983,6 +2270,7 @@ def serve(
         suite_arg=suite_arg,
         live=live,
         tenant=tenant,
+        runner=runner,
     )
     with ThreadingHTTPServer((HOST, port), handler) as httpd:  # pyright: ignore[reportArgumentType]
         known.update(self_netlocs(HOST, int(httpd.server_address[1])))
@@ -2024,6 +2312,21 @@ def serve(
                 if allow_record
                 else ""
             )
+        if runner is not None and suite is not None:
+            # The flag named in the line, and the ceiling beside it: the line
+            # a person reads before opening the address says the page spends
+            # money, and how much at most per run. (ADR 0081 §1, §5)
+            runs = (
+                "partial measurements launched from the page under --allow-run, "
+                f"each stopped above {runner.max_cost:g} USD"
+            )
+            if allow_promote or allow_record:
+                mode = f"{mode}; and {runs}"
+            else:
+                mode = (
+                    f"{runs}, for the first browser that opens this address; "
+                    "--allow-promote to promote"
+                )
         say(f"digline view on {shown} — {mode} — ctrl-c to stop")
         flush()
         try:

@@ -108,6 +108,11 @@ class SuiteRuns:
     #: do. Not counted in `unnamed`, whose sentence, *whose name is not a run
     #: key*, is false of a file renamed to another run's key. (ADR 0040 §5)
     misfiled: int = 0
+    #: The keys of the runs in `runs` that are partial measurements, the cases
+    #: and the samples chosen at launch: a field and not a sentence, so a page
+    #: marks the row and a reader that takes a run for a run of the suite can
+    #: step over it by the mark. (ADR 0076 §3)
+    partial: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         # The counts and the scan are one fact said twice where both are
@@ -147,6 +152,7 @@ class SuiteRuns:
             f"skipped={dict(sorted(self.skipped.items()))!r}, "
             f"unreadable_count={self.unreadable_count}, "
             f"misfiled={self.misfiled}, "
+            f"partial={sorted(self.partial)!r}, "
             f"listing={'None' if self.listing is None else '<in clear>'})"
         )
 
@@ -372,6 +378,7 @@ def suite_runs(
         skipped=dict(listing.skipped),
         unreadable_count=len(listing.unreadable),
         misfiled=len(listing.misfiled),
+        partial=frozenset(key for key, run in runs if run.partial is not None),
         # Withheld on a projected list: its `runs` and `unreadable` are file
         # names, which the fields above exist to keep off a page. (#362)
         listing=listing if table is None else None,
