@@ -319,6 +319,9 @@ def test_the_page_is_the_report_plus_a_bar() -> None:
 
     start = page.index('<nav class="bar">')
     end = page.index("</nav>\n") + len("</nav>\n")
+    # Beside the bar, never inside the document: the block starts where the
+    # bar ends. (ADR 0082 §1)
+    assert page.index('<section class="register">') == end
     stripped = page[:start] + page[end:]
     start = stripped.index('<section class="register">')
     end = stripped.index("</section>\n", start) + len("</section>\n")
