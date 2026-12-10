@@ -29,7 +29,7 @@ from digline.core import (
     key_of,
 )
 from digline.host.errors import UsageError
-from digline.host.resolve import need_baseline, read_run
+from digline.host.resolve import need_baseline, read_run, refuse_partial
 from digline.report import headline
 from digline.run import Suite
 from digline.store import FileResultStore, RegisterRefusedError
@@ -110,14 +110,18 @@ def record(
     Mandatory, with no default: a defaulted disposition is a disposition nobody
     gave. An unjudged run may be recorded — rejecting a run that could not be
     judged is a real act — and a suite with no baseline may not, because there
-    is no verdict to have decided about.
+    is no verdict to have decided about. Nor may a partial measurement, on
+    either side: a disposition is about the verdict `compare` gives, and
+    `compare` gives none for one, in the sentence used here. (ADR 0082 §3)
     """
     if disposition not in DISPOSITIONS:
         raise UsageError(
             f"disposition {disposition!r} is not one of {', '.join(DISPOSITIONS)}"
         )
     run = read_run(store, suite, key)
+    refuse_partial(run, side="run")
     baseline = need_baseline(store, suite)
+    refuse_partial(baseline, side="the baseline")
     entry = entry_for(
         run,
         key,

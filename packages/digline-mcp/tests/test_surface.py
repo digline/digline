@@ -114,6 +114,33 @@ def test_the_absence_holds_at_the_import_graph_too() -> None:
                 )
 
 
+def test_the_register_s_writer_is_not_imported() -> None:
+    """`register` is absent from the tools, and its writer from the import
+    graph: `digline.host.register` is not imported, and neither `record` nor
+    `entry_for` from `digline.host`, which re-exports them. The names are
+    checked against where they come from, because `record` alone is a word
+    other modules use. (ADR 0082, test plan; ADR 0021 §2)"""
+    for source in sorted(SRC.rglob("*.py")):
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                named = {alias.name for alias in node.names}
+                assert "digline.host.register" not in named, source.name
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            assert node.module != "digline.host.register", source.name
+            if node.module == "digline.host":
+                reached = {a.name for a in node.names} & {
+                    "record",
+                    "entry_for",
+                    "register",
+                }
+                assert not reached, (
+                    f"{source.name} imports {sorted(reached)} from digline.host: "
+                    "a disposition is a person's, and this surface writes none."
+                )
+
+
 #: Every hint on every tool, as (read_only, destructive, idempotent, open_world).
 #: All four, because a client acts on each: Codex asks for approval on
 #: `destructive_hint` even where `read_only_hint` is true, and VS Code asks to
