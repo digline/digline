@@ -4,8 +4,9 @@
 such key: under `--names project` the tool raised `KeyError` in the middle of
 a call (P-1683). Since ADR 0071 the server also says a slow import with
 `slow_import_notes`, which 1.4.0 does not carry, and since ADR 0076 its
-`compare` refuses a partial measurement with `refuse_partial`, which 1.6.1
-does not carry. The alarm looks for the newest name, which implies the older
+`compare` refuses a partial measurement with `refuse_partial`, and since
+ADR 0081 its `run` asks the count with `count_refusal`, neither of which
+1.6.1 carries. The alarm looks for the newest name, which implies the older
 ones. The floor in `pyproject.toml` is the rule
 that keeps an older core out; this is the alarm for an environment that
 installed around the floor, and it sounds before any tool is served.
@@ -34,7 +35,7 @@ def test_this_workspace_s_core_is_served() -> None:
 def test_a_core_without_what_the_server_reads_is_refused_at_start(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    older = [name for name in host_module.__all__ if name != "refuse_partial"]
+    older = [name for name in host_module.__all__ if name != "count_refusal"]
     monkeypatch.setattr(host_module, "__all__", older)
 
     def never(*args: object, **kwargs: object) -> object:

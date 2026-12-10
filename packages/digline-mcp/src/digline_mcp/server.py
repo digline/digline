@@ -164,8 +164,9 @@ MEASURES = ToolAnnotations(
 
 
 #: The core this server reads, by the newest thing it reads that an older core
-#: does not carry: `refuse_partial`, which `digline.host` exports from 1.7.0
-#: (ADR 0076 §5). Until 2026-12-09 it was `slow_import_notes`, which
+#: does not carry: `count_refusal`, which `digline.host` exports from 1.7.0
+#: (ADR 0081 §4). Until 2026-12-10 it was `refuse_partial`, from the same
+#: release (ADR 0076 §5). Until 2026-12-09 it was `slow_import_notes`, which
 #: `digline.host` exports from the release after 1.4.0 (ADR 0071), and before
 #: 2026-12-03 `where`'s `idle_checks`, from 1.3.0; the newer name implies
 #: both. The floor in `pyproject.toml` is the rule, owed at the cut until that
@@ -175,7 +176,7 @@ MEASURES = ToolAnnotations(
 NEEDS_CORE = "1.7.0"
 
 #: The name `core_missing` looks for, in `digline.host`.
-_NEWEST_READ = "refuse_partial"
+_NEWEST_READ = "count_refusal"
 
 
 def core_missing() -> str | None:
@@ -1009,25 +1010,17 @@ def _acknowledge(
     `said` is what else the run is announced with, a series' ceiling: in the
     probe's refusal after the plan, so the number is typed back knowing it.
     (ADR 0073 §3)
-    """
-    expected = plan.target_calls
-    if acknowledged == expected:
-        return
-    if acknowledged is None:
-        refuse(
-            f"this suite plans {expected} calls to the target. {plan.sentence()}. "
-            + "".join(f"{sentence[0].upper()}{sentence[1:]}. " for sentence in said)
-            + f"Call again with acknowledge_calls={expected} to run it. The count "
-            "is calls to the target; where an assertion judges each answer "
-            "several times the sentence above names the multiplier, and that is "
-            "the figure to report."
-        )
-    refuse(
-        f"acknowledge_calls={acknowledged} does not match this suite, which "
-        f"plans {expected} calls to the target. {plan.sentence()}. A suspended "
-        "case is not counted, because it is never called."
-    )
 
+    The check and its sentences are `digline.host.count_refusal`, moved there
+    so the page that launches a run asks the same function and not a copy
+    (ADR 0081 §4). Imported here and not at the top, as `slow_import_notes`
+    is: an older core never reaches `core_missing` otherwise.
+    """
+    from digline.host import count_refusal
+
+    refused = count_refusal(plan, acknowledged, said, field="acknowledge_calls")
+    if refused is not None:
+        refuse(refused)
 
 #: Where `_Once` keeps every value an option was given while a command line is
 #: read. `_Parser.parse_known_args` removes it before the namespace is
