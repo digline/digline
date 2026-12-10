@@ -87,9 +87,12 @@ def plan_run(
     called.
     """
     artifacts = read_artifacts(suite, target, base, root=root)
-    # The paths that must not drift, read beside the artifacts and passed down
-    # with them: `execute` refuses a suite that pins while being handed no pin
-    # set, so this call cannot be quietly dropped. (ADR 0029 §4)
+    # The paths that must not drift, as the keys the run files them under, and
+    # refused here if one names nothing recorded. Read beside the artifacts and
+    # passed down with them: `execute` refuses a suite that pins while being
+    # handed no pin set, so this call cannot be quietly dropped again — which is
+    # how 0.19.0 came to build the whole feature and never connect it.
+    # (ADR 0029 §4)
     pinned = read_pinned(suite, base, root=root, artifacts=artifacts)
     prepared = prepare(
         suite,

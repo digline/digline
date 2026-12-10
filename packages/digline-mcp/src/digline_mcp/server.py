@@ -1022,6 +1022,7 @@ def _acknowledge(
     if refused is not None:
         refuse(refused)
 
+
 #: Where `_Once` keeps every value an option was given while a command line is
 #: read. `_Parser.parse_known_args` removes it before the namespace is
 #: returned, so no reader ever sees it.

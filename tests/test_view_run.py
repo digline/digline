@@ -95,18 +95,18 @@ def view(repo: Path, *flags: str, opened: bool = True) -> Generator[Served]:
     )
     try:
         assert process.stdout is not None
-        line = process.stdout.readline()
+        line: str = process.stdout.readline()
         assert "http://" in line, (
             line,
             process.stderr.read() if process.stderr else "",
         )
-        address = line.split()[3]
+        address: str = line.split()[3]
         base = address.split("?")[0]
-        launch = (
-            urllib.parse.parse_qs(urllib.parse.urlparse(address).query).get("launch")
-            or [""]
-        )[0]
-        port = urllib.parse.urlparse(base).port
+        query: dict[str, list[str]] = urllib.parse.parse_qs(
+            urllib.parse.urlparse(address).query
+        )
+        launch = (query.get("launch") or [""])[0]
+        port: int | None = urllib.parse.urlparse(base).port
         assert port is not None
         cookie = hand_over(port, launch) if opened and launch else ""
         yield Served(base=base, line=line, cookie=cookie, process=process)

@@ -154,12 +154,16 @@ RECORDED: dict[str, dict[str, str]] = {
             "say a later pass found it"
         ),
     },
-    "src/digline/cli/main.py": {
+    # Moved from `cli/main.py` with the call it explains, when `digline run`'s
+    # composition went to the host (ADR 0081 §6).
+    "src/digline/host/launch.py": {
         "0.19.0": (
             "'how 0.19.0 came to build the whole feature and never connect it' — "
             "the release whose pinned control shipped unwired, told as the reason "
             "this call exists. History, not the current version"
         ),
+    },
+    "src/digline/cli/main.py": {
         "0.20.0": "'(0.20.0 delta-pass, F-1)' — the pass that found an "
         "abbreviated --allow-promote evading the hook, named as why view refuses "
         "abbreviations. History",
