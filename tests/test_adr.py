@@ -265,6 +265,11 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`/run` and `count_refusal` are written from the pull request that "
         "built it; Part B waits for train 27, which carries `partial.proposal`"
     ),
+    "0082-the-register-from-the-page-the-command-not-the-write": (
+        "built in this tree and in no release tag: the `register` block of "
+        "`compare_page` and `register`'s refusal of a partial measurement "
+        "are written from the pull request that built them"
+    ),
 }
 
 
