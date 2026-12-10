@@ -1803,6 +1803,99 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.recordings.column.elect": "Name it",
         "view.import.by": "Your name, the mark each case carries (--by)",
         "view.import.button": "Write the answers named",
+        # A partial measurement launched from the page, under --allow-run: the
+        # form, the probe, the state, and the marks a partial measurement
+        # carries in the lists. (ADR 0081 §1-§7, ADR 0076 §3)
+        "view.mark.partial": (
+            "a partial measurement, {samples} samples of the cases chosen at "
+            "launch: not a run of the suite"
+        ),
+        "view.case.not_chosen": "not chosen in this partial measurement",
+        "view.read_only.runs": (
+            "promotes nothing — restart with --allow-promote to promote"
+        ),
+        "view.read_only.runs.why": (
+            "This server launches partial measurements, under --allow-run, and "
+            "does not promote: no button on any row, and POST /promote is not a "
+            "route on it."
+        ),
+        "view.launch.title": "Measure a few cases",
+        "view.launch.intro": (
+            "A partial measurement: the cases you choose, at the samples you "
+            "choose. It is not a run of the suite, so promote and compare "
+            "refuse it and diff reads it. Nothing is called before the next "
+            "page, which says what the run will be and asks you to type back "
+            "its count of calls."
+        ),
+        "view.launch.cases": "Cases",
+        "view.launch.samples": "Samples, where the suite asks {samples}",
+        "view.launch.min_agreement": (
+            "Floor of agreement, only where these samples cannot reach the "
+            "suite's (for example 7/10)"
+        ),
+        "view.launch.button": "Plan the run",
+        "view.launch.ceiling": (
+            "Every run this page launches stops above {usd} USD, the --max-cost "
+            "this server was started with. The form cannot raise it."
+        ),
+        "view.probe.title": "What this run will be",
+        "view.probe.plan": "The calls it plans:",
+        "view.probe.estimate": "What it is likely to cost, an estimate, not a ceiling:",
+        "view.probe.ceiling": (
+            "The ceiling is this server's: the run stops between two cases once "
+            "it has measured it spent more than {usd} USD."
+        ),
+        "view.probe.count": (
+            "Type the number of calls to the target, from the line above, to start it"
+        ),
+        "view.probe.button": "Run it",
+        "view.run.title": "The run launched from this page",
+        "view.run.none": "No run has been launched from this page since it started.",
+        "view.run.running": (
+            "Running: {cases} × {samples} samples. Reload this page to read its state."
+        ),
+        "view.run.done": "Finished: run {run_key}.",
+        "view.run.alone": "Read it alone",
+        "view.run.diff": (
+            "Diff it against {run_key}, the newest partial measurement at the "
+            "same samples"
+        ),
+        "view.run.no_diff": (
+            "No other partial measurement at these samples, under this "
+            "configuration, to diff it against."
+        ),
+        "view.run.stopped": "Stopped by the ceiling: {said}.",
+        "view.run.resume": (
+            "The command that finishes it, which this page does not run:"
+        ),
+        "view.run.failed": "It did not finish: {why}",
+        "view.run.note": (
+            "No verdict and no exit code: a partial measurement decides nothing."
+        ),
+        "view.run.busy": (
+            "refused: a run launched from this page is in flight, and the page "
+            "launches one at a time. Its state is at /run."
+        ),
+        "view.run.no_cases": (
+            "refused: choose the cases to measure. The page measures a few "
+            "cases and never the whole suite."
+        ),
+        "view.run.whole": (
+            "refused: every case at the suite's samples is a run of the suite, "
+            "which this page never launches: digline run does it, and promote "
+            "reads it."
+        ),
+        "view.run.ceiling_field": (
+            "refused: the ceiling is this server's --max-cost, {usd} USD, and a "
+            "form cannot set one."
+        ),
+        "view.run.samples": (
+            "refused: samples is a whole number, and the form carries {value!r}."
+        ),
+        "view.run.calls": (
+            "refused: the count of calls is a whole number, and the form "
+            "carries {value!r}."
+        ),
         "view.command.note": (
             "The command that does what the button does. It follows the form as "
             "you fill it in where the page's script runs, and otherwise shows the "
@@ -4282,6 +4375,100 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.recordings.column.elect": "Nominala",
         "view.import.by": "Il tuo nome, il marchio di ogni caso (--by)",
         "view.import.button": "Scrivi le risposte nominate",
+        "view.mark.partial": (
+            "una misura parziale, {samples} campioni dei casi scelti al lancio: "
+            "non è un'esecuzione della suite"
+        ),
+        "view.case.not_chosen": "non scelto in questa misura parziale",
+        "view.read_only.runs": (
+            "non promuove — riavvia con --allow-promote per promuovere"
+        ),
+        "view.read_only.runs.why": (
+            "Questo server lancia misure parziali, con --allow-run, e non "
+            "promuove: nessun pulsante su nessuna riga, e POST /promote non è "
+            "una rotta."
+        ),
+        "view.launch.title": "Misura alcuni casi",
+        "view.launch.intro": (
+            "Una misura parziale: i casi che scegli, con i campioni che scegli. "
+            "Non è un'esecuzione della suite, quindi promote e compare la "
+            "rifiutano e diff la legge. Niente viene chiamato prima della "
+            "pagina seguente, che dice cosa sarà l'esecuzione e ti chiede di "
+            "riscrivere il suo numero di chiamate."
+        ),
+        "view.launch.cases": "Casi",
+        "view.launch.samples": "Campioni, dove la suite ne chiede {samples}",
+        "view.launch.min_agreement": (
+            "Soglia di accordo, solo dove questi campioni non raggiungono quella "
+            "della suite (per esempio 7/10)"
+        ),
+        "view.launch.button": "Pianifica l'esecuzione",
+        "view.launch.ceiling": (
+            "Ogni esecuzione lanciata da questa pagina si ferma sopra {usd} USD, "
+            "il --max-cost con cui è stato avviato il server. Il form non può "
+            "alzarlo."
+        ),
+        "view.probe.title": "Cosa sarà questa esecuzione",
+        "view.probe.plan": "Le chiamate che pianifica:",
+        "view.probe.estimate": (
+            "Quanto è probabile che costi, una stima, non un tetto:"
+        ),
+        "view.probe.ceiling": (
+            "Il tetto è del server: l'esecuzione si ferma tra due casi quando ha "
+            "misurato di aver speso più di {usd} USD."
+        ),
+        "view.probe.count": (
+            "Scrivi il numero di chiamate al target, dalla riga sopra, per avviarla"
+        ),
+        "view.probe.button": "Eseguila",
+        "view.run.title": "L'esecuzione lanciata da questa pagina",
+        "view.run.none": (
+            "Nessuna esecuzione è stata lanciata da questa pagina da quando è partita."
+        ),
+        "view.run.running": (
+            "In corso: {cases} × {samples} campioni. Ricarica la pagina per "
+            "leggerne lo stato."
+        ),
+        "view.run.done": "Finita: esecuzione {run_key}.",
+        "view.run.alone": "Leggila da sola",
+        "view.run.diff": (
+            "Confrontala con diff con {run_key}, la misura parziale più recente "
+            "con gli stessi campioni"
+        ),
+        "view.run.no_diff": (
+            "Nessun'altra misura parziale con questi campioni, con questa "
+            "configurazione, con cui confrontarla con diff."
+        ),
+        "view.run.stopped": "Fermata dal tetto: {said}.",
+        "view.run.resume": ("Il comando che la finisce, che questa pagina non esegue:"),
+        "view.run.failed": "Non è finita: {why}",
+        "view.run.note": (
+            "Nessun verdetto e nessun codice d'uscita: una misura parziale non "
+            "decide niente."
+        ),
+        "view.run.busy": (
+            "rifiutato: un'esecuzione lanciata da questa pagina è in corso, e la "
+            "pagina ne lancia una alla volta. Il suo stato è su /run."
+        ),
+        "view.run.no_cases": (
+            "rifiutato: scegli i casi da misurare. La pagina misura alcuni casi "
+            "e mai l'intera suite."
+        ),
+        "view.run.whole": (
+            "rifiutato: ogni caso con i campioni della suite è un'esecuzione "
+            "della suite, che questa pagina non lancia mai: la fa digline run, e "
+            "promote la legge."
+        ),
+        "view.run.ceiling_field": (
+            "rifiutato: il tetto è il --max-cost del server, {usd} USD, e un "
+            "form non può fissarne uno."
+        ),
+        "view.run.samples": (
+            "rifiutato: i campioni sono un numero intero, e il form porta {value!r}."
+        ),
+        "view.run.calls": (
+            "rifiutato: il numero di chiamate è un intero, e il form porta {value!r}."
+        ),
         "view.command.note": (
             "Il comando che fa quello che fa il bottone. Segue il form mentre lo "
             "compili dove lo script della pagina gira, e altrimenti mostra il "

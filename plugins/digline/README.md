@@ -23,7 +23,7 @@ This plugin is how it reaches you. It ships:
   that could do it ([`docs/mcp.md`](../../docs/mcp.md));
 - **a hook that asks you before `digline promote`, `digline register`,
   `digline view --allow-promote`, `digline view --allow-record`,
-  `digline record import` with `--good` or
+  `digline view --allow-run`, `digline record import` with `--good` or
   `--bad`, and `digline record on`** — see below for what it is and what it is
   not.
 
@@ -105,8 +105,9 @@ the next, the answer holds for one execution, not for a session.
 ## The hook is a preference, not a wall
 
 When a shell command runs `digline promote` or `digline register`, the hook
-stops and asks you. It does the same for `digline view --allow-promote` and
-`digline view --allow-record`, an
+stops and asks you. It does the same for `digline view --allow-promote`,
+`digline view --allow-record` and `digline view --allow-run`, which serves a
+page that launches runs and spends money up to the server's `--max-cost`, an
 import that writes a yes or no (`digline record import` with `--good` or
 `--bad`, under your `--by`), and `digline record on`, which decides what of an
 application's calls is kept; the listing, `record off`, `record status` and

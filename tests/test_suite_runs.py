@@ -642,7 +642,7 @@ def test_the_repr_shows_keys_and_counts(tmp_path: Path) -> None:
         f"SuiteRuns(runs={[key(current(T1))]!r}, baseline_key=None, "
         "baseline_refused='', refused=[], unnamed=1, "
         f"skipped={{{SCHEMA_VERSION - 1}: 1}}, unreadable_count=2, misfiled=1, "
-        "listing=None)"
+        "partial=[], listing=None)"
     )
 
 

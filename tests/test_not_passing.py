@@ -480,6 +480,8 @@ def _page(root: Path, *, rename: str = "") -> str:
         suite="support",
         allow_promote=True,
         refused={},
+        partial=frozenset(),
+        launch=None,
     )
 
 

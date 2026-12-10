@@ -2028,6 +2028,8 @@ def test_a_refusal_the_page_has_no_words_for_is_still_drawn_as_one() -> None:
             suite="brief",
             allow_promote=True,
             refused={"key-b": "AFutureRefusalError"},
+            partial=frozenset(),
+            launch=None,
         )
         cell = act_cell(html, "key-b")
         assert "<button" not in cell

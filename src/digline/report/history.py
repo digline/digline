@@ -36,6 +36,16 @@ class CaseEntry:
     #: removed. A gap in a history is a fact about the suite, and blank rows
     #: that could mean either would hide it.
     present: bool = True
+    #: The samples of a partial measurement, the cases and the samples chosen
+    #: at launch, or `None` for a run of the suite. A field and not a
+    #: sentence, so the page marks the row, and a partial measurement that
+    #: left this case out reads as not chosen and never as a case the suite
+    #: dropped. (ADR 0076 §3)
+    partial_samples: int | None = None
+
+    @property
+    def partial(self) -> bool:
+        return self.partial_samples is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +144,7 @@ def case_history(runs: Sequence[tuple[str, Run]], case_id: str) -> CaseHistory:
                 verdicts=() if found is None else tuple(found.verdicts),
                 suspended=None if found is None else found.suspended,
                 present=found is not None,
+                partial_samples=None if run.partial is None else run.partial.samples,
             )
         )
     return CaseHistory(case_id=case_id, entries=tuple(entries))

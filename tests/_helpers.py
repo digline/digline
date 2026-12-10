@@ -388,7 +388,9 @@ def runs_page_as_served(
     **drawn: object,
 ) -> str:
     """`runs_page`, with `refused` asked of the store as `digline view` asks
-    it: `promotion_refusal` for every row, against the baseline's own run.
+    it: `promotion_refusal` for every row, against the baseline's own run,
+    and `partial` marked from the runs. No launch form unless `drawn` gives
+    one.
 
     So a test of a marker reads the store's answer and not one written into
     the test, and a condition the store adds reaches these tests too.
@@ -405,7 +407,9 @@ def runs_page_as_served(
         baseline_key=baseline_key,
         config_hash=config_hash,
         refused=refused,
-        **drawn,  # pyright: ignore[reportArgumentType]
+        # As `digline view` marks them, from the runs: `suite_runs`' field.
+        partial=frozenset(key for key, run in runs if run.partial is not None),
+        **{"launch": None, **drawn},  # pyright: ignore[reportArgumentType]
     )
 
 

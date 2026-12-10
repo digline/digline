@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shlex
 import signal
@@ -41,7 +42,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from digline import __version__
 from digline.cli.output import emit, flush, own_stdout, say
-from digline.cli.view import LiveSuite, serve
+from digline.cli.view import Launchable, LiveSuite, Runner, serve
 from digline.core import (
     DISPOSITIONS,
     Run,
@@ -82,15 +83,12 @@ from digline.host import (
     listing_lines,
     load_suite,
     load_target,
-    measure,
     need_baseline,
-    prepare,
+    plan_run,
     pricing_for,
     process_state,
     promote,
     promotion_notes,
-    read_artifacts,
-    read_pinned,
     read_run,
     record,
     record_compare,
@@ -102,6 +100,7 @@ from digline.host import (
     resolve_key,
     revise,
     revise_file,
+    run_planned,
     slow_import_notes,
     suggest_for,
     suggest_model,
@@ -117,7 +116,6 @@ from digline.host import (
     where,
     written_lines,
 )
-from digline.host.estimate import estimate
 from digline.host.gate import STALE_SECONDS
 from digline.host.importing import status_setups_said
 from digline.host.layout import ManyRootsError, choose_root
@@ -434,43 +432,39 @@ def cmd_run(args: argparse.Namespace) -> int:
     # (ADR 0076 §1, §4)
     suite = _partial(args, suite)
     target = load_target(args.target, loaded, args.suite)
-    artifacts = read_artifacts(
-        suite, target, Path(args.suite).resolve().parent, root=Path(args.root)
-    )
-    # The paths that must not drift, as the keys the run files them under, and
-    # refused here if one names nothing recorded. Read beside the artifacts and
-    # passed down with them: `execute` refuses a suite that pins while being
-    # handed no pin set, so this call cannot be quietly dropped again — which is
-    # how 0.19.0 came to build the whole feature and never connect it.
-    # (ADR 0029 §4)
-    pinned = read_pinned(
-        suite,
-        Path(args.suite).resolve().parent,
-        root=Path(args.root),
-        artifacts=artifacts,
-    )
     resume = _resume(
         store, suite, args.resume, finishing=lambda key: _finishing(args, key)
     )
     # A killed partial measurement is finished as the same one: its header
     # says which cases and how many samples. (ADR 0076 §4)
     suite = _resumed_partial(suite, resume)
+    # The series is read before the plan: the estimate names it where the run
+    # it reads is of another. (ADR 0073)
+    metadata = _series_meta(args)
+    named = metadata.get(SERIES_KEY)
 
+    # What the run will be and what it is likely to cost, decided before any
+    # call by the composition the page that launches a run calls too, so the
+    # line under its button is the command that does the same. (ADR 0061 §2,
+    # ADR 0081 §6)
     try:
-        prepared = prepare(
+        planned = plan_run(
             suite,
             target,
+            store,
+            base=Path(args.suite).resolve().parent,
+            root=Path(args.root),
             now=now,
-            git_commit=commit,
-            artifacts=artifacts,
-            pinned=pinned,
+            commit=commit,
             resume=resume,
             retry_errors=not args.keep_errors,
+            series=named if isinstance(named, str) else None,
         )
     except JournalRefusedError as exc:
         # A refused resume is a usage error and never a verdict: nothing was
         # measured, so 1 and 2 would both be lies about a suite. (ADR 0017 §11)
         raise UsageError(Written.of(exc, "", named=False)) from exc
+    prepared = planned.prepared
 
     # Announced before the first call, on stderr so a shell capturing the key
     # still captures only the key. Arithmetic over the declared suite: no
@@ -490,18 +484,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # And what it is likely to cost, read from the suite's newest stored run,
     # or the sentence that says there is no figure: an estimate, never a
     # bound, and never compared with --max-cost. (ADR 0064 §1)
-    # The series is read here as well as below: the estimate names it where
-    # the run it reads is of another. (ADR 0073)
-    metadata = _series_meta(args)
-    named = metadata.get(SERIES_KEY)
-    guessed = estimate(
-        store,
-        suite,
-        prepared.plan,
-        prepared.header.config_hash,
-        series=named if isinstance(named, str) else None,
-    )
-    say(f"digline: {guessed.sentence()}", err=True)
+    say(f"digline: {planned.estimate.sentence()}", err=True)
     # The series this run belongs to, and its ceiling where one is given: the
     # finished runs that name the series added up, read before the first
     # call. Spent, the run is refused with 64, a request never acted on;
@@ -530,14 +513,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         say(f"digline: retrying {_retry_note(prepared.retrying)}", err=True)
 
     try:
-        measured = measure(
-            suite,
-            target,
+        measured = run_planned(
+            planned,
             store=store,
-            prepared=prepared,
-            run_metadata=metadata,
-            artifacts=artifacts,
-            pinned=pinned,
+            metadata=metadata,
             modules_unchecked=loaded.modules_unchecked,
             accepting_baseline_schema=args.accepting_baseline_schema,
             marker_root=Path(args.root),
@@ -1725,6 +1704,7 @@ def cmd_view(args: argparse.Namespace) -> int:
     promotes only for the browser that opens the address it prints. There is
     no option for the key, by design — it is not a second control. (ADR 0033)
     """
+    _allowed_run(args)
     if args.suite is None:
         return _view_tenant(args)
     suite, loaded, store = _load(args)
@@ -1749,8 +1729,87 @@ def cmd_view(args: argparse.Namespace) -> int:
             watched=_suite_directory(args.suite, loaded.module),
             load=reload,
         ),
+        runner=_runner(args) if args.allow_run else None,
     )
     return EXIT_OK
+
+
+def _allowed_run(args: argparse.Namespace) -> None:
+    """`--allow-run` refused without `--suite` and without `--max-cost`, and
+    `--max-cost` refused without `--allow-run`, before anything is served.
+
+    The page runs a partial measurement of the suite in force, so a server of
+    a tenant's pages, or of a proposal with no suite, has nothing to run. And
+    a page that spends money does it under a ceiling it cannot move: the
+    server's, given at its start. (ADR 0081 §1, §5)"""
+    if args.allow_run and args.suite is None:
+        raise UsageError(
+            "--allow-run launches a partial measurement of a suite, and no "
+            "--suite was given: start digline view with --suite and the "
+            "suite's file. A proposal with no suite is never run"
+        )
+    if args.allow_run and args.max_cost is None:
+        raise UsageError(
+            "--allow-run needs --max-cost USD: every run the page launches "
+            "stops above it, and the page's form cannot raise it"
+        )
+    if args.max_cost is not None and not args.allow_run:
+        raise UsageError(
+            "--max-cost on digline view is the ceiling of the runs --allow-run "
+            "launches from the page, and --allow-run was not given"
+        )
+    if args.max_cost is not None and not (
+        math.isfinite(args.max_cost) and args.max_cost > 0
+    ):
+        raise UsageError(
+            f"--max-cost is {args.max_cost!r}: a cost ceiling is a positive "
+            "number of USD"
+        )
+
+
+def _runner(args: argparse.Namespace) -> Runner:
+    """What the page launches, composed as `digline run --case ID…
+    --samples N` composes it: the clock and git read at the launch, the suite
+    loaded as it stands, the selection asked of `Suite.partial`, and the plan
+    from `plan_run`, the function `cmd_run` calls (ADR 0061 §2, ADR 0081 §6).
+    The command line under the button is the same run, with the server's
+    ceiling in it."""
+    base = ["digline", "run", "--suite", args.suite, "--max-cost", f"{args.max_cost:g}"]
+    base += _where(args, target=True)
+
+    def plan(
+        cases: Sequence[str], samples: int | None, min_agreement: str | None
+    ) -> Launchable:
+        commit = git_commit(Path(args.root))
+        now = utc_now_iso()
+        suite, loaded, store = _load(args)
+        chosen = suite.partial(
+            cases=list(cases) or None, samples=samples, min_agreement=min_agreement
+        )
+        target = load_target(args.target, loaded, args.suite)
+        planned = plan_run(
+            chosen,
+            target,
+            store,
+            base=Path(args.suite).resolve().parent,
+            root=Path(args.root),
+            now=now,
+            commit=commit,
+        )
+        return Launchable(
+            planned=planned,
+            store=store,
+            modules_unchecked=tuple(loaded.modules_unchecked),
+            marker_root=Path(args.root),
+            declared=len(suite.cases),
+        )
+
+    return Runner(
+        max_cost=args.max_cost,
+        plan=plan,
+        base=base,
+        finishing=lambda key: _finishing(args, key),
+    )
 
 
 def _suite_directory(spec: str, module: ModuleType | None) -> Path | None:
@@ -3296,6 +3355,26 @@ def build_parser() -> argparse.ArgumentParser:
             "serve the recorder's two writes, the switch on and off and "
             "recorded answers imported, for the browser that opens the address "
             "it prints; without it the recorder's pages only read"
+        ),
+    )
+    view_p.add_argument(
+        "--allow-run",
+        action="store_true",
+        help=(
+            "serve the form that launches a partial measurement of the suite, "
+            "a few cases at the samples chosen, and POST /run, for the browser "
+            "that opens the address it prints; needs --suite and --max-cost, "
+            "and without it the page runs nothing"
+        ),
+    )
+    view_p.add_argument(
+        "--max-cost",
+        type=float,
+        metavar="USD",
+        help=(
+            "with --allow-run, the ceiling of every run the page launches: each "
+            "stops, between two cases, once what it has measured it spent is "
+            "above USD. The page's form cannot raise it"
         ),
     )
     view_p.set_defaults(func=cmd_view)

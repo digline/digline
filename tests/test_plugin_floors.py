@@ -79,6 +79,7 @@ INTRODUCED: dict[str, str] = {
     # partial measurement (ADR 0076 §5). digline-mcp's `compare` imports it,
     # and its floor is owed at the cut, in RELEASING.md's table.
     "refuse_partial": "1.7.0",
+    "count_refusal": "1.7.0",
     # The core release after 1.4.0, in no tag yet: `digline.host.layout`, which
     # chooses the root from `digline.toml` (ADR 0070). pytest-digline chooses
     # its root with them; its floor is owed at the cut, in RELEASING.md's table.

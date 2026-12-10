@@ -27,8 +27,10 @@ deliberate departures, both because a screen is not a document:
 from __future__ import annotations
 
 import re
+import shlex
 import urllib.parse
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import cast
 
@@ -62,6 +64,10 @@ from digline.report.views import MenuEntry, address
 
 __all__ = [
     "SHEET_ADDRESS",
+    "LaunchForm",
+    "LaunchState",
+    "launch_page",
+    "probe_page",
     "answer_address",
     "case_page",
     "compare_page",
@@ -409,7 +415,9 @@ def _stamp(run: Run, locale: Locale) -> str:
     return f'<span class="stamp" title="{escape(title)}">{escape(told)}</span>'
 
 
-def _run_cell(key: str, when: str, *, stamp: str = "", href: str = "") -> str:
+def _run_cell(
+    key: str, when: str, *, stamp: str = "", href: str = "", mark: str = ""
+) -> str:
     """A moment a person can read, and the address underneath it.
 
     The key used to be the heading, wrapped over four lines, and was also a
@@ -418,14 +426,29 @@ def _run_cell(key: str, when: str, *, stamp: str = "", href: str = "") -> str:
     select the whole thing, which is what it is for.
 
     It carries no marker any more: what a run can and cannot do is answered in
-    the column where the doing happens, not beside its name.
+    the column where the doing happens, not beside its name. **One exception,
+    `mark`**: what a run *is*, a partial measurement, which `digline list`
+    marks `%` beside the key, and which no column answers. (ADR 0076 §3)
     """
     # Only the moment is a link. Wrapping the key too made it blue and
     # underlined, and put a click that navigates on top of a click that selects.
     moment = f'<span class="when">{escape(when)}</span>'
     if href:
         moment = f'<a href="{escape(href)}">{moment}</a>'
-    return f'<td>{moment}{stamp}<code class="key">{escape(key)}</code></td>'
+    return f'<td>{moment}{mark}{stamp}<code class="key">{escape(key)}</code></td>'
+
+
+def _partial_mark(run: Run, locale: Locale) -> str:
+    """`%`, the mark `digline list` gives a partial measurement, with the
+    sentence behind it. Empty for a run of the suite."""
+    return _mark(None if run.partial is None else run.partial.samples, locale)
+
+
+def _mark(samples: int | None, locale: Locale) -> str:
+    if samples is None:
+        return ""
+    why = escape(phrase(locale, "view.mark.partial", samples=samples))
+    return f' <span class="mark" title="{why}">%</span> '
 
 
 def _commit_cell(run: Run, locale: Locale) -> str:
@@ -509,11 +532,25 @@ def runs_page(
     suite: str,
     allow_promote: bool,
     refused: Mapping[str, str],
+    partial: AbstractSet[str],
+    launch: LaunchForm | None,
     ignored: str | Sequence[LeftOutPart] = "",
     excluded: Sequence[Exclusion] = (),
     state: str = "",
 ) -> str:
     """Every readable run, newest first, with its aggregates beside it.
+
+    `partial` is the keys of the runs that are partial measurements, as
+    `digline.host.suite_runs` marks them: each such row carries the mark `%`,
+    the one `digline list` gives it, and no difference from the baseline,
+    which a measurement of a few cases is not held against (ADR 0076 §3).
+    Mandatory, with no default, for `refused`'s reason: a default would say
+    that no run is one.
+
+    `launch` is the form that plans a partial measurement, on a server
+    started with `--allow-run`, and `None` on every other: mandatory for
+    `allow_promote`'s reason, which follows, so the page and the route
+    `/run` cannot disagree (ADR 0081 §2, §3).
 
     `state` is the address of the suite's state, linked under the heading,
     where the server serves one; empty, no link (ADR 0066 §1).
@@ -579,7 +616,12 @@ def runs_page(
             }
 
     body: list[str] = [
-        nav(locale, here="runs", suite=suite, note=_read_only(locale, allow_promote))
+        nav(
+            locale,
+            here="runs",
+            suite=suite,
+            note=_read_only(locale, allow_promote, allow_run=launch is not None),
+        )
     ]
     title = phrase(locale, "view.title.runs", suite=suite)
     body.append(f"<h1>{escape(title)}</h1>\n")
@@ -604,6 +646,7 @@ def runs_page(
                 locale,
                 allow_promote,
                 refused,
+                partial,
             )
         )
         if not measures:
@@ -620,24 +663,28 @@ def runs_page(
     if said:
         body.append(f'<p class="note">{escape(said)}</p>\n')
     body.append(_left_out(ignored))
+    if launch is not None:
+        body.append(_launch_form(launch, locale))
     return _document(title, locale, "".join(body), wide=True)
 
 
-def _read_only(locale: Locale, allow_promote: bool) -> str:
+def _read_only(locale: Locale, allow_promote: bool, *, allow_run: bool) -> str:
     """The one line that has to teach `--allow-promote`.
 
     Not a `_chip`: those are uppercased by the stylesheet, and this one carries
     a flag somebody has to be able to type. A flag is not localised, for the
     reason an ISO date is not — the sentence around it is the document, the
     eight characters are the product.
+
+    A server started with `--allow-run` and not `--allow-promote` writes runs
+    and is not read-only, so it does not say it is: it says that it promotes
+    nothing, and the same flag (ADR 0081 §1).
     """
     if allow_promote:
         return ""
-    why = escape(phrase(locale, "view.read_only.why"))
-    return (
-        f'<span class="readonly" title="{why}">'
-        f"{escape(phrase(locale, 'view.read_only'))}</span>"
-    )
+    key = "view.read_only.runs" if allow_run else "view.read_only"
+    why = escape(phrase(locale, f"{key}.why"))
+    return f'<span class="readonly" title="{why}">{escape(phrase(locale, key))}</span>'
 
 
 def _measure_columns(ordered: Sequence[tuple[str, Run]]) -> list[str]:
@@ -686,6 +733,7 @@ def _runs_table(
     locale: Locale,
     allow_promote: bool,
     refused: Mapping[str, str],
+    partial: AbstractSet[str],
 ) -> str:
     head = (
         "".join(
@@ -714,8 +762,14 @@ def _runs_table(
             name for name, on in (("is-baseline", is_baseline), ("stale", stale)) if on
         )
         rows.append(f'<tr class="{classes}">' if classes else "<tr>")
+        is_partial = key in partial
         rows.append(
-            _run_cell(key, labels.get(key, run.created_at), stamp=_stamp(run, locale))
+            _run_cell(
+                key,
+                labels.get(key, run.created_at),
+                stamp=_stamp(run, locale),
+                mark=_partial_mark(run, locale) if is_partial else "",
+            )
         )
         rows.append(f"<td>{escape(run.environment)}</td>")
         rows.append(_commit_cell(run, locale))
@@ -727,9 +781,11 @@ def _runs_table(
             if verdict is None or verdict.score.score is None:
                 rows.append('<td class="num absent">—</td>')
                 continue
+            # No difference beside a partial measurement: it measured a few
+            # cases, and the baseline measured the suite. (ADR 0076 §3)
             delta = (
                 ""
-                if is_baseline
+                if is_baseline or is_partial
                 else _delta(verdict.score.score, baseline_scores.get(measure), locale)
             )
             rows.append(f'<td class="num">{_score(verdict)}{delta}</td>')
@@ -1125,11 +1181,18 @@ def _case_row(
             href=""
             if entry.run_key == baseline_key
             else f"/compare?run={entry.run_key}&locale={locale}",
+            mark=_mark(entry.partial_samples, locale),
         )
         + f"<td>{escape(entry.environment)}</td>"
     )
     if not entry.present or entry.suspended is not None:
-        key = "view.case.absent" if not entry.present else "view.case.suspended"
+        # A partial measurement that left the case out did not choose it: the
+        # suite did not drop it. (ADR 0076 §3)
+        key = (
+            ("view.case.not_chosen" if entry.partial else "view.case.absent")
+            if not entry.present
+            else "view.case.suspended"
+        )
         span = len(names) or 1
         return (
             prefix
@@ -1234,3 +1297,223 @@ def screen(title: str, body: str, *, locale: Locale, suite: str, here: str) -> s
     `title` is escaped here; `body` is markup its caller escaped."""
     bar = nav(locale, here=here, suite=suite)
     return _document(title, locale, f"{bar}{body}", wide=True)
+
+
+# --------------------------------------------------------------------------- #
+# 6. A partial measurement launched from the page, under --allow-run
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True, slots=True)
+class LaunchForm:
+    """What the form that plans a partial measurement offers (ADR 0081 §3).
+
+    `cases` are the cases the suite declares and does not hold suspended, in
+    its order: a suspended case is refused by `Suite.partial`, so it is not
+    offered. `samples` is the suite's own count, said beside the field.
+    `max_cost` is the server's ceiling, said and never a field. `base` is the
+    command line's words before the form's fields, `digline run --suite …`
+    with the ceiling and the options that move where it looks, which the line
+    under the button starts from (ADR 0061 §2)."""
+
+    cases: tuple[str, ...]
+    samples: int
+    max_cost: float
+    base: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LaunchState:
+    """The run this page launched, as its state page says it.
+
+    `state` is `none` before any launch, `running`, then `done`, `stopped`
+    where the ceiling stopped it, or `failed`. `said` is the ceiling's
+    sentence or the refusal's; `resume` the command that finishes a stopped
+    run; `diff_against` the newest other partial measurement at the same
+    samples and configuration, empty where there is none. No verdict and no
+    exit code are among the fields: a partial measurement decides nothing
+    (ADR 0081 §6)."""
+
+    state: str
+    cases: int = 0
+    samples: int = 0
+    command: str = ""
+    run_key: str = ""
+    said: str = ""
+    resume: str = ""
+    diff_against: str = ""
+
+
+def launch_words(
+    base: Sequence[str], cases: Sequence[str], samples: str, min_agreement: str
+) -> list[str]:
+    """The command a launch runs: `base`, each case chosen, and the samples
+    and the floor where given, in the form's order."""
+    words = list(base)
+    for case in cases:
+        words += ["--case", case]
+    if samples:
+        words += ["--samples", samples]
+    if min_agreement:
+        words += ["--min-agreement", min_agreement]
+    return words
+
+
+def _command_under(base: Sequence[str], words: Sequence[str], locale: Locale) -> str:
+    """The line under a button: the command that does the same, which the
+    page's script keeps equal to the form where it runs (ADR 0061 §2, §7)."""
+    return (
+        f'<pre class="snippet command" data-base="{escape(shlex.join(base))}">'
+        f"{escape(shlex.join(words))}</pre>\n"
+        f'<p class="note">{escape(phrase(locale, "view.command.note"))}</p>\n'
+    )
+
+
+def _usd(value: float) -> str:
+    return f"{value:g}"
+
+
+def _launch_form(form: LaunchForm, locale: Locale) -> str:
+    """The form under the runs: the cases to choose, the samples, the floor
+    where these samples cannot reach the suite's. Its button plans the run
+    and calls nothing; the page it leads to says what the run will be."""
+    boxes = "".join(
+        "<label>"
+        f'<input type="checkbox" name="case" value="{escape(case)}" '
+        f'data-flag="--case" data-value="{escape(case)}"> '
+        f"{escape(case)}</label>\n"
+        for case in form.cases
+    )
+    return (
+        '<section class="launch">\n'
+        f"<h2>{escape(phrase(locale, 'view.launch.title'))}</h2>\n"
+        f'<p class="note">{escape(phrase(locale, "view.launch.intro"))}</p>\n'
+        '<form method="post" action="/run" data-writes>\n'
+        f'<input type="hidden" name="locale" value="{locale}">\n'
+        f"<fieldset><legend>{escape(phrase(locale, 'view.launch.cases'))}</legend>\n"
+        f"{boxes}</fieldset>\n"
+        "<label>"
+        f"{escape(phrase(locale, 'view.launch.samples', samples=form.samples))} "
+        '<input type="text" inputmode="numeric" name="samples" '
+        'data-flag="--samples" value=""></label>\n'
+        f"<label>{escape(phrase(locale, 'view.launch.min_agreement'))} "
+        '<input type="text" name="min_agreement" data-flag="--min-agreement" '
+        'value=""></label>\n'
+        f'<button type="submit">{escape(phrase(locale, "view.launch.button"))}'
+        "</button>\n"
+        f"{_command_under(form.base, form.base, locale)}"
+        "</form>\n"
+        '<p class="note">'
+        f"{escape(phrase(locale, 'view.launch.ceiling', usd=_usd(form.max_cost)))}"
+        "</p>\n"
+        "</section>\n"
+        '<script src="/static/chart.js"></script>\n'
+    )
+
+
+def probe_page(
+    *,
+    suite: str,
+    locale: Locale,
+    plan: str,
+    partial: str,
+    estimate: str,
+    max_cost: float,
+    base: Sequence[str],
+    cases: Sequence[str],
+    samples: str,
+    min_agreement: str,
+) -> str:
+    """What the run will be, before any call: the plan of calls, what this
+    measurement is, the estimate in the words *an estimate, not a ceiling*,
+    and the server's ceiling. Its form carries the choice back unchanged and
+    asks for the count of calls to the target, typed: the run starts only
+    when it matches the plan (ADR 0081 §4, ADR 0011 §2). The field is served
+    empty, because a count the page filled in would be a count nobody typed.
+    `plan`, `partial` and `estimate` are the sentences `digline run` prints
+    before its first call."""
+    hidden = "".join(
+        f'<input type="hidden" name="case" value="{escape(case)}">\n' for case in cases
+    )
+    if samples:
+        hidden += f'<input type="hidden" name="samples" value="{escape(samples)}">\n'
+    if min_agreement:
+        hidden += (
+            '<input type="hidden" name="min_agreement" '
+            f'value="{escape(min_agreement)}">\n'
+        )
+    words = launch_words(base, cases, samples, min_agreement)
+    title = phrase(locale, "view.probe.title")
+    body = (
+        nav(locale, here="run", suite=suite)
+        + f"<h1>{escape(title)}</h1>\n"
+        + f"<p>{escape(phrase(locale, 'view.probe.plan'))}</p>\n"
+        + f'<p class="plan">{escape(plan)}</p>\n'
+        + (f'<p class="note">{escape(partial)}</p>\n' if partial else "")
+        + f"<p>{escape(phrase(locale, 'view.probe.estimate'))}</p>\n"
+        + f'<p class="estimate">{escape(estimate)}</p>\n'
+        + '<p class="note">'
+        + escape(phrase(locale, "view.probe.ceiling", usd=_usd(max_cost)))
+        + "</p>\n"
+        + '<form method="post" action="/run">\n'
+        + f'<input type="hidden" name="locale" value="{locale}">\n'
+        + hidden
+        + f"<label>{escape(phrase(locale, 'view.probe.count'))} "
+        + '<input type="text" inputmode="numeric" name="calls" value=""></label>\n'
+        + f'<button type="submit">{escape(phrase(locale, "view.probe.button"))}'
+        + "</button>\n"
+        + _command_under(base, words, locale)
+        + "</form>\n"
+    )
+    return _document(title, locale, body, wide=True)
+
+
+def launch_page(state: LaunchState, *, suite: str, locale: Locale) -> str:
+    """The state of the run this page launched: running, then the run alone
+    and a diff against the newest partial measurement at the same samples, or
+    where the ceiling stopped it and the command that finishes it, which the
+    page does not run (ADR 0081 §5, §6). No verdict and no exit code."""
+    title = phrase(locale, "view.run.title")
+    parts: list[str] = [
+        nav(locale, here="run", suite=suite),
+        f"<h1>{escape(title)}</h1>\n",
+    ]
+    if state.state == "none":
+        parts.append(
+            f'<p class="empty">{escape(phrase(locale, "view.run.none"))}</p>\n'
+        )
+    elif state.state == "running":
+        said = phrase(
+            locale, "view.run.running", cases=state.cases, samples=state.samples
+        )
+        parts.append(f"<p>{escape(said)}</p>\n")
+    elif state.state == "done":
+        parts.append(
+            f"<p>{escape(phrase(locale, 'view.run.done', run_key=state.run_key))}</p>\n"
+            f'<p><a href="/compare?run={escape(state.run_key)}&amp;locale={locale}">'
+            f"{escape(phrase(locale, 'view.run.alone'))}</a></p>\n"
+        )
+        if state.diff_against:
+            said = phrase(locale, "view.run.diff", run_key=state.diff_against)
+            parts.append(
+                f'<p><a href="/compare?run={escape(state.run_key)}'
+                f"&amp;against={escape(state.diff_against)}&amp;locale={locale}"
+                f'">{escape(said)}</a></p>\n'
+            )
+        else:
+            parts.append(
+                f'<p class="note">{escape(phrase(locale, "view.run.no_diff"))}</p>\n'
+            )
+    elif state.state == "stopped":
+        parts.append(
+            f"<p>{escape(phrase(locale, 'view.run.stopped', said=state.said))}</p>\n"
+            f"<p>{escape(phrase(locale, 'view.run.resume'))}</p>\n"
+            f'<pre class="snippet command">{escape(state.resume)}</pre>\n'
+        )
+    else:
+        failed = phrase(locale, "view.run.failed", why=state.said)
+        parts.append(f'<p class="warn">{escape(failed)}</p>\n')
+    if state.command:
+        parts.append(f'<pre class="snippet command">{escape(state.command)}</pre>\n')
+    parts.append(f'<p class="note">{escape(phrase(locale, "view.run.note"))}</p>\n')
+    return _document(title, locale, "".join(parts), wide=True)
