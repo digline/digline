@@ -242,7 +242,9 @@ measures it for this example.
   without a key
 - [`metrics.md`](metrics.md#toolscalled): a card per check, with what each
   takes, produces and refuses
-- [`api.md`](api.md#four-checks-on-the-steps): the steps, the calls, and
-  writing a check of your own like `WhilePending`
+- [`api.md`](api.md#four-checks-on-the-steps): the steps, and the calls they
+  are read from
+- [`api.md`](api.md#custom-assertions): writing a check of your own, as
+  `WhilePending` is
 - [`record.md`](record.md#steps-live): steps recorded from an agent your
   application runs

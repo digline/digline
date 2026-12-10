@@ -21,6 +21,11 @@ no button on any row and `POST /promote` is not a route — a POST to it gets th
 404 any unknown path gets. With it, it promotes only for the first browser
 that opens the address it prints, and that address works once. See [below](#promotion-and-the-flag-that-enables-it).
 
+**It runs nothing unless you say so.** Without `--allow-run` no page calls a
+target or a judge, and `/run` is not a route. With it, and a `--max-cost` it
+cannot raise, the page launches a partial measurement of a few cases, after
+you type back its count of calls. See [`--allow-run`](#-allow-run).
+
 **`--root`** names the root, the directory that holds `.digline/`, where the
 runs `view` serves and the state `digline where` reads are kept. Without it,
 the root is the working directory, or, where a `digline.toml` at the
@@ -577,6 +582,79 @@ does not write the recorder; the two together share one key.
 Like `--allow-promote`, it is spelled in full, and the Claude Code plugin asks
 a person before a command that carries it.
 ([ADR 0061](adr/0061-a-local-page-whose-views-other-packages-may-extend.md) §2, §4)
+
+## `--allow-run`
+
+```console
+$ digline view --suite eval/suite.py --allow-run --max-cost 0.5
+digline view on http://127.0.0.1:7373/?launch=… — partial measurements launched from the page under --allow-run, each stopped above 0.5 USD, for the first browser that opens this address; --allow-promote to promote — ctrl-c to stop
+```
+
+The flag serves one thing: a [partial measurement](api.md#a-partial-measurement-run-case-and-samples)
+of the suite in force, launched from the page. That is a few cases at the
+samples you choose, the run `digline run --case ID… --samples N` makes. It is
+refused without `--suite`, because a tenant's pages and a proposal have no
+suite to measure, and refused without `--max-cost`. `--max-cost` is refused
+without it.
+
+**Under the runs, a form.** It lists the cases the suite declares and does
+not hold suspended, a field for the samples, and one for the floor of
+agreement, for where those samples cannot reach the suite's own and
+`--min-agreement` would be needed. The page never runs the suite. A form
+with no case, or with every case at the suite's samples, is refused: that is
+a run of the suite, which `digline run` makes and `promote` reads.
+
+**The first press plans and calls nothing.** The page it answers says what
+`digline run` says before its first call:
+
+- the calls it plans;
+- that this is a partial measurement, and of how many cases;
+- what it is likely to cost, *an estimate, not a ceiling*;
+- the server's ceiling.
+
+Below them is a field for the count of calls to the target, served empty.
+The run starts only when the count typed there is the plan's. The check is
+the one the MCP server asks of `acknowledge_calls`, the same function and not
+a copy, and a count that does not match is refused in its sentence, with
+nothing run.
+
+**The ceiling is the server's.** Every run the page launches stops, between
+two cases, once what it has measured it spent is above `--max-cost`. A form
+that names a ceiling is refused. Where the ceiling stops a run, the page says
+so in `digline run`'s sentence and shows the command that finishes it,
+`digline run --suite … --resume KEY`. The page does not run that command
+itself, because a resume spends money too.
+
+**One run at a time.** The run goes on in a thread of the server's, and
+`/run` says its state. While it runs, a second launch is refused with a
+`409`. Once it has finished, `/run` links the run, read alone as `report`
+reads a partial measurement. Where there is an earlier partial measurement
+at the same samples and configuration, it also links a [diff](diff.md)
+against the newest one. It gives no verdict and no exit code, because a
+partial measurement decides nothing.
+
+**Under each button, the command that does the same**, with the server's
+ceiling in it, for example `digline run --suite eval/suite.py --max-cost 0.5
+--case refund-pending --samples 10 --min-agreement 7/10`. `digline run`
+and the page plan and make the run through one function.
+
+**The suite's code runs inside `view`'s process.** What it prints reaches
+standard error, as it does under `digline run`, and standard output stays
+digline's. A refusal, or a crash in the suite's code, reaches the page as a
+sentence, never as a connection closed with no answer.
+
+In the list of runs and on a case's page, a partial measurement carries `%`,
+the mark `digline list` gives it, and no difference from the baseline. A case
+it did not choose reads *not chosen*, never *absent*. `promote` and `compare`
+refuse it wherever it came from, the page included.
+
+Like the other two flags, it needs the cookie of the browser that opened the
+address the server printed, a request from another origin is refused, and
+without the flag a POST to `/run` gets the `404` any unknown path gets. It is
+spelled in full, and the Claude Code plugin asks a person before a command
+that carries it. It is the first flag of `view` that spends money.
+([ADR 0081](adr/0081-launch-and-a-proposals-numbers-changed-from-the-page.md)
+§1-§7)
 
 ## Views from other packages
 

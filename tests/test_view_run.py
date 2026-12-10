@@ -11,8 +11,11 @@ as functions at the end, with ADR 0076 §3's marks on the lists.
 
 from __future__ import annotations
 
+import html
 import http.client
 import json
+import re
+import shlex
 import subprocess
 import sys
 import time
@@ -26,6 +29,7 @@ from pathlib import Path
 
 from tests._helpers import cli, hand_over, run_key, write_suite
 
+from digline.cli.main import build_parser
 from digline.core import CaseResult, Partial, Run
 from digline.host import load_suite, suite_runs
 from digline.report import case_history
@@ -689,3 +693,22 @@ def test_the_probe_and_state_pages_in_italian() -> None:
     )
     assert "Fermata dal tetto" in state
     assert "digline run --resume K" in state
+
+
+def test_the_line_under_the_button_is_the_same_run_for_digline_s_parser(
+    repo: Path,
+) -> None:
+    """The command the probe shows, read by `digline`'s own parser, names the
+    same suite, cases, samples, floor and the server's ceiling. (ADR 0061 §2)"""
+    run_key(repo)
+    with view(repo, "--allow-run", "--max-cost", CEILING) as served:
+        status, page, _ = post(served, "/run", CHOICE)
+    assert status == 200, page
+    found = re.findall(r'<pre class="snippet command"[^>]*>([^<]*)</pre>', page)
+    assert len(found) == 1, found
+    words = shlex.split(html.unescape(found[0]))
+    assert words[:2] == ["digline", "run"]
+    args = build_parser().parse_args(words[1:])
+    assert args.suite == "suite_qa.py"
+    assert args.case == ["capital-it"]
+    assert (args.samples, args.min_agreement, args.max_cost) == (3, "2/3", 5.0)

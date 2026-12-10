@@ -261,8 +261,9 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "the pull requests that built them; the cut is still owed"
     ),
     "0081-launch-and-a-proposals-numbers-changed-from-the-page": (
-        "accepted before its code: no `--allow-run` on `view` and no `/run` "
-        "route exist in `src/`; Part A waits for ADR 0076, Part B for train 27"
+        "Part A built in this tree and in no release tag: `view --allow-run`, "
+        "`/run` and `count_refusal` are written from the pull request that "
+        "built it; Part B waits for train 27, which carries `partial.proposal`"
     ),
 }
 

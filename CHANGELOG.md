@@ -62,6 +62,26 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   on the recorded answer and is said once by `run`. A replay hands back the
   timings that were recorded
   ([ADR 0077](docs/adr/0077-named-timings-inside-a-sample.md)).
+- **A partial measurement launched from the page: `digline view
+  --allow-run --max-cost USD`.** A form under the runs offers the cases the
+  suite declares and does not hold suspended, the samples and the floor; the
+  first press plans and calls nothing, and says the plan of calls, the
+  estimate, *an estimate, not a ceiling*, and the server's ceiling; the run
+  starts only when the count of calls to the target typed back is the plan's,
+  checked by `digline.host.count_refusal`, the function the MCP server's
+  `acknowledge_calls` now asks too. One run at a time, in a thread of the
+  server's, under its `--max-cost`, which a form cannot set; `/run` says the
+  state, then the run alone and a `diff` against the newest partial
+  measurement at the same samples, or the ceiling's sentence and the command
+  that finishes it. No verdict and no exit code, and never the whole suite.
+  The flag is refused without `--suite` and without `--max-cost`, `/run` is a
+  404 without it and a 403 without the session, the start line names it, and
+  the Claude Code plugin's hook asks before it. The runs page and a case's
+  page mark a partial measurement `%`, and a case it did not choose reads
+  *not chosen*. `digline run` and the page plan and make a run through one
+  function, `digline.host.plan_run` and `run_planned`
+  ([ADR 0081](docs/adr/0081-launch-and-a-proposals-numbers-changed-from-the-page.md)
+  Part A).
 - **A `one_of` check records its type**, `"check_type": "one_of"`, like every
   other check of digline's; held out of 1.6, because a reader at schema 25
   refused the whole run for a word it did not know.

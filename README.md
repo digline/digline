@@ -501,7 +501,8 @@ Python 3.12+. One runtime dependency: `jsonschema`.
 - [`AGENTS.md`](AGENTS.md) — how a coding agent should operate digline in your repo
 - [`plugins/digline/`](plugins/digline/README.md) — the same rules as a Claude Code
   plugin, with the MCP server and a hook that asks a person before `promote`,
-  `register`, `view --allow-promote`, an import that writes a yes or no, and
+  `register`, `view --allow-promote`, `view --allow-run`, an import that
+  writes a yes or no, and
   `record on`
 - [`docs/adr/`](docs/adr/) — the architectural decisions, numbered, with the reasoning
 
