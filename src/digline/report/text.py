@@ -1896,6 +1896,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "refused: the count of calls is a whole number, and the form "
             "carries {value!r}."
         ),
+        "view.register.title": "Record what you decided about this comparison",
+        "view.register.note": (
+            "A disposition is a person's, and this page writes none. Run one of "
+            "these where you commit: it adds a line to the register, which you "
+            "commit, and the reason belongs in that commit's message."
+        ),
         "view.command.note": (
             "The command that does what the button does. It follows the form as "
             "you fill it in where the page's script runs, and otherwise shows the "
@@ -4468,6 +4474,13 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "view.run.calls": (
             "rifiutato: il numero di chiamate è un intero, e il form porta {value!r}."
+        ),
+        "view.register.title": "Registra cosa hai deciso di questo confronto",
+        "view.register.note": (
+            "Una decisione è di una persona, e questa pagina non ne scrive "
+            "nessuna. Lancia uno di questi comandi dove fai i commit: aggiunge "
+            "una riga al registro, che committi tu, e la ragione va nel "
+            "messaggio di quel commit."
         ),
         "view.command.note": (
             "Il comando che fa quello che fa il bottone. Segue il form mentre lo "

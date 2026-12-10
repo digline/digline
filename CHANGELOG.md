@@ -44,7 +44,8 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   name before the first call, at exit `64`, and never rescaled. The run
   document, `run --json` and each row of `list`'s JSON carry `partial: {cases,
   samples, suite_samples, suite_config_hash}`. `promote` refuses it, `view
-  --allow-promote` included; `compare` refuses it and names `diff`, which
+  --allow-promote` included; `register` refuses it in `compare`'s sentence
+  ([ADR 0082](docs/adr/0082-the-register-from-the-page-the-command-not-the-write.md) §3); `compare` refuses it and names `diff`, which
   pairs two at one sample count and one taken at the suite's count with a run
   of the suite, on the cases both judged; `where` and the estimate step over
   it; `list` marks it `%`, `log` excludes it from the spread as `partial`, and
@@ -82,6 +83,12 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   function, `digline.host.plan_run` and `run_planned`
   ([ADR 0081](docs/adr/0081-launch-and-a-proposals-numbers-changed-from-the-page.md)
   Part A).
+- **The comparison page shows the `digline register` command**, one per
+  disposition and none chosen, beside the bar of `digline view`'s comparison
+  against the reference. The page writes no disposition and has no route for
+  one: you run the command where you commit, and the reason goes in the
+  commit's message
+  ([ADR 0082](docs/adr/0082-the-register-from-the-page-the-command-not-the-write.md)).
 - **A `one_of` check records its type**, `"check_type": "one_of"`, like every
   other check of digline's; held out of 1.6, because a reader at schema 25
   refused the whole run for a word it did not know.

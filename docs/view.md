@@ -83,6 +83,12 @@ omitted `against` means — this is a run held against an approved reference.
 That is `compare()`'s question, so the page is the verdict document: it calls
 `render_html`, the same function `digline report` writes to a file, and the
 unified diff of any file under test appears here too, above the score deltas.
+Beside the bar, outside the document, it shows the
+[`digline register`](register.md#from-the-page) command for each disposition,
+none chosen: the page writes no disposition and has no route for one, because
+the line is the person's to commit, with the reason in the commit's message.
+No other page shows it
+([ADR 0082](adr/0082-the-register-from-the-page-the-command-not-the-write.md)).
 
 With **no baseline yet** there is nothing to hold the run against, so the
 page is the run on its own: `render_run_html`, which is what `digline report`

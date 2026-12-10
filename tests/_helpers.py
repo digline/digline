@@ -379,6 +379,11 @@ def printing_repo(root: Path) -> Path:
     return root
 
 
+#: The command up to `--disposition` a comparison page is drawn with, where a
+#: test does not read it. (ADR 0082 §1)
+REGISTER = ("digline", "register", "--suite", "suite.py", "--run", "KEY")
+
+
 def runs_page_as_served(
     runs: Sequence[tuple[str, Run]],
     *,

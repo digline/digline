@@ -38,6 +38,7 @@ from pathlib import Path
 
 import pytest
 from tests._helpers import (
+    REGISTER,
     baseline_in,
     cli,
     hand_over,
@@ -302,37 +303,48 @@ def test_the_page_is_the_report_plus_a_bar() -> None:
     """If the page and the exported document ever disagreed *about a run*, that
     would be a defect rather than a difference of medium.
 
-    Two things change and nothing else: the bar is added, and the sheet the
-    report carries inline is linked instead, because the server serves it and
-    its policy admits no inline style (ADR 0061 §4.4). Undo both and what is
+    Three things change and nothing else: the bar is added, the block of
+    `register` commands beside it (ADR 0082 §1), and the sheet the report
+    carries inline is linked instead, because the server serves it and its
+    policy admits no inline style (ADR 0061 §4.4). Undo all three and what is
     left must be byte for byte what `digline report` writes — same dates, same
     six decimals, same width.
     """
-    page = compare_page(RUN_B, RUN_A, locale="en", suite="brief", declared=None)
+    page = compare_page(
+        RUN_B, RUN_A, locale="en", suite="brief", declared=None, register=REGISTER
+    )
     document = render_html(
         compare(RUN_B, RUN_A), RUN_B, RUN_A, locale="en", declared=None
     )
 
     start = page.index('<nav class="bar">')
     end = page.index("</nav>\n") + len("</nav>\n")
-    stripped = (page[:start] + page[end:]).replace(LINKED, INLINE, 1)
+    # Beside the bar, never inside the document: the block starts where the
+    # bar ends. (ADR 0082 §1)
+    assert page.index('<section class="register">') == end
+    stripped = page[:start] + page[end:]
+    start = stripped.index('<section class="register">')
+    end = stripped.index("</section>\n", start) + len("</section>\n")
+    stripped = (stripped[:start] + stripped[end:]).replace(LINKED, INLINE, 1)
     assert stripped == document
 
 
 def test_the_comparison_keeps_the_document_rules() -> None:
     """The screen may read dates its own way; this page may not, because this
     page *is* the document."""
-    page = compare_page(RUN_B, RUN_A, locale="en", suite="brief", declared=None)
+    page = compare_page(
+        RUN_B, RUN_A, locale="en", suite="brief", declared=None, register=REGISTER
+    )
     assert "2026-08-21T10:00:00+00:00" in page  # ISO, not "21 Aug 10:00"
     assert 'class="wide"' not in page
 
 
 def test_the_comparison_page_honours_the_locale() -> None:
     assert "È peggiorato?" in compare_page(
-        RUN_B, RUN_A, locale="it", suite="brief", declared=None
+        RUN_B, RUN_A, locale="it", suite="brief", declared=None, register=REGISTER
     )
     assert "Did it get worse?" in compare_page(
-        RUN_B, RUN_A, locale="en", suite="brief", declared=None
+        RUN_B, RUN_A, locale="en", suite="brief", declared=None, register=REGISTER
     )
 
 

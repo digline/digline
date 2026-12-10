@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from tests._helpers import baseline_in, cli, run_key, write_suite
+from tests._helpers import REGISTER, baseline_in, cli, run_key, write_suite
 
 from digline.cli import EXIT_OK, EXIT_USAGE
 from digline.core import (
@@ -754,7 +754,9 @@ def test_the_view_renders_the_verdict_against_the_baseline() -> None:
     the existing document is the right answer to it."""
     left = run_of(verdict("contains", 1.0), created_at=LEFT_AT)
     right = run_of(verdict("contains", 0.0), created_at=RIGHT_AT)
-    page = pages.compare_page(right, left, locale="en", suite="qa", declared=None)
+    page = pages.compare_page(
+        right, left, locale="en", suite="qa", declared=None, register=REGISTER
+    )
     assert "Did it get worse?" in page
 
 
