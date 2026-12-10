@@ -196,6 +196,25 @@ def expected_calls(
     ).target_calls
 
 
+def refused(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """`digline ARGS`, expected to be refused before anything is served: with
+    a timeout, because a refusal that went missing starts a server that never
+    ends, and a test that waited on it would hang rather than fail."""
+    try:
+        return subprocess.run(
+            [sys.executable, "-m", "digline.cli", *args],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AssertionError(
+            f"not refused: digline {' '.join(args)} kept serving"
+        ) from exc
+
+
 #: One case at three samples. The shared suite declares no floor, and three
 #: samples need one, so the form gives it, as `--min-agreement` would.
 CHOICE = [("case", "capital-it"), ("samples", "3"), ("min_agreement", "2/3")]
@@ -239,7 +258,7 @@ def test_allow_run_is_refused_without_suite(repo: Path) -> None:
     """A server of a tenant's pages has no suite to measure, and a proposal
     with no suite is never run. (ADR 0081 §1, §9)"""
     run_key(repo)
-    done = cli(repo, "view", "--allow-run", "--max-cost", CEILING, "--port", "0")
+    done = refused(repo, "view", "--allow-run", "--max-cost", CEILING, "--port", "0")
     assert done.returncode == EXIT_USAGE, done.stderr
     assert "--allow-run launches a partial measurement of a suite" in done.stderr
     assert "A proposal with no suite is never run" in done.stderr
@@ -249,7 +268,7 @@ def test_a_proposal_is_never_the_suite_a_page_runs(repo: Path) -> None:
     """`suite.proposed.toml` given as the suite is refused by its name before
     anything is served. (ADR 0081 §9, ADR 0063 §3)"""
     (repo / "suite.proposed.toml").write_text('name = "qa"\n', encoding="utf-8")
-    done = cli(
+    done = refused(
         repo,
         "view",
         "--suite",
@@ -265,16 +284,18 @@ def test_a_proposal_is_never_the_suite_a_page_runs(repo: Path) -> None:
 
 
 def test_allow_run_is_refused_without_max_cost(repo: Path) -> None:
-    done = cli(repo, "view", "--suite", "suite_qa.py", "--allow-run", "--port", "0")
+    done = refused(repo, "view", "--suite", "suite_qa.py", "--allow-run", "--port", "0")
     assert done.returncode == EXIT_USAGE, done.stderr
     assert "--allow-run needs --max-cost USD" in done.stderr
 
 
 def test_max_cost_is_refused_without_allow_run_and_must_be_positive(repo: Path) -> None:
-    done = cli(repo, "view", "--suite", "suite_qa.py", "--max-cost", "1", "--port", "0")
+    done = refused(
+        repo, "view", "--suite", "suite_qa.py", "--max-cost", "1", "--port", "0"
+    )
     assert done.returncode == EXIT_USAGE, done.stderr
     assert "and --allow-run was not given" in done.stderr
-    done = cli(
+    done = refused(
         repo,
         "view",
         "--suite",
@@ -293,7 +314,9 @@ def test_the_flag_has_one_spelling(repo: Path) -> None:
     """`allow_abbrev` is false on `view`, so `--allow-r` is not `--allow-run`:
     the hook that asks about the word sees every spelling that works.
     (ADR 0032 §8)"""
-    done = cli(repo, "view", "--suite", "suite_qa.py", "--allow-r", "--max-cost", "1")
+    done = refused(
+        repo, "view", "--suite", "suite_qa.py", "--allow-r", "--max-cost", "1"
+    )
     assert done.returncode != 0
     assert "unrecognized arguments: --allow-r" in done.stderr
 

@@ -410,9 +410,6 @@ class Runner:
         with self._lock:
             return self._state
 
-    def busy(self) -> bool:
-        return self.state().state == "running"
-
     def start(self, launchable: Launchable, *, command: str) -> bool:
         """Start `launchable` in a thread, or `False` where one is in flight."""
         plan = launchable.planned.plan
@@ -2068,11 +2065,6 @@ class ViewHandler(BaseHTTPRequestHandler):
             self._error(400, pages.phrase(locale, "view.run.whole"))
             return
         calls_said = form.get("calls")
-        if calls_said is not None and runner.busy():
-            # Before the suite is loaded again: a run in flight is the answer,
-            # whatever the form says.
-            self._error(409, pages.phrase(locale, "view.run.busy"))
-            return
         try:
             launchable = runner.plan(cases, samples, floor or None)
         except Exception as exc:  # noqa: BLE001 — the suite's code is the user's
