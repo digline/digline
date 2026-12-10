@@ -84,6 +84,12 @@ REASONS = {
         "or no — the decisions digline record on and an import with --good or "
         "--bad make, left standing for as long as the server is up"
     ),
+    "view --allow-run": (
+        "digline view --allow-run serves a page that launches a partial "
+        "measurement of the suite, a few cases at the samples chosen, which "
+        "calls the target and the judge and spends money up to the --max-cost "
+        "it was started with, run after run, for as long as the server is up"
+    ),
     "record import": (
         "digline record import with --good or --bad writes a person's yes or no "
         "about a recorded answer, under the name given to --by, into the "
@@ -115,7 +121,11 @@ class Rule(NamedTuple):
 #: The subcommands decided by more than their name. `view` reads the store and
 #: is not asked about; `--allow-promote` turns it into a surface that writes
 #: the committed reference (ADR 0032 §3), and `--allow-record` into one that
-#: writes the recorder's switch and the suite's cases (ADR 0061 §4). `record
+#: writes the recorder's switch and the suite's cases (ADR 0061 §4), and
+#: `--allow-run` into one that spends money, launching partial measurements
+#: (ADR 0081 §1): the first gesture that spends which the hook watches,
+#: for ADR 0032's reason, a second road to an act the command line asks
+#: about. `record
 #: import` lists until `--good`
 #: or `--bad` names an answer, and `record revise` and `record on` are each a
 #: decision by its action alone (ADR 0059 §1, ADR 0067 §2, ADR 0058 §10).
@@ -123,6 +133,7 @@ FLAGGED: dict[str, tuple[Rule, ...]] = {
     "view": (
         Rule(None, ("--allow-promote",), "view --allow-promote"),
         Rule(None, ("--allow-record",), "view --allow-record"),
+        Rule(None, ("--allow-run",), "view --allow-run"),
     ),
     "record": (
         Rule("import", ("--good", "--bad"), "record import"),

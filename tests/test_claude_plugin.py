@@ -407,6 +407,7 @@ def test_the_hook_asks_a_person_before_a_persons_decision(
         "digline view --port 0 --suite s.py",
         'grep -r "digline view --allow-promote" notes/',
         'grep -r "digline view --allow-record" notes/',
+        'grep -r "digline view --allow-run" notes/',
         "echo digline promote",
         "cat notes.md | grep 'digline promote'",
         "python -m pytest -k promote",
@@ -526,6 +527,30 @@ def test_the_hook_asks_before_a_record_that_decides(
     assert output["permissionDecision"] == "ask"
     reason = output["permissionDecisionReason"]
     assert reason.startswith(f"digline {names} ")
+    assert "not a wall" in reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "digline view --allow-run --max-cost 1 --suite s.py",
+        "digline view --suite s.py --max-cost 1 --allow-run",
+        "digline --root . view --allow-run --max-cost 1 --suite s.py",
+        "uvx digline view --allow-run --max-cost 1",
+        "digline compare --suite s.py && digline view --allow-run --max-cost 1",
+    ],
+)
+def test_the_hook_asks_before_the_page_that_spends(command: str, project: Path) -> None:
+    """`view --allow-run` serves a page that launches runs, which call the
+    target and the judge: the first gesture that spends money the hook
+    watches, in every spelling it already covers for `--allow-promote`
+    (ADR 0081 §1, ADR 0032 §8). `view` refuses abbreviations, so the full
+    word is the only spelling that starts it."""
+    output = json.loads(ask(command, project))["hookSpecificOutput"]
+    assert output["permissionDecision"] == "ask"
+    reason = output["permissionDecisionReason"]
+    assert reason.startswith("digline view --allow-run ")
+    assert "spends money" in reason
     assert "not a wall" in reason
 
 
