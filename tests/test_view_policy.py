@@ -27,7 +27,7 @@ from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from tests._helpers import cli
+from tests._helpers import REGISTER, cli
 from tests.test_view import RUN_A, RUN_B, launch_of, port_of, promoted, server
 
 from digline.cli import EXIT_USAGE
@@ -314,7 +314,9 @@ def test_the_report_on_file_carries_the_sheet_inline_and_nothing_else() -> None:
     ):
         assert document.count(f"<style>\n{SHEET}</style>\n") == 1
         assert "<link" not in document and "<script" not in document
-    served = compare_page(RUN_B, RUN_A, locale="en", suite="brief", declared=None)
+    served = compare_page(
+        RUN_B, RUN_A, locale="en", suite="brief", declared=None, register=REGISTER
+    )
     assert "<style" not in served and SHEET_ADDRESS in served
     assert inline_in(served) == []
 

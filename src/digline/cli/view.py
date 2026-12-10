@@ -1204,6 +1204,17 @@ class ViewHandler(BaseHTTPRequestHandler):
                 locale=locale,
                 suite=self.suite.name,
                 declared=self.suite.declared(),
+                # The command up to `--disposition`, naming the store this
+                # server reads. (ADR 0082 §1)
+                register=[
+                    "digline",
+                    "register",
+                    "--suite",
+                    self.suite_arg,
+                    "--run",
+                    key,
+                    *self._root_flags(),
+                ],
             ),
             locale=locale,
         )

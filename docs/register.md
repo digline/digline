@@ -172,7 +172,26 @@ push. No script and no workflow under `examples/operator/` invokes
 assembles the evidence and recommends; the human records the disposition and
 writes the reason in the commit message.
 
-## Exit codes, and the two refusals
+## From the page
+
+[`digline view`](view.md)'s comparison of a run against the reference shows,
+beside the bar, this command for each of the three dispositions, with the run
+on the page, the suite file the server was started with and its `--root`:
+
+```text
+digline register --suite suite.py --run KEY --disposition accepted
+digline register --suite suite.py --run KEY --disposition rejected
+digline register --suite suite.py --run KEY --disposition unsure
+```
+
+None is chosen, and the page runs none of them: it has no form and no route
+for a disposition, on any server and under any flag. You run one in the
+terminal where you commit, and the reason goes in that commit's message, which
+the page could not hold. It is shown on that page alone, because that is the
+verdict the line records: not on a run read alone, a diff between two runs or
+a partial measurement ([ADR 0082](adr/0082-the-register-from-the-page-the-command-not-the-write.md)).
+
+## Exit codes, and the three refusals
 
 It **exits 0 when it wrote**, like `promote`, and never with the comparison's
 code: the gate is `compare`'s, and a recording command that failed a pipeline
@@ -188,6 +207,11 @@ digline: suite 'support' has no baseline for tenant 'northwind' yet. Run it, loo
 **A key that does not resolve**, or a tenant that is not the suite's — the
 refusals every command that names a run already has. `--run latest` resolves
 here as everywhere else.
+
+**A partial measurement**, a few cases at a sample count chosen at launch.
+`compare` gives it no verdict, so there is no verdict to have decided about,
+and `register` refuses it in `compare`'s sentence, which names `digline diff`
+([ADR 0082](adr/0082-the-register-from-the-page-the-command-not-the-write.md) §3).
 
 **An unjudged run may be recorded.** A person rejecting a run that could not be
 judged is a real act with a real reason, and refusing to write it down would

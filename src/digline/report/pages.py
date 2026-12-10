@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from digline.core import (
+    DISPOSITIONS,
     NO_BASELINE,
     CheckDifference,
     Declared,
@@ -988,21 +989,50 @@ def compare_page(
     locale: Locale,
     suite: str,
     declared: Declared | None,
+    register: Sequence[str],
 ) -> str:
-    """The exported report, with a navigation bar in front of it.
+    """The exported report, with a navigation bar in front of it, and the
+    commands that record what a person decided about it.
 
     `render_html` is called, not reimplemented, and nothing else is touched —
     not the width, not the dates. This page *is* the document, so it keeps the
     document's rules: ISO timestamps, six decimals, `52rem`. Removing the bar,
     and putting the sheet back inline where the page links to it, yields
     exactly what `digline report` writes, which is what the test asserts byte
-    for byte. The bar needs no rules of its own: the sheet is one.
+    for byte. The bar needs no rules of its own: the sheet is one. The block of
+    `register` commands is beside the bar and outside the document, and the
+    test removes it by its name, as it removes the bar. (ADR 0082 §1)
     """
     document = render_html(
         compare(run, against), run, against, locale=locale, declared=declared
     )
     bar = nav(locale, here="compare", suite=suite)
-    return linked(document).replace("<body>\n", f"<body>\n{bar}", 1)
+    block = register_block(register, locale)
+    return linked(document).replace("<body>\n", f"<body>\n{bar}{block}", 1)
+
+
+def register_block(register: Sequence[str], locale: Locale) -> str:
+    """`digline register` for each disposition, under the sentence the CLI
+    prints: the page writes nothing, the person runs one and commits the line,
+    and the reason goes in that commit's message. None is marked chosen, and
+    there is no form: a disposition is a person's, given at a terminal where
+    the commit is made. Only on the comparison against the reference, the one
+    verdict `register` records. (ADR 0082 §1, §2)
+
+    `register` is the command up to `--disposition`, as the server was
+    started: `digline register --suite S --run KEY [--root R]`."""
+    lines = "".join(
+        '<pre class="snippet command">'
+        f"{escape(shlex.join([*register, '--disposition', value]))}</pre>\n"
+        for value in DISPOSITIONS
+    )
+    return (
+        '<section class="register">\n'
+        f"<h2>{escape(phrase(locale, 'view.register.title'))}</h2>\n"
+        f'<p class="note">{escape(phrase(locale, "view.register.note"))}</p>\n'
+        f"{lines}"
+        "</section>\n"
+    )
 
 
 def run_page(run: Run, *, locale: Locale, suite: str) -> str:
