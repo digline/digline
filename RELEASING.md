@@ -1240,8 +1240,9 @@ against the release branch's head `15078bea`:
 - a launch with no cookie, answered `403`, and the printed address opened
   again, answered `403`.
 
-**No person has run the steps in a browser yet.** The browser shows what
-`curl` cannot: the line under each button following the form as it is
+**A person ran them in a browser on 2026-12-11**, in Chrome, steps 1 to 8,
+before 1.7.0's tag, and 1.7.0's changelog entry records it. The browser shows
+what `curl` cannot: the line under each button following the form as it is
 edited, and the cookie kept by one engine and not by another.
 
 **What it needs.**

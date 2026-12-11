@@ -163,6 +163,20 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   the copy a build puts under `target/` for a second prompt; it now leaves
   the directories a build writes out.
 
+### Seen working in a browser — the `--allow-run` walkthrough, run
+
+- **The walkthrough for `digline view --allow-run` ran before the tag, by
+  Alessandro**, on 2026-12-11, between 07:43 UTC, when this release pull
+  request's head `dcc3deb8` carried the walkthrough's steps, and 08:05 UTC,
+  when the brief that cut this release said so; the exact time was not kept.
+  In Google Chrome, one browser engine, its version not recorded, with digline
+  imported from that head's checkout and not from `site-packages`. Steps 1 to
+  8 went as the walkthrough in `RELEASING.md` describes them. The three
+  refusals held: a wrong count of calls (step 4), the partial measurement
+  promoted (step 7) and another browser (step 8) were each refused, nothing
+  was written in the runs directory, and `git diff` of the baselines showed
+  nothing.
+
 ## 1.6.1 — 2026-12-07
 
 digline **1.6.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
