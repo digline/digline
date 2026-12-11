@@ -108,7 +108,7 @@ dropped in silence.
 ## What changed, release by release
 
 This package's notes live in digline's one changelog, under headings that
-begin `digline-mcp`, such as `digline-mcp 0.12.0`:
+begin `digline-mcp`, as in `digline-mcp <version> — <date>`:
 [digline.dev/product/changelog](https://digline.dev/product/changelog/), or
 `CHANGELOG.md` at this package's own tag, `digline-mcp-v<version>`, where the
 release has one. Read them there and not at a tag of the core: this package is
