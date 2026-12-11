@@ -233,6 +233,10 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
+        "1.7.0": "NEEDS_CORE, the oldest core the server reads since "
+        "digline-mcp 0.12.0, and the comment that names the core that first "
+        "exports `count_refusal`: a floor and history, not a claim of the "
+        "current release",
         "1.5.0": "NEEDS_CORE, the oldest core the server reads, and the "
         "comments that name the delta-pass over 1.5.0 as what found F1 and F4: "
         "a floor and history, not a claim of the current release",
@@ -514,6 +518,13 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.7.0": (
+            "the release before 1.7.1, told as history: its paragraph in the "
+            "Status block, the walkthrough of `--allow-run` added for its tag "
+            "and run before it, and the label the promote form's button had "
+            "until it, and the scan its tag dispatched, whose counts After the "
+            "tag now asks for"
+        ),
         "1.6.1": (
             "the release before 1.7.0, told as history: its paragraph in the "
             "Status block"
@@ -1129,6 +1140,8 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "docs/explain.md": {
+        "1.7.0": "'before 1.7.0, where a `0` said *none*' — the release that "
+        "stopped writing a per-case tolerance of 0, told as history",
         "0.15.0": "told as history: "
         "the delta-pass over 0.15.0 is the pass these fixes came out of, and "
         "the number says which pass it was. Moving it would claim the pass "
@@ -1177,11 +1190,24 @@ RECORDED: dict[str, dict[str, str]] = {
         "0.13.0": "'shipped in 0.13.0' — the release log and the register landed in",
     },
     "docs/rejudge.md": {
+        "1.7.0": "'From 1.7.0, `--run latest` is the newest run that measured "
+        "the suite' and a note 'from 1.7.0' — the release each changed in, "
+        "told as history",
         "0.10.0": "'Until 0.10.0 the only way to find out was to pay the "
         "target' — the release `rejudge` arrived in, said as history on its own "
         "page",
     },
+    "docs/diff.md": {
+        "1.7.0": "'A partial measurement is read, from 1.7.0' — the release "
+        "that first read one, told as history",
+    },
+    "docs/metrics.md": {
+        "1.7.0": '\'From 1.7.0, `timing="decision"` reads a timing the target '
+        "reports' — the release that first read it, told as history",
+    },
     "docs/mcp.md": {
+        "1.7.0": "'A partial measurement, from 1.7.0' — the release the "
+        "`cases` and `samples` arguments first measured one, told as history",
         "1.2.0": (
             "'installed digline-mcp 0.9.1 beside digline 1.2.0': what the "
             "install line put in place when it was run, told as history"
@@ -1208,6 +1234,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "that also records, dated, what it used to promise instead",
     },
     "docs/guide.md": {
+        "1.7.0": "'Since 1.7.0', 'written by 1.7.0 or later' and 'before "
+        "1.7.0' — the release that first compared an aggregate on the cases "
+        "both runs judged, and the runs it reads that way: history",
         "1.6.0": "'Before 1.6.0, `compare` counted them in its first "
         "sentence': the release that first named the checks that improved, "
         "told as history",
@@ -1218,6 +1247,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "hand-computed median meets the same denominator",
     },
     "docs/api.md": {
+        "1.7.0": "'From 1.7.0' three times and 'Noted 2026-12-09, from 1.7.0' "
+        "twice — a partial measurement, two deltas compared on the cases both "
+        "runs judged, and the notes saying what 1.7.0 built: the release each "
+        "changed in, told as history",
         "1.6.0": "'Before 1.6.0' four times — the judge's instruction, the "
         "reason of a check failed in every sample, the definition of a judged "
         "case, and a delta over a moved count: the release each changed in, "
@@ -1429,6 +1462,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_examples.py, which is where a third-party version belongs",
     },
     "examples/langchain4j/README.md": {
+        "1.7.0": "the floor of the pin the example installs under, "
+        "`digline>=1.7.0,<2`, quoted from its pyproject.toml: the floor that "
+        "rose with its lock after 1.7.0's tag, not a claim of the current release",
         "0.21.0": "the release `expect_config` arrived in, named where the "
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
@@ -1461,6 +1497,8 @@ RECORDED: dict[str, dict[str, str]] = {
         "pinned the Debian packages were raised against: history",
         "1.5.3": "the release the Debian pins were added for, on 2026-12-06, "
         "in the dated note above them: history",
+        "1.7.0": "the release whose published image the Trivy alerts that "
+        "pinned glibc were raised against, on 2026-12-11: history",
         "3.5.9": "the Debian openssl the base carried on 2026-12-06, which the "
         "Trivy alerts name, not a digline version",
         "3.5.10": "the Debian openssl the image pins from trixie-security, "

@@ -31,7 +31,7 @@ FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0
 # reads the tags back out of this file rather than repeating them — so an image
 # that lags a release fails in the repository, before anything reaches a
 # registry.
-ARG DIGLINE_VERSION=1.7.0
+ARG DIGLINE_VERSION=1.7.1
 ARG DIGLINE_ANTHROPIC_VERSION=0.11.0
 ARG DIGLINE_OPENAI_VERSION=0.9.0
 ARG DIGLINE_BEDROCK_VERSION=0.10.0
@@ -183,6 +183,19 @@ RUN groupadd --gid 1000 digline \
  && useradd --uid 1000 --gid 1000 --create-home digline \
  && mkdir -p /work \
  && chown digline:digline /work
+
+# No file in the image keeps a setuid or setgid bit. The base and `git` bring
+# eleven: `su`, `passwd`, `chsh`, `chfn`, `gpasswd`, `newgrp`, `mount` and
+# `umount` setuid root, and `chage`, `expiry` and `unix_chkpwd` setgid
+# `shadow` (read in the image 1.7.0 published, on 2026-12-11). digline runs
+# as the user it is started as and never gains a privilege, so a bit that
+# lets a process gain one is attack surface and nothing else: on 2026-12-11
+# a glibc CVE escalated through exactly those programs. A derived image that
+# needs root says `USER root`, as README.md beside this file shows, which
+# needs none of them. Last, so that nothing installed above brings one back,
+# and `-xdev` keeps the walk to the image's own filesystem.
+# `docker/smoke.sh` fails on an image where any is left.
+RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 USER digline
 
 # `.digline/` belongs to the repository, never to the image: the repository is

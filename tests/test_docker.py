@@ -658,3 +658,30 @@ def test_a_local_build_reports_nothing_as_well_as_waiting_for_nothing() -> None:
     assert gate < step.index('CAPTURE="INDEX_CAPTURE=1') < closed, (
         "pip's half of the capture is turned on outside the timeout gate"
     )
+
+
+def test_no_file_in_the_image_keeps_a_setuid_or_setgid_bit() -> None:
+    """The Dockerfile clears every setuid and setgid bit, and the smoke test
+    fails on an image where one is left.
+
+    The bits are cleared after the last step that installs anything, so that
+    nothing installed later brings one back, and before `USER`, the one point
+    that is both after every install and still root. The smoke test is the
+    half that reads the image built, because a `find` that matched nothing
+    here would be green on a Dockerfile that cleared nothing.
+    """
+    text = dockerfile()
+    clear = "RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +"
+    assert clear in text, "the Dockerfile does not clear setuid and setgid bits"
+    at = text.index(clear)
+    for install in ("apt-get install", "pip install", "useradd"):
+        assert text.rindex(install) < at, (
+            f"`{install}` comes after the bits are cleared, and may bring one back"
+        )
+    assert at < text.index("\nUSER digline"), (
+        "the bits are cleared after `USER digline`, where chmod is not root"
+    )
+    script = smoke()
+    assert "--user 0 --entrypoint find" in script
+    assert "-perm /6000 -type f" in script
+    assert 'if [ -n "$privileged" ]; then' in script
