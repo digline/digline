@@ -605,6 +605,27 @@ surface, before the announcement round.
   `wire/promotion.py`, measured on 2026-12-04; the second builds `promote
   --check --json`, which neither page calls.
 
+## digline-mcp 0.12.0 — 2026-12-11
+
+A minor: `run` takes three parameters more, and the floor rises to a new
+minor of the core, `digline>=1.7.0,<2`. No tool is added or removed.
+Published by the tag `digline-mcp-v0.12.0`.
+
+- **`run` takes `cases`, `samples` and `min_agreement`**: a partial
+  measurement, as `digline run --case ID --samples N`, derived from the
+  suite by `Suite.partial` and refused by name before the count is asked.
+  The count `acknowledge_calls` must equal is the partial measurement's, and
+  `run`'s answer carries `partial`, its cases named by tokens under `--names
+  project`. `min_agreement` without `cases` or `samples` is refused.
+  ([ADR 0076](docs/adr/0076-a-partial-measurement.md))
+- **`compare` refuses a partial measurement**, on the run and on the
+  baseline, in the command line's sentence, which names `diff`.
+  ([ADR 0076](docs/adr/0076-a-partial-measurement.md) §3, §5)
+- **`acknowledge_calls` is checked by `digline.host.count_refusal`**, moved
+  into the core from this server, which `digline view --allow-run` asks too.
+  The sentences are the ones this server said before.
+  ([ADR 0081](docs/adr/0081-launch-and-a-proposals-numbers-changed-from-the-page.md) §4)
+
 ## digline-mcp 0.11.1 — 2026-12-04
 
 A patch: the repair of an advisory and a log line, no tool, parameter or key
