@@ -87,6 +87,21 @@ def lines(stderr: str, prefix: str) -> list[str]:
     return [line for line in stderr.splitlines() if line.startswith(prefix)]
 
 
+VIEW_SAYS = "  # shows the runs, the comparison and each case on a page"
+
+
+def steps(stderr: str) -> list[str]:
+    """The `next` lines before the last, which is `view` on every run that
+    names any: a server, so it is read here and never pasted, and the lines
+    before it are the ones each test holds."""
+    named = lines(stderr, NEXT)
+    if not named:
+        return named
+    assert named[-1].startswith(f"{NEXT}digline view --suite "), named
+    assert named[-1].endswith(VIEW_SAYS), named
+    return named[:-1]
+
+
 def repo(root: Path, source: str = SUITE, name: str = "suite.py") -> Path:
     (root / name).write_text(source, encoding="utf-8")
     return root
@@ -113,7 +128,7 @@ def test_no_reference_says_recorded_and_next_promote(tmp_path: Path) -> None:
     assert ran.returncode == EXIT_OK, ran.stderr
     (recorded,) = lines(ran.stderr, RECORDED)
     assert recorded_path(tmp_path, recorded).is_file()
-    assert lines(ran.stderr, NEXT) == [
+    assert steps(ran.stderr) == [
         "digline: next: digline report --suite suite.py --run latest --locale en "
         f"--out report.html{REPORT_SAYS}",
         "digline: next: digline promote --suite suite.py --run latest "
@@ -129,7 +144,7 @@ def test_a_reference_present_says_recorded_and_next_compare(tmp_path: Path) -> N
     assert ran.returncode == EXIT_OK, ran.stderr
     (recorded,) = lines(ran.stderr, RECORDED)
     assert recorded_path(root, recorded).is_file()
-    assert lines(ran.stderr, NEXT) == [
+    assert steps(ran.stderr) == [
         f"digline: next: digline compare --suite suite.py --run latest{COMPARE_SAYS}"
     ]
 
@@ -158,10 +173,10 @@ def test_a_reference_accepted_on_its_schema_says_next_migrate(tmp_path: Path) ->
     )
     assert ran.returncode == EXIT_OK, ran.stderr
     assert len(lines(ran.stderr, RECORDED)) == 1
-    assert lines(ran.stderr, NEXT) == [
+    assert steps(ran.stderr) == [
         f"digline: next: digline migrate --suite suite.py{MIGRATE_SAYS}"
     ]
-    pasted(root, lines(ran.stderr, NEXT)[0])
+    pasted(root, steps(ran.stderr)[0])
     compared = cli(root, "compare", "--suite", "suite.py", "--run", "latest")
     assert compared.returncode == EXIT_OK, compared.stderr
 
@@ -191,11 +206,11 @@ def test_the_migrate_line_repeats_the_options_that_move_where_it_looks(
         "--accepting-baseline-schema", str(SCHEMA_VERSION - 1),
     )  # fmt: skip
     assert ran.returncode == EXIT_OK, ran.stderr
-    assert lines(ran.stderr, NEXT) == [
+    assert steps(ran.stderr) == [
         "digline: next: digline migrate --suite suite.py "
         f"--root store --tenant acme --env dev{MIGRATE_SAYS}"
     ]
-    pasted(tmp_path, lines(ran.stderr, NEXT)[0])
+    pasted(tmp_path, steps(ran.stderr)[0])
 
 
 def test_nothing_judged_says_recorded_and_no_next(tmp_path: Path) -> None:
@@ -203,7 +218,7 @@ def test_nothing_judged_says_recorded_and_no_next(tmp_path: Path) -> None:
     assert ran.returncode == EXIT_UNJUDGED, ran.stderr
     (recorded,) = lines(ran.stderr, RECORDED)
     assert recorded_path(tmp_path, recorded).is_file()
-    assert lines(ran.stderr, NEXT) == []
+    assert steps(ran.stderr) == []
 
 
 def test_nothing_judged_says_no_next_with_a_reference_present(tmp_path: Path) -> None:
@@ -214,7 +229,7 @@ def test_nothing_judged_says_no_next_with_a_reference_present(tmp_path: Path) ->
     ran = cli(root, "run", "--suite", "suite.py")
     assert ran.returncode == EXIT_UNJUDGED, ran.stderr
     assert len(lines(ran.stderr, RECORDED)) == 1
-    assert lines(ran.stderr, NEXT) == []
+    assert steps(ran.stderr) == []
 
 
 def test_a_refusal_on_the_schema_says_neither(tmp_path: Path) -> None:
@@ -231,7 +246,7 @@ def test_a_refusal_on_the_schema_says_neither(tmp_path: Path) -> None:
     assert ran.returncode == EXIT_USAGE, ran.stderr
     assert "could not be compared" in ran.stderr
     assert lines(ran.stderr, RECORDED) == []
-    assert lines(ran.stderr, NEXT) == []
+    assert steps(ran.stderr) == []
     assert sorted((root / ".digline").glob("*/runs/*/*.json")) == runs_before
 
 
@@ -241,7 +256,7 @@ def test_a_failure_before_writing_says_neither(tmp_path: Path) -> None:
     assert ran.returncode == EXIT_USAGE, ran.stderr
     assert "has no attribute 'target'" in ran.stderr
     assert lines(ran.stderr, RECORDED) == []
-    assert lines(ran.stderr, NEXT) == []
+    assert steps(ran.stderr) == []
     assert not list(tmp_path.glob(".digline/*/runs/*/*.json"))
 
 
@@ -286,19 +301,19 @@ def test_next_repeats_the_options_that_move_where_it_looks(tmp_path: Path) -> No
         tmp_path, "run", "--suite", "suite.py", *given, "--target", "suite.py:target"
     )
     assert ran.returncode == EXIT_OK, ran.stderr
-    assert lines(ran.stderr, NEXT) == [
+    assert steps(ran.stderr) == [
         "digline: next: digline report --suite suite.py --run latest --locale en "
         f"--out report.html --root store --tenant acme --env dev{REPORT_SAYS}",
         "digline: next: digline promote --suite suite.py --run latest "
         "--replacing none --root store --tenant acme --env dev "
         f"--target suite.py:target{PROMOTE_SAYS}",
     ]
-    report_line, promote_line = lines(ran.stderr, NEXT)
+    report_line, promote_line = steps(ran.stderr)
     pasted(tmp_path, report_line)
     assert (tmp_path / "report.html").is_file()
     pasted(tmp_path, promote_line)
     again = cli(tmp_path, "run", "--suite", "suite.py", *given)
-    assert lines(again.stderr, NEXT) == [
+    assert steps(again.stderr) == [
         "digline: next: digline compare --suite suite.py --run latest "
         f"--root store --tenant acme --env dev{COMPARE_SAYS}"
     ]
@@ -320,15 +335,64 @@ def pasted(root: Path, line: str) -> subprocess.CompletedProcess[str]:
     return done
 
 
+def test_the_last_next_line_opens_the_view_where_this_run_looked(
+    tmp_path: Path,
+) -> None:
+    """`view` last, with the options that move where it looks and the target:
+    read by the parser `digline` itself uses, never pasted, because it is a
+    server and does not return."""
+    from digline.cli.main import build_parser
+
+    store = tmp_path / "store"
+    store.mkdir()
+    repo(tmp_path)
+    given = ("--root", "store", "--tenant", "acme", "--env", "dev")
+    ran = cli(
+        tmp_path, "run", "--suite", "suite.py", *given, "--target", "suite.py:target"
+    )
+    assert ran.returncode == EXIT_OK, ran.stderr
+    shown = lines(ran.stderr, NEXT)[-1]
+    assert shown == (
+        "digline: next: digline view --suite suite.py --root store --tenant acme "
+        f"--env dev --target suite.py:target{VIEW_SAYS}"
+    )
+    words = shlex.split(shown.removeprefix(NEXT), comments=True)
+    args = build_parser().parse_args(words[1:])
+    assert (args.command, args.suite, args.root, args.target) == (
+        "view",
+        "suite.py",
+        "store",
+        "suite.py:target",
+    )
+    # After a reference, too: the line follows `compare`.
+    kept = cli(
+        tmp_path,
+        "promote",
+        "--suite",
+        "suite.py",
+        "--run",
+        "latest",
+        "--replacing",
+        "none",
+        *given,
+        "--target",
+        "suite.py:target",
+    )
+    assert kept.returncode == EXIT_OK, kept.stderr
+    again = cli(tmp_path, "run", "--suite", "suite.py", *given)
+    assert lines(again.stderr, NEXT)[-2].endswith(COMPARE_SAYS)
+    assert lines(again.stderr, NEXT)[-1].startswith(f"{NEXT}digline view ")
+
+
 def test_each_next_line_pasted_whole_runs(tmp_path: Path) -> None:
     root = repo(tmp_path)
     first = cli(root, "run", "--suite", "suite.py")
-    report_line, promote_line = lines(first.stderr, NEXT)
+    report_line, promote_line = steps(first.stderr)
     pasted(root, report_line)
     assert (root / "report.html").is_file()
     pasted(root, promote_line)
     second = cli(root, "run", "--suite", "suite.py")
-    (compare_line,) = lines(second.stderr, NEXT)
+    (compare_line,) = steps(second.stderr)
     compared = pasted(root, compare_line)
     assert "Nothing got worse" in compared.stdout
 
@@ -337,7 +401,7 @@ def test_a_suite_path_with_a_space_is_quoted_so_it_pastes(tmp_path: Path) -> Non
     root = repo(tmp_path, name="my suite.py")
     ran = cli(root, "run", "--suite", "my suite.py")
     assert ran.returncode == EXIT_OK, ran.stderr
-    for line in lines(ran.stderr, NEXT):
+    for line in steps(ran.stderr):
         assert "--suite 'my suite.py'" in line
         pasted(root, line)
 
@@ -352,7 +416,7 @@ def test_a_reference_compare_would_refuse_still_names_compare(tmp_path: Path) ->
     baseline.write_text("not json", encoding="utf-8")
     ran = cli(root, "run", "--suite", "suite.py")
     assert ran.returncode == EXIT_OK, ran.stderr
-    assert lines(ran.stderr, NEXT) == [
+    assert steps(ran.stderr) == [
         f"digline: next: digline compare --suite suite.py --run latest{COMPARE_SAYS}"
     ]
 
@@ -423,7 +487,7 @@ def run_judged(root: Path, raising: str) -> str:
     assert ran.returncode == expected, ran.stderr
     # The last `next` line: the command that acts on the run, after the
     # `report` that reads it where one is named first.
-    named = lines(ran.stderr, NEXT)
+    named = steps(ran.stderr)
     return named[-1] if named else ""
 
 

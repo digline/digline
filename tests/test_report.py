@@ -727,7 +727,7 @@ def test_the_cases_are_grouped_by_what_each_verdict_is() -> None:
     assert "What met its threshold (1)" in document
     # Every case reaches exactly one section, and none is dropped.
     for case_id in ("capital-of-italy", "capital-of-france", "capital-of-spain"):
-        assert document.count(f"<code>{case_id}</code>") == 1
+        assert document.count(f'<code class="case">{case_id}</code>') == 1
 
 
 def test_the_worst_sections_are_open_and_the_passing_one_is_not() -> None:

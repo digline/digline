@@ -2115,7 +2115,7 @@ def reviewed_section(run: Run, locale: Locale, *, reasons: bool) -> str:
             why = verdict.reason if reasons else phrase(locale, "reason.unavailable")
             rows.append(
                 "<tr>"
-                f"<td><code>{escape(case.case_id)}</code></td>"
+                f'<td><code class="case">{escape(case.case_id)}</code></td>'
                 f"<td><code>{escape(reviewed.check or verdict.score.name)}</code></td>"
                 f"<td>{escape(said)}</td>"
                 f"<td><b>{escape(result)}</b> {escape(agreement)}</td>"
@@ -2481,7 +2481,7 @@ def calibration_section(run: Run, locale: Locale, *, reasons: bool) -> str:
             why = verdict.reason if reasons else phrase(locale, "reason.unavailable")
             rows.append(
                 "<tr>"
-                f"<td><code>{escape(case.case_id)}</code></td>"
+                f'<td><code class="case">{escape(case.case_id)}</code></td>'
                 f"<td><code>{escape(band.check)}</code></td>"
                 f"<td><b>{escape(result)}</b> {escape(where)}</td>"
                 f"<td>{fmt_score(band.low)}–{fmt_score(band.high)}</td>"
@@ -3348,7 +3348,7 @@ def _row(
     reason = _reason(delta, locale, available=reasons, error_kind=error_kind)
     return (
         "<tr>"
-        f"<td><code>{escape(delta.case_id)}</code></td>"
+        f'<td><code class="case">{escape(delta.case_id)}</code></td>'
         f"<td><code>{escape(delta.assertion)}</code></td>"
         f"<td>{escape(check_line(delta, locale=locale, coincides=coincides))}</td>"
         f"<td>{escape(reason)}</td>"
@@ -3360,7 +3360,7 @@ def _suspended_row(case: CaseResult, locale: Locale, *, reasons: bool) -> str:
     stated = case.suspended if reasons else phrase(locale, "reason.unavailable")
     return (
         "<tr>"
-        f"<td><code>{escape(case.case_id)}</code></td>"
+        f'<td><code class="case">{escape(case.case_id)}</code></td>'
         f"<td>{escape(stated or '')}</td>"
         "</tr>"
     )
@@ -4293,7 +4293,7 @@ def _run_verdict_row(
     )
     return (
         "<tr>"
-        f"<td><code>{escape(case_id)}</code></td>"
+        f'<td><code class="case">{escape(case_id)}</code></td>'
         f"<td><code>{escape(verdict.score.name)}</code></td>"
         f"<td><b>{escape(result)}</b> / {fmt_score(verdict.threshold)}"
         f"{'' if not counted else ' · ' + escape(counted)}</td>"

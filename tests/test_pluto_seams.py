@@ -363,9 +363,9 @@ def next_line(
     )
     monkeypatch.chdir(root)
     assert cli_main.main(["run", "--suite", "suite.py"]) == EXIT_OK
-    # The last `next` line: where a `report` line reads the run first, the
-    # one after it is the command that acts on it.
-    return [x for x in capsys.readouterr().err.splitlines() if x.startswith(NEXT)][-1]
+    # The command that acts on the run: where a `report` line reads it first,
+    # the one after it, and before the `view` line every run ends with.
+    return [x for x in capsys.readouterr().err.splitlines() if x.startswith(NEXT)][-2]
 
 
 def test_a_contradicted_run_is_told_to_explain_and_why(
@@ -411,7 +411,10 @@ def test_the_runs_own_exit_decides_even_where_promote_would_take_it(
     )
     monkeypatch.chdir(tmp_path)
     assert cli_main.main(["run", "--suite", "suite.py"]) == EXIT_OK
-    (line,) = [x for x in capsys.readouterr().err.splitlines() if x.startswith(NEXT)]
+    line, shown = [
+        x for x in capsys.readouterr().err.splitlines() if x.startswith(NEXT)
+    ]
+    assert shown.startswith(f"{NEXT}digline view "), shown
     assert "digline explain" in line, line
     assert "digline promote" not in line, line
 

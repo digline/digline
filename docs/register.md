@@ -175,8 +175,9 @@ writes the reason in the commit message.
 ## From the page
 
 [`digline view`](view.md)'s comparison of a run against the reference shows,
-beside the bar, this command for each of the three dispositions, with the run
-on the page, the suite file the server was started with and its `--root`:
+under the verdict, this command for each of the three dispositions, with the
+run on the page, the suite file the server was started with and its `--root`.
+It is optional: the verdict stands without it, and the page says so.
 
 ```text
 digline register --suite suite.py --run KEY --disposition accepted

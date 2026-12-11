@@ -8,6 +8,7 @@ there before as absent, so the old wording cannot come back unnoticed.
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -240,3 +241,113 @@ def test_a_suite_with_no_capture_answers_a_page_not_a_400(
     assert "declares no capture source" in page
     assert '<nav class="bar">' in page
     assert "record.md" in page
+
+
+# --------------------------------------------------------------------------- #
+# The register after the verdict, and optional
+# --------------------------------------------------------------------------- #
+
+
+def test_the_register_follows_the_verdict_and_says_it_is_optional() -> None:
+    from tests._helpers import REGISTER
+    from tests.test_view import RUN_A
+
+    from digline.report.pages import compare_page
+
+    page = compare_page(
+        RUN_B, RUN_A, locale="en", suite="brief", declared=None, register=REGISTER
+    )
+    verdict = page.index('<section class="answer')
+    block = page.index('<section class="register">')
+    assert block > verdict
+    assert block > page.index("</nav>")
+    section = page[block : page.index("</section>", block)]
+    assert "Optional: the verdict above stands without it." in section
+    assert "https://digline.dev/product/register/#from-the-page" in section
+
+
+# --------------------------------------------------------------------------- #
+# Case ids link to their history
+# --------------------------------------------------------------------------- #
+
+
+def test_case_ids_link_to_their_history_on_the_served_pages_only() -> None:
+    from tests._helpers import REGISTER
+    from tests.test_view import RUN_A
+
+    from digline.report.pages import compare_page, diff_page, run_page
+
+    served = {
+        "comparison": compare_page(
+            RUN_B, RUN_A, locale="en", suite="brief", declared=None, register=REGISTER
+        ),
+        "alone": run_page(RUN_A, locale="en", suite="brief"),
+        "diff": diff_page(RUN_A, RUN_B, locale="en", suite="brief", keys=("a", "b")),
+    }
+    for name, page in served.items():
+        assert '<a href="/case/' in page, name
+        assert '?locale=en"><code class="case">' in page, name
+    # The control: the document `digline report` writes has no server behind
+    # it, so it marks the ids and links none.
+    _, run, baseline = a_comparison()
+    from digline.core.compare import compare
+
+    document = render_html(
+        compare(run, baseline), run, baseline, locale="en", declared=None
+    )
+    assert '<code class="case">' in document
+    assert "/case/" not in document
+
+
+def test_the_suite_page_links_each_case(repo: Path) -> None:
+    with server(repo) as (base, _line):
+        status, page = get(f"{base}suite/acme-bank/qa/")
+    assert status == 200, page
+    assert (
+        '<a href="/case/capital-it?locale=en"><code class="case">capital-it</code></a>'
+        in page
+    )
+
+
+# --------------------------------------------------------------------------- #
+# The quickstart ends on the page, and the page's guide reads for its users
+# --------------------------------------------------------------------------- #
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_quickstart_ends_by_opening_the_view() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    quickstart = readme.split("## Quickstart\n")[1].split("\n## ")[0]
+    assert "digline view --suite suite.py" in quickstart
+    blocks = re.findall(r"```[a-z =]*\n(.*?)```", quickstart, flags=re.S)
+    assert blocks[-1] == "digline view --suite suite.py\n"
+
+
+def test_the_view_guide_names_no_function_and_no_adr_in_its_body() -> None:
+    """For the person at the page: the reasons and the records are at the end,
+    under one heading, and the body names what is on the screen."""
+    page = (ROOT / "docs" / "view.md").read_text(encoding="utf-8")
+    body, reasons = page.split("## Why it works this way\n")
+    assert "adr/" not in body
+    assert "adr/" in reasons
+    for name in (
+        "render_html",
+        "render_run_html",
+        "promote_baseline",
+        "import_listing",
+        "import_elect",
+        "record_compare",
+        "recorder_status",
+        "switch_on",
+        "acknowledge_calls",
+        "digline.host",
+        "digline.report.pages",
+        "compare()",
+    ):
+        assert name not in body, name
+    # The run list as it is: the columns it draws, and none for an aggregate
+    # unless the suite declares one.
+    for column in ("*Run*", "*Environment*", "*Code version*", "*Cases*", "*Actions*"):
+        assert column in body, column
+    assert "only where the suite declares an aggregate" in body

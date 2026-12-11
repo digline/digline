@@ -714,14 +714,24 @@ def _next_commands(
     **A partial measurement is read back by its key**, `partial_key`, and by
     nothing else: `latest` steps over it, `compare` and `promote` refuse it.
     (ADR 0076 §3)
+
+    **And `view` last, on every run**: the same run, its comparison and its
+    cases on a page, which a first reading did not find from the terminal. It
+    is a line of its own after the others, so the lines before it read as
+    they did.
     """
+    view = ["digline", "view", "--suite", args.suite, *_where(args, target=True)]
+    shown = (
+        f"{shlex.join(view)}  # shows the runs, the comparison and each case on a page"
+    )
     if partial_key is not None:
         words = ["digline", "explain", "--suite", args.suite, "--run", partial_key]
         words += _where(args, target=False)
         return [
             f"{shlex.join(words)}  # reads this partial measurement back; "
             "diff reads it beside another partial measurement taken with the "
-            "same --case, --samples and --min-agreement"
+            "same --case, --samples and --min-agreement",
+            shown,
         ]
     if baseline_found and args.accepting_baseline_schema is not None:
         words = ["digline", "migrate", "--suite", args.suite]
@@ -743,10 +753,10 @@ def _next_commands(
     words += _where(args, target=not baseline_found and promotable)
     following = [f"{shlex.join(words)}  # {does}"]
     if baseline_found or not promotable:
-        return following
+        return [*following, shown]
     read = ["digline", "report", "--suite", args.suite, "--run", "latest"]
     read += ["--locale", "en", "--out", "report.html", *_where(args, target=False)]
-    return [f"{shlex.join(read)}  # read it before you promote", *following]
+    return [f"{shlex.join(read)}  # read it before you promote", *following, shown]
 
 
 def _partial(args: argparse.Namespace, suite: Suite) -> Suite:

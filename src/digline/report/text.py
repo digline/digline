@@ -1948,6 +1948,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "carries {value!r}."
         ),
         "view.register.title": "Record what you decided about this comparison",
+        "view.register.optional": (
+            "Optional: the verdict above stands without it. The register keeps "
+            "what a person decided about a comparison, and why, in git:"
+        ),
         "view.register.note": (
             "A disposition is a person's, and this page writes none. Run one of "
             "these where you commit: it adds a line to the register, which you "
@@ -4581,6 +4585,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "rifiutato: il numero di chiamate è un intero, e il form porta {value!r}."
         ),
         "view.register.title": "Registra cosa hai deciso di questo confronto",
+        "view.register.optional": (
+            "Facoltativo: il verdetto qui sopra vale anche senza. Il registro "
+            "tiene in git che cosa una persona ha deciso di un confronto, e "
+            "perché:"
+        ),
         "view.register.note": (
             "Una decisione è di una persona, e questa pagina non ne scrive "
             "nessuna. Lancia uno di questi comandi dove fai i commit: aggiunge "

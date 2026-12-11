@@ -61,6 +61,7 @@ from digline.host.where import SuiteFound, record_lines
 from digline.report import Locale, escape, phrase
 from digline.report.pages import (
     answer_address,
+    case_address,
     proposal_address,
     recorder_address,
     recordings_address,
@@ -1567,7 +1568,8 @@ def state_page(
             _p(phrase(locale, "view.state.cases.count", count=len(state.cases)))
         )
         rows = "".join(
-            f"<tr><td><code>{escape(item.case_id)}</code></td><td>"
+            f'<tr><td><a href="{escape(case_address(item.case_id))}?locale={locale}">'
+            f'<code class="case">{escape(item.case_id)}</code></a></td><td>'
             + (
                 escape(", ".join(item.checks))
                 if item.checks

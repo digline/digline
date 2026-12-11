@@ -38,6 +38,20 @@ What a first reading of `digline view` and the commands around it tripped on.
   only where the runs carry one.
 - **The cost line names a side that records no calls**: *not recorded*, and
   why, where it read *unknown*.
+- **`run` ends on the page.** Its `next:` lines end with `digline view`, on
+  every run that names a next step, and the README's quickstart and the
+  Guide's first chapter end by opening it. The lines before it are as they
+  were.
+- **The register block follows the verdict** on the comparison page, where it
+  stood under the bar, and opens by saying it is optional, with a link to
+  [`register.md`](docs/register.md#from-the-page). ADR 0082 carries a dated
+  note.
+- **Case ids are links** to the case's history on the comparison, a run read
+  alone, a diff and the suite's page. The document `digline report` writes
+  marks them and links none.
+- **[`docs/view.md`](docs/view.md) is written for the person at the page**:
+  what each screen shows, the run list as it is, with an aggregate's column
+  only where the suite declares one, and the reasons and records at the end.
 
 ## 1.7.0 — 2026-12-11
 
