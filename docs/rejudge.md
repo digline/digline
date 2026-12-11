@@ -216,7 +216,7 @@ rubric was edited between the run and the round.
   `rubrics` tally, and the report has a section of its own
   ([explain](explain.md#a-re-judge-against-the-run-it-was-made-from)).
 
-## The five refusals
+## The six refusals
 
 Each one arrives before the first judge is paid, and each names what is missing.
 They are the refusals of a replay of recorded answers; `--reviewed` reads none,
@@ -246,6 +246,15 @@ every replay shares.
    than an errored check on purpose: an errored check is a declared gate quietly
    becoming a row nobody gated on, which is the thing recording the trajectory
    was for. Produce a new run with a target that reports one.
+6. **The stored run is a partial measurement.** A run of `run --case` or
+   `run --samples` is not a run of the suite, and a re-judge of one is
+   written as a run of the suite. Where the selection covered what the suite
+   asks, every case it does not set aside or each case at the suite's count,
+   the answers were all there, and in 1.7.0 and 1.7.1 the re-judge judged them,
+   carried no mark, and `compare` accepted it where it refuses the run the
+   answers came from. Re-judge a run of the suite, or read the partial
+   measurement against another run with [`digline diff`](diff.md)
+   ([ADR 0076](adr/0076-a-partial-measurement.md) §3).
 
 ## A replay is not promotable
 
