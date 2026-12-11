@@ -1286,9 +1286,16 @@ edited, and the cookie kept by one engine and not by another.
    It follows the boxes as you tick them. Press *Plan the run*. The page *What
    this run will be* says, under *The calls it plans*, `tenant 'northwind' · 1
    case × 1 sample = 1 call to the target`, and below it `A partial
-   measurement: 1 of 4 cases × 1 samples, where the suite asks 1`. Then comes
+   measurement: 1 of 4 cases × 1 samples, as the suite asks`. Then comes
    an estimate from the baseline run. Nothing has been called yet:
    `.digline/northwind/runs/support/` still holds one file.
+   *Corrected 2026-12-11, for 1.7.1.* This step quoted `A partial
+   measurement: 1 of 4 cases × 1 samples, where the suite asks 1`, the line
+   1.7.0 printed. Since 1.7.1 a measurement taken at the suite's own samples
+   reads *as the suite asks*, and the line goes on to say what `diff` reads
+   it beside. Only the text changed: the launch form, the count, the ceiling,
+   the state page at `/run` and the promote form's refusal did not, so by the
+   sentence above the walkthrough was not owed for 1.7.1.
 4. **What must fail: a wrong count.** Type `2` in the field and press *Run
    it*. A `400`: *Nothing was written. calls=2 does not match this suite,
    which plans 1 calls to the target*. The runs directory still holds one
@@ -2092,7 +2099,15 @@ text: a release has to be earned by a change a user can meet.
 Ruled 2026-09-30, after four releases in a row had given the same answer to
 the same diff: v0.22.0, v0.23.0, v0.24.0 and v0.24.1.
 
-Carried today: **nothing.** The list's first entry was `pytest-digline` 0.2.0,
+Carried today: **`pytest-digline` 0.7.0**, published by
+`pytest-digline-v0.7.0`. `1105ae9a`, of 2026-12-07, added four comment lines
+to `plugin.py`, in `_failing`, saying that from digline 1.6 such a delta's
+outcome is `not_compared` and the flag still reads it. Nothing that runs
+changed and nothing a user reads. *Entered 2026-12-11, cutting 1.7.1*: the
+diff was there at the cuts of 1.6.0, 1.6.1 and 1.7.0 too, and none entered it.
+It rides `pytest-digline`'s next real release.
+
+The list's first entry was `pytest-digline` 0.2.0,
 published by `v0.19.0`: `1653ce6` changed `plugin.py` on two lines, an import
 under `TYPE_CHECKING` and one annotation. It rode `pytest-digline` 0.2.1, a
 real release for the refusals the delta-pass over 0.25.1 found, and came out
