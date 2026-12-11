@@ -2798,6 +2798,67 @@ tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
 
+- **v1.7.0 — a minor, the core alone on its tag, and schema 26.** Read by
+  the follow-up's session, from the APIs and the logs, after the tag. The
+  bump was already on `main`; #1167, the release, merged at 08:41:01Z as
+  `b3e2bfb7`. `tools/tag_names.py "digline 1.7.0"` on `b3e2bfb7` named one
+  package, exit 0. The tag object is `93acd7f6`, its tagger date 08:41:31Z,
+  and `publish` (`48747134713`) was created at 08:41:42Z.
+  - **Attempt 1 failed before any upload.** In `TestPyPI, then install from
+    it`, the attestation's signature got `500` from `rekor.sigstore.dev` at
+    08:43:20Z, *unexpected result from transparency log*. TestPyPI and PyPI
+    then answered `404` for `digline/1.7.0/json`, with `1.6.1` on TestPyPI
+    `200` as the control. The failed jobs were re-run at 08:44:01Z, and
+    attempt 2 read `success`, every job green, the GitHub Release, the
+    site's rebuild, the MCP registry's job and the four jobs of the
+    provenance among them; the last ended at 08:51:00Z. The MCP registry's
+    job found digline-mcp 0.11.1 already held and skipped the publish; read
+    from the registry afterwards, its newest entry is still 0.11.1, of
+    2026-12-04.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 08:47:47Z; the `PyPI` job was
+    created at 08:47:47Z and started at 08:47:57Z. Release follow-up #1168
+    ticked *the publish run records an approved*.
+  - **The index**: the wait's first read, at 08:48:23Z, saw serial
+    44737976, and the second, at 08:48:33Z, saw 44935531 and `digline==1.7.0`
+    served after 10s. Read from outside at 08:50Z: PyPI lists 1.7.0, its
+    wheel and its sdist, while the project's `latest` still read 1.6.1; at
+    08:51:15Z it read 1.7.0.
+  - **The provenance and the counts were not read** by this session: no
+    `slsa-verifier` run, and the `PASSED`, `publish` and `skip` lines were not
+    counted.
+  - **`docker-publish` (`48747134086`, step 2)** read `success`. The
+    quickstart job's runner-side wait read serial 44737976 every 30s from
+    08:41:56Z and 44935531 at 08:48:27Z; inside its build the four pins were
+    `served` after 0s. In the multi-arch build the four pins were `served`
+    after 0s too. `1.7.0`, `1.7` and `latest` read one digest from the
+    registry, anonymously, after the run ended,
+    `sha256:6ad83384e2d472f2a6c3eaaba19b9ef2ff10cb664e16d508ca027c941b217468`.
+    Its last job dispatched `image-scan` (`48748877933`, `success`), whose
+    counts this session did not read.
+  - **The capture (step 6)**: the capture ran, and the pair was present for
+    digline in both builds: in the quickstart's build and in the multi-arch
+    build `wait` and `pip` both read serial 44935531. Both builds began after
+    the upload, so it had nothing to explain.
+  - **The examples (steps 3 and 5)**: this pull request moves the eight
+    locks to digline 1.7.0 with `--upgrade-package digline`, written by uv
+    0.13.7. No plugin moved, so no other package is named. The schema moved
+    from 25 to 26 and every example's baseline is at 26, so the twelve
+    floors rise to `digline>=1.7.0,<2` with the locks. Eleven reports were
+    rendered against the published 1.7.0, each run from a clean tree in a
+    chain from the locks' commit with no provider key in the environment,
+    each naming a commit `HEAD` reaches and none `-dirty`; `prompt-first` is
+    held by judgement, as a live measurement. With times, commits and keys
+    masked, no line of any report moved. `rag`'s `digline report` exits 1,
+    because the comparison it renders says six checks got worse, as its
+    1.6.1 report did. `support-agent`'s judge replayed its recording: its
+    counts read 0 in and 0 out. The dispatch of `ci.yml` waits for this pull
+    request's merge.
+  - **The action (step 7)** is moved by Alessandro, and this session did not
+    touch it. Read on #1168 at 08:51:55Z, `main` and `v1` of digline-action
+    both default to 1.6.1.
+  - **The plugins**: none moved. Every plugin PyPI serves admits digline
+    1.7.0, the line release-followup ticked on #1168.
 - **v1.6.1 — a patch, the core alone on its tag.** Read by the follow-up's
   session, from the APIs and the logs, after the tag. Cut in two pull
   requests: #1139, the bump, merged at 17:57:49Z as `ed9c4d28`; #1140, the

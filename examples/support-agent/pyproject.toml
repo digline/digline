@@ -11,7 +11,7 @@ dependencies = [
     # the floor moves with them. No gate checks it yet, and this sentence is
     # that gate's specification (RELEASING.md, step 5). The cap is the next
     # major: from 1.0.0 a minor breaks no public Python signature.
-    "digline>=1.4.0,<2",
+    "digline>=1.7.0,<2",
     # The judge, and the price list the agent's cost is read from. It brings
     # the `anthropic` SDK, which the live path calls and the replay reads its
     # reply type from.

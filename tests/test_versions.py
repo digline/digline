@@ -1433,9 +1433,6 @@ RECORDED: dict[str, dict[str, str]] = {
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
         "kind of floor",
-        "1.4.0": "'under a `digline>=1.4.0,<2` pin': the floor the example's "
-        "pyproject pins, which rises after each tag with the example locks "
-        "(RELEASING.md, After the tag), not a claim of the current release",
         "0.19.1": "the release that shipped tools_path, tool_calls_path and "
         "usage_path, named in the section admitting no example exercised any "
         "of them until this one did. History, and the sentence needs the "
