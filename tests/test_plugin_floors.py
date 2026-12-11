@@ -108,7 +108,8 @@ INTRODUCED: dict[str, str] = {
     # 1.1.0, the release that carries `digline.recorder`: in its tag and not
     # in 1.0.3's, which has no `src/digline/recorder.py`. The three providers' maps
     # type their stream readings with it, imported for the type checker
-    # alone; their floors are owed at the cut, in RELEASING.md's table.
+    # alone; their floors are 1.5.0, above it. *Corrected 2026-12-11:* this said
+    # "their floors are owed at the cut, in RELEASING.md's table".
     "StreamReading": "1.1.0",
     # A call a recording map declines by a rule of its own, counted by its
     # reason: digline-bedrock's InvokeModel of another family (P-1543).
@@ -174,8 +175,10 @@ INTRODUCED: dict[str, str] = {
     "exit_code": "0.6.0",
     # 0.1.0 — one localized string by key (`ae4a2af`, `v0.1.0~7`). The key the
     # session line uses, `fact.session_not_green`, is new in the core release
-    # that carries ADR 0049 §7: a widened table the import cannot see, which is
-    # why pytest-digline's floor is owed at the cut, in RELEASING.md's table.
+    # that carries ADR 0049 §7: a widened table the import cannot see.
+    # pytest-digline's floor is 1.5.0, above it. *Corrected 2026-12-11:* this
+    # said "which is why pytest-digline's floor is owed at the cut, in
+    # RELEASING.md's table".
     "phrase": "0.1.0",
     # 0.7.0 — every verdict in `error` in a run, case checks then aggregates
     # (`7df7b7f`, `v0.7.0~2^2~3`). digline-mcp's `run` tool counts them for
@@ -354,8 +357,9 @@ INTRODUCED: dict[str, str] = {
     # 1.1.0, the release that carries them: in its tag and not in 1.0.3's
     # (`git grep` of each `def` at both). pytest-digline measures as `digline
     # run` does, inside `running()` and with `around_target`, and fails a
-    # reviewed answer's row by `contradicted`; its floor is owed at the cut, in
-    # RELEASING.md's table. (ADR 0059 §1, ADR 0060 §3)
+    # reviewed answer's row by `contradicted`; its floor is 1.5.0, above it.
+    # *Corrected 2026-12-11:* this said "its floor is owed at the cut, in
+    # RELEASING.md's table". (ADR 0059 §1, ADR 0060 §3)
     "around_target": "1.1.0",
     "contradicted": "1.1.0",
     "running": "1.1.0",
@@ -363,8 +367,9 @@ INTRODUCED: dict[str, str] = {
     # readings, `where`, the recorder's status, the import's listing, the
     # comparison by setup and the proposal, and the wire's renderings of
     # each. None is in `v1.0.3`'s `src/` (`git grep` of each `def` at that
-    # tag); its floor is owed at the cut, in RELEASING.md's table. (ADR 0011
-    # §1, as noted 2026-11-06)
+    # tag); its floor is 1.5.0, above it. *Corrected 2026-12-11:* this said
+    # "its floor is owed at the cut, in RELEASING.md's table". (ADR 0011 §1, as
+    # noted 2026-11-06)
     "checked_name": "1.1.0",
     "import_listing": "1.1.0",
     "import_listing_json": "1.1.0",

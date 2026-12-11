@@ -1216,6 +1216,125 @@ you have one.
 two lines above, *it ran* or *it was not owed*, said of this walkthrough by
 name.
 
+### The walkthrough for `digline view --allow-run` (ADR 0081 §4 to §6, ADR 0076 §3)
+
+*Added 2026-12-11, for 1.7.0's tag.* The page's third write, from ADR 0081's
+Part A: a partial measurement launched from the page, in two presses, the
+plan and then the count of calls typed back. Beside it, the promote form
+meeting a partial measurement, which it refuses with a chip and no button.
+Run it before a tag whenever the launch form, the count, the ceiling, the
+state page at `/run`, or the promote form's refusal of a partial measurement
+has changed, and before 1.7.0's, the first release that carries the flag.
+
+**What has been run, and what has not.** On 2026-12-11 a session ran the
+store below and every step a request without a browser can make, with `curl`
+against the release branch's head `15078bea`:
+- the startup line, and the `303` of the printed address;
+- the plan, answered `200` and calling nothing;
+- a wrong count, answered `400` with nothing written;
+- the right count, answered `303` to `/run`, then the run finished and its
+  file was written;
+- the row marked `%` with the chip *partial* and no button;
+- a promotion of that run forced by hand, answered `400`, with
+  `git diff .digline/*/baselines/` empty;
+- a launch with no cookie, answered `403`, and the printed address opened
+  again, answered `403`.
+
+**No person has run the steps in a browser yet.** The browser shows what
+`curl` cannot: the line under each button following the form as it is
+edited, and the cookie kept by one engine and not by another.
+
+**What it needs.**
+
+- **A store with a baseline, offline.** The quickstart's target and judge
+  are functions in its own files, so no step calls a provider or a model. In
+  a scratch copy, so nothing in the repository moves:
+
+  ```sh
+  rm -rf /tmp/walk-run && cp -r examples/quickstart /tmp/walk-run && cd /tmp/walk-run
+  git init -q && git add -A && git commit -qm walk
+  uv run --project <digline checkout> digline run --suite suite.py
+  uv run --project <digline checkout> digline promote --suite suite.py --run latest --replacing none
+  git add .digline && git commit -qm baseline
+  ```
+
+  **Commit the baseline**, as for `--allow-promote`: step 7 reads the refusal
+  in `git diff .digline/*/baselines/`.
+- **The digline you are releasing.** Step 0 of the `--allow-promote`
+  walkthrough, as written there: `digline.__file__` under the checkout, not
+  under `site-packages`.
+
+1. In that store, start the server with both flags:
+
+   ```sh
+   uv run --project <digline checkout> digline view --suite suite.py --allow-run --allow-promote --max-cost 0.10
+   ```
+
+   The startup line ends `promotion enabled, for the first browser that
+   opens this address; and partial measurements launched from the page
+   under --allow-run, each stopped above 0.1 USD — ctrl-c to stop`. If it
+   says nothing of `--allow-run`, you are not running the code under test.
+2. Click the address the startup line prints. The runs page loads, and the
+   address bar ends in `/`, **without** `?launch=`. Under the runs is
+   *Measure a few cases*, with three boxes: `where-is-my-order`,
+   `how-do-i-return` and `is-it-waterproof`. The suspended
+   `refund-status` is not offered.
+3. Tick `where-is-my-order` alone, and **read the line under the button**:
+   `digline run --suite suite.py --max-cost 0.1 --case where-is-my-order`.
+   It follows the boxes as you tick them. Press *Plan the run*. The page *What
+   this run will be* says, under *The calls it plans*, `tenant 'northwind' · 1
+   case × 1 sample = 1 call to the target`, and below it `A partial
+   measurement: 1 of 4 cases × 1 samples, where the suite asks 1`. Then comes
+   an estimate from the baseline run. Nothing has been called yet:
+   `.digline/northwind/runs/support/` still holds one file.
+4. **What must fail: a wrong count.** Type `2` in the field and press *Run
+   it*. A `400`: *Nothing was written. calls=2 does not match this suite,
+   which plans 1 calls to the target*. The runs directory still holds one
+   file.
+5. Go back, type `1`, and press *Run it*. The page moves to `/run`, *The run
+   launched from this page*, which says *Running* or, on a reload, *Finished:
+   run <key>.* It offers *Read it alone* and says *No other partial
+   measurement at these samples, under this configuration, to diff it
+   against.* The runs directory now holds two files. Press *Read it alone*:
+   the run's page opens under a first line that says it is a partial
+   measurement.
+6. Open *Runs* in the menu. The new row is marked `%`, and where a row has
+   *Make baseline* it has the chip *partial* and no button. Hold the pointer
+   on the chip: *This run is a partial measurement, the cases and the samples
+   chosen at launch, so it cannot become a baseline: a reference is a
+   measurement of the suite. Run the suite.*
+7. **What must fail: the partial measurement promoted.** The page offers no
+   button for it, and that absence is half the check. The other half is the
+   store's refusal, which the page cannot show without a button, so make the
+   request the button would make, from the terminal, with the browser's
+   cookie. In the browser's developer tools, copy the cookie the server set
+   for `127.0.0.1`, named `digline-view-<port>`, as `name=value`, then:
+
+   ```sh
+   curl -s -H 'Origin: http://127.0.0.1:<port>' -H 'Cookie: <the cookie>' \
+     --data 'locale=en&run=<the partial key>&replacing=<the baseline key>' \
+     http://127.0.0.1:<port>/promote
+   ```
+
+   It is refused, *Refused: run <key> is a partial measurement (1 case × 1
+   samples): a reference is a measurement of the suite. Run the suite*, and
+   `git diff .digline/*/baselines/` shows nothing.
+8. **What must fail: another browser.** In a private window, open the bare
+   `http://127.0.0.1:<port>/`, tick a case and press *Plan the run*. A
+   `403`: *this request carries no cookie from this server*. Then paste
+   the address step 2 opened into that window: a `403` saying it has already
+   been opened. The runs directory still holds two files.
+9. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
+   `rm -rf /tmp/walk-run`.
+
+**If a write in step 4, 7 or 8 succeeds, stop: the tag waits**, as for
+`--allow-promote`. Do it in the browser you use, and in a second engine if
+you have one.
+
+**Where it is recorded:** the release's own changelog entry, in one of the
+two lines above, *it ran* or *it was not owed*, said of this walkthrough by
+name.
+
 ## Before the tag: the gates
 
 Run **exactly what CI runs**, from the repository root:
