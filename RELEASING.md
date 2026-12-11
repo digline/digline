@@ -2099,7 +2099,15 @@ text: a release has to be earned by a change a user can meet.
 Ruled 2026-09-30, after four releases in a row had given the same answer to
 the same diff: v0.22.0, v0.23.0, v0.24.0 and v0.24.1.
 
-Carried today: **nothing.** The list's first entry was `pytest-digline` 0.2.0,
+Carried today: **`pytest-digline` 0.7.0**, published by
+`pytest-digline-v0.7.0`. `1105ae9a`, of 2026-12-07, added four comment lines
+to `plugin.py`, in `_failing`, saying that from digline 1.6 such a delta's
+outcome is `not_compared` and the flag still reads it. Nothing that runs
+changed and nothing a user reads. *Entered 2026-12-11, cutting 1.7.1*: the
+diff was there at the cuts of 1.6.0, 1.6.1 and 1.7.0 too, and none entered it.
+It rides `pytest-digline`'s next real release.
+
+The list's first entry was `pytest-digline` 0.2.0,
 published by `v0.19.0`: `1653ce6` changed `plugin.py` on two lines, an import
 under `TYPE_CHECKING` and one annotation. It rode `pytest-digline` 0.2.1, a
 real release for the refusals the delta-pass over 0.25.1 found, and came out
