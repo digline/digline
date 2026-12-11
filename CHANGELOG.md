@@ -6,6 +6,25 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+A correction to 1.7.0. No public name, option, `--json` key,
+`SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+
+### Fixed
+
+- **`rejudge` refuses a partial measurement.** A run of `run --case` that
+  named every case the suite does not set aside, or of `run --samples` at the
+  suite's own count, recorded every answer a re-judge reads, and in 1.7.0 and
+  1.7.1 a re-judge of it judged them as a run of the suite. The run it wrote
+  carried no `partial`, so `compare` accepted it with exit `0` where it
+  refuses the run the answers came from with exit `64`. `rejudge` now refuses
+  it with exit `64`, before the first judge is paid, and names the run as a
+  partial measurement. A partial measurement that covered less was already
+  refused, by the case or the count it lacked. `rejudge --reviewed` reads no
+  recorded answer and did not move. ([ADR
+  0076](docs/adr/0076-a-partial-measurement.md) §3)
+
 ## 1.7.1 — 2026-12-11
 
 digline **1.7.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
