@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.7.1 — unreleased
+## 1.7.1 — 2026-12-11
 
 digline **1.7.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** what a page and a command say, what the source distribution
@@ -89,6 +89,23 @@ Where an upgrade finds its notes.
   nothing else. The programs stay, without the bit, and the smoke test that
   runs before every push of the image fails on one left. A derived image that
   installs as root says `USER root`, which needs none of them.
+
+### Seen working in a browser — not owed
+
+- **None of the three walkthroughs was owed for 1.7.1, and none ran.**
+  Nothing in the launch key, the hand-over or the promote form of
+  `--allow-promote`, in the key, the forms, the lines under the buttons or
+  the script that keeps them equal to the form of `--allow-record`, or in the
+  launch form, the count, the ceiling, the state page at `/run` or the
+  promote form's refusal of a partial measurement of `--allow-run`, changed
+  since 1.7.0. Between `v1.7.0` and `64beacab`, `src/` moves in ten files,
+  and no added or removed line names a form, a button, an input, a cookie,
+  the launch key, the hand-over or the launch pages. What a person meets
+  moved in words and links: a partial measurement's row links *Read alone*,
+  case ids link to their history, and Recordings and Review on a suite with
+  no capture source answer a page with no form where they answered `400`.
+  The plan page's line on a partial measurement changed its wording, and
+  `RELEASING.md` quotes it as 1.7.1 prints it.
 
 ## 1.7.0 — 2026-12-11
 

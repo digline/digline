@@ -1286,9 +1286,16 @@ edited, and the cookie kept by one engine and not by another.
    It follows the boxes as you tick them. Press *Plan the run*. The page *What
    this run will be* says, under *The calls it plans*, `tenant 'northwind' · 1
    case × 1 sample = 1 call to the target`, and below it `A partial
-   measurement: 1 of 4 cases × 1 samples, where the suite asks 1`. Then comes
+   measurement: 1 of 4 cases × 1 samples, as the suite asks`. Then comes
    an estimate from the baseline run. Nothing has been called yet:
    `.digline/northwind/runs/support/` still holds one file.
+   *Corrected 2026-12-11, for 1.7.1.* This step quoted `A partial
+   measurement: 1 of 4 cases × 1 samples, where the suite asks 1`, the line
+   1.7.0 printed. Since 1.7.1 a measurement taken at the suite's own samples
+   reads *as the suite asks*, and the line goes on to say what `diff` reads
+   it beside. Only the text changed: the launch form, the count, the ceiling,
+   the state page at `/run` and the promote form's refusal did not, so by the
+   sentence above the walkthrough was not owed for 1.7.1.
 4. **What must fail: a wrong count.** Type `2` in the field and press *Run
    it*. A `400`: *Nothing was written. calls=2 does not match this suite,
    which plans 1 calls to the target*. The runs directory still holds one
