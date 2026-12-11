@@ -203,6 +203,12 @@ run (§1 (d)), at the same rubric. The two runs judged the same answers under
 the same rules, so every verdict that differs between them is the judge's
 own instability, read for free and carried into §3.
 
+*Noted 2026-12-11, by [ADR 0083](0083-rejudging-another-suites-recorded-answers.md)
+§6, (d) below kept as written.* **The rubric comparison pairs within one
+suite only.** A re-judge of another suite's answers gets no rubric
+comparison, and `--from-suite` beside `--reviewed` is refused: across two
+suites, a shared name is not one check corrected.
+
 **(d) A rubric corrected, and a new round on the reviewed answers alone.**
 *Decided here:* `digline rejudge --reviewed --run KEY` judges again the
 run's reviewed answers, and nothing else, under the suite as declared now:

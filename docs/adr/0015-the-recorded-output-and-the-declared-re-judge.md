@@ -439,4 +439,10 @@ assertions where B is not the suite that produced it. `rejudge` uses the current
 suite by design, and the cross form raises a pairing question (`case_id`s that
 may not exist on both sides) that deserves its own answer rather than a flag.
 
+*Noted 2026-12-11, by [ADR 0083](0083-rejudging-another-suites-recorded-answers.md),
+the paragraph above kept as written.* **Answered there.** `digline rejudge
+--from-suite NAME` re-judges a run of another suite of the same tenant, with
+cases paired by `case_id` and the identity of the target checked, and the run
+it writes records the suite its answers came from. It rides schema train 27.
+
 **An MCP `rejudge` tool.** Waiting for something to need it, per ADR 0011 §1.

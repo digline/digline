@@ -158,6 +158,13 @@ half, still reports *declared no configuration*: it wants the type, and it is
 not repaired here. The violation stays declared, because the step still writes
 `{}`.
 
+*Noted 2026-12-11, by [ADR 0084](0084-not-recorded-and-declared-empty.md)
+§3.2, the paragraph above kept as written.* **The second half has a
+repair.** `sighting` reads a `{}` in a document that names no writer as *not
+recorded* before it would say *declared no configuration*. It needs no new
+type, and it ships before schema 27. The violation stays declared, for the
+same reason.
+
 **Why `_add_artifacts` is not repaired.** Its violation cannot be met, and
 repairing it would be wrong where it can. A document in the field with
 `artifacts: {}` and no `digline_version` was written at schema 7, 8 or 9,

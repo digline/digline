@@ -444,6 +444,15 @@ stored run would have to repeat them or skip them, and skipping them is how *"a
 comparison that runs anyway and returns numbers anyway"* gets committed.
 Deriving from the returned reference inherits every refusal for free.
 
+*Noted 2026-12-11, by [ADR 0084](0084-not-recorded-and-declared-empty.md)
+§1, the paragraph above kept as written.* **A reference from before schema
+10 is a promotion too.** `project` reads an empty `promoted_at` as proof that
+no promotion happened. A document that names no `digline_version` was
+written before promotions were stamped, so its empty `promoted_at` is *not
+recorded*, and it is projected. A document whose writer stamps every
+promotion and that carries none is still refused, with a sentence that no
+longer says *not promoted*.
+
 **It cannot be produced from a `Comparison`, and that is refused three ways.**
 The run envelope is absent — `Comparison` carries `config_changed` as a bool
 where promotion needs the hash itself, and carries no `created_at`, no

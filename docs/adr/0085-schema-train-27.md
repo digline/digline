@@ -1,0 +1,238 @@
+# ADR 0085 — Schema train 27
+
+- Status: accepted 2026-12-11
+- Shipped: unreleased
+- Date: 2026-12-11
+- Opens: `SCHEMA_VERSION` 26 → 27; `JOURNAL_VERSION` 4 → 5; `OUTPUT_VERSION`
+  8 → 9. The train leaves with 1.9.0, after 1.8.0, which moves no schema.
+  The passengers' records decide *what* each key is, and this record decides
+  *how they land together*
+- Carries: [ADR 0081](0081-launch-and-a-proposals-numbers-changed-from-the-page.md)
+  Part B, `partial.proposal`;
+  [ADR 0083](0083-rejudging-another-suites-recorded-answers.md),
+  `rejudged_from_suite`; [ADR 0084](0084-not-recorded-and-declared-empty.md)
+  §3 and §4, `SystemConfig.reported` and `SystemConfig.reviewed`, the second
+  of which is the `unreviewed` field of
+  [ADR 0030](0030-the-configuration-an-application-reports.md) §5.1
+- Does not carry: ADR 0084 §1, §2 and the order of `sighting` in §3.2, which
+  need no key and leave with 1.8.0; the rest of §9 below
+- Assumes: [ADR 0014](0014-what-may-ride-a-schema-bump.md),
+  [ADR 0055](0055-a-migration-step-that-renames.md) and
+  [ADR 0056](0056-a-migration-step-that-transforms.md), the steps that change
+  what is written; [ADR 0080](0080-schema-train-26.md), the train this one
+  follows in shape; [ADR 0034](0034-the-store-outside-and-the-reference-that-names-nothing.md)
+  §4, the projection gate
+- Touches, in `CLAUDE.md`'s *fixed* section: nothing beyond what each record
+  it carries touches
+- Number: 0085. Swept on 2026-12-11 across every ref this clone holds, every
+  worktree of this repository and the open pull requests: the highest number
+  taken was 0082, and 0083 and 0084 land beside this one
+- Owed: the three lines on digline.dev that every new record needs
+
+## Context
+
+Three records ask the run document for keys, and a schema moves once per
+release that moves it. Each record names its keys, and none says how they
+meet: one migration step, one bump of each version, one set of old readers,
+one order of landing. This record says that. It was read at `543222a1`, and
+every place cited is in that tree.
+
+## Decision
+
+### 1. The passengers
+
+| Key | Documents | Decided by |
+|---|---|---|
+| `partial.proposal`: the proposal file's digest and the `params_digest` of each check it measured | run; journal header; never in a reference, since promotion refuses a partial measurement | ADR 0081 §10 |
+| `rejudged_from_suite: {suite, verified[]}`, present only beside `rejudged_from` | run; reference never, since promotion refuses a re-judge; `--json` of `compare`, added | ADR 0083 §4, §9 |
+| `reported` on a `SystemConfig`: `declared`, `answer`, `nothing`, `no_instrument` | run, both sides; reference; journal header and case records | ADR 0084 §3.1 |
+| `reviewed: [key]` on the target's `SystemConfig`, present only beside `reported: "answer"` | run; reference; journal | ADR 0084 §4 |
+
+### 2. `SCHEMA_VERSION` 26 → 27
+
+Each key above is one whose absence means *not recorded* on a document
+written before it, or *not this case*: a re-judge of the suite's own runs,
+a partial measurement of the suite's own checks. Both are true of every
+schema-26 document by construction.
+
+### 3. `JOURNAL_VERSION` 4 → 5
+
+Measured at `543222a1`, two passengers reach the journal:
+
+- **`partial.proposal`.** The journal header holds a partial measurement
+  (`JournalHeader.partial`, `src/digline/store/protocol.py`), written by
+  `partial_to_dict` (`src/digline/store/file_store.py:2032`), the run
+  document's own serializer. A key inside `partial` is a key of the header.
+  `JournalHeader.differences` compares `partial` on resume, so a measurement
+  of a proposal resumed as a measurement of the suite's checks would be a
+  second measurement. A reader at 4 that ignored the key would do exactly
+  that, which is a misreading and not a miss.
+- **`reported` and `reviewed`.** The header writes `target_config` and
+  `judge_config` with `config_to_dict` (`file_store.py:2022`), and so does
+  each case's observed configuration (`:2180`).
+
+`rejudged_from_suite` does not reach it: `rejudge` writes no journal.
+
+A journal at version 4 is refused by name by a reader at 5, as every journal
+of another version is. A run interrupted under 1.8 is finished by 1.8, or
+started again.
+
+### 4. `OUTPUT_VERSION` 8 → 9
+
+By ADR 0083 §9. Where `rejudged_from_suite` is present,
+`run_document.rejudged_from` names a run of another suite, and two suites of
+one tenant can each hold a run with that key. That is a value whose meaning
+changes under the same key and type, the rule of 2026-10-12 as extended on
+2026-10-25 (`RELEASING.md`). The keys the passengers add to the contract go
+to `_ADDED` and are folded by this bump. Whether ADR 0084's `reported` and
+`partial.proposal` cross the wire at all is measured by `contract_diff.py`
+in the pull request that writes each.
+
+A bump of `OUTPUT_VERSION` is a minor, so the train leaves with 1.9.0.
+
+### 5. Migration
+
+- **One step, `_STEPS[26]`, which writes the version and nothing else.**
+  No passenger gives it a value to write. Absent is *not recorded*, and
+  nothing is invented: no `reported` on a configuration whose source was
+  not recorded, no `reviewed`, no `rejudged_from_suite`, no `proposal`, and
+  no `promoted_at` (ADR 0084 §5). Its nature is `WritesNothing()`, the one
+  the steps from 22 to 24 declare (`src/digline/store/migrate.py`).
+- **ADR 0056 holds of it without exception.** The step transforms nothing,
+  so the domain of ADR 0056 §1 is empty, ADR 0056 §2 is met by writing no
+  default, and §3 by accepting every document.
+- **Idempotent.** `digline migrate` on a schema-27 document writes nothing.
+- **Old readers.** A schema-27 document and a version-5 journal are refused
+  by 1.7.1 and by 1.8.0 **on their version**, never on a key. The job *The
+  old readers, built from their tags* holds it.
+- **The projection gate** classifies every new string:
+
+  | Key | Under projection |
+  |---|---|
+  | `partial.proposal`'s digests | digests, in clear (ADR 0081 §10) |
+  | `rejudged_from_suite.suite` | in clear, the committing party's own string, as `$.suite` |
+  | `rejudged_from_suite.verified[]` | in clear: digline's words |
+  | `reported` | in clear: digline's words |
+  | `reviewed[]` | as the configuration's keys: in clear where `named` holds them, tokens otherwise (ADR 0034 §17.2) |
+
+### 6. The ritual
+
+**Both halves land with the bump, in the first pull request of the
+train**, as with schema 26. The gates refuse a schema that no release row
+admits: `tests/test_example_caps.py::test_the_schema_this_workspace_writes_belongs_to_a_release`
+goes red the moment `SCHEMA_VERSION` moves while `pyproject.toml` names a
+release that wrote 26. So **1.8.0 is tagged before the train's first pull
+request lands**. Once the bump moves the workspace to 1.9.0, no release can
+be cut at 1.8 from `main`.
+
+- **The schema half.**
+  - `_STEPS`.
+  - The twelve example references, migrated: one line each, the version.
+  - `tests/test_example_caps.py` gains `RELEASED["1.9.0"] = 27`. The
+    examples' caps, `<2`, admit a minor and do not move.
+  - The tests that assert `SCHEMA_VERSION == 26` and `OUTPUT_VERSION == 8`,
+    and the pair `(26, 4)` in `tests/test_schema_train_26.py`, which a
+    `tests/test_schema_train_27.py` holds at `(27, 5)`.
+- **The version half**, by `RELEASING.md`, *Before the tag: moving the
+  number*.
+- **The plugins.** The floor does not move. Searched at `543222a1` for
+  `rejudged_from`, `.partial`, `target_config`, `judge_config`,
+  `config_to_dict`, `SystemConfig(` and `JOURNAL_VERSION` outside their
+  tests, `packages/` holds one comment and two token kinds named after
+  `target_config`, none of which reads a passenger. `from digline` is found
+  in 27 files, as the control. The plugins' tests read `OUTPUT_VERSION` and
+  `SCHEMA_VERSION` as names, never as numbers.
+- **The site.** The three lines for this record.
+- **An open pull request** whose fixtures write schema 26 takes the train by
+  merging `main`.
+
+### 7. The order of the code
+
+Four pull requests of code after the records, then the cut. Each commit is
+green on its own.
+
+0. **The records.** ADR 0083, 0084 and this one, and their site lines. Then
+   **1.8.0** is cut, carrying ADR 0084 §1, §2 and §3.2's order, which open
+   no key.
+1. **The bump.**
+   - The three versions move.
+   - `_STEPS[26]` is written.
+   - The tests move.
+   - The old readers turn around.
+   - Both halves of the ritual (§6).
+   - No new key is written yet.
+2. **ADR 0084 §3 and §4.**
+   - `reported` and `reviewed` on `SystemConfig`, the serializer, and the
+     journal.
+   - The readers: `config_deltas`, `sighting` from the key, `log` and the
+     report's review sentence, in `en` and `it`.
+   - The projection gate.
+3. **ADR 0083.**
+   - `--from-suite` and `rejudged_from_suite`.
+   - The readers, and the refusal of a rubric comparison across suites.
+   - `OUTPUT_VERSION` 9 with `_ADDED` folded, and `contract_diff.py`
+     against `543222a1` in the pull request's description.
+4. **ADR 0081 Part B.**
+   - The page's numbers of a proposal.
+   - The measurement beside the suite.
+   - `partial.proposal` in the run and in the journal header.
+5. **The cut**, by `RELEASING.md`: the `Shipped:` lines, the changelog's
+   date, and what follows the tag. The references are migrated again only
+   if a passenger after the bump changed what they hold.
+
+2 goes before 3 because 3 reads the configuration that 2 types: the identity
+check of ADR 0083 §3 compares a `target_config` that from 27 says who
+reported it.
+
+**In sessions**, estimated rather than measured: 1 for the bump, 3 for
+ADR 0084's keys, 2 for ADR 0083, 2 for ADR 0081 Part B, and 1 for the
+cut. That is nine for 1.9.0. The 2½ that 1.8.0 carries for ADR 0084 are
+not counted here.
+
+### 8. The train's test plan
+
+- **Each passenger's own test plan**, in its record.
+- **A migrated document reads as before.** A schema-26 document migrated to
+  27 gives the same `report`, `explain`, `compare` and `log` output, byte for
+  byte. The control: the same document migrated by a step that writes
+  `reported: "declared"` changes `log`'s sentence.
+- **`migrate` on 27** writes nothing.
+- **A suite that uses no new feature** writes a run whose new keys are
+  absent, except `reported`, which a run of 27 writes on both sides because
+  it records what happened, not a feature asked for. `tests/test_schema_train_27.py`
+  holds both halves.
+- **The old readers**, as §5 says.
+- **The projection gate** classifies every new string.
+- **Under `OUTPUT_VERSION` 9**, `_ADDED` is empty.
+
+### 9. What the train does not carry
+
+- ADR 0084 §1, §2 and §3.2's order: in 1.8.0, without a key.
+- Replaying a tool's recorded result inside an application: no record yet.
+- Two suites run in one execution, and promoting a cross-suite re-judge
+  (ADR 0083, *Not decided here*).
+- `artifacts: {}` read as *not recorded* (ADR 0084, *Not decided here*).
+- ADR 0075's band.
+- A store-side read of a reference without its run: a change to the
+  `ResultStore` protocol, which opens no key.
+
+## Consequences
+
+- One release moves the schema once, for three records, and the code lands
+  in four pull requests whose order this record fixes.
+- An old run migrated to 27 reads as it did. A run written at 27 says who
+  reported each configuration, whether an application's was reviewed, and
+  which suite a re-judge's answers came from.
+- A program reading `--json` meets `OUTPUT_VERSION` 9 from the third pull
+  request on.
+- 1.8.0 is the last release that can resume a journal of version 4.
+
+## Alternatives considered
+
+- **One schema bump per record.** Rejected: three bumps in one release for
+  keys that land within days of each other, three steps and three rounds of
+  the ritual.
+- **ADR 0084 §1 and §2 on the train.** Rejected: they open no key, and
+  holding them for a schema bump would hold corrections a person meets
+  today.
+- **Keep `OUTPUT_VERSION` 8.** Rejected in ADR 0083 §9.

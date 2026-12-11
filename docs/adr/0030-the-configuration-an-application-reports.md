@@ -21,6 +21,10 @@
 - Amended: 2026-09-27, after 0.21.0 shipped. **§5.1 said the `unreviewed`
   field was owed at `SCHEMA_VERSION` 17, and 17 shipped without it.** The debt
   is owed at the next schema bump, with no number. No decision moves
+- Amended: 2026-12-11, by [ADR 0084](0084-not-recorded-and-declared-empty.md)
+  §4. **§5.1 gains a dated note: the field rides schema train 27**, as
+  `SystemConfig.reviewed`. Ten schema bumps, 17 to 26, passed without it. No
+  decision moves
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) §2 (the
   payload stays where it is born, the verdict travels);
   [ADR 0005](0005-the-configuration-of-the-system-under-test.md) §2 (the
@@ -230,6 +234,12 @@ the reason this record is text before code.
    of them gets done badly**, and the one that would be done badly is the one
    nobody is watching. So the field waits for a window of its own, and §6 stays
    true until it gets one.
+
+   *Noted 2026-12-11, by [ADR 0084](0084-not-recorded-and-declared-empty.md)
+   §4, the item above kept as written.* **The window is schema train 27.**
+   Ten schema bumps passed without the field, from 17 to 26. It is
+   `SystemConfig.reviewed`, written where the configuration came from the
+   answer: `[]` is unreviewed, and absent is not recorded.
 
    *Amended 2026-09-27: owed at the next schema bump, with no number.* Schema
    17 shipped in 0.21.0 carrying the calibration band alone (ADR 0024 §4.7), so
