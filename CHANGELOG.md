@@ -26,6 +26,32 @@ No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   `digline.run.refuse_cost_ceiling` is the refusal of a ceiling nothing can
   stay under, which `execute()` and `--check` both ask.
 
+## digline-bedrock — unreleased
+
+### Changed
+
+- **The client is built on first use, not in the constructor** (#1176).
+  Building a `bedrock-runtime` client resolves the AWS credentials, measured
+  at botocore 1.44.19, so a command that loaded a Bedrock suite and called
+  nothing resolved them: a read-only tool of `digline-mcp`, such as
+  `get_baseline`, among them. The region is still resolved at construction,
+  without a client: from `region=`, from the configuration of boto3's
+  session, `AWS_DEFAULT_REGION` or the profile, or off a client handed in,
+  and a missing one is still refused there. The client is then built in that
+  region by the first call, or by the target's and each judge's `preflight`,
+  which a run asks before its first call. `configured_region` and
+  `BedrockChat.build` are new; `BedrockChat.client` is now a property that
+  builds the client the first time it is read.
+- **The module docstring of `client.py` said what botocore does not.** It
+  said that building a client touches no network because credentials are
+  resolved on the first call. At botocore 1.44.19 they are resolved when the
+  client is built. The no-region sentence no longer names the instance
+  metadata, which botocore reads for a defaults mode and never for the region.
+
+What does not move here: a `suite.toml` still constructs its target while the
+suite is loaded, in the core's loader. With the client built on first use,
+that construction resolves the region and nothing else.
+
 ## 1.7.1 — 2026-12-11
 
 digline **1.7.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

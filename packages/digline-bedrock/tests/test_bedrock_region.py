@@ -9,7 +9,10 @@ region at both, `AWS_REGION` alone at neither.
 
 No network and no AWS here: `boto3.client` is replaced by one that raises
 `NoRegionError`, which is what botocore raises at construction when the chain
-gives no region.
+gives no region. And since the client is built on first use (#1176), the
+region a target is priced by is read from boto3's session without building
+one, so the fixture also takes the chain's region away: no
+`AWS_DEFAULT_REGION`, no profile, and a configuration file that does not exist.
 """
 
 from __future__ import annotations
@@ -31,11 +34,16 @@ AWS_REGION = re.compile(r"(?<![A-Z_])AWS_REGION\b")
 
 
 @pytest.fixture
-def no_region(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_region(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     def refuse(*args: Any, **kwargs: Any) -> Any:
         raise NoRegionError()
 
     monkeypatch.setattr("boto3.client", refuse)
+    for name in ("AWS_DEFAULT_REGION", "AWS_REGION", "AWS_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "no-config"))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "no-credentials"))
+    monkeypatch.setattr("boto3.DEFAULT_SESSION", None)
 
 
 def _sentence() -> str:

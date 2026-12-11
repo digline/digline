@@ -238,6 +238,9 @@ def upstream(
             "digline_bedrock.client.build_client",
             lambda region: BedrockClient(found),  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
         )
+        # The region is read without a client since the client is built on
+        # first use (#1176): the one the fake client carries, from the chain.
+        monkeypatch.setenv("AWS_DEFAULT_REGION", _Meta.region_name)
     return found
 
 
