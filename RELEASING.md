@@ -489,7 +489,6 @@ tag.
 
 | Package | Owed because | Raise to | Then |
 |---|---|---|---|
-| `digline-mcp` | `compare` imports `refuse_partial`, and `run` calls `Suite.partial` and reads `Run.partial`, all first in 1.7.0 (ADR 0076 §5); against 1.6.1 the server's import fails | `1.7.0` | raised in this package's own release pull request, after the index serves 1.7.0, which deletes this row |
 
 *Noted 2026-12-04 (P-1771), the rows above kept as written:* 1.5.0's tag
 publishes the core alone, by Alessandro Prandini's brief of that day, so no

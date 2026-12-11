@@ -1,6 +1,6 @@
 [project]
 name = "digline-mcp"
-version = "0.11.1"
+version = "0.12.0"
 description = "MCP server for digline: an agent can read a result and measure one, and cannot promote a baseline."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -203,11 +203,15 @@ dependencies = [
     # core's tag published the core alone (P-1771) and a floor may not name a
     # release that does not exist yet.
     #
-    # Owed at the cut: 1.7.0 (ADR 0076 §5). `compare` imports
-    # `refuse_partial`, and `run` calls `Suite.partial` and reads
-    # `Run.partial`, all first in 1.7.0. Raised in this package's own release,
-    # after 1.7.0 is on PyPI, by RELEASING.md's table.
-    "digline>=1.5.0,<2",
+    # Raised to 1.7.0 (ADR 0076 §5, ADR 0081 §4): `compare` imports
+    # `refuse_partial`, `run` calls `Suite.partial` and reads `Run.partial`,
+    # and `acknowledge_calls` asks `digline.host.count_refusal`, all first in
+    # 1.7.0; against 1.6.1 `server.core_missing` refuses to start, naming the
+    # core to install. It was owed at the cut and raised in this package's own
+    # release, 0.12.0, after 1.7.0 was on PyPI, because the core's tag
+    # published the core alone and a floor may not name a release that does
+    # not exist yet.
+    "digline>=1.7.0,<2",
     # Both halves matter. Unpinned, a resolver could hand somebody 1.x, where
     # `MCPServer` does not exist and `mcp.server.fastmcp` raises on import: the
     # 2.0 release renamed FastMCP, and every example written before it is wrong.
