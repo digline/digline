@@ -17,7 +17,7 @@ gate.
 The repository is mounted; nothing of yours lives in the image:
 
 ```sh
-docker run -v $PWD:/work ghcr.io/digline/digline:1.7.0 compare --suite eval/suite.py
+docker run -v $PWD:/work ghcr.io/digline/digline:1.7.1 compare --suite eval/suite.py
 ```
 
 `WORKDIR` is `/work` and the entrypoint is `digline`, so every argument after
@@ -34,7 +34,7 @@ written at all.
 The whole cycle, from a checkout of your own repository:
 
 ```sh
-digline() { docker run --rm -v "$PWD:/work" ghcr.io/digline/digline:1.7.0 "$@"; }
+digline() { docker run --rm -v "$PWD:/work" ghcr.io/digline/digline:1.7.1 "$@"; }
 
 digline run     --suite eval/suite.py
 # `none` the first time; after that, the key `compare` prints under its verdict
@@ -46,7 +46,7 @@ digline compare --suite eval/suite.py --run latest
 
 | Tag | |
 |---|---|
-| `1.7.0` | that version of digline, and the plugin versions it shipped with |
+| `1.7.1` | that version of digline, and the plugin versions it shipped with |
 | `1.7` | the newest patch on that minor |
 | `latest` | the newest release |
 
@@ -61,7 +61,7 @@ another uid — the ordinary case on Linux and in CI — the run cannot write
 `.digline/` and fails on the first write. Say who you are:
 
 ```sh
-docker run --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/digline/digline:1.7.0 \
+docker run --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/digline/digline:1.7.1 \
   run --suite eval/suite.py
 ```
 
@@ -76,7 +76,7 @@ Derive the image. Installing at build time is what keeps the promise above: the
 image you tested is the image the gate runs.
 
 ```dockerfile
-FROM ghcr.io/digline/digline:1.7.0
+FROM ghcr.io/digline/digline:1.7.1
 
 # The base image runs as uid 1000, which does not own the site-packages it
 # would be installing into.
@@ -104,6 +104,11 @@ importable from your suite with nothing else to configure.
 - `git`, so that a run records the commit of the mounted repository. Without it
   that field is silently `null`, and "tested under which commit" is half of
   what a report shows a reader
+
+No file with a setuid or setgid bit: `su`, `passwd` and the others the base
+brings stay, without the bit, so no process in the image gains a privilege it
+was not started with. A derived image that installs as root says `USER root`,
+as above.
 
 No build tooling, no package index configured to be reached at runtime, no
 agent, and no network call digline makes on its own — the ones your suite

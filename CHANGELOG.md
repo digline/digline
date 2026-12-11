@@ -6,7 +6,15 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## Unreleased
+## 1.7.1 — unreleased
+
+digline **1.7.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** what a page and a command say, and the image. No public name
+is added, removed or renamed, no option, exit code or `--json` key moves,
+`SCHEMA_VERSION` stays 26 and `OUTPUT_VERSION` stays 8. This tag publishes
+digline alone: no plugin moved since the packages PyPI serves, and every
+plugin's floor, `digline>=1.5.0,<2` and digline-mcp's `digline>=1.7.0,<2`,
+admits 1.7.1.
 
 What a first reading of `digline view` and the commands around it tripped on.
 
@@ -62,6 +70,14 @@ What a first reading of `digline view` and the commands around it tripped on.
   alerts of the image scan named on both platforms: eight CVEs, one of them
   high, a privilege escalation in programs that run setuid. The pins come
   out when the base carries this version.
+- **No file in the image keeps a setuid or setgid bit.** The image 1.7.0
+  published carried eleven, from the base and `git`: `su`, `passwd`, `chsh`,
+  `chfn`, `gpasswd`, `newgrp`, `mount` and `umount` setuid root, and
+  `chage`, `expiry` and `unix_chkpwd` setgid `shadow`. digline never gains a
+  privilege, so the bits were surface for the next CVE of that kind and
+  nothing else. The programs stay, without the bit, and the smoke test that
+  runs before every push of the image fails on one left. A derived image that
+  installs as root says `USER root`, which needs none of them.
 
 ## 1.7.0 — 2026-12-11
 

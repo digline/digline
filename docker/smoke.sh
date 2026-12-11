@@ -31,6 +31,19 @@ rm -rf "$work" && mkdir -p "$work"
 # script runs only when `docker/` or a workflow moves.
 python3 docker/smoke_suite.py extract README.md "$work/suite.py"
 
+# No file in the image keeps a setuid or setgid bit: the Dockerfile clears
+# them, and this is what holds it. As root, so that no directory the walk
+# cannot read hides one. Read into a variable rather than piped into `grep`:
+# under `pipefail` a `find` that failed would read as an image with none, and
+# here `set -e` stops the script on it instead.
+privileged="$(docker run --rm --user 0 --entrypoint find "$IMAGE" \
+  / -xdev -perm /6000 -type f)"
+if [ -n "$privileged" ]; then
+  echo "the image keeps a setuid or setgid bit on:"
+  echo "$privileged"
+  exit 1
+fi
+
 # `--user`, because the checkout is not owned by the image's uid 1000 — the
 # case README.md documents, run here rather than only described.
 digline() {
