@@ -963,14 +963,16 @@ for itself.
 1. In that store, run `digline view --suite suite.py --allow-promote`.
 2. Click the address the startup line prints. The page loads, and the address
    bar ends in `/`, **without** `?launch=`.
-3. Press *Make baseline* on a row that is not the baseline. The page comes
+3. Press *Keep as reference* on a row that is not the baseline. *Corrected
+   2026-12-11:* this step and steps 4 to 6 named the button *Make baseline*,
+   its label until 1.7.0 (ADR 0081). The page comes
    back on `/` with that row marked *baseline* (a `303` since 1.1.1, ADR 0061
    §4.2), and `git diff .digline/*/baselines/` shows the move.
 4. The control, which is what makes step 3 mean anything: in a private window,
-   open the bare `http://127.0.0.1:<port>/` and press *Make baseline* on
+   open the bare `http://127.0.0.1:<port>/` and press *Keep as reference* on
    another row. It is refused with a 403 naming the printed address, and the
    baseline file does not change.
-5. Stop the server, start it again, and press *Make baseline* in the tab from
+5. Stop the server, start it again, and press *Keep as reference* in the tab from
    step 2 without reopening the new address. Refused, and the baseline does
    not move.
 6. **What must fail: the printed address, opened a second time** (since
@@ -979,7 +981,7 @@ for itself.
    - **The address itself is refused.** A 403 saying it *has already been
      opened*, and no runs page behind it.
    - **The button is refused.** Go to the bare `http://127.0.0.1:<port>/` in
-     that window and press *Make baseline*: a 403 saying the request *carries
+     that window and press *Keep as reference*: a 403 saying the request *carries
      no cookie from this server*.
    - **Nothing moves.** `git diff .digline/*/baselines/` shows nothing.
 
@@ -1300,7 +1302,7 @@ edited, and the cookie kept by one engine and not by another.
    the run's page opens under a first line that says it is a partial
    measurement.
 6. Open *Runs* in the menu. The new row is marked `%`, and where a row has
-   *Make baseline* it has the chip *partial* and no button. Hold the pointer
+   *Keep as reference* it has the chip *partial* and no button. Hold the pointer
    on the chip: *This run is a partial measurement, the cases and the samples
    chosen at launch, so it cannot become a baseline: a reference is a
    measurement of the suite. Run the suite.*

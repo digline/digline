@@ -163,7 +163,7 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   the copy a build puts under `target/` for a second prompt; it now leaves
   the directories a build writes out.
 
-### Seen working in a browser — the `--allow-run` walkthrough, run
+### Seen working in a browser — all three walkthroughs, run
 
 - **The walkthrough for `digline view --allow-run` ran before the tag, by
   Alessandro**, on 2026-12-11, between 07:43 UTC, when this release pull
@@ -176,6 +176,23 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   promoted (step 7) and another browser (step 8) were each refused, nothing
   was written in the runs directory, and `git diff` of the baselines showed
   nothing.
+- **The walkthroughs for `digline view --allow-promote` and `digline view
+  --allow-record` ran before the tag, by Alessandro**, on 2026-12-11, in
+  Google Chrome, its version not recorded, with digline imported from the
+  checkout of this pull request's head `faf8dd71`; the exact time was not
+  kept. They were owed: the launch key is now minted for `--allow-run` too,
+  the refusal of a request with no cookie names its route, and the promote
+  button reads *Keep as reference*. `--allow-promote`'s steps 0 to 6 ran on
+  the quickstart with `--allow-record` beside it, so the store that promoted
+  also switched the recorder, and the restart was refused on both routes.
+  `--allow-record`'s steps 1 to 6 ran on a store recorded through the proxy
+  from a local stand-in, and its steps 7 to 13 on a copy of that store taken
+  before any write. No step called a model. Every step went as the
+  walkthroughs in `RELEASING.md` describe them, and the seven that must fail
+  were refused and wrote nothing: another browser promoting, the recorder
+  switched with no cookie, the restart, the address opened twice, the two
+  refusals of `--allow-record`'s step 5, another browser at its step 6, and
+  another browser at the review.
 
 ## 1.6.1 — 2026-12-07
 
