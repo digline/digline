@@ -53,6 +53,15 @@ What a first reading of `digline view` and the commands around it tripped on.
   what each screen shows, the run list as it is, with an aggregate's column
   only where the suite declares one, and the reasons and records at the end.
 
+Where an upgrade finds its notes.
+
+- **The source distribution carries this file.** `digline`'s sdist held the
+  sources, the tests and the docs, and not `CHANGELOG.md`: whoever upgraded
+  from the package found no migration notes in it.
+- **digline-mcp's description says where its notes are**: under the
+  `digline-mcp` headings of this file, on the site or at the package's own tag,
+  and not at the tag of the core it admits, which can predate its entry.
+
 ### The image
 
 - **glibc is pinned from the security repository.** `libc6` and `libc-bin`

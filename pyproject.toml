@@ -108,7 +108,9 @@ packages = ["src/digline"]
 "src/digline/py.typed" = "digline/py.typed"
 
 # The sdist carries what makes the wheel reproducible and reviewable: the
-# sources, the tests that gate them, the ADRs the decisions live in.
+# sources, the tests that gate them, the ADRs the decisions live in, and the
+# changelog, so that whoever upgrades from the package finds its migration
+# notes in it.
 [tool.hatch.build.targets.sdist]
 include = [
     "/src",
@@ -116,6 +118,7 @@ include = [
     "/docs",
     "/examples",
     "/README.md",
+    "/CHANGELOG.md",
     "/CLAUDE.md",
     "/LICENSE",
 ]
