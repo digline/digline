@@ -350,7 +350,7 @@ def test_the_document_files_it_under_neither_worse_nor_better() -> None:
     assert "What was not compared" in document
     assert "not a movement of one another" in document
     # The tally line at the top of the document: the count it is missing from.
-    assert "improved <b>0</b>" in document
+    assert "got better <b>0</b>" in document
     # And the section that used to hold it is empty.
     better = document.split("What got better")[1]
     assert better.startswith(' (0)</summary><p class="empty"')
@@ -581,7 +581,7 @@ def test_the_surfaces_say_it_with_the_sentences_they_already_had() -> None:
     document = render_html(comparison, run, RED_REFERENCE, locale="en", declared=None)
     assert "What was not compared" in document
     assert "not a movement of one another" in document
-    assert "improved <b>0</b>" in document
+    assert "got better <b>0</b>" in document
     better = document.split("What got better")[1]
     assert better.startswith(' (0)</summary><p class="empty"')
 
@@ -730,7 +730,7 @@ def test_the_advisory_scenario_end_to_end_with_the_real_recall() -> None:
     )
     document = render_html(comparison, attacked, reference, locale="en", declared=None)
     assert "What was not compared" in document
-    assert "improved <b>0</b>" in document
+    assert "got better <b>0</b>" in document
 
     # And what does not change: the case that could not be judged is still
     # unjudged, so the run does not go green. That was true before this fix and
