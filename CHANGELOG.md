@@ -53,6 +53,16 @@ What a first reading of `digline view` and the commands around it tripped on.
   what each screen shows, the run list as it is, with an aggregate's column
   only where the suite declares one, and the reasons and records at the end.
 
+### The image
+
+- **glibc is pinned from the security repository.** `libc6` and `libc-bin`
+  at 2.41-12+deb13u6, from Debian 13's `trixie-security` (DSA-6693-1),
+  without moving the base digest, as 1.5.3 pinned four packages. The image
+  1.7.0 published carried 2.41-12+deb13u5, which sixteen open code scanning
+  alerts of the image scan named on both platforms: eight CVEs, one of them
+  high, a privilege escalation in programs that run setuid. The pins come
+  out when the base carries this version.
+
 ## 1.7.0 — 2026-12-11
 
 digline **1.7.0**. **`SCHEMA_VERSION` moves from 25 to 26 and the journal's
