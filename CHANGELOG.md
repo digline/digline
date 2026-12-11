@@ -9,12 +9,14 @@ notes under them are this file, verbatim.
 ## 1.7.1 — unreleased
 
 digline **1.7.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
-the version*:** what a page and a command say, and the image. No public name
-is added, removed or renamed, no option, exit code or `--json` key moves,
-`SCHEMA_VERSION` stays 26 and `OUTPUT_VERSION` stays 8. This tag publishes
-digline alone: no plugin moved since the packages PyPI serves, and every
-plugin's floor, `digline>=1.5.0,<2` and digline-mcp's `digline>=1.7.0,<2`,
-admits 1.7.1.
+the version*:** what a page and a command say, what the source distribution
+carries, and the image. No public name is added, removed or renamed, no
+option, exit code or `--json` key moves, `SCHEMA_VERSION` stays 26 and
+`OUTPUT_VERSION` stays 8. This tag publishes digline alone: no plugin's
+version moved, and every plugin's floor, `digline>=1.5.0,<2` and
+digline-mcp's `digline>=1.7.0,<2`, admits 1.7.1. digline-mcp's description
+moved since 0.12.0, which is metadata, and reaches PyPI with its next
+release.
 
 What a first reading of `digline view` and the commands around it tripped on.
 
