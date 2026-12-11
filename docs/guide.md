@@ -383,6 +383,17 @@ are kept. A call whose cost is not known adds nothing, so the ceiling reads at
 least what was spent, and the run can go one case past it.
 ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 
+To read the plan and the estimate without starting the run, add `--check`:
+`digline run --suite support.py --check --max-cost 0.10` prints the same
+lines and stops before the first call. It calls no target, judge or provider
+and writes nothing, and it takes `--case`, `--samples`, `--min-agreement`,
+`--series` and the ceilings, so what it prints is the run those would make.
+It exits 0 where the run would start, a missing estimate included, and where
+the run would be refused before its first call, a ceiling it cannot stay under
+or a floor `--samples` cannot reach, it is refused the same way, exit 64. The
+target's own `preflight` and each judge's are not asked, so a model with no
+price is refused by `run` and not by `--check`.
+
 **A ceiling on a series of runs.** Reaching one
 comparison where nothing got worse can take several runs, each under its own
 `--max-cost`, and nothing above adds them up. Name the runs that belong

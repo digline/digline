@@ -28,7 +28,9 @@ target = BedrockTarget(
 
 `model` takes a model id or an inference profile id. The **region** is resolved
 when the target is built — from `region=` if you pass one, otherwise from the
-client the chain produced — and the price list follows from it:
+configuration boto3 reads, `AWS_DEFAULT_REGION` or the profile — and the price
+list follows from it. The client is built on first use, in that region, or by
+the run's preflight, so a command that calls nothing builds none:
 
 ```python
 from pathlib import Path

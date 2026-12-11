@@ -19,6 +19,7 @@ from digline.run.driver import (
     judge_config,
     judges,
     price_digest_of,
+    refuse_cost_ceiling,
     target_config,
 )
 from digline.run.replay import (
@@ -76,6 +77,7 @@ __all__ = [
     "suite_notes",
     "undeclared_kinds",
     "price_digest_of",
+    "refuse_cost_ceiling",
     "rejudge",
     "rejudge_reviewed",
     "reviewed_left_out",

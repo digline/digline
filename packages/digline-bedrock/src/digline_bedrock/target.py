@@ -4,21 +4,24 @@ Everything that is not provider-specific is in `digline.targets.ProviderTarget`
 — composing the prompt, timing the call, pricing the tokens, building the
 `Response`. What is left here is one method and the region.
 
-**The region is resolved at construction.** Not at the first call: the client is
-built (or handed in) in `__init__`, its region is read from
-`client.meta.region_name`, and the price list follows from that. A missing
-region fails there, before the first paid call, which is what `preflight` exists
-to guarantee. The price is the price of the region you actually called — that is
-why it is read from the client and not from a default.
+**The region is resolved at construction.** Not at the first call: it is read
+from `region=`, from the configuration boto3's session reads, or off a client
+handed in, and the price list follows from that. A missing region fails there,
+before the first paid call. The client is built on first use, in that region,
+or by `preflight`, which builds it so that a client that cannot be built fails
+before the first paid call too. The price is the price of the region you
+actually called — that is why the client is built in the region the price list
+was chosen by. (#1176)
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from digline.core import ConfigValue
+from digline.run import Case
 from digline.targets import Completion, Pricing, ProviderTarget, sent
 from digline_bedrock.client import BedrockChat
 from digline_bedrock.pricing import bedrock_pricing
@@ -62,7 +65,7 @@ class BedrockTarget(ProviderTarget):
         pricing: Pricing | None = None,
     ) -> None:
         # Before `super().__init__`, because the price list is chosen by the
-        # region and the region is only known once the client exists.
+        # region. The client is not built here: on first use. (#1176)
         self.chat = BedrockChat(region=region, client=client)
         super().__init__(
             prompt_file,
@@ -120,6 +123,13 @@ class BedrockTarget(ProviderTarget):
                 region=self.region,
             ),
         }
+
+    def preflight(self, cases: Sequence[Case]) -> None:
+        """The checks every provider target makes, then the client built: the
+        one place a run asks for it before the first call, so a client that
+        cannot be built fails here and not on the first case. (#1176)"""
+        super().preflight(cases)
+        self.chat.build()
 
     def __repr__(self) -> str:
         """Model and region. Never a session, never a credential — a `repr`

@@ -8,9 +8,11 @@ person who copies it.
 `AWS_DEFAULT_REGION` is set for the duration, because the first example's whole
 claim is that the region comes from the chain, and that is the variable botocore
 reads for it: `AWS_REGION` on its own gives no region (#688). Nothing else is
-needed: building a client reaches no network and asks for no credentials, which
-is what makes a page of constructions runnable in CI with no AWS account behind
-it.
+needed: constructing a target or a judge builds no client, which is built on
+first use (#1176), so a page of constructions runs in CI with no AWS account
+behind it. *Corrected 2026-12-11:* this said that building a client reaches no
+network and asks for no credentials. At botocore 1.44.19 building one resolves
+the credentials.
 """
 
 from __future__ import annotations
@@ -110,11 +112,11 @@ def test_no_block_needs_a_network_or_a_credential(
 ) -> None:
     """The premise of every example above, made falsifiable.
 
-    Constructing builds a client — that is where the region comes from — but
-    botocore resolves credentials on the *first call*, not in the constructor.
-    So the page runs with every credential taken out of the environment, which
-    is what CI looks like. If construction ever started needing an account, this
-    is where it would show.
+    Constructing reads the region and builds no client: the client is built on
+    first use, and building it is what resolves the credentials. So the page
+    runs with every credential taken out of the environment, which is what CI
+    looks like. If construction ever started needing an account, this is where
+    it would show. (#1176)
     """
     for name in (
         "AWS_ACCESS_KEY_ID",

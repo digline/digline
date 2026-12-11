@@ -113,6 +113,21 @@ def test_run_calls_the_target_and_says_nothing(
     assert SAID not in capsys.readouterr().err
 
 
+def test_run_check_calls_no_target_and_says_it(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`run --check` stops before the first call, so it is a command that
+    does not call the target, and says so as they do. (#1174)"""
+    _suite(project, 0.2)
+    _lower(monkeypatch)
+    assert main(["run", "--suite", "suite.py", "--check"]) == 0
+    err = capsys.readouterr().err
+    assert SAID in err
+    assert WHY in err
+
+
 def test_the_json_document_never_carries_it(
     project: Path,
     monkeypatch: pytest.MonkeyPatch,

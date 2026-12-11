@@ -2,13 +2,24 @@
 
 Two things here are not like the other two plugins, and both are deliberate.
 
-**The client is built at construction, not on first use.** `digline-openai` and
-`digline-anthropic` build theirs lazily; here the client *is* where the region
-comes from — `client.meta.region_name` is the value the AWS chain actually
-resolved, and the price list follows from it. Deferring that would defer a
-configuration error into the middle of a run, which is what `preflight` exists
-to prevent. Building a client touches no network: botocore resolves credentials
-on the first call, not on the constructor.
+**The region is resolved at construction, and the client is built on first
+use.** The price list follows from the region, so the region cannot wait: it is
+read from the argument, or from the configuration boto3's session reads, or
+from a client handed in, and a missing one fails in the constructor. The client
+waits for the first call, or for `preflight`, which builds it so that a client
+that cannot be built fails before the first paid call, where it is asked for.
+A command that loads the suite and calls nothing, a read-only tool of
+`digline-mcp` or `digline run --check`, builds none. (#1176)
+
+**Building a client resolves the credentials.** Measured at botocore 1.44.19,
+the version in this repository's lock: `Session.create_client` calls
+`get_credentials()` (`botocore/session.py`, line 986), which walks the chain
+until a link answers. Whether that reaches the network depends on which link
+answers: the environment and the files under `~/.aws` do not, a container's or
+an instance's metadata endpoint does. *Corrected 2026-12-11:* this paragraph
+said that building a client touches no network because botocore resolves
+credentials on the first call and not on the constructor. That was false at the
+version measured, and the client was built in every constructor.
 
 **Nothing here reads the environment.** No `os.environ`, no `getenv`, and no
 credential parameter of any kind — the chain (env, profile, IAM role, IMDS) is
@@ -44,10 +55,12 @@ __all__ = [
     "ARN_RE",
     "CACHE_READS_ARE_INSIDE_INPUT_TOKENS",
     "FINISH",
+    "NO_REGION",
     "BedrockCallFailed",
     "BedrockChat",
     "build_client",
     "completion_of",
+    "configured_region",
     "resolve_region",
     "scrub",
     "text_of",
@@ -120,13 +133,50 @@ def scrub(text: str) -> str:
     return ACCOUNT_RE.sub("<account>", ARN_RE.sub("<arn>", text))
 
 
+#: The sentence for a region nobody configured: the argument, the variable
+#: and the client that each fix it.
+NO_REGION = (
+    "no AWS region: the environment and the profile gave none. Pass `region=` "
+    "to the target, set AWS_DEFAULT_REGION, or pass a `client=` that already "
+    "has one — the region is not a detail here, it is what the price list is "
+    "chosen by"
+)
+
+
+def configured_region(region: str | None) -> str:
+    """The region a client built now would have, read without building one.
+
+    `region` where it is given. Otherwise the configuration of boto3's default
+    session, which `boto3.client` builds with: `AWS_DEFAULT_REGION`, then the
+    profile's `region`. Measured at botocore 1.44.19: `Session._resolve_region_name`
+    reads `get_config_variable("region")`, whose chain is that variable and the
+    profile (`botocore/configprovider.py`, line 60); the instance metadata is
+    read only to choose a defaults mode, never for the region. No credential is
+    read here. Where nothing gives one, the sentence names what fixes it.
+    """
+    if region is not None:
+        return region
+    import boto3  # pyright: ignore[reportMissingTypeStubs]
+    from boto3.session import Session  # pyright: ignore[reportMissingTypeStubs]
+
+    # The session `boto3.client` would use: the one a suite set up with
+    # `boto3.setup_default_session`, or a new one reading the same chain.
+    default: Any = boto3.DEFAULT_SESSION
+    session: Any = default if default is not None else cast("Any", Session)()
+    found: object = session.region_name
+    if not isinstance(found, str) or not found:
+        raise ValueError(NO_REGION)
+    return found
+
+
 def build_client(region: str | None) -> Any:
     """A `bedrock-runtime` client, region from the argument or from the chain.
 
-    `region_name=None` lets botocore resolve it the way it resolves everything
-    else — `AWS_DEFAULT_REGION`, the profile, the instance metadata. When it
-    cannot, botocore raises at construction, and that is turned into a sentence
-    naming the argument that fixes it.
+    `region_name=None` lets botocore resolve it from `AWS_DEFAULT_REGION`, then
+    the profile, as `configured_region` reads it. When it cannot, botocore
+    raises at construction, and that is turned into a sentence naming the
+    argument that fixes it. `BedrockChat` passes the region it resolved, so the
+    client is built in the region the price list was chosen by.
     """
     # boto3 ships no type information — the same upstream limitation the
     # jsonschema call site in the core carries, and the same remedy: name it
@@ -146,12 +196,7 @@ def build_client(region: str | None) -> Any:
             ),
         )
     except NoRegionError as exc:
-        raise ValueError(
-            "no AWS region: the environment, the profile and the instance "
-            "metadata gave none. Pass `region=` to the target, set "
-            "AWS_DEFAULT_REGION, or pass a `client=` that already has one — the "
-            "region is not a detail here, it is what the price list is chosen by"
-        ) from exc
+        raise ValueError(NO_REGION) from exc
 
 
 def resolve_region(client: Any) -> str:
@@ -515,14 +560,20 @@ class BedrockChat:
 
     Held by the target and by both judges, so the region, the price list and the
     scrubbing are decided once for the whole package rather than three times.
+
+    The region is resolved at construction and the client is built on first
+    use, by `client` or by `build`, in that region. A client handed in is used
+    as it is, and its region is read off it. (#1176)
     """
 
     def __init__(self, *, region: str | None = None, client: Any = None) -> None:
-        self.client: Any = client if client is not None else build_client(region)
+        self._client: Any = client
         #: Resolved **now**, at construction. Read-only on purpose: what was
         #: priced is what was called, and a region that could be reassigned
         #: after the price list was chosen would break that sentence quietly.
-        self._region = resolve_region(self.client)
+        self._region = (
+            configured_region(region) if client is None else resolve_region(client)
+        )
         if region is not None and region != self._region:
             raise ValueError(
                 f"the client is in {self._region!r} but `region={region!r}` was "
@@ -532,6 +583,19 @@ class BedrockChat:
     @property
     def region(self) -> str:
         return self._region
+
+    @property
+    def client(self) -> Any:
+        """The client, built here the first time it is asked for, in the
+        region resolved at construction."""
+        if self._client is None:
+            self._client = build_client(self._region)
+        return self._client
+
+    def build(self) -> None:
+        """Build the client now, if it is not built: what `preflight` asks, so
+        a client that cannot be built fails before the first paid call."""
+        _ = self.client
 
     def __repr__(self) -> str:
         """Region only. No session, no credentials, no client repr."""

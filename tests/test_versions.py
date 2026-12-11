@@ -116,6 +116,13 @@ def swept() -> list[Path]:
 #: A literal equal to the current version must never appear here; the test
 #: below refuses it.
 RECORDED: dict[str, dict[str, str]] = {
+    "packages/digline-bedrock/src/digline_bedrock/client.py": {
+        "1.44.19": (
+            "botocore's version, not digline's: the one in the lock when what "
+            "the client does with credentials and the region was measured "
+            "(#1176)"
+        ),
+    },
     "docs/record-java.md": {
         "1.2.0": (
             "in the proxy's section, what 1.2.0 does with a company proxy, "

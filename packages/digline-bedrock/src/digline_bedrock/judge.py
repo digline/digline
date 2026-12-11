@@ -67,8 +67,8 @@ class _BedrockJudge(JudgeBase):
         pricing: Pricing | None = None,
     ) -> None:
         # Before `super().__init__`, for the same reason as in the target: the
-        # price list is chosen by the region, and the region comes from the
-        # client. A judge with no region fails here, not mid-run.
+        # price list is chosen by the region. A judge with no region fails
+        # here, not mid-run; its client is built on first use. (#1176)
         self.chat = BedrockChat(region=region, client=client)
         super().__init__(
             model,
@@ -88,6 +88,13 @@ class _BedrockJudge(JudgeBase):
     def region(self) -> str:
         """Resolved at construction. What was priced is what was called."""
         return self.chat.region
+
+    def preflight(self) -> None:
+        """Is this model priced, then the client built: before the first call,
+        where a judge's preflight is asked, and not at a read that calls
+        nothing. (#1176)"""
+        super().preflight()
+        self.chat.build()
 
     @property
     def config(self) -> Mapping[str, ConfigValue]:

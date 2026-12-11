@@ -212,6 +212,8 @@ INTRODUCED: dict[str, str] = {
     "ModelPrice": "0.1.0",
     "Pricing": "0.1.0",
     "ProviderTarget": "0.1.0",
+    # digline-bedrock's target names it in its `preflight` override (#1176).
+    "Case": "0.1.0",
     "Usage": "0.1.0",
     "UnknownModelError": "0.1.0",
     "PromptTemplate": "0.1.0",
@@ -553,6 +555,8 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.targets.completion", "ToolCall", "tool"): "0.13.0",
     ("digline.targets.judge", "JudgeBase", "config"): "0.2.0",
     ("digline.targets.judge", "JudgeBase", "prefill"): "0.6.0",
+    # digline-bedrock's judges call it before building their client (#1176).
+    ("digline.targets.judge", "JudgeBase", "preflight"): "0.1.3",
     ("digline.targets.pricing", "ModelPrice", "cache_read_per_mtok"): "0.1.0",
     ("digline.targets.pricing", "ModelPrice", "cache_write_per_mtok"): "0.1.0",
     ("digline.targets.pricing", "ModelPrice", "input_per_mtok"): "0.1.0",
@@ -563,6 +567,8 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.targets.pricing", "Pricing", "why_unpriced"): "0.35.0",
     ("digline.targets.provider", "ProviderTarget", "config"): "0.2.0",
     ("digline.targets.provider", "ProviderTarget", "prefill"): "0.10.0",
+    # digline-bedrock's target calls it before building its client (#1176).
+    ("digline.targets.provider", "ProviderTarget", "preflight"): "0.1.0",
     ("digline.wire.where", "Where", "added"): "1.5.0",
     ("digline.wire.where", "Where", "removed"): "1.5.0",
 }
