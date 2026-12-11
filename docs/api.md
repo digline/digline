@@ -1004,7 +1004,11 @@ above `USD` raises `digline.run.CostCeilingReached` before the next case. It
 is a `RefusedError` whose `done`, `declared`, `spent_usd` and `ceiling_usd`
 are the facts its sentence says; `digline run --max-cost USD` prints it with
 the `--resume` command and exits 2. A ceiling that is not a positive finite
-number is refused before the first call. Before the run, `digline run` prints
+number is refused before the first call, by
+`digline.run.refuse_cost_ceiling(max_cost)`, which raises `RefusedError` for
+one and returns for `None` or a positive finite figure: `execute()` calls it,
+and so does `digline run --check`, so the check gives the refusal the run
+would. Before the run, `digline run` prints
 an estimate read from the suite's newest stored run, `digline.host.estimate`,
 and never compares the two. It reads the newest run of the
 series the run names, where the suite has one; never a run that declares
