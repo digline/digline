@@ -98,6 +98,7 @@ __all__ = [
     "judge_config",
     "judge_totals",
     "judges",
+    "refuse_cost_ceiling",
     "target_config",
 ]
 
@@ -1548,6 +1549,20 @@ _PRICING_DIGEST = re.compile(r"[0-9a-f]{16}")
 _PRICING_DIGEST_SHAPE = "16 lowercase hexadecimal characters"
 
 
+def refuse_cost_ceiling(max_cost: float | None) -> None:
+    """Refuse a ceiling nothing can stay under, or that a NaN would never
+    trip, rather than read it as no ceiling. (ADR 0064 §2)
+
+    `execute()` asks it before the first call, and so does `digline run
+    --check`, which stops there: one function, so the refusal the check says
+    is the one the run would give.
+    """
+    if max_cost is not None and not (math.isfinite(max_cost) and max_cost > 0):
+        raise RefusedError(
+            f"max_cost is {max_cost!r}: a cost ceiling is a positive number of USD"
+        )
+
+
 def check_target(target: object) -> None:
     """Refuse a target whose declared members digline cannot use.
 
@@ -1735,10 +1750,7 @@ def execute(
             judge.preflight()
     # A ceiling nothing can stay under, or that a NaN would never trip, is
     # refused here rather than read as no ceiling. (ADR 0064 §2)
-    if max_cost is not None and not (math.isfinite(max_cost) and max_cost > 0):
-        raise RefusedError(
-            f"max_cost is {max_cost!r}: a cost ceiling is a positive number of USD"
-        )
+    refuse_cost_ceiling(max_cost)
 
     # Read before the first case, because a judge's counters are monotone for
     # the life of the object: what this run spent is the difference between

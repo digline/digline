@@ -6,6 +6,26 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+No `--json` key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+
+### Added
+
+- **`digline run --check`** plans the run and stops before the first call
+  (#1174). It prints the plan and the cost estimate in the lines `run` prints,
+  calls no target, judge or provider, and writes nothing: no run document, no
+  journal, nothing in the store. It takes `--case`, `--samples`,
+  `--min-agreement`, `--series`, `--max-cost` and `--max-cost-series`. It
+  exits 0 where the run would start, a missing estimate included, and a run
+  refused before its first call is refused the same way, with the same
+  sentence and exit 64. With no stored run to estimate from it says that the
+  calls are known and the cost is not, and why. The target's and the judges'
+  own `preflight` are not asked: they are the plugin's code. `--json` beside
+  it is refused, because no output form says a plan without a run.
+  `digline.run.refuse_cost_ceiling` is the refusal of a ceiling nothing can
+  stay under, which `execute()` and `--check` both ask.
+
 ## 1.7.1 — 2026-12-11
 
 digline **1.7.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

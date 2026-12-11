@@ -64,6 +64,7 @@ from digline.host import (
     SUITE_SUFFIX,
     WORKTREE_NOTE,
     Loaded,
+    Planned,
     PromotionCheck,
     Resolved,
     UsageError,
@@ -167,6 +168,7 @@ from digline.run import (
     ReplayError,
     Suite,
     planned_calls,
+    refuse_cost_ceiling,
     rejudge,
     rejudge_reviewed,
     reviewed_left_out,
@@ -425,6 +427,14 @@ def cmd_run(args: argparse.Namespace) -> int:
     # had just dirtied. The marker describes the repository as the user left it.
     commit = git_commit(Path(args.root))
     now = utc_now_iso()
+    if args.check and args.json:
+        # No `--json` form says a plan without a run: `run_json` is built
+        # from a run that was written, and none is. Refused before the suite
+        # is loaded, as a request that cannot be answered. (#1174)
+        raise UsageError(
+            "--json is for the run run writes, and --check writes none: the "
+            "plan and the estimate are lines on standard error. Drop --json"
+        )
 
     suite, loaded, store = _load(args)
     # A partial measurement, chosen at launch and refused by name before
@@ -433,7 +443,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     suite = _partial(args, suite)
     target = load_target(args.target, loaded, args.suite)
     resume = _resume(
-        store, suite, args.resume, finishing=lambda key: _finishing(args, key)
+        store,
+        suite,
+        args.resume,
+        finishing=lambda key: _finishing(args, key),
+        tidy=not args.check,
     )
     # A killed partial measurement is finished as the same one: its header
     # says which cases and how many samples. (ADR 0076 §4)
@@ -511,6 +525,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         say(f"digline: {note}", err=True)
     if prepared.retrying:
         say(f"digline: retrying {_retry_note(prepared.retrying)}", err=True)
+    if args.check:
+        return _run_check(args, store, planned, max_cost)
 
     try:
         measured = run_planned(
@@ -655,6 +671,50 @@ def cmd_run(args: argparse.Namespace) -> int:
         said = nothing_judged_text(measured.run, suite.declared(), "en")
         say(f"digline: {said}", err=True)
         return EXIT_UNJUDGED
+    return EXIT_OK
+
+
+def _run_check(
+    args: argparse.Namespace,
+    store: ResultStore,
+    planned: Planned,
+    max_cost: float | None,
+) -> int:
+    """`run --check`: the run planned and announced, as `cmd_run` does above,
+    and stopped before the first call. (#1174)
+
+    The two refusals `run` gives after this point and before its first call
+    are asked here of the functions `run` asks: a baseline at a schema this
+    digline cannot read, which `measure` refuses before it opens the journal,
+    and a ceiling nothing can stay under, which `execute` refuses. Each one
+    exits 64 with the sentence `run` gives, through `main`.
+
+    **Not asked: the target's `preflight` and each judge's.** They are the
+    plugin's code, and what they do is theirs: the HTTP target sends a request
+    to its address, and a provider plugin may build its client there. A
+    model with no price, or a case missing a template variable, is refused by
+    `run` and not here, and the last line says so.
+
+    Exit 0 where the run would start, the estimate missing included: `run`
+    starts without one, and `--max-cost` is read against what the run
+    measures, never against the estimate. (ADR 0064 §1, §2) Where it is
+    missing, the line before the last says which half of the question was
+    answered, since the run that would answer the other is not made.
+    """
+    refuse_unreadable_baseline(
+        store, planned.suite, accepting_schema=args.accepting_baseline_schema
+    )
+    refuse_cost_ceiling(max_cost)
+    if planned.estimate.key is None:
+        say(
+            f"digline: the calls are known and the cost is not: {planned.estimate.why}",
+            err=True,
+        )
+    say(
+        "digline: nothing was called and nothing was written: this was run "
+        "--check, which does not ask the target's preflight or a judge's",
+        err=True,
+    )
     return EXIT_OK
 
 
@@ -875,6 +935,7 @@ def _resume(
     requested: str | None,
     *,
     finishing: Callable[[str], str],
+    tidy: bool = True,
 ) -> Pending | None:
     """The journal this launch continues, or `None`, with a word either way.
 
@@ -891,10 +952,18 @@ def _resume(
     - a journal that cannot be read is named and **left on disk**: it holds paid
       work, and a file this digline does not understand is not one it may throw
       away on a guess.
+
+    `tidy` false is `run --check`, which writes nothing: a journal whose run
+    file exists is named and left, for the run to remove. (#1174)
     """
     found = store.pending(suite.tenant, suite.name)
     for item in found:
-        if item.finished:
+        if item.finished and not tidy:
+            say(
+                f"note: the journal of {item.key} is already written; run removes it",
+                err=True,
+            )
+        elif item.finished:
             store.drop_pending(suite.tenant, suite.name, item.key)
             say(f"note: removed the journal of {item.key}, already written", err=True)
     live = [item for item in found if not item.finished]
@@ -3117,6 +3186,17 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     run_p.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "plan the run and stop before the first call: say the plan and the "
+            "cost estimate run says, call no target, judge or provider, and "
+            "write nothing. Exit 0 where the run would start; a run refused "
+            "before its first call is refused the same way, 64. The target's "
+            "and the judges' own preflight are not asked"
+        ),
+    )
+    run_p.add_argument(
         "--series",
         metavar="NAME",
         help=(
@@ -3826,7 +3906,7 @@ def _command(argv: Sequence[str] | None, *, give_back: bool) -> int:
         # After the command, on standard error and never in what it wrote: a
         # command that does not call the target says so when the suite was slow
         # to import. `run` calls it, and is the one that may. (ADR 0071)
-        if args.func is not cmd_run:
+        if args.func is not cmd_run or getattr(args, "check", False):
             for note in slow_import_notes():
                 say(f"digline: {note}", err=True)
         return code
