@@ -428,11 +428,36 @@ def test_a_cost_the_run_does_not_know_reads_unknown() -> None:
         run,
         usage=RunUsage(
             target=CallTotals(calls=2, spent_usd=0.5, every_cost_known=False),
-            judge=CallTotals(calls=0, spent_usd=0.0, every_cost_known=True),
+            judge=CallTotals(
+                calls=0, spent_usd=0.0, every_call_seen=True, every_cost_known=True
+            ),
         ),
     )
     document = render_run_html(partly, locale="en")
     assert "<dd>target unknown · judge 0 USD</dd>" in document
+
+
+def test_a_side_that_records_no_call_says_why() -> None:
+    """A judge written as a function puts no call on the line and does not say
+    whether every call was seen: the page says *not recorded* and why, as
+    `usage_lines` does on a terminal, where *unknown* left a reader guessing."""
+    from digline.core.run import CallTotals, RunUsage
+
+    _, run, _ = a_comparison()
+    unread = replace(
+        run,
+        usage=RunUsage(
+            target=CallTotals(
+                calls=2, spent_usd=0.5, every_call_seen=True, every_cost_known=True
+            ),
+            judge=CallTotals(),
+        ),
+    )
+    document = render_run_html(unread, locale="en")
+    assert (
+        "judge not recorded: written as a function, it reports no calls or cost "
+        "to digline</dd>"
+    ) in document
 
 
 # --------------------------------------------------------------------------- #
@@ -702,7 +727,7 @@ def test_the_cases_are_grouped_by_what_each_verdict_is() -> None:
     assert "What met its threshold (1)" in document
     # Every case reaches exactly one section, and none is dropped.
     for case_id in ("capital-of-italy", "capital-of-france", "capital-of-spain"):
-        assert document.count(f"<code>{case_id}</code>") == 1
+        assert document.count(f'<code class="case">{case_id}</code>') == 1
 
 
 def test_the_worst_sections_are_open_and_the_passing_one_is_not() -> None:

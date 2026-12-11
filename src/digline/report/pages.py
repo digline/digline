@@ -32,6 +32,7 @@ import urllib.parse
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
+from html import unescape
 from typing import cast
 
 from digline.core import (
@@ -70,6 +71,7 @@ __all__ = [
     "launch_page",
     "probe_page",
     "answer_address",
+    "case_address",
     "case_page",
     "compare_page",
     "diff_page",
@@ -89,6 +91,7 @@ __all__ = [
     "setups_address",
     "suspend_page",
     "suspension_snippet",
+    "with_case_links",
     "with_menu",
     "with_screens",
 ]
@@ -142,6 +145,31 @@ def _segment(name: str) -> str:
 
 #: The port `digline view` binds where `--port` is not given.
 VIEW_PORT = 7373
+
+
+def case_address(case_id: str) -> str:
+    """Where one case's history is shown, run by run."""
+    return f"/case/{_segment(case_id)}"
+
+
+#: A case's id as the documents mark it, `<code class="case">`, which the
+#: report writes so that a page can find it without guessing which cell is
+#: which. The id inside is escaped markup.
+_CASE_CODE = re.compile(r'<code class="case">([^<]+)</code>')
+
+
+def with_case_links(document: str, locale: Locale) -> str:
+    """Each case's id, linked to its history. Only on a served page: a report
+    opened from disk has no server to answer the address, so the document
+    `digline report` writes carries the class and no link, and the byte test
+    removes the links as it removes the bar."""
+
+    def linked_case(found: re.Match[str]) -> str:
+        case_id = unescape(found.group(1))
+        href = f"{case_address(case_id)}?locale={locale}"
+        return f'<a href="{escape(href)}">{found.group(0)}</a>'
+
+    return _CASE_CODE.sub(linked_case, document)
 
 
 def recordings_address(tenant: str, suite: str) -> str:
@@ -457,8 +485,10 @@ def _commit_cell(run: Run, locale: Locale) -> str:
 
     A dash said nothing. There are two ways to have no clean commit and they
     call for different reactions: a dirty tree means this run is not
-    reproducible from the repository, and no repository at all means the
-    question does not apply.
+    reproducible from the repository, and no commit recorded means the run
+    names none to reproduce it from. That is a directory outside git or a
+    repository with no commit yet, and the run does not say which, so the
+    chip says what is known and not "no git repository".
     """
     if run.git_commit is None:
         note = phrase(locale, "view.commit.none")
@@ -849,8 +879,14 @@ def _actions_cell(
     # promotion is chosen from this table, and the cases behind a row are one
     # click away or nowhere.
     if not is_baseline:
+        # A partial measurement is read alone at the same address, reference or
+        # not, so its link says so rather than "Compare". (ADR 0076 §3)
         action = (
-            "view.action.compare" if baseline_key is not None else "view.action.open"
+            "view.action.read"
+            if run.partial is not None
+            else "view.action.compare"
+            if baseline_key is not None
+            else "view.action.open"
         )
         parts.append(
             f'<a class="action" href="/compare?run={escape(key)}&amp;locale={locale}"'
@@ -1000,15 +1036,26 @@ def compare_page(
     and putting the sheet back inline where the page links to it, yields
     exactly what `digline report` writes, which is what the test asserts byte
     for byte. The bar needs no rules of its own: the sheet is one. The block of
-    `register` commands is beside the bar and outside the document, and the
-    test removes it by its name, as it removes the bar. (ADR 0082 §1)
+    `register` commands is not part of the document, and the test removes it
+    by its name, as it removes the bar. (ADR 0082 §1)
+
+    **The block follows the verdict**, not the bar: under the bar it was the
+    first thing a reader met, before the answer it records a decision about,
+    and read as a step owed. (ADR 0082, as noted 2026-12-11)
     """
     document = render_html(
         compare(run, against), run, against, locale=locale, declared=declared
     )
     bar = nav(locale, here="compare", suite=suite)
-    block = register_block(register, locale)
-    return linked(document).replace("<body>\n", f"<body>\n{bar}{block}", 1)
+    page = linked(document).replace("<body>\n", f"<body>\n{bar}", 1)
+    answer = page.index('<section class="answer')
+    after = page.index("</section>\n", answer) + len("</section>\n")
+    page = page[:after] + register_block(register, locale) + page[after:]
+    return with_case_links(page, locale)
+
+
+#: The page that says what the register is for, as the site publishes it.
+REGISTER_DOCS = "https://digline.dev/product/register/#from-the-page"
 
 
 def register_block(register: Sequence[str], locale: Locale) -> str:
@@ -1026,9 +1073,11 @@ def register_block(register: Sequence[str], locale: Locale) -> str:
         f"{escape(shlex.join([*register, '--disposition', value]))}</pre>\n"
         for value in DISPOSITIONS
     )
+    optional = escape(phrase(locale, "view.register.optional"))
     return (
         '<section class="register">\n'
         f"<h2>{escape(phrase(locale, 'view.register.title'))}</h2>\n"
+        f'<p class="note">{optional} <a href="{REGISTER_DOCS}">register.md</a></p>\n'
         f'<p class="note">{escape(phrase(locale, "view.register.note"))}</p>\n'
         f"{lines}"
         "</section>\n"
@@ -1048,7 +1097,8 @@ def run_page(run: Run, *, locale: Locale, suite: str) -> str:
     """
     document = render_run_html(run, locale=locale)
     bar = nav(locale, here="compare", suite=suite)
-    return linked(document).replace("<body>\n", f"<body>\n{bar}", 1)
+    page = linked(document).replace("<body>\n", f"<body>\n{bar}", 1)
+    return with_case_links(page, locale)
 
 
 def diff_page(
@@ -1088,8 +1138,13 @@ def diff_page(
     )
     rows = "".join(
         "<tr>"
-        f"<td><code>{escape(check.case_id)}</code></td>"
-        f"<td><code>{escape(check.assertion)}</code></td>"
+        + (
+            f'<td><a href="{escape(case_address(check.case_id))}?locale={locale}">'
+            f'<code class="case">{escape(check.case_id)}</code></a></td>'
+            if check.case_id
+            else "<td><code></code></td>"
+        )
+        + f"<td><code>{escape(check.assertion)}</code></td>"
         f"<td>{escape(diff_report.detail(check, locale=locale, labels=labels))}</td>"
         "</tr>"
         for check in _diff_order(difference)

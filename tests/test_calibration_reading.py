@@ -150,7 +150,7 @@ def test_the_reading_and_the_section_name_the_same_cases() -> None:
     found = run()
     section = calibration_section(found, "en", reasons=False)
     outside = {
-        row.split("<code>")[1].split("</code>")[0]
+        row.split('<code class="case">')[1].split("</code>")[0]
         for row in section.split("<tr>")
         if "outside" in row
     }

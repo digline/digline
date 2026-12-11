@@ -255,6 +255,18 @@ Everything lands in `.digline/<tenant>/` — `baselines/` committed, `runs/`
 git-ignored through a `.gitignore` digline writes for you, and says so when one
 you already had leaves `runs/` out.
 
+Last, open what you just measured in a browser: the runs, each one click from
+its comparison with the reference, and every case with its history.
+
+```bash
+digline view --suite suite.py
+```
+
+It prints the address to open, listens on `127.0.0.1` alone, and serves until
+you stop it with Ctrl-C. It only reads: it promotes, records and runs nothing
+unless you start it with the flag that says so. [`docs/view.md`](docs/view.md)
+walks through the pages.
+
 ## Examples
 
 The projects in [`examples/`](examples/) each answer a question somebody

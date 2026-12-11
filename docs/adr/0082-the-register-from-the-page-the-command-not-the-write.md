@@ -63,6 +63,17 @@ page reads.
 There is no route, no flag and no key. A POST to `/register` gets the 404 any
 unknown path gets, on every server.
 
+*Noted 2026-12-11, by the maintainer's ruling.* The block moved: it follows
+the verdict, the document's answer section, and is no longer beside the
+navigation bar. Under the bar it was the first thing a reader met, before
+the answer it records a decision about, and a first reading took it for a
+step owed. It opens with one line saying it is optional, the verdict standing
+without it, and links to [`register.md`](../register.md#from-the-page). It
+is still outside the document's content: removing the bar and the block
+leaves `render_html`'s document byte for byte, and the test now holds that
+the block begins where the answer section ends. Nothing else in this section
+moved.
+
 ### 2. Where it never appears
 
 Not on the page of a run read alone: before the first reference, or a partial
@@ -128,7 +139,7 @@ payload is written.
   suite and run and that disposition; served, the suite is the file the server
   was started with and the run the one on the page.
 - Removing the bar and the block leaves `render_html`'s document byte for
-  byte.
+  byte. *Since 2026-12-11*, the block begins where the answer section ends.
 - A run before the first reference, a diff, a partial measurement and the list
   of runs carry no `digline register`.
 - `POST /register` is a 404 on the default server and on the servers under

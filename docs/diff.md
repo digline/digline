@@ -123,11 +123,25 @@ assertions, the same thresholds, the same tolerances, the same `samples`.
 
 ```console
 $ digline diff --suite suite.py <run-a> <run-b>
-digline: DifferentSuitesError: the two runs were produced under different suites (config_hash 331b1cfd9709f0cd against 8c1d0a44be71f209): a diff between them would compare the rulers, not the systems — re-run one side under the other's suite. What differs: contains threshold 0.6 -> 0.5 (loosened).
+digline: DifferentSuitesError: the two runs were produced under different suites (config_hash 331b1cfd9709f0cd against 8c1d0a44be71f209): a diff between them would compare the rulers, not the systems — re-run one side under the other's suite. What differs: contains threshold 0.6 -> 0.5 (loosened). To diff them, run the suite again under the rules of the run you keep: digline run --suite SUITE, with SUITE the suite's file.
 ```
 
 You will meet this one. Tuning a threshold between two candidate runs moves the
 hash, and the two runs then measure against different bars.
+
+**A partial measurement is read beside one taken the same way.** Its
+`config_hash` is its own wherever its samples are not the suite's, so a run of
+the suite and a partial measurement at another count are refused here, and the
+refusal gives the command that makes the partial's pair:
+`digline run --suite SUITE --case <the same cases> --samples <the same count>`,
+with the `--min-agreement` it was launched with, if any, since the floor is not
+recorded in the run. A partial measurement taken at the suite's own samples
+and floor keeps the suite's hash, and is read beside a run of the suite too.
+
+**Identical is not within tolerance.** The headline counts a check whose two
+scores are equal as *unchanged*, and one whose scores moved by less than its
+tolerance as *within tolerance*. `diff --json` keeps both in
+`within_tolerance`, as it always did.
 
 **It names them.** The refusal stands — a difference measured across two sets of
 rules compares the rulers and not the systems — but it says *which* rule moved

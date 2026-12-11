@@ -61,6 +61,7 @@ from digline.host.where import SuiteFound, record_lines
 from digline.report import Locale, escape, phrase
 from digline.report.pages import (
     answer_address,
+    case_address,
     proposal_address,
     recorder_address,
     recordings_address,
@@ -257,6 +258,23 @@ def import_fields(found: ImportListing) -> list[Field]:
             )
     fields.append(Field("by", "", "--by", "", False))
     return fields
+
+
+def no_capture_page(suite: str, *, here: str, locale: Locale) -> str:
+    """Recordings or Review on a suite that declares no capture source: what
+    would be needed, at 200. A menu entry that answers 400 reads as a broken
+    server, and the menu stays the same on every suite so the entry is found
+    where it will be once there is a capture. (P-1851)"""
+    title = phrase(locale, f"view.title.{here}", suite=suite)
+    link = _docs_link("record.md", "from-recordings-to-cases-digline-record-import")
+    body = (
+        f"<h1>{escape(title)}</h1>\n"
+        + _p(phrase(locale, "view.nocapture.lead", suite=suite), "declaration")
+        + _p(phrase(locale, "view.nocapture.need"), "note")
+        + f'<p class="note">{escape(phrase(locale, "view.nocapture.more"))} '
+        f"{link}</p>\n"
+    )
+    return screen(title, body, locale=locale, suite=suite, here=here)
 
 
 def recordings_page(
@@ -1550,7 +1568,8 @@ def state_page(
             _p(phrase(locale, "view.state.cases.count", count=len(state.cases)))
         )
         rows = "".join(
-            f"<tr><td><code>{escape(item.case_id)}</code></td><td>"
+            f'<tr><td><a href="{escape(case_address(item.case_id))}?locale={locale}">'
+            f'<code class="case">{escape(item.case_id)}</code></a></td><td>'
             + (
                 escape(", ".join(item.checks))
                 if item.checks

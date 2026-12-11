@@ -2115,7 +2115,7 @@ def reviewed_section(run: Run, locale: Locale, *, reasons: bool) -> str:
             why = verdict.reason if reasons else phrase(locale, "reason.unavailable")
             rows.append(
                 "<tr>"
-                f"<td><code>{escape(case.case_id)}</code></td>"
+                f'<td><code class="case">{escape(case.case_id)}</code></td>'
                 f"<td><code>{escape(reviewed.check or verdict.score.name)}</code></td>"
                 f"<td>{escape(said)}</td>"
                 f"<td><b>{escape(result)}</b> {escape(agreement)}</td>"
@@ -2481,7 +2481,7 @@ def calibration_section(run: Run, locale: Locale, *, reasons: bool) -> str:
             why = verdict.reason if reasons else phrase(locale, "reason.unavailable")
             rows.append(
                 "<tr>"
-                f"<td><code>{escape(case.case_id)}</code></td>"
+                f'<td><code class="case">{escape(case.case_id)}</code></td>'
                 f"<td><code>{escape(band.check)}</code></td>"
                 f"<td><b>{escape(result)}</b> {escape(where)}</td>"
                 f"<td>{fmt_score(band.low)}–{fmt_score(band.high)}</td>"
@@ -3348,7 +3348,7 @@ def _row(
     reason = _reason(delta, locale, available=reasons, error_kind=error_kind)
     return (
         "<tr>"
-        f"<td><code>{escape(delta.case_id)}</code></td>"
+        f'<td><code class="case">{escape(delta.case_id)}</code></td>'
         f"<td><code>{escape(delta.assertion)}</code></td>"
         f"<td>{escape(check_line(delta, locale=locale, coincides=coincides))}</td>"
         f"<td>{escape(reason)}</td>"
@@ -3360,7 +3360,7 @@ def _suspended_row(case: CaseResult, locale: Locale, *, reasons: bool) -> str:
     stated = case.suspended if reasons else phrase(locale, "reason.unavailable")
     return (
         "<tr>"
-        f"<td><code>{escape(case.case_id)}</code></td>"
+        f'<td><code class="case">{escape(case.case_id)}</code></td>'
         f"<td>{escape(stated or '')}</td>"
         "</tr>"
     )
@@ -3540,6 +3540,11 @@ def _cost(run: Run, locale: Locale) -> str:
     usage = run.usage
 
     def line(totals: CallTotals | None) -> str:
+        # No call on the line and no word on whether every call was seen: a
+        # side digline cannot read, a judge or target written as a function.
+        # Said, where "unknown" left a newcomer guessing. (`usage_lines`, #569)
+        if totals is not None and not totals.calls and totals.every_call_seen is None:
+            return phrase(locale, "header.cost.unrecorded")
         if totals is None or totals.every_cost_known is not True:
             return phrase(locale, "header.cost.unknown")
         # At the bill's precision, six places, with the trailing zeros
@@ -4000,7 +4005,8 @@ def render_html(
     head = headline(comparison, run, baseline, locale=locale, declared=declared)
     answer = phrase(locale, "answer.yes" if head.worse else "answer.no")
     tally = "".join(
-        f"<li>{escape(outcome)} <b>{head.counts[outcome]}</b></li>"
+        f"<li>{escape(phrase(locale, f'tally.{outcome}'))} "
+        f"<b>{head.counts[outcome]}</b></li>"
         for outcome in OUTCOME_ORDER
     )
     coincides = config_changes(comparison.config_changes, locale)
@@ -4181,11 +4187,15 @@ def _run_answer(run: Run, locale: Locale) -> str:
     # amended 2026-09-28)
     refused = misnamed_fact(misnamed(run), locale)
     unjudged_line = (f"<p>{escape(refused)}</p>\n" if refused else "") + unjudged_line
+    # A partial measurement is read alone because it is partial, whether or
+    # not a reference stands: "no reference" beside a promoted baseline gave
+    # the wrong reason, and so the wrong next step.
+    which = "partialalone" if run.partial is not None else "noreference"
     return (
         '<section class="answer">\n'
-        f'<p class="verdict">{escape(phrase(locale, "noreference.title"))}</p>\n'
+        f'<p class="verdict">{escape(phrase(locale, f"{which}.title"))}</p>\n'
         f"{lost_line}"
-        f"<p>{escape(phrase(locale, 'noreference.sentence'))}</p>\n"
+        f"<p>{escape(phrase(locale, f'{which}.sentence'))}</p>\n"
         f"{unjudged_line}"
         f'<ul class="tally">{tally}</ul>\n'
         "</section>"
@@ -4283,7 +4293,7 @@ def _run_verdict_row(
     )
     return (
         "<tr>"
-        f"<td><code>{escape(case_id)}</code></td>"
+        f'<td><code class="case">{escape(case_id)}</code></td>'
         f"<td><code>{escape(verdict.score.name)}</code></td>"
         f"<td><b>{escape(result)}</b> / {fmt_score(verdict.threshold)}"
         f"{'' if not counted else ' · ' + escape(counted)}</td>"
@@ -4494,7 +4504,18 @@ def _partial_block(run: Run, locale: Locale) -> str:
     document, so the line says how many cases were chosen. (ADR 0076 §3)"""
     if run.partial is None:
         return ""
-    return f'<p class="partial">{escape(partial_line(run.partial, None, locale))}</p>\n'
+    # Its own configuration, said where it is read: the estimate and a refused
+    # diff both name it, and nothing said why it is not the suite's.
+    config = phrase(
+        locale,
+        "partial.config",
+        config=run.config_hash,
+        suite_config=run.partial.suite_config_hash,
+    )
+    return (
+        f'<p class="partial">{escape(partial_line(run.partial, None, locale))}</p>\n'
+        f'<p class="note">{escape(config)}</p>\n'
+    )
 
 
 def _pointed_down(delta: AssertionDelta) -> bool:

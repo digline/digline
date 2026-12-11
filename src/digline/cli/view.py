@@ -1293,6 +1293,15 @@ class ViewHandler(BaseHTTPRequestHandler):
         tenant = self._tenant(locale, named)
         if tenant is None or not self._this_suite(suite):
             return
+        if self.suite.capture is None:
+            self._page(
+                recorder_pages.no_capture_page(
+                    self.suite.name, here="recordings", locale=locale
+                ),
+                here="recordings",
+                locale=locale,
+            )
+            return
         found = import_listing(Path(self.root), self.suite, self.module, tenant)
         if not answer:
             self._page(
@@ -1445,6 +1454,15 @@ class ViewHandler(BaseHTTPRequestHandler):
         named, suite, wanted = parts
         tenant = self._tenant(locale, named)
         if tenant is None or not self._this_suite(suite):
+            return
+        if self.suite.capture is None:
+            self._page(
+                recorder_pages.no_capture_page(
+                    self.suite.name, here="review", locale=locale
+                ),
+                here="review",
+                locale=locale,
+            )
             return
         found = import_listing(Path(self.root), self.suite, self.module, tenant)
         answers = {item.id: item for item in found.answers}

@@ -62,6 +62,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.cost.value": "target {target} · judge {judge}",
         "header.cost.usd": "{usd} USD",
         "header.cost.unknown": "unknown",
+        "header.cost.unrecorded": (
+            "not recorded: written as a function, it reports no calls or "
+            "cost to digline"
+        ),
         "header.dirty": (
             " — uncommitted changes were present, so this run cannot be "
             "reproduced from the repository"
@@ -111,6 +115,22 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "that needs an approved reference; nothing in this document "
             "answers it."
         ),
+        "partialalone.title": "Not compared with the reference",
+        "partialalone.sentence": (
+            "This is a partial measurement, so it is read alone: compare "
+            "refuses it, because the reference measures the whole suite. To "
+            "compare, run the suite whole, digline run without --case and "
+            "--samples, and compare that run."
+        ),
+        # The comparison's tally, one word per outcome, in the sections'
+        # own words below it: the identifiers are for `--json`.
+        "tally.regressed": "got worse",
+        "tally.not_compared": "not compared",
+        "tally.errored": "could not be judged",
+        "tally.new": "added",
+        "tally.missing": "removed",
+        "tally.improved": "got better",
+        "tally.unchanged": "stayed the same",
         "runtally.cases": "cases",
         "runtally.checks": "checks",
         # The unit is in the label. The sections below count verdicts —
@@ -1239,6 +1259,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "diff.breakdown.favours.many": "{count} favour {run}",
         "diff.breakdown.tolerance.one": "1 within tolerance",
         "diff.breakdown.tolerance.many": "{count} within tolerance",
+        "diff.breakdown.unchanged.one": "1 unchanged",
+        "diff.breakdown.unchanged.many": "{count} unchanged",
         "diff.breakdown.one_side.one": "1 present in only one run",
         "diff.breakdown.one_side.many": "{count} present in only one run",
         "diff.breakdown.errored.one": "1 could not be judged",
@@ -1482,15 +1504,33 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "partial.cases.of": "{count} of {declared} cases",
         "partial.side": (
             "{side} is a partial measurement: {cases} × {samples} samples, "
+            "where the suite asks {suite_samples}"
+        ),
+        "partial.side.aggregate": (
+            "{side} is a partial measurement: {cases} × {samples} samples, "
             "where the suite asks {suite_samples}. An aggregate is read on the "
             "cases both runs judged"
+        ),
+        "partial.config": (
+            "Its configuration is {config}, not the suite's {suite_config}: the "
+            "samples and the floor it was launched with are among the rules it "
+            "was measured under, so it is compared only with a measurement "
+            "taken the same way."
         ),
         "partial.cases.one": "1 case",
         "partial.cases.many": "{count} cases",
         "partial.line": (
             "A partial measurement: {cases} × {samples} samples, where the "
             "suite asks {suite_samples}. It is not a run of the suite: promote "
-            "and compare refuse it, and diff reads it"
+            "and compare refuse it, and diff reads it beside another partial "
+            "measurement at {samples} samples"
+        ),
+        "partial.line.suite_samples": (
+            "A partial measurement: {cases} × {samples} samples, as the suite "
+            "asks. It is not a run of the suite: promote and compare refuse "
+            "it, and diff reads it beside another partial measurement at "
+            "{samples} samples, or beside a run of the suite where it kept the "
+            "suite's floor"
         ),
         "per_sample.cost": "cost mean {mean}, median {median}",
         "per_sample.time": "time mean {mean}, median {median}",
@@ -1682,6 +1722,18 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "are served only by digline view --allow-record."
         ),
         "view.title.recordings": "Recordings — {suite}",
+        "view.nocapture.lead": (
+            "Suite {suite} declares no capture source, so there are no "
+            "recorded answers to list or to review here."
+        ),
+        "view.nocapture.need": (
+            "This page reads what your application answered in production or "
+            "in testing, recorded by digline record, and the file the suite "
+            "names for the cases it takes from them: Suite.capture in a "
+            "suite.py, or a [capture] table in a suite.toml. digline suggest "
+            "proposes one from the recordings."
+        ),
+        "view.nocapture.more": "How it is declared:",
         "view.recordings.column.id": "Answer",
         "view.recordings.column.when": "First recorded",
         "view.recordings.column.setup": "Setup",
@@ -1896,6 +1948,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "carries {value!r}."
         ),
         "view.register.title": "Record what you decided about this comparison",
+        "view.register.optional": (
+            "Optional: the verdict above stands without it. The register keeps "
+            "what a person decided about a comparison, and why, in git:"
+        ),
         "view.register.note": (
             "A disposition is a person's, and this page writes none. Run one of "
             "these where you commit: it adds a line to the register, which you "
@@ -1919,7 +1975,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.column.key": "Run",
         "view.column.aggregate_note": "change against the baseline",
         "view.commit.dirty": "uncommitted changes",
-        "view.commit.none": "no git repository",
+        "view.commit.none": "no commit recorded",
         "view.promote.errored": (
             "{count} case(s) could not be judged, so this run cannot become a "
             "baseline: an error is not a reference."
@@ -2008,6 +2064,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.action.open": "Open",
         "view.action.open.title": (
             "this run on its own: there is no baseline to compare it with yet"
+        ),
+        "view.action.read": "Read alone",
+        "view.action.read.title": (
+            "this partial measurement on its own: compare refuses it, because "
+            "the baseline measures the whole suite"
         ),
         "view.copy_snippet": "click the line to select it",
         "view.column.created": "Recorded",
@@ -2741,6 +2802,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.cost.value": "target {target} · giudice {judge}",
         "header.cost.usd": "{usd} USD",
         "header.cost.unknown": "non noto",
+        "header.cost.unrecorded": (
+            "non registrato: scritto come funzione, non riporta a digline né "
+            "chiamate né costo"
+        ),
         "header.dirty": (
             " — erano presenti modifiche non committate, quindi questa "
             "esecuzione non è riproducibile dal repository"
@@ -2775,6 +2840,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "peggiorata è una domanda che richiede un riferimento approvato: "
             "questo documento non risponde a quella domanda."
         ),
+        "partialalone.title": "Non confrontata con il riferimento",
+        "partialalone.sentence": (
+            "Questa è una misura parziale, quindi è letta da sola: compare la "
+            "rifiuta, perché il riferimento misura la suite intera. Per "
+            "confrontare, esegui la suite intera, digline run senza --case e "
+            "--samples, e confronta quell'esecuzione."
+        ),
+        "tally.regressed": "peggiorati",
+        "tally.not_compared": "non confrontati",
+        "tally.errored": "non giudicabili",
+        "tally.new": "aggiunti",
+        "tally.missing": "rimossi",
+        "tally.improved": "migliorati",
+        "tally.unchanged": "invariati",
         "runtally.cases": "casi",
         "runtally.checks": "controlli",
         "runtally.unjudged": "casi non giudicati",
@@ -3784,6 +3863,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "diff.breakdown.favours.many": "{count} vanno a {run}",
         "diff.breakdown.tolerance.one": "1 entro la tolleranza",
         "diff.breakdown.tolerance.many": "{count} entro la tolleranza",
+        "diff.breakdown.unchanged.one": "1 invariato",
+        "diff.breakdown.unchanged.many": "{count} invariati",
         "diff.breakdown.one_side.one": "1 presente in una sola esecuzione",
         "diff.breakdown.one_side.many": ("{count} presenti in una sola esecuzione"),
         "diff.breakdown.errored.one": "1 non è stato possibile giudicarlo",
@@ -4045,15 +4126,33 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "partial.cases.of": "{count} di {declared} casi",
         "partial.side": (
             "{side} è una misura parziale: {cases} × {samples} campioni, dove "
+            "la suite ne chiede {suite_samples}"
+        ),
+        "partial.side.aggregate": (
+            "{side} è una misura parziale: {cases} × {samples} campioni, dove "
             "la suite ne chiede {suite_samples}. Un aggregato è letto sui casi "
             "che entrambe le esecuzioni hanno giudicato"
+        ),
+        "partial.config": (
+            "La sua configurazione è {config}, non quella della suite, "
+            "{suite_config}: i campioni e la soglia con cui è stata lanciata "
+            "sono tra le regole con cui è stata misurata, quindi si confronta "
+            "solo con una misura presa allo stesso modo."
         ),
         "partial.cases.one": "1 caso",
         "partial.cases.many": "{count} casi",
         "partial.line": (
             "Una misura parziale: {cases} × {samples} campioni, dove la suite "
             "ne chiede {suite_samples}. Non è un'esecuzione della suite: promote "
-            "e compare la rifiutano, e diff la legge"
+            "e compare la rifiutano, e diff la legge accanto a un'altra misura "
+            "parziale a {samples} campioni"
+        ),
+        "partial.line.suite_samples": (
+            "Una misura parziale: {cases} × {samples} campioni, quanti la suite "
+            "ne chiede. Non è un'esecuzione della suite: promote e compare la "
+            "rifiutano, e diff la legge accanto a un'altra misura parziale a "
+            "{samples} campioni, o accanto a un'esecuzione della suite dove ha "
+            "tenuto la soglia della suite"
         ),
         "per_sample.cost": "costo medio {mean}, mediano {median}",
         "per_sample.time": "tempo medio {mean}, mediano {median}",
@@ -4258,6 +4357,18 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "registratore li serve solo digline view --allow-record."
         ),
         "view.title.recordings": "Registrazioni — {suite}",
+        "view.nocapture.lead": (
+            "La suite {suite} non dichiara una sorgente di cattura, quindi qui "
+            "non ci sono risposte registrate da elencare o da rivedere."
+        ),
+        "view.nocapture.need": (
+            "Questa pagina legge che cosa ha risposto la tua applicazione in "
+            "produzione o in prova, registrato da digline record, e il file che "
+            "la suite indica per i casi che ne prende: Suite.capture in un "
+            "suite.py, o una tabella [capture] in un suite.toml. digline "
+            "suggest ne propone una dalle registrazioni."
+        ),
+        "view.nocapture.more": "Come si dichiara:",
         "view.recordings.column.id": "Risposta",
         "view.recordings.column.when": "Prima registrazione",
         "view.recordings.column.setup": "Setup",
@@ -4474,6 +4585,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "rifiutato: il numero di chiamate è un intero, e il form porta {value!r}."
         ),
         "view.register.title": "Registra cosa hai deciso di questo confronto",
+        "view.register.optional": (
+            "Facoltativo: il verdetto qui sopra vale anche senza. Il registro "
+            "tiene in git che cosa una persona ha deciso di un confronto, e "
+            "perché:"
+        ),
         "view.register.note": (
             "Una decisione è di una persona, e questa pagina non ne scrive "
             "nessuna. Lancia uno di questi comandi dove fai i commit: aggiunge "
@@ -4498,7 +4614,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.column.key": "Esecuzione",
         "view.column.aggregate_note": "variazione rispetto al riferimento",
         "view.commit.dirty": "modifiche non committate",
-        "view.commit.none": "nessun repository git",
+        "view.commit.none": "nessun commit registrato",
         "view.promote.errored": (
             "{count} caso/i non è stato possibile giudicarli, quindi questa "
             "esecuzione non può diventare un riferimento: un errore non è un "
@@ -4590,6 +4706,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.action.open.title": (
             "questa esecuzione da sola: non c'è ancora un riferimento con cui "
             "confrontarla"
+        ),
+        "view.action.read": "Leggi da sola",
+        "view.action.read.title": (
+            "questa misura parziale da sola: compare la rifiuta, perché il "
+            "riferimento misura la suite intera"
         ),
         "view.copy_snippet": "clicca la riga per selezionarla",
         "view.column.created": "Registrata",

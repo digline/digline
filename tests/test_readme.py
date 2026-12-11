@@ -14,8 +14,9 @@ on it is allowed to be typed by hand:
 Its fence reads ```console suite=<name>, the `name=` of a suite on the page.
 Ownership is declared, not inferred from where the block stands: a block may
 come before its suite or after it. A console block with no label, or a label
-naming no suite on the page, is red. The ```bash blocks are install lines, not
-transcripts, and are never replayed.
+naming no suite on the page, is red. The ```bash blocks are commands, not
+transcripts: the install lines, and `digline view`, a server that does not
+return. They are never replayed.
 
 **The number of suites is fixed here**, in `SECTIONS`, with the replay of each.
 A suite added to the page without a replay in this file does not pass.

@@ -723,9 +723,9 @@ def test_digline_run_judges_it_and_report_exits_by_it(
     # What the person who ran it reads, beside the bill: the contradiction,
     # and a next step that is never promote, which refuses it. (ADR 0059 §1)
     said = "the judge contradicted a person on 1 reviewed answer."
-    # The last `next` line: where `report` is named first, the one after it
-    # is the command that acts on the run.
-    following = [line for line in done.stderr.splitlines() if "next:" in line][-1]
+    # The command that acts on the run: where `report` is named first, the one
+    # after it, and before the `view` line every run ends with.
+    following = [line for line in done.stderr.splitlines() if "next:" in line][-2]
     if good:
         assert said not in done.stderr
         assert "digline promote" in following

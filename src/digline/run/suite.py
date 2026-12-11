@@ -1256,9 +1256,13 @@ class Suite:
                         "--min-agreement for this measurement"
                     ) from exc
             else:
+                # The format and what a floor is, in the refusal itself: the
+                # help says `e.g. "7/10"`, and a newcomer reads the refusal.
                 raise RefusedError(
-                    f"suite {self.name!r}: {count} samples need a floor, and the "
-                    "suite declares none: give --min-agreement"
+                    f"suite {self.name!r}: {count} samples need a floor, how "
+                    f"many of the {count} must pass for the check to pass, and "
+                    "the suite declares none: give one, for example "
+                    f"--min-agreement {count // 2 + 1}/{count}"
                 )
         elif agreement is not None:
             as_agreement(agreement, samples=count, field="--min-agreement")

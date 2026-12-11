@@ -140,6 +140,16 @@ $ digline report --suite support.py --run latest --locale en --out first-run.htm
 `digline compare` still refuses without a baseline, and should: a comparison
 needs a reference. A document does not.
 
+The same reading in a browser, for every run at once:
+
+```bash
+digline view --suite support.py
+```
+
+It lists the runs, opens each one alone or held against the reference, and
+links every case to its history across runs. It only reads unless you start
+it with a flag that says otherwise ([`digline view`](view.md)).
+
 ## 2. The judge's noise: one run, two runs
 
 Nothing about the system has changed. Only the judge is now the one you actually
@@ -766,12 +776,12 @@ marked `*` as the current baseline — and every earlier run below it.
 $ digline list --suite support.py
 tenant 'northwind' · support
   KEY                                                CREATED                            ENV           COMMIT          CASES
-  2026-08-26T16-08-16-221095-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.221095+00:00   staging       -               3
-  2026-08-26T16-08-16-219738-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.219738+00:00   staging       -               3
-  2026-08-26T16-08-16-218356-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.218356+00:00   staging       -               3
-  2026-08-26T16-08-16-216801-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.216801+00:00   staging       -               3
-  2026-08-26T16-08-16-214505-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.214505+00:00   staging       -               3
-* 2026-08-26T16-08-15-998299-00-00-2ba590fc617bbd5a  2026-08-26T16:08:15.998299+00:00   staging       -               3
+  2026-08-26T16-08-16-221095-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.221095+00:00   staging       no commit       3
+  2026-08-26T16-08-16-219738-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.219738+00:00   staging       no commit       3
+  2026-08-26T16-08-16-218356-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.218356+00:00   staging       no commit       3
+  2026-08-26T16-08-16-216801-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.216801+00:00   staging       no commit       3
+  2026-08-26T16-08-16-214505-00-00-2ba590fc617bbd5a  2026-08-26T16:08:16.214505+00:00   staging       no commit       3
+* 2026-08-26T16-08-15-998299-00-00-2ba590fc617bbd5a  2026-08-26T16:08:15.998299+00:00   staging       no commit       3
 
 * = current baseline
 ```

@@ -84,6 +84,20 @@ from digline.store import FileResultStore
 #: The sheet as the report carries it, and as a served page links to it.
 INLINE = f"<style>\n{SHEET}</style>\n"
 LINKED = f'<link rel="stylesheet" href="{SHEET_ADDRESS}">\n'
+CASE_LINK = re.compile(
+    r'<a href="/case/[^"]*\?locale=[a-z]+">(<code class="case">[^<]+</code>)</a>'
+)
+
+
+def unlinked(page: str) -> str:
+    """The page with each case's link taken off its id, which a served page
+    adds and the document does not: there is no server behind a file. At
+    least one is required, so a page that lost its links cannot pass here
+    by having nothing to remove."""
+    stripped, count = CASE_LINK.subn(r"\1", page)
+    assert count > 0, "no case link on the page"
+    return stripped
+
 
 AGREES = "agrees_with_mark"
 
@@ -303,12 +317,13 @@ def test_the_page_is_the_report_plus_a_bar() -> None:
     """If the page and the exported document ever disagreed *about a run*, that
     would be a defect rather than a difference of medium.
 
-    Three things change and nothing else: the bar is added, the block of
-    `register` commands beside it (ADR 0082 §1), and the sheet the report
-    carries inline is linked instead, because the server serves it and its
-    policy admits no inline style (ADR 0061 §4.4). Undo all three and what is
-    left must be byte for byte what `digline report` writes — same dates, same
-    six decimals, same width.
+    Four things change and nothing else: the bar is added, the block of
+    `register` commands after the verdict (ADR 0082 §1, as noted 2026-12-11),
+    each case's id links to its history, and the sheet the report carries
+    inline is linked instead, because the server serves it and its policy
+    admits no inline style (ADR 0061 §4.4). Undo all four and what is left
+    must be byte for byte what `digline report` writes — same dates, same six
+    decimals, same width.
     """
     page = compare_page(
         RUN_B, RUN_A, locale="en", suite="brief", declared=None, register=REGISTER
@@ -319,14 +334,17 @@ def test_the_page_is_the_report_plus_a_bar() -> None:
 
     start = page.index('<nav class="bar">')
     end = page.index("</nav>\n") + len("</nav>\n")
-    # Beside the bar, never inside the document: the block starts where the
-    # bar ends. (ADR 0082 §1)
-    assert page.index('<section class="register">') == end
+    # After the verdict, never inside it: the block starts where the answer
+    # section ends. (ADR 0082, as noted 2026-12-11)
+    answer = page.index('<section class="answer')
+    verdict_end = page.index("</section>\n", answer) + len("</section>\n")
+    assert page.index('<section class="register">') == verdict_end
+    assert page.index('<section class="register">') > end
     stripped = page[:start] + page[end:]
     start = stripped.index('<section class="register">')
     end = stripped.index("</section>\n", start) + len("</section>\n")
     stripped = (stripped[:start] + stripped[end:]).replace(LINKED, INLINE, 1)
-    assert stripped == document
+    assert unlinked(stripped) == document
 
 
 def test_the_comparison_keeps_the_document_rules() -> None:
@@ -359,7 +377,7 @@ def test_the_single_run_page_is_the_report_plus_a_bar() -> None:
     start = page.index('<nav class="bar">')
     end = page.index("</nav>\n") + len("</nav>\n")
     stripped = (page[:start] + page[end:]).replace(LINKED, INLINE, 1)
-    assert stripped == document
+    assert unlinked(stripped) == document
 
 
 def test_the_single_run_page_honours_the_locale() -> None:
@@ -2094,8 +2112,12 @@ def test_the_baseline_row_has_no_delta_against_itself() -> None:
 
 
 def test_a_missing_commit_says_which_kind_of_missing() -> None:
-    """A dash said nothing, and the two cases call for different reactions."""
-    assert "no git repository" in runs_html(extra=ERRORED)
+    """A dash said nothing, and the two cases call for different reactions.
+    Not "no git repository": a repository with no commit yet records none
+    either, and the run does not say which of the two it was."""
+    page = runs_html(extra=ERRORED)
+    assert "no commit recorded" in page
+    assert "no git repository" not in page
 
     dirty = make_run("2026-08-23T10:00:00+00:00", scores={"a": 1.0}, precision=0.7)
     object.__setattr__(
