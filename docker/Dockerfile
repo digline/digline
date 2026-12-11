@@ -72,8 +72,19 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 # An exact version is installed and no other: when the repository stops
 # serving it the build fails, which says the time has come to move the
 # base digest and drop these pins.
+#
+# *Added 2026-12-11, the same way and for the same reason.* libc6 and
+# libc-bin, of the one `glibc` source, at 2.41-12+deb13u5, fixed in
+# 2.41-12+deb13u6 by DSA-6693-1, which Trivy's code scanning alerts of
+# 2026-12-11 against the image 1.7.0 published name on both platforms:
+# eight CVEs, one of them high, a privilege escalation in AT_SECURE
+# programs, and the image carries setuid binaries (`su`, `passwd`). Neither
+# `python:3.12-slim` nor `debian:trixie-slim` carried the fixed version that
+# day: the tag still resolved to the digest above.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends git \
+      libc6=2.41-12+deb13u6 \
+      libc-bin=2.41-12+deb13u6 \
       libssl3t64=3.5.10-1~deb13u1 \
       openssl=3.5.10-1~deb13u1 \
       openssl-provider-legacy=3.5.10-1~deb13u1 \
