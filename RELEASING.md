@@ -6926,6 +6926,14 @@ names.
 2. **`docker-publish`:** read its log, not its green. That means the `served`
    lines and a clean `pip install` of the released versions in the same `RUN`,
    and all three image tags on one digest. See *The index race*.
+   Then the counts of the `image-scan` it dispatches, with every open Trivy
+   alert created after the tag: one with a fixed version is owed a pin, or a
+   base, before the next tag.
+   *Added 2026-12-11, after 1.7.0.* Its tag dispatched a scan that found 26
+   vulnerabilities with a fixed version on each platform, sixteen of them new
+   alerts on glibc, one high. The step asked for `docker-publish`'s log and
+   not for the scan's, which turns red on no CVE by design, so nobody read
+   the counts until the alerts were asked about. 1.7.1 pins the fixed glibc.
 3. **The example locks:** regenerate them, then dispatch `ci.yml`. See *The example
    legs* below.
    The dispatch against `main` runs on the same ref as the push that landed the
