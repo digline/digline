@@ -720,7 +720,8 @@ def _next_commands(
         words += _where(args, target=False)
         return [
             f"{shlex.join(words)}  # reads this partial measurement back; "
-            "diff reads it beside another run"
+            "diff reads it beside another partial measurement taken with the "
+            "same --case, --samples and --min-agreement"
         ]
     if baseline_found and args.accepting_baseline_schema is not None:
         words = ["digline", "migrate", "--suite", args.suite]
@@ -1250,8 +1251,10 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
 
 def _short_commit(commit: str | None) -> str:
+    # Said, not a dash, and the page's words: a run outside git and one in a
+    # repository with no commit yet both record none.
     if commit is None:
-        return "-"
+        return "no commit"
     sha, dirty, _ = commit.partition("-dirty")
     return f"{sha[:7]}{'-dirty' if dirty else ''}"
 
@@ -1334,7 +1337,8 @@ def cmd_list(args: argparse.Namespace) -> int:
     if partial:
         legend.append(
             "% = partial measurement: the cases and the samples chosen at "
-            "launch, not a run of the suite"
+            "launch, not a run of the suite; diff reads it beside another "
+            "partial measurement at the same samples and floor"
         )
     if legend:
         say()

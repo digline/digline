@@ -6,6 +6,39 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## Unreleased
+
+What a first reading of `digline view` and the commands around it tripped on.
+
+- **A partial measurement read alone says why.** Its page said *No reference
+  to compare against* even with a reference promoted. It says *Not compared
+  with the reference*: the measurement is partial, `compare` refuses it, and
+  the suite run whole is what compares. The page also says the partial's
+  configuration is its own, and why. On the run list its link reads *Read
+  alone*, not *Compare*.
+- **What `diff` reads a partial measurement beside**, said where it is read:
+  the partial line of every reading, the `next:` line of `run` and the legend
+  of `list` name another partial measurement at the same samples and floor.
+  `diff`'s refusal of two runs under different rules ends with the command
+  that makes them comparable, with `SUITE` for the suite's file, and for a
+  partial measurement the command that takes its pair.
+- **Recordings and Review on a suite with no capture source** answer a page
+  that says what would be needed, where they answered 400 with the import's
+  refusal.
+- **No commit is not no repository.** A run that records no commit reads
+  *no commit recorded* on the page, not *no git repository*, which was false
+  in a repository with no commit yet, and *no commit* in `list`, not `-`.
+- **`--samples` without a floor** is refused with the format and what a floor
+  is: `--min-agreement 2/3` at three samples.
+- **The comparison's tally is in words** (*got worse*, *not compared*, …), not
+  the outcome identifiers, which stay in `--json`.
+- **`diff` counts identical checks as *unchanged***, apart from those *within
+  tolerance*; `diff --json`'s `within_tolerance` still counts both. The
+  sentence on how an aggregate is read beside a partial measurement appears
+  only where the runs carry one.
+- **The cost line names a side that records no calls**: *not recorded*, and
+  why, where it read *unknown*.
+
 ## 1.7.0 — 2026-12-11
 
 digline **1.7.0**. **`SCHEMA_VERSION` moves from 25 to 26 and the journal's

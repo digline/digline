@@ -170,11 +170,11 @@ min_agreement=…)`, which returns the suite to hand to `execute`.
 ```console
 $ digline run --suite eval/suite.py --case tc-16 --samples 10 --min-agreement 7/10
 digline: tenant 'acme' · 1 case × 10 samples = 10 calls to the target
-digline: A partial measurement: 1 of 40 cases × 10 samples, where the suite asks 3. It is not a run of the suite: promote and compare refuse it, and diff reads it
+digline: A partial measurement: 1 of 40 cases × 10 samples, where the suite asks 3. It is not a run of the suite: promote and compare refuse it, and diff reads it beside another partial measurement at 10 samples
 digline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost
 digline: target: 10 calls · counts: none · cost: not known
 digline: recorded .digline/acme/runs/support/2026-12-09T17-13-14-987660-00-00-5f441c9e98260344.json
-digline: next: digline explain --suite eval/suite.py --run 2026-12-09T17-13-14-987660-00-00-5f441c9e98260344  # reads this partial measurement back; diff reads it beside another run
+digline: next: digline explain --suite eval/suite.py --run 2026-12-09T17-13-14-987660-00-00-5f441c9e98260344  # reads this partial measurement back; diff reads it beside another partial measurement taken with the same --case, --samples and --min-agreement
 2026-12-09T17-13-14-987660-00-00-5f441c9e98260344
 ```
 

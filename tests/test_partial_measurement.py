@@ -465,9 +465,13 @@ def test_run_announces_the_measurement_and_compare_refuses_it(repo: Path) -> Non
     assert "digline diff" in done.stderr
     announced = cli(repo, "run", "--suite", "suite_part.py", "--case", "c1", "--json")
     assert announced.returncode == 0, announced.stderr
+    # At the suite's own samples, so diff also reads it beside a run of the
+    # suite, and the line says so.
     assert (
-        "A partial measurement: 1 of 4 cases × 3 samples, where the suite asks 3"
-        in announced.stderr
+        "A partial measurement: 1 of 4 cases × 3 samples, as the suite asks. "
+        "It is not a run of the suite: promote and compare refuse it, and diff "
+        "reads it beside another partial measurement at 3 samples, or beside a "
+        "run of the suite where it kept the suite's floor" in announced.stderr
     )
     written = json.loads(announced.stdout)
     assert written["partial"]["cases"] == ["c1"]

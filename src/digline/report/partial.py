@@ -25,10 +25,15 @@ def partial_cases(partial: Partial, declared: int | None, locale: Locale) -> str
 
 
 def partial_line(partial: Partial, declared: int | None, locale: Locale) -> str:
-    """The first line of a reading of a partial measurement."""
+    """The first line of a reading of a partial measurement, and what diff
+    reads it beside: another taken at the same samples, and a run of the suite
+    too where those samples are the suite's own and the floor is the suite's.
+    The floor is not recorded, so the line names it as the condition."""
     return phrase(
         locale,
-        "partial.line",
+        "partial.line.suite_samples"
+        if partial.samples == partial.suite_samples
+        else "partial.line",
         cases=partial_cases(partial, declared, locale),
         samples=partial.samples,
         suite_samples=partial.suite_samples,

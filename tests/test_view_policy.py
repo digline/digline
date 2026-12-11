@@ -140,8 +140,12 @@ def every_response(
         "/suspend/capital-it?reason=a+%3Cp+style%3Dx%3E+reason",
         f"/compare?run={key}",
         # The recorder's views. This suite declares no capture source, so the
-        # recordings answer the import's refusal; the other two read.
+        # recordings and the review answer the page that says what is needed;
+        # the other two read.
         "/recordings/acme-bank/qa/",
+        "/review/acme-bank/qa/",
+        # A refusal, now that the recordings no longer give one.
+        "/compare?run=no-such-run",
         "/setups/acme-bank/qa/",
         "/recorder/acme-bank/",
         "/no-such-page",

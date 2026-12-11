@@ -259,6 +259,23 @@ def import_fields(found: ImportListing) -> list[Field]:
     return fields
 
 
+def no_capture_page(suite: str, *, here: str, locale: Locale) -> str:
+    """Recordings or Review on a suite that declares no capture source: what
+    would be needed, at 200. A menu entry that answers 400 reads as a broken
+    server, and the menu stays the same on every suite so the entry is found
+    where it will be once there is a capture. (P-1851)"""
+    title = phrase(locale, f"view.title.{here}", suite=suite)
+    link = _docs_link("record.md", "from-recordings-to-cases-digline-record-import")
+    body = (
+        f"<h1>{escape(title)}</h1>\n"
+        + _p(phrase(locale, "view.nocapture.lead", suite=suite), "declaration")
+        + _p(phrase(locale, "view.nocapture.need"), "note")
+        + f'<p class="note">{escape(phrase(locale, "view.nocapture.more"))} '
+        f"{link}</p>\n"
+    )
+    return screen(title, body, locale=locale, suite=suite, here=here)
+
+
 def recordings_page(
     found: ImportListing, *, locale: Locale, writes: Sequence[str] | None
 ) -> str:

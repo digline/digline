@@ -44,7 +44,7 @@ from digline.core.compare import (
     timing_lines,
 )
 from digline.core.refused import RefusedError
-from digline.core.run import Partial, Run
+from digline.core.run import Partial, Run, key_of
 from digline.core.types import (
     Verdict,
     at_precision,
@@ -114,6 +114,32 @@ def _what_differs(now: Run, before: Run) -> str:
     rest = len(rows) - NAMED_RULES
     more = f", and {rest} more" if rest > 0 else ""
     return f" What differs: {named}{more}."
+
+
+def _remedy(left: Run, right: Run) -> str:
+    """The refusal's remedy as a command, with SUITE for the suite's file.
+
+    A partial measurement is diffed beside another taken with the same cases'
+    samples and floor, so the command that makes one is the partial's own
+    launch, read off its record; the floor is not recorded, so it is named.
+    Two runs of the suite are made comparable by running the suite again.
+    """
+    partial = next((run for run in (right, left) if run.partial is not None), None)
+    if partial is None or partial.partial is None:
+        return (
+            " To diff them, run the suite again under the rules of the run you "
+            "keep: digline run --suite SUITE, with SUITE the suite's file."
+        )
+    chosen = partial.partial
+    cases = " ".join(f"--case {case}" for case in chosen.cases)
+    return (
+        f" {key_of(partial.created_at, partial.config_hash)} is a partial "
+        f"measurement at {chosen.samples} samples: diff reads it beside another "
+        f"taken the same way, digline run --suite SUITE {cases} --samples "
+        f"{chosen.samples}, with SUITE the suite's file and the --min-agreement "
+        "it was launched with, if any. To hold it against the reference, run "
+        "the suite whole and compare that run."
+    )
 
 
 def _named(delta: SuiteDelta) -> str:
@@ -445,6 +471,7 @@ def _refuse(left: Run, right: Run) -> None:
             f"{left.config_hash} against {right.config_hash}): a diff between "
             "them would compare the rulers, not the systems — re-run one side "
             f"under the other's suite.{_what_differs(right, left)}"
+            f"{_remedy(left, right)}"
         )
     _refuse_judges(left, right)
 

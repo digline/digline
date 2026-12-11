@@ -457,8 +457,10 @@ def _commit_cell(run: Run, locale: Locale) -> str:
 
     A dash said nothing. There are two ways to have no clean commit and they
     call for different reactions: a dirty tree means this run is not
-    reproducible from the repository, and no repository at all means the
-    question does not apply.
+    reproducible from the repository, and no commit recorded means the run
+    names none to reproduce it from. That is a directory outside git or a
+    repository with no commit yet, and the run does not say which, so the
+    chip says what is known and not "no git repository".
     """
     if run.git_commit is None:
         note = phrase(locale, "view.commit.none")
@@ -849,8 +851,14 @@ def _actions_cell(
     # promotion is chosen from this table, and the cases behind a row are one
     # click away or nowhere.
     if not is_baseline:
+        # A partial measurement is read alone at the same address, reference or
+        # not, so its link says so rather than "Compare". (ADR 0076 §3)
         action = (
-            "view.action.compare" if baseline_key is not None else "view.action.open"
+            "view.action.read"
+            if run.partial is not None
+            else "view.action.compare"
+            if baseline_key is not None
+            else "view.action.open"
         )
         parts.append(
             f'<a class="action" href="/compare?run={escape(key)}&amp;locale={locale}"'

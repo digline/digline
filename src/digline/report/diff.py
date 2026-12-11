@@ -117,6 +117,16 @@ def _plural(locale: Locale, stem: str, count: int, **params: object) -> str:
     return phrase(locale, key, count=count, **params)
 
 
+def _identical(difference: Difference) -> int:
+    """The checks counted `same` whose two scores are equal: unchanged, not
+    within a tolerance."""
+    return sum(
+        1
+        for check in difference.checks
+        if check.outcome == "same" and check.delta is not None and check.delta == 0
+    )
+
+
 def sentence(difference: Difference, *, locale: Locale, labels: tuple[str, str]) -> str:
     """The counts, and — where it has a population — the one honest comparison.
 
@@ -156,11 +166,16 @@ def sentence(difference: Difference, *, locale: Locale, labels: tuple[str, str])
         # Last, and silent at zero like every other clause in this product. "58
         # within tolerance" is what tells a reader the other 58 were looked at;
         # "0 within tolerance" beside "2 of 2 checks differ" tells them nothing
-        # and reads as a slot the renderer had to fill.
-        if difference.within_tolerance:
-            parts.append(
-                _plural(locale, "diff.breakdown.tolerance", difference.within_tolerance)
-            )
+        # and reads as a slot the renderer had to fill. A check whose two
+        # scores are equal did not move at all, and "within tolerance" said it
+        # had moved a little: it is counted apart, as unchanged. The sum stays
+        # `within_tolerance`, which `diff --json` carries as it was.
+        identical = _identical(difference)
+        moved = difference.within_tolerance - identical
+        if moved:
+            parts.append(_plural(locale, "diff.breakdown.tolerance", moved))
+        if identical:
+            parts.append(_plural(locale, "diff.breakdown.unchanged", identical))
         key = "diff.count.one" if differing == 1 else "diff.count.many"
         head = phrase(
             locale, key, total=total, differing=differing, breakdown=", ".join(parts)
@@ -212,11 +227,13 @@ def header_lines(
     systems* is the whole reason the reader opened the report.
     """
     # Which side is a partial measurement, first: it is what decides how the
-    # rest is read. (ADR 0076 §3)
+    # rest is read. (ADR 0076 §3) How an aggregate is read only where there is
+    # one: a run's aggregate is a check whose scope is the run.
+    aggregate = any(check.scope == "run" for check in difference.checks)
     lines = [
         phrase(
             locale,
-            "partial.side",
+            "partial.side.aggregate" if aggregate else "partial.side",
             side=label,
             cases=partial_cases(chosen, None, locale),
             samples=chosen.samples,

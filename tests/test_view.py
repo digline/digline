@@ -2094,8 +2094,12 @@ def test_the_baseline_row_has_no_delta_against_itself() -> None:
 
 
 def test_a_missing_commit_says_which_kind_of_missing() -> None:
-    """A dash said nothing, and the two cases call for different reactions."""
-    assert "no git repository" in runs_html(extra=ERRORED)
+    """A dash said nothing, and the two cases call for different reactions.
+    Not "no git repository": a repository with no commit yet records none
+    either, and the run does not say which of the two it was."""
+    page = runs_html(extra=ERRORED)
+    assert "no commit recorded" in page
+    assert "no git repository" not in page
 
     dirty = make_run("2026-08-23T10:00:00+00:00", scores={"a": 1.0}, precision=0.7)
     object.__setattr__(
