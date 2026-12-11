@@ -11,7 +11,7 @@ dependencies = [
     # the floor moves with them. No gate checks it yet, and this sentence is
     # that gate's specification (RELEASING.md, step 5). The cap is the next
     # major: from 1.0.0 a minor breaks no public Python signature.
-    "digline>=1.4.0,<2",
+    "digline>=1.7.0,<2",
     # A floor, not a pin: 1.2.11 is the version this was written and tested
     # against, and the ceiling is the major. The weekly run in `check.yml` is
     # what tells you a minor moved under the agent — which is the whole question
