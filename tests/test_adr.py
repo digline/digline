@@ -235,41 +235,6 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted as a deferral: no `distance` exists in `digline.core`, and "
         "the record says the two conditions that reopen it"
     ),
-    "0076-a-partial-measurement": (
-        "built in this tree and in no release tag: `run --case` and "
-        "`--samples`, `Suite.partial` and the `partial` key are written from "
-        "the pull request that built it"
-    ),
-    "0077-named-timings-inside-a-sample": (
-        "built in this tree and in no release tag: `timings` on a recorded "
-        "response, on a run and on a journal's case record, `Suite.timings` "
-        "and `LatencyBudget(timing=)` are written from the pull request that "
-        "built it"
-    ),
-    "0078-the-aggregate-over-the-cases-both-runs-judged": (
-        "built in this tree and in no release tag: `label` and `group` on a "
-        "case's result, `over` on an aggregate's verdict and `common` on its "
-        "delta are written from the pull request that built it"
-    ),
-    "0079-what-the-person-rejected-from-a-proposal": (
-        "built in this tree and in no release tag: `suite.rejected.toml` is "
-        "read by `suggest` from the pull request that recorded it"
-    ),
-    "0080-schema-train-26": (
-        "built in this tree and in no release tag: every passenger's key, "
-        "schema 26, journal format 4 and `OUTPUT_VERSION` 8 are written from "
-        "the pull requests that built them; the cut is still owed"
-    ),
-    "0081-launch-and-a-proposals-numbers-changed-from-the-page": (
-        "Part A built in this tree and in no release tag: `view --allow-run`, "
-        "`/run` and `count_refusal` are written from the pull request that "
-        "built it; Part B waits for train 27, which carries `partial.proposal`"
-    ),
-    "0082-the-register-from-the-page-the-command-not-the-write": (
-        "built in this tree and in no release tag: the `register` block of "
-        "`compare_page` and `register`'s refusal of a partial measurement "
-        "are written from the pull request that built them"
-    ),
 }
 
 

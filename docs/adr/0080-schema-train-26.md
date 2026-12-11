@@ -5,7 +5,7 @@
   gives, and the order of §7 (P-1830). Proposed the same day by the session
   that wrote it, at his request (P-1827), and accepted before any of it is
   built
-- Shipped: unreleased
+- Shipped: 1.7.0
 - Date: 2026-12-09
 - Opens: `SCHEMA_VERSION` 25 → 26; `JOURNAL_VERSION` 3 → 4; `OUTPUT_VERSION`
   7 → 8. The train leaves with 1.7.0. This is the record the code follows to

@@ -5,7 +5,7 @@
   declares summarised on the run and kept by the reference, and the floor
   through `LatencyBudget` (P-1825). Proposed the same day by the session that
   wrote it, at his request (P-1824), and accepted before any of it is built
-- Shipped: unreleased
+- Shipped: 1.7.0
 - Date: 2026-12-09
 - Opens: `SCHEMA_VERSION` 26, by two keys, `timings` on a recorded response
   and `timings` on a run; `JOURNAL_VERSION` 4, by `timings` on a case's

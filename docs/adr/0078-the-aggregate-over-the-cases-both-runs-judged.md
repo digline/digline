@@ -5,7 +5,7 @@
   keys the documents record, with the causes of a moved count said (P-1827).
   Proposed the same day by the session that wrote it, at his request
   (P-1825), and accepted before any of it is built
-- Shipped: unreleased
+- Shipped: 1.7.0
 - Date: 2026-12-09
 - Opens: `SCHEMA_VERSION` 26, by three keys, `label` and `group` on a case's
   result, each omitted while `None`, and `over` on an aggregate's verdict;

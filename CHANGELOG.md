@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.7.0 — unreleased
+## 1.7.0 — 2026-12-11
 
 digline **1.7.0**. **`SCHEMA_VERSION` moves from 25 to 26 and the journal's
 format from 3 to 4**, the schema train of [ADR 0080](docs/adr/0080-schema-train-26.md). Run
@@ -51,7 +51,11 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   it; `list` marks it `%`, `log` excludes it from the spread as `partial`, and
   `report`, `explain` and `view` read it alone under a first line that says
   what it is. `run --resume` finishes a killed one as the same measurement
-  ([ADR 0076](docs/adr/0076-a-partial-measurement.md)).
+  ([ADR 0076](docs/adr/0076-a-partial-measurement.md)). From a program,
+  `Run.partial` is a `Partial` from `digline.core`, `compare`'s refusal is
+  `digline.host.refuse_partial`, and a promotion's is
+  `digline.store.PartialMeasurementError`, all three on
+  [the API page](docs/api.md#a-partial-measurement-run-case-and-samples).
 - **Named timings inside a sample.** A target reports the milliseconds of a
   part of its sample under `Response.metadata["timings"]`, such as the one
   call that decides; the names a suite declares in `Suite.timings` are

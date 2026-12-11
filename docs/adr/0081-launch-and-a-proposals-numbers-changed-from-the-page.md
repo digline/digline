@@ -8,7 +8,9 @@
   that build at two different times: **Part A builds once ADR 0076 is on
   `main`; Part B after schema train 27, which carries its key,
   `partial.proposal`**
-- Shipped: unreleased
+- Shipped: 1.7.0 — Part A, `view --allow-run`, `/run` and `count_refusal`.
+  Part B, a proposal's numbers changed from the page, is not built: it waits
+  for schema train 27, which carries its key, `partial.proposal`
 - Date: 2026-12-09
 - Opens: one option on `digline view`, `--allow-run`, and one route of the
   page, `/run`, which exists only under it. Part A: no `SCHEMA_VERSION`, no
