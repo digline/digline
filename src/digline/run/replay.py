@@ -29,6 +29,7 @@ from digline.core import (
     Run,
     Subsequence,
     ToolCalledWith,
+    key_of,
     restore_output,
 )
 from digline.run.driver import (
@@ -188,12 +189,13 @@ def _serves(check: object, answer: RecordedResponse) -> bool:
 
 
 def _check(suite: Suite, source: Run) -> None:
-    """The five refusals, in the order a reader meets them.
+    """The six refusals, in the order a reader meets them.
 
     Each one names what is missing, because each is a different mistake: a suite
     that never recorded, a suite that has since changed how many times it asks,
-    a document that kept its answers back, a perimeter being crossed, and a
-    suite that judges a trajectory over a run that recorded none.
+    a document that kept its answers back, a perimeter being crossed, a
+    suite that judges a trajectory over a run that recorded none, and a run
+    that is not a run of the suite.
 
     The fifth is a refusal rather than an errored check on purpose: an errored
     check *is* the defect ADR 0018 was written to close, so a replay that
@@ -205,6 +207,26 @@ def _check(suite: Suite, source: Run) -> None:
             f"the stored run belongs to tenant {source.tenant!r} and this "
             f"suite is {suite.tenant!r}: a replay does not cross a perimeter, "
             "for the reason a comparison does not"
+        )
+    # A partial measurement is not a run of the suite, and a re-judge of one
+    # that covers what the suite asks, every case or the suite's count, would
+    # be judged as one: the run it wrote carried no `partial`, and `compare`
+    # accepted what it refuses from the run the answers came from. Refused
+    # rather than carried: the mark ties the selection to the suite's hash at
+    # launch, and a re-judge is written under the suite's hash now, so which
+    # state a carried mark would describe is a question, not a copy. The
+    # partial measurements that cover less were already refused, by the case
+    # or the count. (ADR 0076 §3)
+    if source.partial is not None:
+        count = len(source.partial.cases)
+        raise ReplayError(
+            f"run {key_of(source.created_at, source.config_hash)} is a partial "
+            f"measurement ({count} case{'' if count == 1 else 's'} × "
+            f"{source.partial.samples} samples, where the suite asks "
+            f"{source.partial.suite_samples}), and a re-judge of it would be "
+            "judged as a run of the suite, which it is not. Re-judge a run of "
+            "the suite, or read the partial measurement against another run "
+            "with `digline diff`"
         )
 
     # Which assertions would read a trajectory. Named types rather than a
