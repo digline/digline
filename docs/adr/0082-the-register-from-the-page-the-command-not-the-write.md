@@ -4,7 +4,7 @@
   draft the session that wrote it put in its report on P-1843, which weighed
   three options: a `/register` route under `--allow-promote`, a flag of its
   own, and the command shown and not run. The third was chosen
-- Shipped: unreleased
+- Shipped: 1.7.0
 - Date: 2026-12-10
 - Opens: a block on the comparison page against the reference, and nothing
   else of the page. No option, no route, no key, no `SCHEMA_VERSION` and no

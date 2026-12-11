@@ -610,9 +610,6 @@ after the tag, on the site, and its *Then* says so.
 | Package | What it carries | What the number must reflect | Then |
 |---|---|---|---|
 | `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. *Changed 2026-12-04 (P-1778), by Alessandro's ruling:* the *Then* said *"a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row"*. The Handbook is six pages per language, which are not done at a cut. | 1.1.1 | by hand, no release attached: a session runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
-| `digline` | *Added 2026-12-09 (P-1831).* #1156 (merge `c10d212c`) moved the `diff suite.proposed.toml suite.toml` block of `docs/walkthroughs/java-quarkus-bedrock.md` by arithmetic, not by a run: the judged check's hunk went from `75,76c75,76` to `82,83c82,83`, one `params_digest` line for each of the seven checks before it (ADR 0079 §3). No test replays this block, so the page shows lines no run printed. | the next release, whose number the cut chooses: the block captured again from the tree being tagged | the release: before the tag, a session runs the page's `digline suggest` and `diff` on the tree being tagged, writes the block as printed, and deletes this row |
-| `digline` | *Added 2026-12-09 (P-1831).* #1156 (merge `c10d212c`) moved the `diff suite.proposed.toml suite.toml` block of `docs/walkthroughs/node.md` by arithmetic, not by a run: the judged check's hunk went from `75,76c75,76` to `82,83c82,83`, one `params_digest` line for each of the seven checks before it (ADR 0079 §3). No test replays this block, so the page shows lines no run printed. | the next release, whose number the cut chooses: the block captured again from the tree being tagged | the release: before the tag, a session runs the page's `digline suggest` and `diff` on the tree being tagged, writes the block as printed, and deletes this row |
-| `digline` | *Added 2026-12-09 (P-1831).* #1156 (merge `c10d212c`) moved the `diff suite.proposed.toml suite.toml` block of `docs/walkthroughs/python-three-prompts.md` by arithmetic, not by a run: for `screening`, the judged check's hunk went from `58,59c58,59` to `62,63c62,63`, one `params_digest` line for each of the four checks before it (ADR 0079 §3). No test replays this block, so the page shows lines no run printed. | the next release, whose number the cut chooses: the block captured again from the tree being tagged | the release: before the tag, a session runs the page's `digline suggest` and `diff` on the tree being tagged, writes the block as printed, and deletes this row |
 
 Empty is the normal state here too. A row left after its package's release is a
 row nobody finished.
@@ -966,14 +963,16 @@ for itself.
 1. In that store, run `digline view --suite suite.py --allow-promote`.
 2. Click the address the startup line prints. The page loads, and the address
    bar ends in `/`, **without** `?launch=`.
-3. Press *Make baseline* on a row that is not the baseline. The page comes
+3. Press *Keep as reference* on a row that is not the baseline. *Corrected
+   2026-12-11:* this step and steps 4 to 6 named the button *Make baseline*,
+   its label until 1.7.0 (ADR 0081). The page comes
    back on `/` with that row marked *baseline* (a `303` since 1.1.1, ADR 0061
    §4.2), and `git diff .digline/*/baselines/` shows the move.
 4. The control, which is what makes step 3 mean anything: in a private window,
-   open the bare `http://127.0.0.1:<port>/` and press *Make baseline* on
+   open the bare `http://127.0.0.1:<port>/` and press *Keep as reference* on
    another row. It is refused with a 403 naming the printed address, and the
    baseline file does not change.
-5. Stop the server, start it again, and press *Make baseline* in the tab from
+5. Stop the server, start it again, and press *Keep as reference* in the tab from
    step 2 without reopening the new address. Refused, and the baseline does
    not move.
 6. **What must fail: the printed address, opened a second time** (since
@@ -982,7 +981,7 @@ for itself.
    - **The address itself is refused.** A 403 saying it *has already been
      opened*, and no runs page behind it.
    - **The button is refused.** Go to the bare `http://127.0.0.1:<port>/` in
-     that window and press *Make baseline*: a 403 saying the request *carries
+     that window and press *Keep as reference*: a 403 saying the request *carries
      no cookie from this server*.
    - **Nothing moves.** `git diff .digline/*/baselines/` shows nothing.
 
@@ -1212,6 +1211,126 @@ use.
     again.
 
 **If a write in step 6 or step 10 succeeds, stop: the tag waits**, as for
+`--allow-promote`. Do it in the browser you use, and in a second engine if
+you have one.
+
+**Where it is recorded:** the release's own changelog entry, in one of the
+two lines above, *it ran* or *it was not owed*, said of this walkthrough by
+name.
+
+### The walkthrough for `digline view --allow-run` (ADR 0081 §4 to §6, ADR 0076 §3)
+
+*Added 2026-12-11, for 1.7.0's tag.* The page's third write, from ADR 0081's
+Part A: a partial measurement launched from the page, in two presses, the
+plan and then the count of calls typed back. Beside it, the promote form
+meeting a partial measurement, which it refuses with a chip and no button.
+Run it before a tag whenever the launch form, the count, the ceiling, the
+state page at `/run`, or the promote form's refusal of a partial measurement
+has changed, and before 1.7.0's, the first release that carries the flag.
+
+**What has been run, and what has not.** On 2026-12-11 a session ran the
+store below and every step a request without a browser can make, with `curl`
+against the release branch's head `15078bea`:
+- the startup line, and the `303` of the printed address;
+- the plan, answered `200` and calling nothing;
+- a wrong count, answered `400` with nothing written;
+- the right count, answered `303` to `/run`, then the run finished and its
+  file was written;
+- the row marked `%` with the chip *partial* and no button;
+- a promotion of that run forced by hand, answered `400`, with
+  `git diff .digline/*/baselines/` empty;
+- a launch with no cookie, answered `403`, and the printed address opened
+  again, answered `403`.
+
+**A person ran them in a browser on 2026-12-11**, in Chrome, steps 1 to 8,
+before 1.7.0's tag, and 1.7.0's changelog entry records it. The browser shows
+what `curl` cannot: the line under each button following the form as it is
+edited, and the cookie kept by one engine and not by another.
+
+**What it needs.**
+
+- **A store with a baseline, offline.** The quickstart's target and judge
+  are functions in its own files, so no step calls a provider or a model. In
+  a scratch copy, so nothing in the repository moves:
+
+  ```sh
+  rm -rf /tmp/walk-run && cp -r examples/quickstart /tmp/walk-run && cd /tmp/walk-run
+  git init -q && git add -A && git commit -qm walk
+  uv run --project <digline checkout> digline run --suite suite.py
+  uv run --project <digline checkout> digline promote --suite suite.py --run latest --replacing none
+  git add .digline && git commit -qm baseline
+  ```
+
+  **Commit the baseline**, as for `--allow-promote`: step 7 reads the refusal
+  in `git diff .digline/*/baselines/`.
+- **The digline you are releasing.** Step 0 of the `--allow-promote`
+  walkthrough, as written there: `digline.__file__` under the checkout, not
+  under `site-packages`.
+
+1. In that store, start the server with both flags:
+
+   ```sh
+   uv run --project <digline checkout> digline view --suite suite.py --allow-run --allow-promote --max-cost 0.10
+   ```
+
+   The startup line ends `promotion enabled, for the first browser that
+   opens this address; and partial measurements launched from the page
+   under --allow-run, each stopped above 0.1 USD — ctrl-c to stop`. If it
+   says nothing of `--allow-run`, you are not running the code under test.
+2. Click the address the startup line prints. The runs page loads, and the
+   address bar ends in `/`, **without** `?launch=`. Under the runs is
+   *Measure a few cases*, with three boxes: `where-is-my-order`,
+   `how-do-i-return` and `is-it-waterproof`. The suspended
+   `refund-status` is not offered.
+3. Tick `where-is-my-order` alone, and **read the line under the button**:
+   `digline run --suite suite.py --max-cost 0.1 --case where-is-my-order`.
+   It follows the boxes as you tick them. Press *Plan the run*. The page *What
+   this run will be* says, under *The calls it plans*, `tenant 'northwind' · 1
+   case × 1 sample = 1 call to the target`, and below it `A partial
+   measurement: 1 of 4 cases × 1 samples, where the suite asks 1`. Then comes
+   an estimate from the baseline run. Nothing has been called yet:
+   `.digline/northwind/runs/support/` still holds one file.
+4. **What must fail: a wrong count.** Type `2` in the field and press *Run
+   it*. A `400`: *Nothing was written. calls=2 does not match this suite,
+   which plans 1 calls to the target*. The runs directory still holds one
+   file.
+5. Go back, type `1`, and press *Run it*. The page moves to `/run`, *The run
+   launched from this page*, which says *Running* or, on a reload, *Finished:
+   run <key>.* It offers *Read it alone* and says *No other partial
+   measurement at these samples, under this configuration, to diff it
+   against.* The runs directory now holds two files. Press *Read it alone*:
+   the run's page opens under a first line that says it is a partial
+   measurement.
+6. Open *Runs* in the menu. The new row is marked `%`, and where a row has
+   *Keep as reference* it has the chip *partial* and no button. Hold the pointer
+   on the chip: *This run is a partial measurement, the cases and the samples
+   chosen at launch, so it cannot become a baseline: a reference is a
+   measurement of the suite. Run the suite.*
+7. **What must fail: the partial measurement promoted.** The page offers no
+   button for it, and that absence is half the check. The other half is the
+   store's refusal, which the page cannot show without a button, so make the
+   request the button would make, from the terminal, with the browser's
+   cookie. In the browser's developer tools, copy the cookie the server set
+   for `127.0.0.1`, named `digline-view-<port>`, as `name=value`, then:
+
+   ```sh
+   curl -s -H 'Origin: http://127.0.0.1:<port>' -H 'Cookie: <the cookie>' \
+     --data 'locale=en&run=<the partial key>&replacing=<the baseline key>' \
+     http://127.0.0.1:<port>/promote
+   ```
+
+   It is refused, *Refused: run <key> is a partial measurement (1 case × 1
+   samples): a reference is a measurement of the suite. Run the suite*, and
+   `git diff .digline/*/baselines/` shows nothing.
+8. **What must fail: another browser.** In a private window, open the bare
+   `http://127.0.0.1:<port>/`, tick a case and press *Plan the run*. A
+   `403`: *this request carries no cookie from this server*. Then paste
+   the address step 2 opened into that window: a `403` saying it has already
+   been opened. The runs directory still holds two files.
+9. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
+   `rm -rf /tmp/walk-run`.
+
+**If a write in step 4, 7 or 8 succeeds, stop: the tag waits**, as for
 `--allow-promote`. Do it in the browser you use, and in a second engine if
 you have one.
 

@@ -5,7 +5,7 @@
   its document, and `diff` for a partial against a partial (P-1823).
   Proposed the same day by the session that wrote it, at his request
   (P-1821), and accepted before any of it is built
-- Shipped: unreleased
+- Shipped: 1.7.0
 - Date: 2026-12-09
 - Opens: `SCHEMA_VERSION` 26, by one key on a run, `partial`, on the schema
   train that leaves with 1.7.0, one bump for every passenger;

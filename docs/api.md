@@ -24,6 +24,7 @@ motion.
 | `project` `project_served` `Minter` `TokenKind` `is_token` `ProjectionRefusedError` — [the projection](#the-projection) | |
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
+| `Partial` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
 
 The report lives in `digline.report` (`headline`, `render_html`, `Locale`,
 [`render_run_html`](#the-first-round-render_run_html),
@@ -33,13 +34,15 @@ store in `digline.store` (`FileResultStore`, `RunRef`, and four methods by
 name: `FileResultStore.name_table_dir` — [below](#the-name-tables-directory) —
 `read_run` and `read_baseline` —
 [further below](#reading-and-promoting-from-a-program) — and `delete_run`,
-[with its limits](#deleting-delete_run)).
+[with its limits](#deleting-delete_run), and `PartialMeasurementError`,
+[a partial measurement's](#a-partial-measurement-run-case-and-samples)
+refusal of a promotion).
 
 Two more, for anything that drives digline rather than declares a suite.
 `digline.host` is the layer that touches the world — `load_suite`, `Loaded`,
 `load_target`, `read_artifacts`, `git_commit`, `utc_now_iso`, `resolve_key`,
-`suite_runs`, `SuiteRuns`, `left_out` and `left_out_parts`, `promote` and
-`REFUSALS`.
+`suite_runs`, `SuiteRuns`, `left_out` and `left_out_parts`, `promote`,
+`refuse_partial` and `REFUSALS`.
 `digline.wire` is the machine surface: `OUTPUT_VERSION`, the exit codes, and the
 functions that build every `--json` and every MCP response. A script that loads
 a suite imports the first. A front end imports the second, and so does **a
@@ -203,6 +206,16 @@ own exit code is its own: a partial measurement of a canary alone judged
 nothing of the system, and exits `2`. A killed one is finished by `run
 --resume`, which rebuilds the selection from the journal and refuses `--case`
 or `--samples` beside it ([ADR 0076](adr/0076-a-partial-measurement.md)).
+
+**From a program**, three names. `Run.partial` is a `Partial`, from
+`digline.core`, or `None` on a run of the suite: `cases` in the suite's
+order, `samples`, `suite_samples` and `suite_config_hash`, the `config_hash`
+of the suite it was derived from. `digline.host.refuse_partial(run,
+side=…)` is `compare`'s refusal: it returns on a run of the suite and raises
+`UsageError` on a partial measurement, naming `diff`, with `side` the word
+that opens its sentence. `digline.store.PartialMeasurementError` is what a
+promotion raises, first, before every other condition, and it is in
+`digline.host.REFUSALS`.
 
 ### `suite.py` runs whenever a command reads the suite
 

@@ -75,23 +75,29 @@ PACKAGES = ROOT / "packages"
 #: is the first release, and anything claiming it should be a name that has
 #: been there from the start.
 INTRODUCED: dict[str, str] = {
-    # The core release after 1.6.1, in no tag yet: `compare`'s refusal of a
-    # partial measurement (ADR 0076 §5). digline-mcp's `compare` imports it,
-    # and its floor is owed at the cut, in RELEASING.md's table.
+    # 1.7.0, the release that carries `compare`'s refusal of a partial
+    # measurement (ADR 0076 §5) and the launch's count refusal (ADR 0081, Part
+    # A): in its tag and not in 1.6.1's. digline-mcp imports both; its floor is
+    # raised in that package's own release, after the index serves 1.7.0, by
+    # RELEASING.md's table.
     "refuse_partial": "1.7.0",
     "count_refusal": "1.7.0",
-    # The core release after 1.4.0, in no tag yet: `digline.host.layout`, which
-    # chooses the root from `digline.toml` (ADR 0070). pytest-digline chooses
-    # its root with them; its floor is owed at the cut, in RELEASING.md's table.
+    # 1.5.0, the release that carries `digline.host.layout`, which chooses the
+    # root from `digline.toml` (ADR 0070): in its tag and not in 1.4.0's.
+    # pytest-digline chooses its root with them. *Corrected 2026-12-11, at
+    # 1.7.0's cut:* this comment said "The core release after 1.4.0, in no tag
+    # yet", and "its floor is owed at the cut", from v1.5.0 to v1.6.1; that
+    # floor was raised in pytest-digline 0.7.0.
     "choose_root": "1.5.0",
     "find_layout": "1.5.0",
     # The same release: `digline.host.loader`'s note on a slow import (ADR
-    # 0071). digline-mcp says it once per process; its floor is owed at the
-    # cut, in RELEASING.md's table.
+    # 0071). digline-mcp says it once per process; its floor was raised in
+    # digline-mcp 0.11.0 (corrected 2026-12-11: it said "owed at the cut").
     "slow_import_notes": "1.5.0",
     # The same release: a series of runs and its ceiling (ADR 0073).
     # digline-mcp's `run` reads them, imported inside the tool, and its floor
-    # is owed at the cut, in RELEASING.md's table.
+    # was raised in digline-mcp 0.11.0 (corrected 2026-12-11: it said "owed at
+    # the cut").
     "SERIES_KEY": "1.5.0",
     "checked_series": "1.5.0",
     "series_ceiling": "1.5.0",
@@ -102,7 +108,8 @@ INTRODUCED: dict[str, str] = {
     # 1.1.0, the release that carries `digline.recorder`: in its tag and not
     # in 1.0.3's, which has no `src/digline/recorder.py`. The three providers' maps
     # type their stream readings with it, imported for the type checker
-    # alone; their floors are owed at the cut, in RELEASING.md's table.
+    # alone; their floors are 1.5.0, above it. *Corrected 2026-12-11:* this said
+    # "their floors are owed at the cut, in RELEASING.md's table".
     "StreamReading": "1.1.0",
     # A call a recording map declines by a rule of its own, counted by its
     # reason: digline-bedrock's InvokeModel of another family (P-1543).
@@ -168,8 +175,10 @@ INTRODUCED: dict[str, str] = {
     "exit_code": "0.6.0",
     # 0.1.0 — one localized string by key (`ae4a2af`, `v0.1.0~7`). The key the
     # session line uses, `fact.session_not_green`, is new in the core release
-    # that carries ADR 0049 §7: a widened table the import cannot see, which is
-    # why pytest-digline's floor is owed at the cut, in RELEASING.md's table.
+    # that carries ADR 0049 §7: a widened table the import cannot see.
+    # pytest-digline's floor is 1.5.0, above it. *Corrected 2026-12-11:* this
+    # said "which is why pytest-digline's floor is owed at the cut, in
+    # RELEASING.md's table".
     "phrase": "0.1.0",
     # 0.7.0 — every verdict in `error` in a run, case checks then aggregates
     # (`7df7b7f`, `v0.7.0~2^2~3`). digline-mcp's `run` tool counts them for
@@ -348,8 +357,9 @@ INTRODUCED: dict[str, str] = {
     # 1.1.0, the release that carries them: in its tag and not in 1.0.3's
     # (`git grep` of each `def` at both). pytest-digline measures as `digline
     # run` does, inside `running()` and with `around_target`, and fails a
-    # reviewed answer's row by `contradicted`; its floor is owed at the cut, in
-    # RELEASING.md's table. (ADR 0059 §1, ADR 0060 §3)
+    # reviewed answer's row by `contradicted`; its floor is 1.5.0, above it.
+    # *Corrected 2026-12-11:* this said "its floor is owed at the cut, in
+    # RELEASING.md's table". (ADR 0059 §1, ADR 0060 §3)
     "around_target": "1.1.0",
     "contradicted": "1.1.0",
     "running": "1.1.0",
@@ -357,8 +367,9 @@ INTRODUCED: dict[str, str] = {
     # readings, `where`, the recorder's status, the import's listing, the
     # comparison by setup and the proposal, and the wire's renderings of
     # each. None is in `v1.0.3`'s `src/` (`git grep` of each `def` at that
-    # tag); its floor is owed at the cut, in RELEASING.md's table. (ADR 0011
-    # §1, as noted 2026-11-06)
+    # tag); its floor is 1.5.0, above it. *Corrected 2026-12-11:* this said
+    # "its floor is owed at the cut, in RELEASING.md's table". (ADR 0011 §1, as
+    # noted 2026-11-06)
     "checked_name": "1.1.0",
     "import_listing": "1.1.0",
     "import_listing_json": "1.1.0",
@@ -461,6 +472,7 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.core.reviewed", "Contradiction", "direction"): "1.1.0",
     ("digline.core.run", "Run", "config_hash"): "0.1.0",
     ("digline.core.run", "Run", "created_at"): "0.1.0",
+    ("digline.core.run", "Run", "partial"): "1.7.0",
     ("digline.core.run", "Run", "usage"): "0.16.0",
     ("digline.core.types", "Verdict", "assertion_id"): "0.1.0",
     ("digline.core.types", "Verdict", "reason"): "0.1.0",
@@ -531,6 +543,7 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.run.suite", "Suite", "disclosure"): "0.1.0",
     ("digline.run.suite", "Suite", "environment"): "0.1.0",
     ("digline.run.suite", "Suite", "name"): "0.1.0",
+    ("digline.run.suite", "Suite", "partial"): "1.7.0",
     ("digline.run.suite", "Suite", "run_assertions"): "0.1.0",
     ("digline.run.suite", "Suite", "tenant"): "0.1.0",
     ("digline.store.protocol", "ResultStore", "write_run"): "0.1.0",
@@ -564,12 +577,7 @@ UNDATED: dict[tuple[str, str, str], str] = {}
 #: the release that carries it (RELEASING.md, *Before the tag: moving the
 #: number*). `test_plugin_calls.py` holds that every entry here is in no tag,
 #: so a name the cut forgot to move fails there rather than staying here.
-UNRELEASED: dict[tuple[str, str, str], str] = {
-    # ADR 0076: digline-mcp's `run` derives a partial measurement and hands
-    # back what it chose. On `main` from the pull request that built it.
-    ("digline.core.run", "Run", "partial"): "ADR 0076, train 26",
-    ("digline.run.suite", "Suite", "partial"): "ADR 0076, train 26",
-}
+UNRELEASED: dict[tuple[str, str, str], str] = {}
 
 
 def plugins() -> list[Path]:

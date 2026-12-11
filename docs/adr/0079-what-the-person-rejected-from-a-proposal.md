@@ -3,7 +3,7 @@
 - Status: accepted 2026-12-09, by Alessandro Prandini (P-1828), from the
   draft the session that wrote it put in its report on P-1826. Built in the
   same pull request
-- Shipped: unreleased
+- Shipped: 1.7.0
 - Date: 2026-12-09
 - Opens: one file `digline suggest` reads, `suite.rejected.toml`, beside the
   suite or beside the proposal where no suite exists yet, and one comment on

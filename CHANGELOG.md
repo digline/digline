@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.7.0 — unreleased
+## 1.7.0 — 2026-12-11
 
 digline **1.7.0**. **`SCHEMA_VERSION` moves from 25 to 26 and the journal's
 format from 3 to 4**, the schema train of [ADR 0080](docs/adr/0080-schema-train-26.md). Run
@@ -51,7 +51,11 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   it; `list` marks it `%`, `log` excludes it from the spread as `partial`, and
   `report`, `explain` and `view` read it alone under a first line that says
   what it is. `run --resume` finishes a killed one as the same measurement
-  ([ADR 0076](docs/adr/0076-a-partial-measurement.md)).
+  ([ADR 0076](docs/adr/0076-a-partial-measurement.md)). From a program,
+  `Run.partial` is a `Partial` from `digline.core`, `compare`'s refusal is
+  `digline.host.refuse_partial`, and a promotion's is
+  `digline.store.PartialMeasurementError`, all three on
+  [the API page](docs/api.md#a-partial-measurement-run-case-and-samples).
 - **Named timings inside a sample.** A target reports the milliseconds of a
   part of its sample under `Response.metadata["timings"]`, such as the one
   call that decides; the names a suite declares in `Suite.timings` are
@@ -158,6 +162,37 @@ file and nothing migrates it. **`OUTPUT_VERSION` moves from 7 to 8**:
   test red.** The test that holds the two services to one shared prompt took
   the copy a build puts under `target/` for a second prompt; it now leaves
   the directories a build writes out.
+
+### Seen working in a browser — all three walkthroughs, run
+
+- **The walkthrough for `digline view --allow-run` ran before the tag, by
+  Alessandro**, on 2026-12-11, between 07:43 UTC, when this release pull
+  request's head `dcc3deb8` carried the walkthrough's steps, and 08:05 UTC,
+  when the brief that cut this release said so; the exact time was not kept.
+  In Google Chrome, one browser engine, its version not recorded, with digline
+  imported from that head's checkout and not from `site-packages`. Steps 1 to
+  8 went as the walkthrough in `RELEASING.md` describes them. The three
+  refusals held: a wrong count of calls (step 4), the partial measurement
+  promoted (step 7) and another browser (step 8) were each refused, nothing
+  was written in the runs directory, and `git diff` of the baselines showed
+  nothing.
+- **The walkthroughs for `digline view --allow-promote` and `digline view
+  --allow-record` ran before the tag, by Alessandro**, on 2026-12-11, in
+  Google Chrome, its version not recorded, with digline imported from the
+  checkout of this pull request's head `faf8dd71`; the exact time was not
+  kept. They were owed: the launch key is now minted for `--allow-run` too,
+  the refusal of a request with no cookie names its route, and the promote
+  button reads *Keep as reference*. `--allow-promote`'s steps 0 to 6 ran on
+  the quickstart with `--allow-record` beside it, so the store that promoted
+  also switched the recorder, and the restart was refused on both routes.
+  `--allow-record`'s steps 1 to 6 ran on a store recorded through the proxy
+  from a local stand-in, and its steps 7 to 13 on a copy of that store taken
+  before any write. No step called a model. Every step went as the
+  walkthroughs in `RELEASING.md` describe them, and the seven that must fail
+  were refused and wrote nothing: another browser promoting, the recorder
+  switched with no cookie, the restart, the address opened twice, the two
+  refusals of `--allow-record`'s step 5, another browser at its step 6, and
+  another browser at the review.
 
 ## 1.6.1 — 2026-12-07
 
