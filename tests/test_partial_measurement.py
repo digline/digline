@@ -41,6 +41,7 @@ from digline.host.where import runs_of
 from digline.report.partial import partial_line
 from digline.run import Case, Response, Suite, execute, planned_calls
 from digline.run.driver import price_digest_of
+from digline.run.replay import ReplayError, rejudge
 from digline.store import FileResultStore, PartialMeasurementError, RunRef, journal_key
 from digline.wire.contract import run_exit_code
 
@@ -255,6 +256,45 @@ def test_where_and_the_estimate_step_over_a_partial_measurement(tmp_path: Path) 
         store, whole, plan, whole.config_hash(pricing=price_digest_of(answering))
     )
     assert guessed.key == measured
+
+
+@pytest.mark.parametrize(
+    "selection",
+    [
+        pytest.param({"cases": ["c1", "c2", "c3", "watch"]}, id="every-case"),
+        pytest.param({"samples": 3}, id="the-suites-count"),
+    ],
+)
+def test_a_re_judge_refuses_a_partial_measurement(
+    selection: dict[str, object],
+) -> None:
+    """A partial measurement that covers what the suite asks, every case it
+    does not set aside or each case at the suite's count, recorded every
+    answer a re-judge reads. Until this a re-judge of it judged them as a run
+    of the suite and carried no `partial`, so `compare` accepted what it
+    refuses from the run the answers came from. Refused, by name, before the
+    first judge is paid. The control, a run of the suite, is re-judged.
+    (ADR 0076 §3)"""
+    whole = a_suite(record_responses=True)
+    chosen = whole.partial(**selection)  # pyright: ignore[reportArgumentType]
+    source = execute(chosen, answering, created_at=NOW)
+    assert source.partial is not None
+    with pytest.raises(ReplayError, match="is a partial measurement"):
+        rejudge(
+            whole,
+            source,
+            key=key_of(source.created_at, source.config_hash),
+            created_at=LATER,
+        )
+    measured = execute(whole, answering, created_at=NOW)
+    again = rejudge(
+        whole,
+        measured,
+        key=key_of(measured.created_at, measured.config_hash),
+        created_at=LATER,
+    )
+    assert again.partial is None
+    assert again.rejudged_from is not None
 
 
 def test_a_series_counts_a_partial_measurement(tmp_path: Path) -> None:
