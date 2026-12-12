@@ -28,7 +28,7 @@ from digline.host.resolve import LATEST
 from digline.host.resolve import replacing as expected_baseline_of
 from digline.report.render import not_passing_said
 from digline.report.text import phrase
-from digline.run import Suite, price_digest_of
+from digline.run import Suite, Target, price_digest_of
 from digline.store import (
     AcceptanceRefusedError,
     BaselineMovedError,
@@ -63,6 +63,7 @@ __all__ = [
     "not_passing_note",
     "promotion_notes",
     "promotion_refusal",
+    "target_for",
 ]
 
 
@@ -196,13 +197,23 @@ def pricing_for(loaded: Loaded, target: str | None, suite_spec: str) -> str:
 
     `suite_spec` names the suite in `load_target`'s refusals and nothing else.
     """
+    chosen = target_for(loaded, target, suite_spec)
+    return "" if chosen is None else price_digest_of(chosen)
+
+
+def target_for(loaded: Loaded, target: str | None, suite_spec: str) -> Target | None:
+    """The target a command is about, loaded and never called: `None` for a
+    `suite.py` with no `target` and no `--target` spec, which `pricing_for`
+    prices as nothing declared, and `load_target`'s answer otherwise.
+    `digline reference` asks it for the files it answers through
+    `HasArtifacts` too. (ADR 0022 §5; ADR 0086 §2)"""
     if (
         target is None
         and loaded.module is not None
         and not hasattr(loaded.module, TARGET_ATTR)
     ):
-        return ""
-    return price_digest_of(load_target(target, loaded, suite_spec))
+        return None
+    return load_target(target, loaded, suite_spec)
 
 
 def promote(

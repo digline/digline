@@ -18,8 +18,10 @@ from digline.store.migrate import (
     upgrade_document,
 )
 from digline.store.promotion import (
+    ConditionAsked,
     PromotionRefusal,
     kept_at_promotion,
+    reference_conditions,
     refusal_for_a_moved_baseline,
     refusal_for_exclusions,
     refusal_for_unaccepted_pins,
@@ -94,6 +96,7 @@ __all__ = [
     "Misfiled",
     "MisfiledRunError",
     "Pending",
+    "ConditionAsked",
     "PromotionRefusal",
     "PromotedRunError",
     "Removal",
@@ -122,6 +125,7 @@ __all__ = [
     "kept_at_promotion",
     "refusal_for_exclusions",
     "refusal_for_unaccepted_pins",
+    "reference_conditions",
     "refusals_for",
     "migrate_file",
     "migrate_paths",

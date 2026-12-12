@@ -70,6 +70,7 @@ from digline.host import (
     UsageError,
     carried_lines,
     check_promotion,
+    check_reference,
     explained,
     git_commit,
     history,
@@ -214,6 +215,7 @@ from digline.wire import (
 )
 from digline.wire.promotion import promotion_check_json
 from digline.wire.recordings import import_listing_json
+from digline.wire.reference import reference_check_json, reference_check_lines
 from digline.wire.series import series_said
 from digline.wire.where import (
     WHERE_DOCS,
@@ -1513,6 +1515,39 @@ def cmd_promote(args: argparse.Namespace) -> int:
             f"judgements against the person, by {accepted.by}"
         )
     return EXIT_OK
+
+
+def cmd_reference(args: argparse.Namespace) -> int:
+    """`digline reference`: whether the reference in force still stands for
+    the suite in force, asked of its document alone. No run is read, no target
+    is called, nothing is written. Exit 0 where every condition asked held, 1
+    where one did not, 64 where there is no reference or it cannot be read;
+    a 0 here is never a complete answer, and the lines say what was not asked.
+    (ADR 0086)"""
+    suite, loaded, store = _load(args)
+    reference = need_baseline(store, suite)
+    _warn_if_ahead(reference)
+    checked = check_reference(
+        loaded,
+        reference,
+        target=args.target,
+        suite_spec=args.suite,
+        base=Path(args.suite).resolve().parent,
+        root=Path(args.root),
+    )
+    if args.json:
+        emit(
+            json.dumps(
+                reference_check_json(checked),
+                sort_keys=True,
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+    else:
+        for line in reference_check_lines(checked):
+            say(line)
+    return EXIT_OK if checked.every_asked_holds else EXIT_WORSE
 
 
 def _promote_check(
@@ -3383,6 +3418,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="with --check, print the check as JSON for a program",
     )
     prom_p.set_defaults(func=cmd_promote)
+
+    ref_p = subparsers.add_parser(
+        "reference",
+        help=(
+            "hold the reference in force against the suite in force, from its "
+            "document alone: no run is read and no target called"
+        ),
+    )
+    common(ref_p)
+    ref_p.add_argument("--target", help=TARGET_HELP)
+    ref_p.add_argument(
+        "--json", action="store_true", help="print the check as JSON for a program"
+    )
+    ref_p.set_defaults(func=cmd_reference)
 
     del_p = subparsers.add_parser(
         "delete",

@@ -42,6 +42,7 @@ Two more, for anything that drives digline rather than declares a suite.
 `digline.host` is the layer that touches the world — `load_suite`, `Loaded`,
 `load_target`, `read_artifacts`, `git_commit`, `utc_now_iso`, `resolve_key`,
 `suite_runs`, `SuiteRuns`, `left_out` and `left_out_parts`, `promote`,
+`check_reference` — [below](#asking-of-a-reference-check_reference) —
 `refuse_partial` and `REFUSALS`, and `compared(run, reference, suite, *,
 locale)`, which returns a `Compared`: the exit code `digline compare` gives
 the pair, how many checks got worse, and the sentence it prints first, read
@@ -3246,6 +3247,46 @@ write, with `promoted_at` empty; it writes nothing. Share one body between the
 two, as `FileResultStore` does: `tests/test_promotion_conditions.py` walks
 `check_promotion` for conditions 8 and 11 and the document's conditions, as it
 walks `promote_baseline`.
+
+### Asking of a reference: `check_reference`
+
+`check_reference(loaded, reference, *, target, suite_spec, base, root)` holds
+a reference against the suite in force from its document alone, and returns a
+`ReferenceCheck`. It is what `digline reference` calls. `reference` is the
+document `read_baseline` returns, through `need_baseline` on the command line:
+no run is read, so it answers where the run the reference was promoted from is
+not in the store, as in a fresh clone. ([ADR
+0086](adr/0086-checking-a-reference-without-its-run.md))
+
+- **It asks four conditions**, each an entry in `asked` with `condition`,
+  `holds` and `message`: `config_hash`, over the declared price of the target
+  `target` names, as `promote` computes it; `cases`, against the suite's
+  declaration, counting the cases left out at promotion; `pins`, the digest of
+  each file the suite declares not to change, read now against `base` and
+  `root` as `digline run` reads it, against the one the reference recorded;
+  and `document`, every other condition `refusals_for` asks, with the
+  exclusions and accepted contradictions the reference recorded, one entry per
+  refusal. The message of one that does not hold is the promotion refusal's,
+  ended with the next step.
+- **It says what it did not ask.** `not_asked` is never empty: the cases'
+  text, whether the target answers as it did, and the target's configuration
+  are asked of no document. On a projection, the cases and the pins are not
+  asked either; on a redacted reference, the pins. `not_applicable` names the
+  conditions that are a relation with a run.
+- **`every_asked_holds`** is whether every entry in `asked` holds. It never
+  says that the reference stands, and `reference_check_json`, which `digline
+  reference --json` prints, carries it under that name for that reason.
+- **It writes nothing and calls no target.** The target is loaded, as
+  `promote` loads it, for its price and the files it answers.
+
+The conditions themselves are `reference_conditions(reference,
+expected_config_hash, *, declared, pins)` in `digline.store`, beside
+`refusals_for`, returning `ConditionAsked` entries; the pins are
+`digline.core.pins.pins_held`, which reads two sets of digests the way
+`compare` reads two runs'. The conditions are asked of the digline that runs
+them, not of the one that promoted the reference: a release that adds one can
+turn an old reference from `holds` to `does not hold`, and says so in its
+changelog entry.
 
 ### `Loaded`: what `load_suite` returns
 

@@ -1970,6 +1970,7 @@ PARSES: dict[str, tuple[str, ...]] = {
     "list": ("--suite", "s.py"),
     "migrate": ("--suite", "s.py"),
     "promote": ("--suite", "s.py", "--run", "k", "--replacing", "none"),
+    "reference": ("--suite", "s.py"),
     "delete": ("--suite", "s.py", "--run", "k"),
     "register": ("--suite", "s.py", "--run", "k", "--disposition", "accepted"),
     "view": ("--suite", "s.py"),

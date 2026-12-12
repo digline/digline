@@ -50,6 +50,7 @@ from digline.wire.recordings import (
     Shape,
     import_listing_json,
 )
+from digline.wire.reference import ReferenceCheck, reference_check_json
 from digline.wire.refusal import WITHHELD, refusal_text
 from digline.wire.run import (
     contradiction_notes,
@@ -96,6 +97,7 @@ __all__ = [
     "Shape",
     "State",
     "PromotionCheck",
+    "ReferenceCheck",
     "SuggestGroup",
     "Suggestion",
     "SuiteRecordings",
@@ -117,6 +119,7 @@ __all__ = [
     "log_json",
     "promotion_check_json",
     "record_compare_json",
+    "reference_check_json",
     "recorder_status_json",
     "refusal_text",
     "run_document",

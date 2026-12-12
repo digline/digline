@@ -247,6 +247,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "the train it orders has not started: `SCHEMA_VERSION` is 26 and "
         "`_STEPS` has no step keyed on 26"
     ),
+    "0086-checking-a-reference-without-its-run": (
+        "its code is on main and no release carries it: `digline reference` "
+        "arrives with the next minor"
+    ),
 }
 
 
