@@ -45,7 +45,8 @@ from __future__ import annotations
 
 import shlex
 from collections.abc import Collection, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from typing import Literal
 
 from digline.core.calibration import scale_lost
 from digline.core.compare import compare
@@ -56,6 +57,7 @@ from digline.core.declared import (
     nothing_judged,
 )
 from digline.core.gate import case_judged, causes_of_two, pins_implicated
+from digline.core.pins import PinsHeld
 from digline.core.reconcile import unreconciled
 from digline.core.reviewed import Contradiction, contradicted
 from digline.core.run import (
@@ -84,10 +86,16 @@ from digline.store.protocol import (
 )
 
 __all__ = [
+    "ConditionAsked",
     "PromotionRefusal",
+    "ReferenceCondition",
     "accepted_at_promotion",
+    "accepted_pairs",
     "contradicted_said_en",
     "kept_at_promotion",
+    "pins_lost_said",
+    "pins_moved_said",
+    "reference_conditions",
     "refusal_for_a_moved_baseline",
     "refusal_for_acceptances",
     "refusal_for_exclusions",
@@ -779,16 +787,12 @@ def refusal_for_unaccepted_pins(
     assert comparison is not None  # a pin cause needs a reference
     what: list[str] = []
     if comparison.pinned_changed:
-        what.append(
-            f"{_paths(comparison.pinned_changed)} declared not to change moved "
-            f"since baseline {found}"
-        )
+        what.append(pins_moved_said(comparison.pinned_changed, found))
     if "pinned_lost" in causes:
         what.append(
-            f"{_paths(comparison.pinned_gone)} declared not to change in baseline "
-            f"{found} is gone, and {_paths(comparison.pinned_unreferenced)} "
-            "declared not to change here has no reference, so whether one "
-            "became the other was not judged"
+            pins_lost_said(
+                comparison.pinned_gone, comparison.pinned_unreferenced, found
+            )
         )
     named = ""
     if accepted:
@@ -819,3 +823,181 @@ def refusal_for_unaccepted_pins(
 def _paths(paths: Collection[str]) -> str:
     """Paths for a sentence, sorted so the same set reads the same way."""
     return ", ".join(sorted(paths))
+
+
+def pins_moved_said(paths: Collection[str], baseline: str) -> str:
+    """Condition 11's clause on a pin that moved, with the baseline it moved
+    since. Also what `digline reference` says of a pinned file whose digest
+    is not the one the reference recorded. (ADR 0053; ADR 0086 §2)"""
+    return f"{_paths(paths)} declared not to change moved since baseline {baseline}"
+
+
+def pins_lost_said(
+    gone: Collection[str], unreferenced: Collection[str], baseline: str
+) -> str:
+    """Condition 11's clause on a pin lost: a pinned path gone beside a pinned
+    path with no reference. (ADR 0051 §3; ADR 0053; ADR 0086 §2)"""
+    return (
+        f"{_paths(gone)} declared not to change in baseline {baseline} is gone, "
+        f"and {_paths(unreferenced)} declared not to change here has no "
+        "reference, so whether one became the other was not judged"
+    )
+
+
+def accepted_pairs(
+    run: Run, accepted: Sequence[AcceptedContradiction]
+) -> frozenset[tuple[str, str]]:
+    """Each accepted contradiction as condition 12 reads it, `(case_id,
+    assertion_id)`: the verdict on that case whose check carries that name."""
+    taken = {(item.case_id, item.check) for item in accepted}
+    return frozenset(
+        (case.case_id, verdict.assertion_id)
+        for case in run.results
+        for verdict in case.verdicts
+        if (case.case_id, verdict.score.name) in taken
+    )
+
+
+#: The conditions `digline reference` asks of a reference's document, by the
+#: name its `--json` gives them, in the order it says them. (ADR 0086 §2)
+type ReferenceCondition = Literal["config_hash", "cases", "pins", "document"]
+
+
+@dataclass(frozen=True, slots=True)
+class ConditionAsked:
+    """One condition asked of a reference's document: whether it held, and
+    the sentence that says so, which for one that did not is the promotion
+    refusal's, ended with the next step. (ADR 0086 §2)"""
+
+    condition: ReferenceCondition
+    holds: bool
+    message: str
+
+
+def reference_conditions(
+    reference: Run,
+    expected_config_hash: str,
+    *,
+    declared: Declared | None,
+    pins: PinsHeld | None,
+) -> tuple[ConditionAsked, ...]:
+    """What `digline reference` asks of `reference`, the document alone,
+    against the suite in force: `config_hash`, the cases, the pins, and every
+    other condition `refusals_for` asks of a document. (ADR 0086 §2)
+
+    `refusals_for` is asked of the reference with the exclusions and the
+    accepted contradictions it recorded at its promotion, which is what makes
+    it answer as it answered of the run: a reference is that run less its
+    answers and the cases left out, and no condition reads an answer.
+
+    `declared` is `None` where the cases cannot be asked, a projection whose
+    case ids are tokens: then no `cases` entry is returned, and the other
+    conditions are asked without a declaration, as `refusals_for` asks them
+    when none is handed in. `pins` is `None` where the reference carries no
+    digest to hold the files against, and then no `pins` entry is returned.
+    Saying why either was not asked is the caller's.
+
+    One entry for each of `config_hash`, `cases` and `pins`, and for the
+    other conditions one entry that holds, or one entry per refusal, every
+    refusal and not only the first.
+    """
+    key = key_of(reference.created_at, reference.config_hash)
+    measure_again = (
+        "Measure again and promote: digline run, then digline promote --run "
+        f"latest --replacing {key}"
+    )
+    excluded = frozenset(item.case_id for item in reference.excluded_at_promotion)
+    refusals = refusals_for(
+        reference,
+        expected_config_hash,
+        declared=declared,
+        accepted=accepted_pairs(reference, reference.accepted_contradictions),
+        excluded=excluded,
+    )
+    config = [r for r in refusals if isinstance(r, ConfigMismatchError)]
+    cases = [r for r in refusals if isinstance(r, CasesChangedError)]
+    others = [
+        r
+        for r in refusals
+        if not isinstance(r, ConfigMismatchError | CasesChangedError)
+    ]
+
+    asked: list[ConditionAsked] = []
+    if config:
+        asked.append(
+            ConditionAsked("config_hash", False, f"{config[0]}. {measure_again}")
+        )
+    else:
+        asked.append(
+            ConditionAsked(
+                "config_hash",
+                True,
+                f"the reference was promoted under {reference.config_hash}, "
+                "the configuration in force",
+            )
+        )
+
+    if declared is not None:
+        if cases:
+            asked.append(ConditionAsked("cases", False, f"{cases[0]}. {measure_again}"))
+        else:
+            left_out = len(reference.excluded_at_promotion)
+            asked.append(
+                ConditionAsked(
+                    "cases",
+                    True,
+                    f"the suite declares the {len(reference.results)} case(s) "
+                    "the reference carries"
+                    + (f", {left_out} left out at promotion" if left_out else ""),
+                )
+            )
+
+    if pins is not None:
+        asked.append(_pins_asked(pins, key))
+
+    if others:
+        asked.extend(ConditionAsked("document", False, str(r)) for r in others)
+    else:
+        asked.append(ConditionAsked("document", True, "none refuses it"))
+    return tuple(asked)
+
+
+def _pins_asked(pins: PinsHeld, key: str) -> ConditionAsked:
+    """The pins' entry: condition 11's clauses where a pin moved or was lost,
+    ended with the run and the promotion that accepts it; otherwise what was
+    compared, and how many pinned files the reference never recorded."""
+    if not pins.holds:
+        what: list[str] = []
+        if pins.moved:
+            what.append(pins_moved_said(pins.moved, key))
+        if pins.lost:
+            what.append(pins_lost_said(pins.gone, pins.unreferenced, key))
+        accepting = " ".join(
+            f"--accepting-pin {shlex.quote(path)}" for path in pins.implicated
+        )
+        return ConditionAsked(
+            "pins",
+            False,
+            f"{'; and '.join(what)}. Run, then promote accepting the pin: "
+            "digline run, then digline promote --run latest --replacing "
+            f"{key} {accepting}",
+        )
+    if not pins.declared:
+        return ConditionAsked(
+            "pins",
+            True,
+            "neither the suite nor the reference declares a file not to change",
+        )
+    unreferenced = len(pins.unreferenced)
+    return ConditionAsked(
+        "pins",
+        True,
+        f"the {len(pins.compared)} file(s) declared not to change have the "
+        "digest the reference recorded"
+        + (
+            f", {unreferenced} declared now that the reference does not record, "
+            "so not compared"
+            if unreferenced
+            else ""
+        ),
+    )

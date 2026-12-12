@@ -97,6 +97,7 @@ from digline.host.promotion import (
     promote_priced,
     promotion_notes,
     promotion_refusal,
+    target_for,
 )
 from digline.host.proposal import (
     ProposalFile,
@@ -115,6 +116,7 @@ from digline.host.reading import (
     reported,
 )
 from digline.host.recording import recorder_status, switch_off, switch_on
+from digline.host.reference import check_reference
 from digline.host.refusals import NOT_REFUSALS, REFUSALS, SAID_ALONE
 from digline.host.register import entry_for, record
 from digline.host.resolve import (
@@ -245,6 +247,8 @@ __all__ = [
     "pricing_for",
     "promote",
     "check_promotion",
+    "check_reference",
+    "target_for",
     "PROMOTION_REFUSALS",
     "PromotionCheck",
     "promote_priced",

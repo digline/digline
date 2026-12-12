@@ -2494,12 +2494,45 @@ _BASE: Mapping[str, Mapping[str, _Key]] = _derive(
     (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8, *_TIMINGS, *_PARTIAL),
 )
 
+#: ADR 0086: a reference checked without its run, `digline reference --json`.
+_REFERENCE = "ADR 0086; a reference checked without its run, 2026-12-12"
+
 #: Every key added under `OUTPUT_VERSION = 8` since its `_BASE` was pinned, one
 #: entry each, with the issue or ADR that added it. Appended to, never edited:
 #: changing an entry's types is a change a consumer can see, and the rule for
 #: that is a bump. Empty until a release has written 8
 #: (`test_a_bump_since_the_last_release_leaves_added_empty`).
-_ADDED: tuple[_AddedKey, ...] = ()
+_ADDED: tuple[_AddedKey, ...] = (
+    # `digline reference --json`, a new command's document, so no bump
+    # (ADR 0012 §8): the reference in force held against the suite in force
+    # from its document alone. `not_asked` is never empty, which is why the
+    # key at the top is `every_asked_holds` and not `holds`. (ADR 0086)
+    *_shape_added(
+        "reference",
+        {
+            "output_version": _INT,
+            "tenant": _STR,
+            "suite": _STR,
+            "reference": _STR,
+            "projected": _BOOL,
+            "every_asked_holds": _BOOL,
+            "asked": _k(_arr(_Obj("reference.asked"))),
+            "not_asked": _k(_arr(_Obj("reference.unasked"))),
+            "not_applicable": _k(_arr(_Obj("reference.unasked"))),
+        },
+        _REFERENCE,
+    ),
+    *_shape_added(
+        "reference.asked",
+        {"condition": _STR, "holds": _BOOL, "message": _STR},
+        _REFERENCE,
+    ),
+    *_shape_added(
+        "reference.unasked",
+        {"condition": _STR, "why": _STR},
+        _REFERENCE,
+    ),
+)
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,
 #: so the two parts above are the only places a key is written.

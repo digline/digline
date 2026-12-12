@@ -83,6 +83,7 @@ from digline.report.log import (
 )
 from digline.run import CallPlan, Case, Response, Suite, execute
 from digline.store import Listing, RunRef
+from digline.store.promotion import ConditionAsked
 from digline.wire import (
     OUTPUT_VERSION,
     compare_json,
@@ -124,6 +125,7 @@ from digline.wire.recorder import (
     recorder_status_json,
 )
 from digline.wire.recordings import Listed, ListedGroup, Shape, import_listing_json
+from digline.wire.reference import ReferenceCheck, Unasked, reference_check_json
 from digline.wire.series import Series
 from digline.wire.suggest import (
     ProposedCheck,
@@ -1284,6 +1286,32 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
                 checks=None,
                 refusal=("TenantMismatchError", "the run is another tenant's"),
                 failing=None,
+            )
+        ),
+    )
+
+    # `digline reference`: a reference that holds, and a projection where one
+    # condition does not. `not_asked` is never empty. (ADR 0086)
+    held = ReferenceCheck(
+        tenant="acme",
+        suite="qa",
+        reference="k",
+        projected=False,
+        asked=(
+            ConditionAsked("config_hash", True, "the reference was promoted under h"),
+            ConditionAsked("document", True, "none refuses it"),
+        ),
+        not_asked=(Unasked("cases_text", "a run document carries case ids"),),
+    )
+    yield ("reference_check_json", "reference", reference_check_json(held))
+    yield (
+        "reference_check_json projected",
+        "reference",
+        reference_check_json(
+            dataclasses.replace(
+                held,
+                projected=True,
+                asked=(ConditionAsked("config_hash", False, "run k was produced"),),
             )
         ),
     )

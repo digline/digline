@@ -99,6 +99,7 @@ from digline.core.types import Cause
 from digline.store.deletion import refusal_for_a_promoted_run
 from digline.store.promotion import (
     accepted_at_promotion,
+    accepted_pairs,
     kept_at_promotion,
     refusal_for_a_moved_baseline,
     refusal_for_acceptances,
@@ -994,7 +995,7 @@ class FileResultStore:
             run,
             expected_config_hash,
             declared=declared,
-            accepted=_accepted_pairs(run, accepted),
+            accepted=accepted_pairs(run, accepted),
             excluded=excluding,
         )
         if refusals:
@@ -2348,17 +2349,3 @@ class RecordingWriter:
         finally:
             Path(tmp).unlink(missing_ok=True)
         return path
-
-
-def _accepted_pairs(
-    run: Run, accepted: Sequence[AcceptedContradiction]
-) -> frozenset[tuple[str, str]]:
-    """Each accepted contradiction as condition 12 reads it, `(case_id,
-    assertion_id)`: the verdict on that case whose check carries that name."""
-    taken = {(item.case_id, item.check) for item in accepted}
-    return frozenset(
-        (case.case_id, verdict.assertion_id)
-        for case in run.results
-        for verdict in case.verdicts
-        if (case.case_id, verdict.score.name) in taken
-    )
