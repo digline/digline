@@ -9,8 +9,10 @@ notes under them are this file, verbatim.
 ## digline — unreleased
 
 The next minor: a correction to 1.7.0, a command, an option and public
-names, and two readings that said more than a document recorded. No `--json`
-key of an existing document, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+names, a comparison page and a run list that say more, and two readings that
+said more than a document recorded. No `--json` key of an existing document,
+`SCHEMA_VERSION` or `OUTPUT_VERSION` moves, and no line `compare` or `digline
+list` prints.
 
 ### Fixed
 
@@ -25,10 +27,6 @@ key of an existing document, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   refused, by the case or the count it lacked. `rejudge --reviewed` reads no
   recorded answer and did not move. ([ADR
   0076](docs/adr/0076-a-partial-measurement.md) §3)
-
-Beside that correction, a command, an option and public names are added; no
-`--json` key of an existing document, `SCHEMA_VERSION` or `OUTPUT_VERSION`
-moves.
 
 ### Added
 
@@ -68,9 +66,39 @@ moves.
   `accepted_pairs`, `pins_moved_said` and `pins_lost_said`, and
   `digline.core.pins`. ([ADR
   0086](docs/adr/0086-checking-a-reference-without-its-run.md))
+- **`digline.host.compared`**, with `Compared`: the exit code `digline
+  compare` gives a run against the reference, how many checks got worse, and
+  the sentence it prints first, by the functions that command calls. It was
+  `where`'s own reading, and the comparison page now reads it too.
 
 ### Changed
 
+- **The comparison page says the exit code, and what decides it.** Under
+  *Did it get worse?*, in the file `digline report` writes and on the page
+  `digline view` serves: *Exit code 1: what digline compare and digline
+  report return for this pair.*, then what decides it. A check under *What
+  got worse* now says whether it passes or fails now, read from the verdict
+  the run recorded: a score of 1.0 that fell to 0.7 against a threshold of
+  0.7 got worse and still passes. The section *Uncertain verdicts* stays
+  where it was, on this page and on the run's own, and opens by saying that
+  its verdicts move no exit code and change no verdict. A check in both
+  refers each to the other, and the uncertain entry says that the fall, not
+  the uncertainty, is what exits `1`. `render_html` takes the code as
+  `exit_code`, keyword-only and optional: without it the document is what it
+  was. `check_line` did not move, so neither did `compare`'s output nor
+  `pytest-digline`'s.
+- **The run list says each run against the reference.** With a suite that
+  declares no aggregate, a run that got worse and the reference read the
+  same on `digline view`'s list. A column *Against the reference* now says
+  what `digline compare` would answer, *exits 1 · 1 got worse*, *exits 0* or
+  *exits 2*, with `compare`'s sentence as the cell's title, by the reading
+  `compare` and `where` make. The reference's row says *reference*, a partial
+  measurement a dash, and a re-judge the code `compare` gives it. A
+  comparison that is refused says *not comparable* on its row alone, and the
+  list stays. Computed at each opening and written nowhere: on 200 runs of
+  50 cases, measured on one machine, the list opened in 0.33 s where it had
+  opened in 0.26 s. `runs_page` takes it as `against`, keyword-only and
+  optional, and `Against` is new. `digline list` did not move.
 - **A reference written before promotions were stamped can be projected.**
   `promoted_at` and `digline_version` arrived together, at schema 10, so a
   reference written before carries neither. `project` refused it as *not

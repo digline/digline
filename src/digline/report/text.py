@@ -143,6 +143,26 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "answer.question": "Did it get worse?",
         "answer.yes": "Yes",
         "answer.no": "No",
+        # Under the answer, where the front end passed the exit code: the code
+        # `compare` returns for the pair, and what decides it. Neither a
+        # check's pass or fail now nor an uncertain verdict does.
+        "answer.exit": (
+            "Exit code {code}: what digline compare and digline report return "
+            "for this pair."
+        ),
+        "answer.decides.worse": (
+            "What decides it: the checks under {section}. Whether each passes "
+            "now is said on its row, and the uncertain verdicts are read under "
+            "{uncertain}. Neither moves the exit code."
+        ),
+        "answer.decides.other": (
+            "What decides it: what the sentence below says. Whether a check "
+            "passes now, and the verdicts under {uncertain}, move no exit code."
+        ),
+        # After the sentence of a row of what got worse, in the report only.
+        "detail.now.pass": " It passes now.",
+        "detail.now.fail": " It fails now.",
+        "detail.also_uncertain": " Its verdict is also uncertain: see {section}.",
         "fact.worse.none": "Nothing got worse compared with the reference.",
         "fact.worse.one": "1 check got worse compared with the reference.",
         "fact.worse.many": "{count} checks got worse compared with the reference.",
@@ -2076,6 +2096,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.column.commit": "Code version",
         "view.column.cases": "Cases",
         "view.column.actions": "Actions",
+        # Each run held against the reference, as `digline compare` reads the
+        # pair: the code, how many checks got worse beside a 1, `reference`
+        # on the baseline's own row, and a comparison that was refused.
+        "view.column.against": "Against the reference",
+        "view.against.exit": "exits {code}",
+        "view.against.worse": "exits 1 · {count} got worse",
+        "view.against.reference": "reference",
+        "view.against.refused": "not comparable",
         "view.artifacts.stamp": "prompt {sha}",
         "view.artifacts.title": "digest of the {count} file(s) under test in this run",
         "view.column.run": "Run",
@@ -2352,6 +2380,13 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "explain.uncertain.and": "; and ",
         "section.uncertain": "Uncertain verdicts",
+        "uncertain.moves_nothing": (
+            "These verdicts move no exit code and change no verdict."
+        ),
+        "uncertain.also_worse": (
+            ". This check also got worse compared with the reference, and that, "
+            "not the uncertainty, is what exits 1: see {section}."
+        ),
         "section.unfailed": "What passing every sample does not rule out",
         "unfailed.run": (
             "{total} of {total} samples passed: that does not rule out a "
@@ -2862,6 +2897,23 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "answer.question": "È peggiorato?",
         "answer.yes": "Sì",
         "answer.no": "No",
+        "answer.exit": (
+            "Codice di uscita {code}: quello che digline compare e digline "
+            "report restituiscono per questa coppia."
+        ),
+        "answer.decides.worse": (
+            "Che cosa lo decide: i controlli sotto {section}. Se ciascuno passa "
+            "adesso è detto sulla sua riga, e i verdetti incerti si leggono "
+            "sotto {uncertain}. Nessuno dei due muove il codice di uscita."
+        ),
+        "answer.decides.other": (
+            "Che cosa lo decide: quello che dice la frase qui sotto. Se un "
+            "controllo passa adesso, e i verdetti sotto {uncertain}, non "
+            "muovono nessun codice di uscita."
+        ),
+        "detail.now.pass": " Adesso passa.",
+        "detail.now.fail": " Adesso fallisce.",
+        "detail.also_uncertain": " Il suo verdetto è anche incerto: vedi {section}.",
         "fact.worse.none": "Nulla è peggiorato rispetto al riferimento.",
         "fact.worse.one": "1 controllo è peggiorato rispetto al riferimento.",
         "fact.worse.many": "{count} controlli sono peggiorati rispetto al riferimento.",
@@ -4718,6 +4770,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.column.commit": "Versione del codice",
         "view.column.cases": "Casi",
         "view.column.actions": "Azioni",
+        "view.column.against": "Rispetto al riferimento",
+        "view.against.exit": "esce con {code}",
+        "view.against.worse": "esce con 1 · peggiorati: {count}",
+        "view.against.reference": "riferimento",
+        "view.against.refused": "non confrontabile",
         "view.artifacts.stamp": "prompt {sha}",
         "view.artifacts.title": (
             "impronta dei {count} file in prova in questa esecuzione"
@@ -4992,6 +5049,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "explain.uncertain.and": "; e ",
         "section.uncertain": "Verdetti incerti",
+        "uncertain.moves_nothing": (
+            "Questi verdetti non muovono nessun codice di uscita e non cambiano "
+            "nessun verdetto."
+        ),
+        "uncertain.also_worse": (
+            ". Questo controllo è anche peggiorato rispetto al riferimento, ed è "
+            "quello, non l'incertezza, a far uscire con 1: vedi {section}."
+        ),
         "section.unfailed": "Che cosa non esclude un passaggio in ogni campione",
         "unfailed.run": (
             "{total} campioni su {total} passati: non esclude un tasso di "

@@ -169,6 +169,24 @@ run measured: that is a question for a record of its own. And `where`
 without a suite, on a tenant with runs and no recording, lists the suites
 with runs, each read the same way without its file (#1063).
 
+*Noted 2026-12-12, by Alessandro Prandini's decision; the text above is kept
+as written.* **The same reading, in a third place: the run list.** `digline
+view`'s list of runs gains a column, *Against the reference*: for each run,
+the exit code `digline compare` would return against the reference, computed
+by the functions that command calls, `compare`, `headline` and `exit_code`,
+over two documents the store already holds, and written nowhere. They are
+one function now, `digline.host.compared`, which `where`, this page and the
+list all call. That is §1's rule again, *the function a command already
+calls*, and no new computation: a reading, not a verdict of the page's own.
+The reference's own row says *reference*. A partial measurement is not held
+against the reference ([ADR 0076](0076-a-partial-measurement.md) §3) and
+says a dash. A re-judge is compared as `compare` compares it. A comparison
+`compare` refuses says *not comparable* on its own row, and the list stays,
+for the reason the list is optional and the baseline is not. Measured on one
+machine, with 200 runs of 50 cases each, the list opened in 0.33 s, where
+without the column it opened in 0.26 s. The comparison page says the same
+code under its answer. `digline list` does not change.
+
 **Where it is served.** *Decided here, and accepted with the record.* At `/suite/<tenant>/<suite>/`, the
 **first entry of the menu**, before *Where you are*, and linked from the head
 of the run list. It is not `/`: the run list stays there, because the

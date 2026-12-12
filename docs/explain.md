@@ -438,6 +438,19 @@ case's `case_id`, `check`, `score`, `threshold`, `margin`,
 as tokens, as every fact does
 ([ADR 0012](adr/0012-the-reading.md) §3, as amended 2026-11-14).
 
+**A check's tolerance does two jobs, and they answer two questions.**
+Against the reference it is how far the score may move before `compare`
+says the check got worse. Against the threshold it is the margin within
+which the verdict is uncertain. One check can be both: a score of 1.0 that
+falls to 0.7, against a threshold of 0.7 and a tolerance of 0.05, got worse,
+still passes, and is uncertain. The comparison page says all three. Under
+its answer it says the exit code `digline compare` returns for the pair and
+what decides it, here the checks under *What got worse*. The check's row
+there says it passes now and that its verdict is also uncertain. The section
+of uncertain verdicts opens by saying they move no exit code and change no
+verdict, and the check's entry says that the fall, not the uncertainty, is
+what exits `1`.
+
 ## The judge against the person
 
 Where the run holds reviewed answers with a

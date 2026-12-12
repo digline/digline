@@ -155,9 +155,11 @@ from digline.host.toml_suite import (
 )
 from digline.host.where import (
     STATES,
+    Compared,
     State,
     SuiteFound,
     Where,
+    compared,
     record_lines,
     suites_of,
     tenants_under,
@@ -285,6 +287,8 @@ __all__ = [
     "State",
     "Where",
     "where",
+    "Compared",
+    "compared",
     "SuiteFound",
     "record_lines",
     "suites_of",

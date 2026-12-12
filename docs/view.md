@@ -41,6 +41,7 @@ suite's name, and the language switch, `en` or `it`.
 | *Code version* | the commit it was made from, with *uncommitted changes* where the tree was dirty, or *no commit recorded* where the run names none: a directory outside git, or a repository with no commit yet |
 | *Cases* | how many cases it holds |
 | one column per aggregate | only where the suite declares an aggregate, such as precision or accuracy: its value, and its change against the reference. A suite that declares none has no such column, and the page says so under the table |
+| *Against the reference* | only where there is a reference: what `digline compare` would answer for this run, *exits 0*, *exits 1 · 2 got worse* or *exits 2*, with `compare`'s sentence when you hold the pointer over it. *reference* on the reference's own row, *—* on a partial measurement, which is not held against it, and *not comparable* where `compare` would refuse the pair, with its reason. A re-judge is compared like any run. Read at each opening, and written nowhere |
 | *Actions* | what you can do with this run, below |
 
 **The actions belong to the row**, and there is nothing to select first.
@@ -85,10 +86,14 @@ of a calibration.
 *Compare* opens `/compare?run=KEY`. It is the same document `digline report`
 writes to a file, with the bar on top:
 
-- **the verdict first**: *Did it get worse?*, the answer, the sentence that
-  says why, and a count of the cases by what happened to them: *got worse*,
-  *not compared*, *could not be judged*, *added*, *removed*, *got better*,
-  *stayed the same*;
+- **the verdict first**: *Did it get worse?*, the answer, the exit code
+  `digline compare` returns for the pair and what decides it, the sentence
+  that says why, and a count of the cases by what happened to them: *got
+  worse*, *not compared*, *could not be judged*, *added*, *removed*, *got
+  better*, *stayed the same*. A check under *What got worse* also says
+  whether it passes or fails now. The uncertain verdicts have a section of
+  their own, which says they move no exit code
+  ([`explain.md`](explain.md#a-verdict-that-is-not-firm));
 - then the aggregates, the files under test with a line-by-line diff where
   one changed, and each case that moved, with the check, what it scored on
   each side and the judge's reason;
