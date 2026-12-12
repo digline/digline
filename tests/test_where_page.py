@@ -55,6 +55,12 @@ SAMPLES: dict[State, Where] = {
             SuiteState("triage", 1, "j", 0, False, None),
         ),
     ),
+    "reference_only": Where(
+        "reference_only",
+        "acme",
+        suite="triage",
+        reference=("20261201T080000Z-abc", "2026-12-01T09:00:00+00:00"),
+    ),
     "recording_off": Where("recording_off", "acme", count=4, suite="triage"),
     "unassigned": Where("unassigned", "acme", count=3),
     "no_suite_yet": Where(
@@ -115,6 +121,7 @@ SAMPLES: dict[State, Where] = {
 HEADINGS: dict[State, str] = {
     "nothing_recorded": "Nothing recorded yet",
     "suites_ran": "Runs, and no recording",
+    "reference_only": "A reference, and no run here",
     "recording_off": "Recording is off",
     "unassigned": "3 call(s) named no suite",
     "no_suite_yet": "5 recording(s) in triage, no suite yet",
@@ -134,6 +141,7 @@ HEADINGS: dict[State, str] = {
 COMMANDS: dict[State, str | None] = {
     "nothing_recorded": "digline record on --tenant acme",
     "suites_ran": "digline where --tenant acme --suite suites/suite.py",
+    "reference_only": "digline reference --suite suites/suite.py",
     "recording_off": "digline record on --tenant acme",
     "unassigned": (
         "digline record import --tenant acme --suite suites/suite.py --from _unassigned"

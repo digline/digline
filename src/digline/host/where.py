@@ -18,6 +18,15 @@ The states, in the order they are asked, and the predicate each one is:
    of its suites have runs: each is listed with its runs, the newest one's
    exit code, and the newest run compared with the reference where one
    stands, read from the store without the suite's file. (#1063)
+1b. `reference_only`: a suite was given, the tenant has no recording, the
+   suite has no run in this store, and a reference of it is committed: a
+   fresh clone, or a CI runner, where `runs/` is ignored by git and
+   `baselines/` is not. Asked where `nothing_recorded` would hold, which is
+   true of the store and read as untrue of a project whose suite has run
+   somewhere. The reference is named, by its key and the time it was
+   promoted where that is recorded, and the next step is one of two:
+   `digline reference` asks whether it still stands for the suite in force,
+   and `digline run`, then `digline compare`, measures. (#1175)
 2. `recording_off`: the switch file is there and says off, the tenant has
    recordings, the suite has never run, and nothing it recorded is waiting to
    be imported. An absent switch is not *off*: `DIGLINE_RECORD=1` records
@@ -87,7 +96,7 @@ from digline.core.compare import compare
 from digline.core.declared import cases_changed
 from digline.core.recording import Recording, instant_of
 from digline.core.reviewed import contradicted
-from digline.core.run import Run
+from digline.core.run import Run, key_of
 from digline.host.importing import (
     imported_since,
     read_recordings,
@@ -246,6 +255,17 @@ def _state(
         ran = () if suite is not None else _suites_ran(store, tenant)
         if ran:
             return Where("suites_ran", tenant, count=len(ran), suites=ran)
+        reference = None if suite is None else store.read_baseline(tenant, suite.name)
+        if suite is not None and reference is not None:
+            return Where(
+                "reference_only",
+                tenant,
+                suite=suite.name,
+                reference=(
+                    key_of(reference.created_at, reference.config_hash),
+                    reference.promoted_at or None,
+                ),
+            )
         return Where("nothing_recorded", tenant, suite=_name(suite))
 
     mine = [] if suite is None else [r for r in everything if r.suite == suite.name]

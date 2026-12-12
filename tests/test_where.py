@@ -166,15 +166,16 @@ def root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_states_are_fifteen_in_order() -> None:
-    """Fifteen since `suites_ran` and `worse_than_reference` (#1063, A34);
-    thirteen since `no_reference`; twelve since ADR 0065 §2 added
-    `cases_changed`, which read eleven."""
+def test_the_states_are_sixteen_in_order() -> None:
+    """Sixteen since `reference_only` (#1175); fifteen since `suites_ran` and
+    `worse_than_reference` (#1063, A34); thirteen since `no_reference`;
+    twelve since ADR 0065 §2 added `cases_changed`, which read eleven."""
     assert STATES[0] == "nothing_recorded" and STATES[-1] == "last_run_red"
     assert STATES.index("suites_ran") == 1
+    assert STATES.index("reference_only") == 2
     assert STATES.index("no_reference") == STATES.index("worse_than_reference") - 1
     assert STATES.index("worse_than_reference") == STATES.index("nothing_to_do") - 1
-    assert len(STATES) == len(set(STATES)) == 15
+    assert len(STATES) == len(set(STATES)) == 16
 
 
 # 1 ------------------------------------------------------------------------ #

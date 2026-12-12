@@ -9,10 +9,11 @@ notes under them are this file, verbatim.
 ## digline — unreleased
 
 The next minor: a correction to 1.7.0, a command, an option and public
-names, a comparison page and a run list that say more, and two readings that
-said more than a document recorded. No `--json` key of an existing document,
-`SCHEMA_VERSION` or `OUTPUT_VERSION` moves, and no line `compare` or `digline
-list` prints.
+names, a comparison page, a run list and `where` that say more, and two
+readings that said more than a document recorded. No `--json` key of an
+existing document moves, one is added to `where`'s, and neither
+`SCHEMA_VERSION`, `OUTPUT_VERSION` nor a line `compare` or `digline list`
+prints moves.
 
 ### Fixed
 
@@ -99,6 +100,23 @@ list` prints.
   50 cases, measured on one machine, the list opened in 0.33 s where it had
   opened in 0.26 s. `runs_page` takes it as `against`, keyword-only and
   optional, and `Against` is new. `digline list` did not move.
+- **`digline where` names a committed reference with no run under it.** In
+  a fresh clone, or on a CI runner, `baselines/` is there and `runs/`, which
+  git ignores, is not, and `where --suite` said *Nothing recorded yet … this
+  suite has never run* and sent the reader to `digline record on`. With a
+  reference of the suite committed and no recording, it now says *A
+  reference, and no run here*, names the reference by its key and the time
+  it was promoted where its document records one, and gives two roads:
+  `digline reference`, which says whether it still stands for the suite in
+  force, and `digline run`, then `digline compare`, which measures. The
+  command it shows is `digline reference`. `digline view`'s page says the
+  same, from the same reading. **For a program reading `where --json` or
+  the MCP tool `where`:** a clone that holds the reference and no run
+  reported the state `nothing_recorded`, and now reports `reference_only`,
+  with a key `reference` that holds `key` and `promoted_at` and is absent in
+  every other state. No other key moves, and `OUTPUT_VERSION` stays 8, as it
+  did for the states added before. Without `--suite` nothing changed. It
+  still exits 0, as every reading of `where` does (#1175).
 - **A reference written before promotions were stamped can be projected.**
   `promoted_at` and `digline_version` arrived together, at schema 10, so a
   reference written before carries neither. `project` refused it as *not

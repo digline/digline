@@ -2532,6 +2532,21 @@ _ADDED: tuple[_AddedKey, ...] = (
         {"condition": _STR, "why": _STR},
         _REFERENCE,
     ),
+    # The committed reference of a suite with no run in this store, in
+    # `where`'s `reference_only` alone: absent in every other state. Added for
+    # a fresh clone told it had recorded nothing and never run, over a
+    # reference it had committed. (#1175)
+    _AddedKey(
+        "where",
+        "reference",
+        _k(_Obj("where.reference"), optional=True),
+        "where names a reference with no run under it, 2026-12-12 (#1175)",
+    ),
+    *_shape_added(
+        "where.reference",
+        {"key": _STR, "promoted_at": _STR_OR_NULL},
+        "where names a reference with no run under it, 2026-12-12 (#1175)",
+    ),
 )
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,

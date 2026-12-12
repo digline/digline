@@ -1150,6 +1150,22 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             root=[],
         ),
     )
+    # A committed reference with no run under it, dated and undated. (#1175)
+    for promoted_at in ("2026-12-01T09:00:00+00:00", None):
+        yield (
+            "where_json reference",
+            "where",
+            where_json(
+                Where(
+                    "reference_only",
+                    "acme",
+                    suite="triage",
+                    reference=("k", promoted_at),
+                ),
+                suite_arg="suite.py",
+                root=[],
+            ),
+        )
     # `where` once per root `digline.toml` declares. (ADR 0070 §2)
     yield (
         "where_roots_json",

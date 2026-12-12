@@ -35,6 +35,7 @@ __all__ = [
     "where_cases",
     "where_command",
     "where_json",
+    "where_reference",
     "where_roots_json",
     "where_said",
     "where_suites",
@@ -43,6 +44,7 @@ __all__ = [
 State = Literal[
     "nothing_recorded",
     "suites_ran",
+    "reference_only",
     "recording_off",
     "unassigned",
     "no_suite_yet",
@@ -62,6 +64,7 @@ State = Literal[
 STATES: tuple[State, ...] = (
     "nothing_recorded",
     "suites_ran",
+    "reference_only",
     "recording_off",
     "unassigned",
     "no_suite_yet",
@@ -163,6 +166,9 @@ class Where:
     #: that code is `digline compare`'s against the reference (`True`) or
     #: the run's alone, where none stands.
     measured: tuple[str, int, bool] | None = None
+    #: In `reference_only` alone: the committed reference's key, and the
+    #: time it was promoted, `None` where the document records none. (#1175)
+    reference: tuple[str, str | None] | None = None
 
 
 #: Where the documentation is read, on the site that publishes `docs/`.
@@ -174,6 +180,7 @@ DOCS_SITE = "https://digline.dev/product/"
 WHERE_DOCS: dict[State, tuple[tuple[str, str], ...]] = {
     "nothing_recorded": (("record.md", ""),),
     "suites_ran": (("view.md", "where-you-are"),),
+    "reference_only": (("guide.md", ""),),
     "recording_off": (("record.md", "switching-it-on"),),
     "unassigned": (("record.md", "from-recordings-to-cases-digline-record-import"),),
     "no_suite_yet": (("proposing-a-suite.md", ""), ("declarative.md", "capture")),
@@ -206,6 +213,7 @@ def where_command(
     words: dict[State, list[str]] = {
         "nothing_recorded": ["record", "on", *tenant],
         "suites_ran": ["where", *tenant, *suite],
+        "reference_only": ["reference", *suite],
         "recording_off": ["record", "on", *tenant],
         "unassigned": ["record", "import", *tenant, *suite, "--from", "_unassigned"],
         "to_import": ["record", "import", *tenant, *suite],
@@ -256,6 +264,7 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
     said = " ".join(
         [
             phrase(locale, key, **values),
+            *where_reference(found, locale),
             *where_cases(found, locale),
             *where_suites(found, locale),
             *where_replay(found, locale),
@@ -316,6 +325,25 @@ def where_replay(found: Where, locale: Locale) -> list[str]:
             source=found.replayed_from,
             measured=key,
             exit_code=code,
+        )
+    ]
+
+
+def where_reference(found: Where, locale: Locale) -> list[str]:
+    """In `reference_only`: the committed reference, by its key and, where
+    the document records it, the time it was promoted. Empty in every other
+    state. `where_said` and the view's page both say it. (#1175)"""
+    if found.reference is None:
+        return []
+    key, promoted_at = found.reference
+    if promoted_at is None:
+        return [phrase(locale, "view.where.reference_only.undated", reference=key)]
+    return [
+        phrase(
+            locale,
+            "view.where.reference_only.reference",
+            reference=key,
+            promoted_at=promoted_at,
         )
     ]
 
@@ -418,6 +446,18 @@ def where_json(
                 {"compared_exit_code": found.compared_exit_code}
                 if found.state in ("worse_than_reference", "nothing_to_do")
                 and found.compared_exit_code is not None
+                else {}
+            ),
+            # Additive, and in `reference_only` alone: the committed reference
+            # of a suite with no run in this store. (#1175)
+            **(
+                {
+                    "reference": {
+                        "key": found.reference[0],
+                        "promoted_at": found.reference[1],
+                    }
+                }
+                if found.state == "reference_only" and found.reference is not None
                 else {}
             ),
             # Additive, and in `suites_ran` alone: each suite with runs. (#1063)
