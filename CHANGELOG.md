@@ -8,9 +8,9 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
-The next minor: a correction to 1.7.0, an option and a public name,
-and two readings that said more than a document recorded. No `--json` key,
-`SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+The next minor: a correction to 1.7.0, a command, an option and public
+names, and two readings that said more than a document recorded. No `--json`
+key of an existing document, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
 
 ### Fixed
 
@@ -26,8 +26,9 @@ and two readings that said more than a document recorded. No `--json` key,
   recorded answer and did not move. ([ADR
   0076](docs/adr/0076-a-partial-measurement.md) §3)
 
-Beside that correction, an option and a public name are added; no `--json`
-key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+Beside that correction, a command, an option and public names are added; no
+`--json` key of an existing document, `SCHEMA_VERSION` or `OUTPUT_VERSION`
+moves.
 
 ### Added
 
@@ -44,6 +45,29 @@ key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   it is refused, because no output form says a plan without a run.
   `digline.run.refuse_cost_ceiling` is the refusal of a ceiling nothing can
   stay under, which `execute()` and `--check` both ask.
+- **`digline reference`** asks whether the reference in force still stands for
+  the suite in force, from its document alone (#1175). In a fresh clone or on
+  a CI runner the run a reference was promoted from is not in the store, and
+  `promote --check` exits 64 there. This reads no run, calls no target and
+  writes nothing. It holds the reference's configuration hash, its cases and
+  its pinned files against the suite as it is now, and asks every other
+  condition a promotion asks of a document, with the exclusions and the
+  accepted contradictions the reference recorded. A condition that does not
+  hold is said with the promotion's own refusal and the next step. What a
+  document cannot answer is said as `not asked`: the cases' text, whether the
+  target answers as it did, the target's configuration, and on a projection
+  its cases and its pins. Exit 0 where every condition asked holds, 1 where
+  one does not, 64 where there is no reference or it cannot be read. `--json`
+  is a new command's document, so `OUTPUT_VERSION` stays 8: its top key is
+  `every_asked_holds`, not `holds`, because `not_asked` is never empty. The
+  conditions are asked of the digline that runs the command, so a later
+  release that adds one can make an old reference exit 1, and that release's
+  entry will say so. New public names: `digline.host.check_reference` and
+  `target_for`, `digline.wire.ReferenceCheck` and `reference_check_json`,
+  `digline.store.promotion.reference_conditions`, `ConditionAsked`,
+  `accepted_pairs`, `pins_moved_said` and `pins_lost_said`, and
+  `digline.core.pins`. ([ADR
+  0086](docs/adr/0086-checking-a-reference-without-its-run.md))
 
 ### Changed
 

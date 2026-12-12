@@ -1198,6 +1198,18 @@ configuration in force and the run's beside it, and writes nothing. In a
 script that decides which run to promote, that is the question to ask of each
 candidate, and it is the same question `promote` will ask.
 
+`promote --check` asks it of a run, and in a fresh clone, or on a CI runner,
+the run is not there: `runs/` is ignored by git, and only the reference is
+committed. The question there is another one, whether the reference still
+stands for the suite in force, and `digline reference` asks it of the
+reference's document alone. It holds the configuration hash, the cases and the
+pinned files against the suite as it is now, asks the conditions a promotion
+asks of a document, and exits 1 where one does not hold, with the next step:
+measure again and promote. It reads no run and calls no target, so it cannot
+say whether the target still answers as it did, and every reading says so on
+a line of its own. Its 0 is that every condition it could ask held, never that
+the reference stands whole.
+
 ### Trigger two — the system got better, on purpose
 
 An improvement you decided to keep has to be recorded, or every later comparison

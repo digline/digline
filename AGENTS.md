@@ -155,6 +155,15 @@ refusing the request you made. `70` is a failure nobody anticipated, printed
 with its traceback: report it, and do not read it as a regression or re-run the
 suite to make it go away. Neither is a verdict on the suite.
 
+**A `0` from `digline reference` is not *the reference stands*.** It asks the
+reference's document alone, where the run is not in the store, and some
+conditions no document can answer: whether the target still answers as it
+did, among them. Report what it says it asked and what it says it did not,
+`every_asked_holds` and `not_asked` in its `--json`, and never the `0` alone.
+A `1` there is the reference no longer standing for the suite in force; the
+line names the next step, which ends in a promotion, and that promotion is a
+person's (rule 1).
+
 Never parse the prose headline in a script. It is a *document* sentence, it is
 localized, and it is written for the customer who reads the report. `--json`
 is the machine surface — `--json full` when you need the individual deltas —
