@@ -66,6 +66,7 @@ from digline.report.views import MenuEntry, address
 
 __all__ = [
     "SHEET_ADDRESS",
+    "Against",
     "LaunchForm",
     "LaunchState",
     "launch_page",
@@ -554,6 +555,21 @@ def _document(title: str, locale: Locale, body: str, *, wide: bool = False) -> s
 # --------------------------------------------------------------------------- #
 
 
+@dataclass(frozen=True, slots=True)
+class Against:
+    """One run of the list held against the reference, as the front end read
+    it with `digline compare`'s own reading: the exit code, how many checks
+    got worse, and the sentence `compare` prints first. A comparison that was
+    refused has no code, and `said` is the refusal's sentence.
+
+    The page decides none of it, as it decides none of `refused`'s answers:
+    it draws what it is handed."""
+
+    exit_code: int | None
+    regressed: int = 0
+    said: str = ""
+
+
 def runs_page(
     runs: Sequence[tuple[str, Run]],
     *,
@@ -568,8 +584,19 @@ def runs_page(
     ignored: str | Sequence[LeftOutPart] = "",
     excluded: Sequence[Exclusion] = (),
     state: str = "",
+    against: Mapping[str, Against] | None = None,
 ) -> str:
     """Every readable run, newest first, with its aggregates beside it.
+
+    `against` is each run held against the reference, by key, as `digline
+    compare` reads the pair: a column *Against the reference* says the exit
+    code, with how many checks got worse beside a 1 and the sentence behind
+    every code as the cell's title. The baseline's own row says `reference`.
+    A partial measurement says `—` with the sentence its mark carries, as it
+    has no difference from the baseline either (ADR 0076 §3). A refused
+    comparison says so, with its sentence as the title, and only that row.
+    `None`, the default, draws no column: a list with no reference has
+    nothing to hold a run against. (ADR 0066 §1, as noted 2026-12-12)
 
     `partial` is the keys of the runs that are partial measurements, as
     `digline.host.suite_runs` marks them: each such row carries the mark `%`,
@@ -678,6 +705,7 @@ def runs_page(
                 allow_promote,
                 refused,
                 partial,
+                against,
             )
         )
         if not measures:
@@ -765,6 +793,7 @@ def _runs_table(
     allow_promote: bool,
     refused: Mapping[str, str],
     partial: AbstractSet[str],
+    against: Mapping[str, Against] | None = None,
 ) -> str:
     head = (
         "".join(
@@ -777,6 +806,11 @@ def _runs_table(
         )
         + f'<th class="num">{escape(phrase(locale, "view.column.cases"))}</th>'
         + "".join(f'<th class="num">{escape(name)}</th>' for name in measures)
+        + (
+            ""
+            if against is None
+            else f"<th>{escape(phrase(locale, 'view.column.against'))}</th>"
+        )
         + f'<th class="act">{escape(phrase(locale, "view.column.actions"))}</th>'
     )
 
@@ -820,6 +854,16 @@ def _runs_table(
                 else _delta(verdict.score.score, baseline_scores.get(measure), locale)
             )
             rows.append(f'<td class="num">{_score(verdict)}{delta}</td>')
+        if against is not None:
+            rows.append(
+                _against_cell(
+                    against.get(key),
+                    run,
+                    is_baseline=is_baseline,
+                    is_partial=is_partial,
+                    locale=locale,
+                )
+            )
         rows.append(
             _actions_cell(
                 key,
@@ -835,6 +879,38 @@ def _runs_table(
     return (
         f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>\n"
     )
+
+
+def _against_cell(
+    reading: Against | None,
+    run: Run,
+    *,
+    is_baseline: bool,
+    is_partial: bool,
+    locale: Locale,
+) -> str:
+    """One run against the reference, in one cell. The sentence behind the
+    code, or the refusal's, is the title, the way the mark of a partial
+    measurement carries its own."""
+    if is_baseline:
+        return f"<td>{escape(phrase(locale, 'view.against.reference'))}</td>"
+    if is_partial:
+        why = phrase(
+            locale,
+            "view.mark.partial",
+            samples=run.partial.samples if run.partial is not None else 0,
+        )
+        return f'<td class="absent" title="{escape(why)}">—</td>'
+    if reading is None:
+        return '<td class="absent">—</td>'
+    if reading.exit_code is None:
+        told = phrase(locale, "view.against.refused")
+    elif reading.exit_code == 1 and reading.regressed:
+        told = phrase(locale, "view.against.worse", count=reading.regressed)
+    else:
+        told = phrase(locale, "view.against.exit", code=reading.exit_code)
+    title = f' title="{escape(reading.said)}"' if reading.said else ""
+    return f"<td{title}>{escape(told)}</td>"
 
 
 def _actions_cell(
@@ -1026,9 +1102,14 @@ def compare_page(
     suite: str,
     declared: Declared | None,
     register: Sequence[str],
+    exit_code: int | None = None,
 ) -> str:
     """The exported report, with a navigation bar in front of it, and the
     commands that record what a person decided about it.
+
+    `exit_code` is handed to `render_html`, which says it under the answer:
+    the front end computes it, as `digline report` does, so the two say the
+    same code. `None` says none.
 
     `render_html` is called, not reimplemented, and nothing else is touched —
     not the width, not the dates. This page *is* the document, so it keeps the
@@ -1044,7 +1125,12 @@ def compare_page(
     and read as a step owed. (ADR 0082, as noted 2026-12-11)
     """
     document = render_html(
-        compare(run, against), run, against, locale=locale, declared=declared
+        compare(run, against),
+        run,
+        against,
+        locale=locale,
+        declared=declared,
+        exit_code=exit_code,
     )
     bar = nav(locale, here="compare", suite=suite)
     page = linked(document).replace("<body>\n", f"<body>\n{bar}", 1)

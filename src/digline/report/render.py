@@ -2508,22 +2508,45 @@ def calibration_section(run: Run, locale: Locale, *, reasons: bool) -> str:
     )
 
 
-def _uncertain_block(run: Run, locale: Locale) -> str:
+def _uncertain_block(
+    run: Run, locale: Locale, *, worse: Collection[tuple[str, str]] = ()
+) -> str:
     """The judged checks on a case whose verdict is not firm, one sentence
     each, or nothing at all: a report of a run whose every judged verdict is
     firm, and of a suite that judges nothing, is byte for byte what it was.
-    Open, because it exists only when there is something to read. (P-1685)"""
+    Open, because it exists only when there is something to read. (P-1685)
+
+    It opens by saying that none of it moves an exit code or changes a
+    verdict, which is what `uncertain_cases` reads. `worse` is the case and
+    check of each row of *What got worse*, on the comparison page: such a
+    check says, here, that it also got worse and that that is what exits 1.
+    The run read alone passes none."""
     found = uncertain_cases(run)
     if not found:
         return ""
     title = escape(phrase(locale, "section.uncertain"))
+    lead = escape(phrase(locale, "uncertain.moves_nothing"))
     items = "".join(
-        f"<li>{escape(uncertain_said(item, locale))}</li>" for item in found
+        f"<li>{escape(_uncertain_item(item, locale, worse=worse))}</li>"
+        for item in found
     )
     return (
         f'<details open class="uncertain"><summary>{title} ({len(found)})</summary>'
-        f"<ul>{items}</ul></details>\n"
+        f"<p>{lead}</p><ul>{items}</ul></details>\n"
     )
+
+
+def _uncertain_item(
+    item: Uncertain, locale: Locale, *, worse: Collection[tuple[str, str]]
+) -> str:
+    said = uncertain_said(item, locale)
+    if (item.case_id, item.check) in worse:
+        said += phrase(
+            locale,
+            "uncertain.also_worse",
+            section=phrase(locale, "section.regressions"),
+        )
+    return said
 
 
 def _unfailed_block(run: Run, locale: Locale) -> str:
@@ -3344,13 +3367,18 @@ def _row(
     reasons: bool,
     coincides: str = "",
     error_kind: ErrorKind | None = None,
+    after: str = "",
 ) -> str:
+    """`after` follows `check_line`'s sentence in this document only: the
+    sentence is shared with `compare`'s summary and `pytest-digline`, which
+    stay as they are."""
     reason = _reason(delta, locale, available=reasons, error_kind=error_kind)
+    detail = check_line(delta, locale=locale, coincides=coincides) + after
     return (
         "<tr>"
         f'<td><code class="case">{escape(delta.case_id)}</code></td>'
         f"<td><code>{escape(delta.assertion)}</code></td>"
-        f"<td>{escape(check_line(delta, locale=locale, coincides=coincides))}</td>"
+        f"<td>{escape(detail)}</td>"
         f"<td>{escape(reason)}</td>"
         "</tr>"
     )
@@ -3381,7 +3409,10 @@ def _section(
     *,
     reasons: bool,
     coincides: str = "",
+    uncertain: Collection[tuple[str, str]] = (),
 ) -> str:
+    """`uncertain` is the case and check of each uncertain verdict, read for
+    the rows of *What got worse*, which say so and point to that section."""
     title = escape(phrase(locale, f"section.{section.key}"))
     empty = f'<p class="empty">{escape(phrase(locale, "section.empty"))}</p>'
     open_attr = " open" if section.open_by_default else ""
@@ -3403,7 +3434,6 @@ def _section(
         )
         count = len(cases)
     else:
-        wanted = frozenset(section.outcomes)
         # A calibration delta is not a statement about the system, so it has no
         # place under what got worse or better; its own section reads it against
         # its band. An unjudged one stays where unjudged checks are.
@@ -3415,13 +3445,7 @@ def _section(
         # the sections, and this is the line that stopped the document from
         # reporting a gate as improved on a score that never moved.
         # (the delta-pass over 0.15.1)
-        rows = [
-            d
-            for d in comparison.deltas
-            if d.outcome in wanted
-            and not d.incomparable
-            and (not d.instrument or _errored_now(d))
-        ]
+        rows = _rows(section, comparison)
         # Read from the run, which is where a case says of what kind it errored:
         # a delta carries verdicts and not the case they sat on. (#425)
         kinds: dict[str, ErrorKind | None] = {
@@ -3439,6 +3463,11 @@ def _section(
                         reasons=reasons,
                         coincides=coincides,
                         error_kind=kinds.get(d.case_id) if d.scope == "case" else None,
+                        after=(
+                            _worse_after(d, locale, uncertain=uncertain)
+                            if section.key == "regressions"
+                            else ""
+                        ),
                     )
                     for d in rows
                 ],
@@ -3448,6 +3477,64 @@ def _section(
         count = len(rows)
 
     return f"<details{open_attr}><summary>{title} ({count})</summary>{body}</details>"
+
+
+def _rows(section: Section, comparison: Comparison) -> list[AssertionDelta]:
+    """The deltas a section of outcomes lists, in the comparison's order. One
+    filter, read by the section and by what refers to its rows."""
+    wanted = frozenset(section.outcomes)
+    # A calibration delta is not a statement about the system, so it has no
+    # place under what got worse or better; its own section reads it against
+    # its band. An unjudged one stays where unjudged checks are.
+    # (ADR 0024 §4.4)
+    #
+    # An incomparable one is kept out of both for the reason it is kept out
+    # of `counts`: it is filed by its arithmetic, and "What got better" is a
+    # finding this comparison cannot make. It has a block of its own, above
+    # the sections, and this is the line that stopped the document from
+    # reporting a gate as improved on a score that never moved.
+    # (the delta-pass over 0.15.1)
+    return [
+        d
+        for d in comparison.deltas
+        if d.outcome in wanted
+        and not d.incomparable
+        and (not d.instrument or _errored_now(d))
+    ]
+
+
+def _worse_checks(comparison: Comparison) -> frozenset[tuple[str, str]]:
+    """The case and check of each row of *What got worse* that is about one
+    case: what an uncertain verdict is matched against."""
+    regressions = next(s for s in SECTIONS if s.key == "regressions")
+    return frozenset(
+        (d.case_id, d.assertion)
+        for d in _rows(regressions, comparison)
+        if d.scope == "case"
+    )
+
+
+def _worse_after(
+    delta: AssertionDelta,
+    locale: Locale,
+    *,
+    uncertain: Collection[tuple[str, str]],
+) -> str:
+    """After the sentence of a row of *What got worse*: whether the check
+    passes or fails now, read from the verdict the run recorded and never
+    computed here, and, where its verdict is also uncertain, a pointer to
+    that section."""
+    said = ""
+    now = delta.current
+    if now is not None and now.status in ("pass", "fail"):
+        said += phrase(locale, f"detail.now.{now.status}")
+    if delta.scope == "case" and (delta.case_id, delta.assertion) in uncertain:
+        said += phrase(
+            locale,
+            "detail.also_uncertain",
+            section=phrase(locale, "section.uncertain"),
+        )
+    return said
 
 
 def _errored_now(delta: AssertionDelta) -> bool:
@@ -3977,6 +4064,7 @@ def render_html(
     composites: Sequence[Composite] = (),
     rubrics: RubricComparison | None = None,
     stability: Stability | None = None,
+    exit_code: int | None = None,
 ) -> str:
     """A self-contained HTML document, deterministic byte for byte.
 
@@ -4001,6 +4089,12 @@ def render_html(
     `stability` is the reviewed answers' stability read across the suite's
     other runs, which the front end reads from the store: `None` reads this
     run's samples alone. (ADR 0067 §3)
+
+    `exit_code` is the code `digline compare` returns for this pair, which
+    the front end computes with `digline.wire.exit_code`: this package cannot
+    import that one, which imports it. Given, the page says it under its
+    answer, with what decides it. `None`, the default, says neither, and the
+    document is what it was.
     """
     head = headline(comparison, run, baseline, locale=locale, declared=declared)
     answer = phrase(locale, "answer.yes" if head.worse else "answer.no")
@@ -4010,6 +4104,8 @@ def render_html(
         for outcome in OUTCOME_ORDER
     )
     coincides = config_changes(comparison.config_changes, locale)
+    unsure = frozenset((item.case_id, item.check) for item in uncertain_cases(run))
+    worse = _worse_checks(comparison)
     sections = "".join(
         _section(
             s,
@@ -4018,9 +4114,11 @@ def render_html(
             locale,
             reasons=head.reasons_available,
             coincides=coincides,
+            uncertain=unsure,
         )
         for s in SECTIONS
     )
+    code = "" if exit_code is None else _exit_lines(exit_code, head, locale)
     title = phrase(locale, "document.title", suite=comparison.suite)
     aggregates = _aggregates(
         run, locale, reasons=head.reasons_available, worse=head.worse
@@ -4041,6 +4139,7 @@ def render_html(
         f'<section class="answer {"worse" if head.worse else "fine"}">\n'
         f'<p class="verdict">{escape(phrase(locale, "answer.question"))} '
         f"{escape(answer)}</p>\n"
+        f"{code}"
         f"<p>{escape(head.sentence)}</p>\n"
         f'<ul class="tally">{tally}</ul>\n'
         "</section>\n"
@@ -4064,11 +4163,38 @@ def render_html(
                 stability=stability,
             )
         }"
-        f"{_uncertain_block(run, locale)}"
+        f"{_uncertain_block(run, locale, worse=worse)}"
         f"{_unfailed_block(run, locale)}"
         f"{_timings_block(run, locale)}"
         "</body>\n"
         "</html>\n"
+    )
+
+
+def _exit_lines(code: int, head: Headline, locale: Locale) -> str:
+    """The exit code under the answer, and what decides it. Where checks got
+    worse they are what decides it, and the line names their section; every
+    other code is said by the sentence that follows, which is the one
+    `compare` prints. Neither a check's pass or fail now nor an uncertain
+    verdict decides it, and the line says so."""
+    worse = head.counts.get("regressed", 0) > 0 and code == 1
+    decides = (
+        phrase(
+            locale,
+            "answer.decides.worse",
+            section=phrase(locale, "section.regressions"),
+            uncertain=phrase(locale, "section.uncertain"),
+        )
+        if worse
+        else phrase(
+            locale,
+            "answer.decides.other",
+            uncertain=phrase(locale, "section.uncertain"),
+        )
+    )
+    return (
+        f'<p class="exit">{escape(phrase(locale, "answer.exit", code=code))}</p>\n'
+        f"<p>{escape(decides)}</p>\n"
     )
 
 
