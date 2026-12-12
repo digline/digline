@@ -22,7 +22,7 @@ docker run -v $PWD:/work ghcr.io/digline/digline:1.7.1 compare --suite eval/suit
 
 `WORKDIR` is `/work` and the entrypoint is `digline`, so every argument after
 the image name is the command line you would have typed locally — `run`,
-`compare`, `diff`, `promote`, `register`, `report`, `explain`, `log`, `rejudge`,
+`compare`, `diff`, `promote`, `reference`, `register`, `report`, `explain`, `log`, `rejudge`,
 `list`, `migrate`, `delete`, `record`, `suggest`, `where`. The exit code is the answer: `0` fine, `1` got worse, `2` could not
 be judged.
 

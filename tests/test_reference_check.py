@@ -20,9 +20,15 @@ from typing import cast
 import pytest
 from tests._helpers import cli, run_key, write_suite
 from tests.test_host_promote import PRICED_TARGET
-from tests.test_stability import _promote as promote_accepting
-from tests.test_stability import _run as run_stability
-from tests.test_stability import _write as write_stability
+from tests.test_stability import (  # pyright: ignore[reportPrivateUsage]
+    _promote as promote_accepting,  # pyright: ignore[reportPrivateUsage]
+)
+from tests.test_stability import (  # pyright: ignore[reportPrivateUsage]
+    _run as run_stability,  # pyright: ignore[reportPrivateUsage]
+)
+from tests.test_stability import (  # pyright: ignore[reportPrivateUsage]
+    _write as write_stability,  # pyright: ignore[reportPrivateUsage]
+)
 
 from digline.cli import EXIT_OK
 from digline.core import Artifact, project, redact
