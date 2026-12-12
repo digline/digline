@@ -437,9 +437,10 @@ def compared(
     worse, and the sentence: `digline compare`'s reading, by the functions it
     calls, written nowhere. Without a suite, read with no declaration behind
     it, as `run_exit_code` reads a run with none. Read by `where`, by the
-    state of a suite and by the comparison page of `digline view`, so they
-    cannot read a pair differently. A refusal `compare` raises is raised.
-    (A34; ADR 0066 §1, as noted 2026-12-01)"""
+    state of a suite, and by the comparison page and the run list of
+    `digline view`, so they cannot read a pair differently. A refusal
+    `compare` raises is raised. (A34; ADR 0066 §1, as noted 2026-12-01 and
+    2026-12-12)"""
     declared = None if suite is None else suite.declared()
     head = headline(
         compare(run, reference), run, reference, locale=locale, declared=declared

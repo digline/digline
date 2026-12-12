@@ -1068,6 +1068,7 @@ class ViewHandler(BaseHTTPRequestHandler):
             }
             document = pages.runs_page(
                 listed.runs,
+                against=self._against(listed, reference, locale),
                 baseline_key=listed.baseline_key,
                 config_hash=config_hash,
                 locale=locale,
@@ -1088,6 +1089,38 @@ class ViewHandler(BaseHTTPRequestHandler):
             )
             return
         self._page(document, here="runs", locale=locale)
+
+    def _against(
+        self, listed: SuiteRuns, reference: Run | None, locale: Locale
+    ) -> Mapping[str, pages.Against] | None:
+        """Each run of the list held against the reference, by
+        `digline.host.compared`, the reading `digline compare`, `where` and
+        the comparison page make: computed at each opening and written
+        nowhere. Not the baseline's own run, and not a partial measurement,
+        which the reference is not held against (ADR 0076 §3). A re-judge is
+        compared like any run, as `compare` compares it.
+
+        **A refused comparison stops at its row.** Its cell says the run is not
+        comparable, with the refusal's sentence: one run the reference cannot
+        be held against must not take the list with it, which is the reason
+        the list is optional and the baseline is not. `None` where there is no
+        reference, and then there is no column. (ADR 0066 §1, as noted
+        2026-12-12)"""
+        if reference is None:
+            return None
+        read: dict[str, pages.Against] = {}
+        for key, run in listed.runs:
+            if key == listed.baseline_key or key in listed.partial:
+                continue
+            try:
+                reading = compared(run, reference, self.suite, locale=locale)
+            except REFUSALS as exc:
+                read[key] = pages.Against(None, said=str(exc))
+                continue
+            read[key] = pages.Against(
+                reading.exit_code, reading.regressed, reading.sentence
+            )
+        return read
 
     def _baseline_said(self, locale: Locale) -> str:
         """The suite's baseline in one sentence, read from the store on its

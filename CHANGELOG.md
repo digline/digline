@@ -26,8 +26,9 @@ A correction to 1.7.0. No public name, option, `--json` key,
   0076](docs/adr/0076-a-partial-measurement.md) §3)
 
 Beside that correction, an option and public names are added, and the
-comparison page says more; no `--json` key, `SCHEMA_VERSION` or
-`OUTPUT_VERSION` moves, and no line `compare` prints.
+comparison page and the run list say more; no `--json` key,
+`SCHEMA_VERSION` or `OUTPUT_VERSION` moves, and no line `compare` or
+`digline list` prints.
 
 ### Added
 
@@ -65,6 +66,19 @@ comparison page says more; no `--json` key, `SCHEMA_VERSION` or
   `exit_code`, keyword-only and optional: without it the document is what it
   was. `check_line` did not move, so neither did `compare`'s output nor
   `pytest-digline`'s.
+- **The run list says each run against the reference.** With a suite that
+  declares no aggregate, a run that got worse and the reference read the
+  same on `digline view`'s list. A column *Against the reference* now says
+  what `digline compare` would answer, *exits 1 · 1 got worse*, *exits 0* or
+  *exits 2*, with `compare`'s sentence as the cell's title, by the reading
+  `compare` and `where` make. The reference's row says *reference*, a partial
+  measurement a dash, and a re-judge the code `compare` gives it. A
+  comparison that is refused says *not comparable* on its row alone, and the
+  list stays. Computed at each opening and written nowhere: on 200 runs of
+  50 cases, measured on one machine, the list opened in 0.33 s where it had
+  opened in 0.26 s. `runs_page`
+  takes it as `against`, keyword-only and optional, and `Against` is new.
+  `digline list` did not move.
 
 ## digline-bedrock — unreleased
 

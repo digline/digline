@@ -2096,6 +2096,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.column.commit": "Code version",
         "view.column.cases": "Cases",
         "view.column.actions": "Actions",
+        # Each run held against the reference, as `digline compare` reads the
+        # pair: the code, how many checks got worse beside a 1, `reference`
+        # on the baseline's own row, and a comparison that was refused.
+        "view.column.against": "Against the reference",
+        "view.against.exit": "exits {code}",
+        "view.against.worse": "exits 1 · {count} got worse",
+        "view.against.reference": "reference",
+        "view.against.refused": "not comparable",
         "view.artifacts.stamp": "prompt {sha}",
         "view.artifacts.title": "digest of the {count} file(s) under test in this run",
         "view.column.run": "Run",
@@ -4762,6 +4770,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "view.column.commit": "Versione del codice",
         "view.column.cases": "Casi",
         "view.column.actions": "Azioni",
+        "view.column.against": "Rispetto al riferimento",
+        "view.against.exit": "esce con {code}",
+        "view.against.worse": "esce con 1 · peggiorati: {count}",
+        "view.against.reference": "riferimento",
+        "view.against.refused": "non confrontabile",
         "view.artifacts.stamp": "prompt {sha}",
         "view.artifacts.title": (
             "impronta dei {count} file in prova in questa esecuzione"

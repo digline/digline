@@ -41,6 +41,7 @@ suite's name, and the language switch, `en` or `it`.
 | *Code version* | the commit it was made from, with *uncommitted changes* where the tree was dirty, or *no commit recorded* where the run names none: a directory outside git, or a repository with no commit yet |
 | *Cases* | how many cases it holds |
 | one column per aggregate | only where the suite declares an aggregate, such as precision or accuracy: its value, and its change against the reference. A suite that declares none has no such column, and the page says so under the table |
+| *Against the reference* | only where there is a reference: what `digline compare` would answer for this run, *exits 0*, *exits 1 · 2 got worse* or *exits 2*, with `compare`'s sentence when you hold the pointer over it. *reference* on the reference's own row, *—* on a partial measurement, which is not held against it, and *not comparable* where `compare` would refuse the pair, with its reason. A re-judge is compared like any run. Read at each opening, and written nowhere |
 | *Actions* | what you can do with this run, below |
 
 **The actions belong to the row**, and there is nothing to select first.

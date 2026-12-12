@@ -2832,6 +2832,15 @@ frame said twice what each lead says, and over a piece of advice it said the
 advice was the thing not shown (#440). `runs_page` and `case_page` take either
 in `ignored`.
 
+`runs_page(..., against=None)` takes each run held against the reference, by
+key, as a `digline.report.pages.Against`: the exit code `digline compare`
+gives it, how many checks got worse, and `compare`'s sentence, or no code and
+the refusal's sentence where the comparison was refused. Given, the list has a
+column *Against the reference*. Keyword-only and optional: without it there
+is no column, as before. `digline view` fills it with
+`digline.host.compared`, one row at a time, leaving out the reference's own
+run and each partial measurement.
+
 Each `run` in `runs` is a `Run`, a frozen dataclass. These are the fields a
 list of runs reads:
 
