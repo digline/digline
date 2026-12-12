@@ -386,6 +386,14 @@ def sighting(config: SystemConfig, *, writer: str) -> Sighting:
         # judges graded is known and what answered for either one is not.
         return Sighting("", seen.identities, None, "several_judges")
     if not seen.values:
+        # The writer first. A document that names none was written before
+        # digline recorded what an instrument declared, or crossed the step
+        # that wrote `{}` for it, and an empty configuration there is not a
+        # declaration. Some of those `{}` were declared, at schema 8 and 9;
+        # the reading says less than is true of them, never more. (ADR 0084
+        # §3.2, ADR 0056 §2)
+        if not writer:
+            return Sighting("", (), None, "not_recorded")
         return Sighting("", (), None, "declared_nothing")
     if seen.projected:
         # Row 8. Every key below is read by its text, and on a projected

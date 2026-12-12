@@ -8,8 +8,10 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
-A correction to 1.7.0. No public name, option, `--json` key,
-`SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+The next minor: a correction to 1.7.0, an option and public names, a
+comparison page and a run list that say more, and two readings that said
+more than a document recorded. No `--json` key, `SCHEMA_VERSION` or
+`OUTPUT_VERSION` moves, and no line `compare` or `digline list` prints.
 
 ### Fixed
 
@@ -24,11 +26,6 @@ A correction to 1.7.0. No public name, option, `--json` key,
   refused, by the case or the count it lacked. `rejudge --reviewed` reads no
   recorded answer and did not move. ([ADR
   0076](docs/adr/0076-a-partial-measurement.md) §3)
-
-Beside that correction, an option and public names are added, and the
-comparison page and the run list say more; no `--json` key,
-`SCHEMA_VERSION` or `OUTPUT_VERSION` moves, and no line `compare` or
-`digline list` prints.
 
 ### Added
 
@@ -76,9 +73,28 @@ comparison page and the run list say more; no `--json` key,
   comparison that is refused says *not comparable* on its row alone, and the
   list stays. Computed at each opening and written nowhere: on 200 runs of
   50 cases, measured on one machine, the list opened in 0.33 s where it had
-  opened in 0.26 s. `runs_page`
-  takes it as `against`, keyword-only and optional, and `Against` is new.
-  `digline list` did not move.
+  opened in 0.26 s. `runs_page` takes it as `against`, keyword-only and
+  optional, and `Against` is new. `digline list` did not move.
+- **A reference written before promotions were stamped can be projected.**
+  `promoted_at` and `digline_version` arrived together, at schema 10, so a
+  reference written before carries neither. `project` refused it as *not
+  promoted*, and `read_baseline` refused its projection with
+  `NotAReferenceError`. Both now read an empty `promoted_at` in a document
+  that names no writer as a promotion whose time was not recorded, and the
+  projection carries none: no date is written in. Six of the example
+  references are such documents. A document that names its writer and
+  carries no stamp is still refused by both, and the sentence no longer says
+  *not promoted*: it says that the writer stamps every promotion. ([ADR
+  0084](docs/adr/0084-not-recorded-and-declared-empty.md) §1)
+- **`digline log` no longer says *declared no configuration* of a document
+  that names no writer.** An empty configuration there was written by the
+  migration of a schema-7 run, or by a release before digline recorded its
+  own version, and it now reads *not recorded: the document does not name
+  its writer*, and `not_recorded` as `absence` in `log --json`. A document
+  that names its writer reads as before. Some of those documents, at schema
+  8 and 9, did declare nothing; the reading says less than is true of them,
+  never more. ([ADR 0084](docs/adr/0084-not-recorded-and-declared-empty.md)
+  §3.2)
 
 ## digline-bedrock — unreleased
 

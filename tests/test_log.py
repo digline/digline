@@ -240,6 +240,9 @@ ABSENT = [
     ),
     ("not_reported", config(), "0.13.0", "target"),
     ("not_recorded", config(), "", "target"),
+    # An empty configuration with no writer named: the writer is read before
+    # `declared_nothing`. (ADR 0084 §3.2)
+    ("not_recorded", SystemConfig(), "", "judge"),
     # Row 7: the endpoint echoed the requested id. `config()`'s default model is
     # `claude-haiku-4-5`, so this is the literal echo. (ADR 0020 §3)
     ("echoed", config(resolved="claude-haiku-4-5"), "0.13.0", "target"),
@@ -504,8 +507,15 @@ def test_the_dogfood_shape_reads_as_the_record_says() -> None:
     lines = log_text(log, locale="en")
     assert lines[0].startswith("tenant 'acme' · qa · 16 run(s) read in this store")
     assert phrase("en", "log.rolls.none") in lines
+    # The judge side is `{}` in all sixteen. The twelve that name no writer
+    # are not recorded; the four that name one declared nothing. Until ADR
+    # 0084 §3.2 the sixteen read as one declaration.
     assert any(
-        "declared no configuration" in line and "16 run(s)" in line for line in lines
+        phrase("en", "log.absence.not_recorded") in line and "12 run(s)" in line
+        for line in lines
+    )
+    assert any(
+        "declared no configuration" in line and "4 run(s)" in line for line in lines
     )
     assert any("approved 2026-09-14T15:53:17+00:00" in line for line in lines)
 

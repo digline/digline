@@ -58,6 +58,7 @@ def unpromoted() -> Run:
     return replace(
         base,
         promoted_at="",
+        digline_version="1.7.1",
         created_at="2026-10-01T09:00:00+00:00",
         results=(
             CaseResult(
@@ -86,7 +87,7 @@ def test_a_run_nobody_promoted_is_projected() -> None:
 def test_project_still_refuses_the_same_run() -> None:
     """The committed file keeps both refusals. The new way did not remove
     them from `project`; it is a second name, not a switch on the first."""
-    with pytest.raises(ProjectionRefusedError, match="not promoted"):
+    with pytest.raises(ProjectionRefusedError, match="carries no promotion"):
         project(unpromoted(), Table())
     answered = replace(unpromoted(), promoted_at="2026-10-01T10:00:00+00:00")
     with pytest.raises(ProjectionRefusedError, match="recorded answers"):
@@ -252,7 +253,7 @@ def test_a_served_projection_where_a_reference_belongs_is_refused(
 ) -> None:
     served = project_served(unpromoted(), Table())
     store = stored_as_baseline(tmp_path, served)
-    with pytest.raises(NotAReferenceError, match="nobody promoted"):
+    with pytest.raises(NotAReferenceError, match="carries no stamp"):
         store.read_baseline("acme", "support")
 
 

@@ -2696,10 +2696,13 @@ that is `--accept-contradiction CASE --by NAME`
 - **`FileResultStore.read_baseline(tenant, suite)`** returns the baseline, or
   `None` when the suite has none yet in that perimeter. The first round is not
   an error. It refuses the way `read_run` does, and one way more:
-  **`NotAReferenceError`** for a projected document that is not a reference,
-  one with no `promoted_at` or with answers. That is a served projection
-  standing where a reference belongs
-  ([ADR 0038](adr/0038-the-projection-of-a-run-nobody-promoted.md) §1).
+  **`NotAReferenceError`** for a projected document that is not a reference:
+  one with answers, or one with no `promoted_at` that names its writer. That
+  is a served projection standing where a reference belongs
+  ([ADR 0038](adr/0038-the-projection-of-a-run-nobody-promoted.md) §1). A
+  projected document that names no writer and has no `promoted_at` is a
+  reference from before promotions were stamped, and is read
+  ([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §1).
 
 ### Deleting: `delete_run`
 
@@ -3756,9 +3759,13 @@ across under tokens, and nothing on the projected document could see it.
 **`ProjectionRefusedError`**, in `REFUSALS`, is raised for:
 
 - a run that is already projected;
-- a run that is not a promoted reference: no `promoted_at`, or recorded
-  answers still on it. **This reads what the document says**; a `Run` built
-  by hand with a stamp and no answers passes;
+- a run that is not a promoted reference: recorded answers still on it, or
+  no `promoted_at` where the document names its writer, a `digline_version`.
+  **This reads what the document says**; a `Run` built by hand with a stamp
+  and no answers passes. A document that names no writer was written before
+  promotions were stamped, at schema 9 or earlier, and is projected with no
+  `promoted_at`: its promotion time was not recorded
+  ([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §1);
 - an answer from `mint` without a token's form, one name given two tokens, or
   two names given one token, within one call. **The first is a check of form**:
   a minter that echoed a 22-character name back would pass it;
