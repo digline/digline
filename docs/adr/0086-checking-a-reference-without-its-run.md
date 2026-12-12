@@ -1,6 +1,6 @@
 # ADR 0086 — Checking a reference without its run
 
-- Status: proposed 2026-12-12
+- Status: accepted 2026-12-12
 - Shipped: unreleased
 - Date: 2026-12-12
 - Opens: a command, `digline reference`, and its `--json`, a new command's
@@ -141,7 +141,35 @@ corresponding promotion refusal** (ruled): `ConfigMismatchError`'s for
 sentence of each refusal `refusals_for` returns, every one of them and not
 only the first. For `pins`, which has no refusal of its own outside condition
 11, the sentence is condition 11's clause on a moved or a lost pin, without
-the part about `--accepting-pin`, since nothing is being promoted (new).
+the part about `--accepting-pin`, since nothing is being promoted (ruled).
+
+**Every `does not hold` line ends with the next step** (ruled), as the `not
+asked` line on the target already does:
+
+- for `config_hash` and `cases`, measure again and promote: `digline run,
+  then digline promote --run latest --replacing <KEY>`;
+- for `pins`, a run and then the promotion that accepts the pin: `digline
+  run, then digline promote --run latest --replacing <KEY> --accepting-pin
+  <PATH>`, one `--accepting-pin` for each path the line names;
+- for a condition of the fourth line, the step its refusal's sentence already
+  gives. Every refusal `refusals_for` returns today ends with one, so nothing
+  is added to them.
+
+For example:
+
+    does not hold · config_hash: run <KEY> was produced with config_hash <HASH>, the current configuration is <HASH>: promoting it would record scores obtained under a configuration other than the one in force. Measure again and promote: digline run, then digline promote --run latest --replacing <KEY>
+    does not hold · pins: <PATH> declared not to change moved since baseline <KEY>. Run, then promote accepting the pin: digline run, then digline promote --run latest --replacing <KEY> --accepting-pin <PATH>
+
+**What the pins line says where the plain sentence would say too much**
+(new). A file the suite declares not to change now and the reference never
+recorded has no digest to be held against, and moves nothing, as a pin with
+no reference moves nothing in `compare` (ADR 0029): the `holds` line names how
+many such files there are, `, <U> declared now that the reference does not
+record, so not compared`. A suite and a reference that declare no such file
+read `holds · pins: neither the suite nor the reference declares a file not to
+change`. A reference that is redacted without being a projection carries no
+digest either, and reads `not asked · pins: a redacted reference carries no
+digest of a file`.
 
 The text, on a reference that holds:
 
@@ -220,8 +248,15 @@ version 1), its arrival is not a bump: nothing a consumer parses today sees a
 byte change. `OUTPUT_VERSION` stays 8, and `tools/contract_diff.py` between
 the tree before and after shows the new shape and no change to an existing
 one. Its keys: `output_version`, `tenant`, `suite`, `reference`, `projected`,
-`holds`, `asked` (each `{condition, holds, message}`), `not_asked` and
-`not_applicable` (each `{condition, why}`).
+`every_asked_holds`, `asked` (each `{condition, holds, message}`),
+`not_asked` and `not_applicable` (each `{condition, why}`).
+
+**`every_asked_holds`, not `holds`** (ruled), in the style of
+`every_call_seen` and `every_cost_known`. `not_asked` is never empty, so the
+key at the top never says that the reference stands, and its name must not
+let a program read it that way: it says that every condition asked held, and
+no more. Inside `asked`, each entry's `holds` keeps its name, because there it
+is about the one condition the entry names.
 
 ## Not decided here
 
