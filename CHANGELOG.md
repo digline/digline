@@ -25,8 +25,9 @@ A correction to 1.7.0. No public name, option, `--json` key,
   recorded answer and did not move. ([ADR
   0076](docs/adr/0076-a-partial-measurement.md) §3)
 
-Beside that correction, an option and a public name are added; no `--json`
-key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
+Beside that correction, an option and public names are added, and the
+comparison page says more; no `--json` key, `SCHEMA_VERSION` or
+`OUTPUT_VERSION` moves, and no line `compare` prints.
 
 ### Added
 
@@ -43,6 +44,27 @@ key, `SCHEMA_VERSION` or `OUTPUT_VERSION` moves.
   it is refused, because no output form says a plan without a run.
   `digline.run.refuse_cost_ceiling` is the refusal of a ceiling nothing can
   stay under, which `execute()` and `--check` both ask.
+- **`digline.host.compared`**, with `Compared`: the exit code `digline
+  compare` gives a run against the reference, how many checks got worse, and
+  the sentence it prints first, by the functions that command calls. It was
+  `where`'s own reading, and the comparison page now reads it too.
+
+### Changed
+
+- **The comparison page says the exit code, and what decides it.** Under
+  *Did it get worse?*, in the file `digline report` writes and on the page
+  `digline view` serves: *Exit code 1: what digline compare and digline
+  report return for this pair.*, then what decides it. A check under *What
+  got worse* now says whether it passes or fails now, read from the verdict
+  the run recorded: a score of 1.0 that fell to 0.7 against a threshold of
+  0.7 got worse and still passes. The section *Uncertain verdicts* stays
+  where it was, on this page and on the run's own, and opens by saying that
+  its verdicts move no exit code and change no verdict. A check in both
+  refers each to the other, and the uncertain entry says that the fall, not
+  the uncertainty, is what exits `1`. `render_html` takes the code as
+  `exit_code`, keyword-only and optional: without it the document is what it
+  was. `check_line` did not move, so neither did `compare`'s output nor
+  `pytest-digline`'s.
 
 ## digline-bedrock — unreleased
 

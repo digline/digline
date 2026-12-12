@@ -85,10 +85,14 @@ of a calibration.
 *Compare* opens `/compare?run=KEY`. It is the same document `digline report`
 writes to a file, with the bar on top:
 
-- **the verdict first**: *Did it get worse?*, the answer, the sentence that
-  says why, and a count of the cases by what happened to them: *got worse*,
-  *not compared*, *could not be judged*, *added*, *removed*, *got better*,
-  *stayed the same*;
+- **the verdict first**: *Did it get worse?*, the answer, the exit code
+  `digline compare` returns for the pair and what decides it, the sentence
+  that says why, and a count of the cases by what happened to them: *got
+  worse*, *not compared*, *could not be judged*, *added*, *removed*, *got
+  better*, *stayed the same*. A check under *What got worse* also says
+  whether it passes or fails now. The uncertain verdicts have a section of
+  their own, which says they move no exit code
+  ([`explain.md`](explain.md#a-verdict-that-is-not-firm));
 - then the aggregates, the files under test with a line-by-line diff where
   one changed, and each case that moved, with the check, what it scored on
   each side and the judge's reason;

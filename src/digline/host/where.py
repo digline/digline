@@ -101,6 +101,7 @@ from digline.host.recording import recorder_status
 from digline.host.series import series_of_newest
 from digline.recorder import UNASSIGNED
 from digline.report.render import headline
+from digline.report.text import Locale
 from digline.run.suite import Suite, idle_checks
 from digline.store.file_store import FileResultStore
 from digline.wire.contract import exit_code, run_exit_code
@@ -109,10 +110,12 @@ from digline.wire.where import STATES, State, SuiteState, Where
 __all__ = [
     "RECORD_LINES",
     "STATES",
+    "Compared",
     "State",
     "SuiteFound",
     "SuiteState",
     "Where",
+    "compared",
     "record_lines",
     "runs_of",
     "suites_of",
@@ -368,10 +371,12 @@ def _state(
             exit_code=code,
         )
     reference = store.read_baseline(tenant, suite.name)
-    compared, worse = (
-        (0, 0) if reference is None else _compared(newest, reference, suite)
+    against, worse = (
+        (0, 0)
+        if reference is None
+        else _code_and_count(compared(newest, reference, suite, locale="en"))
     )
-    if compared != 0:
+    if against != 0:
         return Where(
             "worse_than_reference",
             tenant,
@@ -379,7 +384,7 @@ def _state(
             suite=suite.name,
             run_key=key,
             exit_code=code,
-            compared_exit_code=compared,
+            compared_exit_code=against,
         )
     return Where(
         "nothing_to_do",
@@ -389,7 +394,7 @@ def _state(
         last_import=_last_import(suite),
         run_key=key,
         exit_code=code,
-        compared_exit_code=compared,
+        compared_exit_code=against,
     )
 
 
@@ -407,20 +412,39 @@ def _newest_measured(
     reference = store.read_baseline(suite.tenant, suite.name)
     if reference is None:
         return key, run_exit_code(run, declared=suite.declared()), False
-    return key, _compared(run, reference, suite)[0], True
+    return key, compared(run, reference, suite, locale="en").exit_code, True
 
 
-def _compared(run: Run, reference: Run, suite: Suite | None) -> tuple[int, int]:
-    """The exit code of `run` compared with `reference`, and how many checks
-    got worse: `digline compare`'s reading, by the functions it calls, written
-    nowhere. Without a suite, read with no declaration behind it, as
-    `run_exit_code` reads a run with none. (A34; ADR 0066 §1, as noted
-    2026-12-01)"""
+@dataclass(frozen=True, slots=True)
+class Compared:
+    """`digline compare`'s answer for one run against the reference: its
+    exit code, how many checks got worse, and the sentence it prints first,
+    in the locale asked for."""
+
+    exit_code: int
+    regressed: int
+    sentence: str
+
+
+def _code_and_count(reading: Compared) -> tuple[int, int]:
+    return reading.exit_code, reading.regressed
+
+
+def compared(
+    run: Run, reference: Run, suite: Suite | None, *, locale: Locale
+) -> Compared:
+    """The exit code of `run` compared with `reference`, how many checks got
+    worse, and the sentence: `digline compare`'s reading, by the functions it
+    calls, written nowhere. Without a suite, read with no declaration behind
+    it, as `run_exit_code` reads a run with none. Read by `where`, by the
+    state of a suite and by the comparison page of `digline view`, so they
+    cannot read a pair differently. A refusal `compare` raises is raised.
+    (A34; ADR 0066 §1, as noted 2026-12-01)"""
     declared = None if suite is None else suite.declared()
     head = headline(
-        compare(run, reference), run, reference, locale="en", declared=declared
+        compare(run, reference), run, reference, locale=locale, declared=declared
     )
-    return exit_code(head), head.counts.get("regressed", 0)
+    return Compared(exit_code(head), head.counts.get("regressed", 0), head.sentence)
 
 
 def _suites_ran(store: FileResultStore, tenant: str) -> tuple[SuiteState, ...]:
@@ -450,7 +474,9 @@ def _suites_ran(store: FileResultStore, tenant: str) -> tuple[SuiteState, ...]:
                 exit_code=run_exit_code(newest, declared=None),
                 reference=reference is not None,
                 compared_exit_code=(
-                    None if reference is None else _compared(newest, reference, None)[0]
+                    None
+                    if reference is None
+                    else compared(newest, reference, None, locale="en").exit_code
                 ),
             )
         )

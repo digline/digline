@@ -92,6 +92,7 @@ from digline.host import (
     ProposalFile,
     SuiteRuns,
     UsageError,
+    compared,
     count_refusal,
     found_proposal,
     import_elect,
@@ -1204,6 +1205,9 @@ class ViewHandler(BaseHTTPRequestHandler):
                 locale=locale,
                 suite=self.suite.name,
                 declared=self.suite.declared(),
+                # The code `digline compare` returns, by its own reading, said
+                # under the answer as `digline report` says it.
+                exit_code=compared(run, baseline, self.suite, locale=locale).exit_code,
                 # The command up to `--disposition`, naming the store this
                 # server reads. (ADR 0082 §1)
                 register=[

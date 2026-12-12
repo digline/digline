@@ -301,6 +301,13 @@ def reported(
             )
 
     declared = suite.declared()
+    # From the comparison the document is rendered from, never a fresh one:
+    # over a redacted run a fresh `compare` has lost the digests, reads a moved
+    # pin as `unknown`, and exits 0 under a page saying the file moved. Before
+    # the document, which says it under its answer.
+    code = exit_code(
+        headline(comparison, run, baseline, locale=locale, declared=declared)
+    )
     document = render_html(
         comparison,
         run,
@@ -310,12 +317,7 @@ def reported(
         composites=suite.composites(),
         rubrics=rubrics,
         stability=stability,
-    )
-    # From the comparison the document was rendered from, never a fresh one:
-    # over a redacted run a fresh `compare` has lost the digests, reads a moved
-    # pin as `unknown`, and exits 0 under a page saying the file moved.
-    code = exit_code(
-        headline(comparison, run, baseline, locale=locale, declared=declared)
+        exit_code=code,
     )
     return Reported(document, code, read, baseline)
 

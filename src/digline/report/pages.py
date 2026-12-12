@@ -1026,9 +1026,14 @@ def compare_page(
     suite: str,
     declared: Declared | None,
     register: Sequence[str],
+    exit_code: int | None = None,
 ) -> str:
     """The exported report, with a navigation bar in front of it, and the
     commands that record what a person decided about it.
+
+    `exit_code` is handed to `render_html`, which says it under the answer:
+    the front end computes it, as `digline report` does, so the two say the
+    same code. `None` says none.
 
     `render_html` is called, not reimplemented, and nothing else is touched —
     not the width, not the dates. This page *is* the document, so it keeps the
@@ -1044,7 +1049,12 @@ def compare_page(
     and read as a step owed. (ADR 0082, as noted 2026-12-11)
     """
     document = render_html(
-        compare(run, against), run, against, locale=locale, declared=declared
+        compare(run, against),
+        run,
+        against,
+        locale=locale,
+        declared=declared,
+        exit_code=exit_code,
     )
     bar = nav(locale, here="compare", suite=suite)
     page = linked(document).replace("<body>\n", f"<body>\n{bar}", 1)

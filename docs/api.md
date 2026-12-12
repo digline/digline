@@ -42,7 +42,10 @@ Two more, for anything that drives digline rather than declares a suite.
 `digline.host` is the layer that touches the world — `load_suite`, `Loaded`,
 `load_target`, `read_artifacts`, `git_commit`, `utc_now_iso`, `resolve_key`,
 `suite_runs`, `SuiteRuns`, `left_out` and `left_out_parts`, `promote`,
-`refuse_partial` and `REFUSALS`.
+`refuse_partial` and `REFUSALS`, and `compared(run, reference, suite, *,
+locale)`, which returns a `Compared`: the exit code `digline compare` gives
+the pair, how many checks got worse, and the sentence it prints first, read
+by the functions that command calls and written nowhere.
 `digline.wire` is the machine surface: `OUTPUT_VERSION`, the exit codes, and the
 functions that build every `--json` and every MCP response. A script that loads
 a suite imports the first. A front end imports the second, and so does **a
@@ -3023,6 +3026,14 @@ else:
 
 It is not a way to skip the reference. A run with a baseline can be rendered
 on its own, and that is a look at the run, not a comparison.
+
+**`render_html(..., exit_code=None)`.** Given the code a front end computed
+for the pair, `exit_code(headline(...))` below, the document says it under
+its answer, *Exit code 1: what digline compare and digline report return for
+this pair.*, and what decides it. Keyword-only and optional: without it the
+document says neither, as before. `digline report` and the comparison page
+of `digline view` pass it, so the file and the page say the same line. The
+package cannot compute it itself: `digline.wire` imports `digline.report`.
 
 ### The exit code: `exit_code` and `run_exit_code`
 
