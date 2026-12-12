@@ -275,8 +275,10 @@ def test_a_projection_is_not_projected_again() -> None:
 
 
 def test_a_run_nobody_promoted_is_refused() -> None:
-    with pytest.raises(ProjectionRefusedError, match="not promoted"):
-        project(promoted(promoted_at=""), Table())
+    """Refused where the writer stamps every promotion and there is no stamp.
+    A document that names no writer is the other case (ADR 0084 §1)."""
+    with pytest.raises(ProjectionRefusedError, match="carries no promotion"):
+        project(promoted(promoted_at="", digline_version="1.7.1"), Table())
 
 
 def test_a_run_still_carrying_answers_is_refused() -> None:

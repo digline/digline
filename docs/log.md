@@ -35,7 +35,8 @@ Target
   2026-09-15T11-02-07-551901-00-00-331b1cfd9709f0cd re-judged 2026-09-15T09-14-22-104553-00-00-331b1cfd9709f0cd and asked the target nothing; it is not counted as a sighting of the target.
 
 Judge
-  declared no configuration — 2026-09-02T09:14:22.104553+00:00 to 2026-09-15T11:02:07.551901+00:00, 14 run(s) (staging)
+  not recorded: the document does not name its writer — 2026-09-02T09:14:22.104553+00:00 to 2026-09-05T09:14:22.104553+00:00, 4 run(s) (staging)
+  declared no configuration — 2026-09-06T09:14:22.104553+00:00 to 2026-09-15T11:02:07.551901+00:00, 10 run(s) (staging)
 
 Where what answered is not identified, only a canary sees whether the model's behaviour changed.
 
@@ -151,11 +152,11 @@ names the run:
 | # | What the document shows | What the line says |
 |---|---|---|
 | 1 | a file the scan could not read at all, or a run the store refused to read after the scan passed it | `N run(s) at schema K were not read.` / `N file(s) could not be read.` / ``N run(s) were refused by the store and not read: `digline list` names them.`` |
-| 2 | the side recorded no configuration | `declared no configuration` |
+| 2 | the side recorded no configuration, and the document names its writer | `declared no configuration` |
 | 3 | several instruments on the judge side | `several judges; no single answering model` |
 | 4 | `resolved_model` withheld at a named endpoint | `the answering model is withheld at a named endpoint` |
 | 5 | a configuration, a writer that names itself, no `resolved_model` | `no answering model was reported` |
-| 6 | a configuration, no `resolved_model`, and no `digline_version` | `not recorded: the document does not name its writer` |
+| 6 | no `digline_version`, and either no configuration or one with no `resolved_model` | `not recorded: the document does not name its writer` |
 | 7 | `resolved_model` in clear and **literally equal** to the sent model | `the endpoint echoed the requested id, so what answered is not identified` |
 | 8 | a projected configuration, checked after rows 2 and 3 and before rows 4–7 | `the configuration is projected, so who was asked and what answered are tokens that only the name table can read` |
 
