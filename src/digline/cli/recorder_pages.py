@@ -91,6 +91,7 @@ from digline.wire.where import (
     docs_url,
     where_cases,
     where_command,
+    where_reference,
     where_replay,
     where_said,
     where_suites,
@@ -1133,6 +1134,7 @@ def where_page(
         else phrase(locale, said, **values)
     )
     body = [f"<h1>{escape(heading)}</h1>\n", _p(first)]
+    body += [_p(sentence) for sentence in where_reference(found, locale)]
     body += [_p(sentence) for sentence in where_cases(found, locale)]
     body += [_p(sentence) for sentence in where_suites(found, locale)]
     body += [_p(sentence) for sentence in where_replay(found, locale)]

@@ -1469,6 +1469,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "never run. Record what the application asks the model, from its own "
             "language, and the calls become the material a suite is made of."
         ),
+        "view.where.reference_only.title": "A reference, and no run here",
+        "view.where.reference_only.say": (
+            "Suite {suite} has no run in this store, and its reference is "
+            "committed: a clone holds baselines/ and not runs/, which git "
+            "ignores. digline reference says whether the reference still "
+            "stands for the suite in force; digline run, then digline compare, "
+            "measures the target against it."
+        ),
+        "view.where.reference_only.reference": (
+            "The reference is {reference}, promoted at {promoted_at}."
+        ),
+        "view.where.reference_only.undated": (
+            "The reference is {reference}; its document records no time of promotion."
+        ),
         "view.where.recording_off.title": "Recording is off",
         "view.where.recording_off.say": (
             "The switch of tenant {tenant} says off, and the {count} recording(s) "
@@ -4120,6 +4134,21 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "digline non ha registrazioni del tenant {tenant}, e questa suite non "
             "ha mai girato. Registra quello che l'applicazione chiede al modello, "
             "dal suo linguaggio, e le chiamate diventano il materiale di una suite."
+        ),
+        "view.where.reference_only.title": "Un riferimento, e nessuna esecuzione qui",
+        "view.where.reference_only.say": (
+            "La suite {suite} non ha esecuzioni in questo archivio, e il suo "
+            "riferimento è committato: un clone contiene baselines/ e non "
+            "runs/, che git ignora. digline reference dice se il riferimento "
+            "vale ancora per la suite in vigore; digline run, poi digline "
+            "compare, misura il target rispetto a esso."
+        ),
+        "view.where.reference_only.reference": (
+            "Il riferimento è {reference}, impostato il {promoted_at}."
+        ),
+        "view.where.reference_only.undated": (
+            "Il riferimento è {reference}; il suo documento non registra quando "
+            "è stato impostato."
         ),
         "view.where.recording_off.title": "La registrazione è spenta",
         "view.where.recording_off.say": (
