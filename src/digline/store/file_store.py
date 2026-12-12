@@ -860,14 +860,19 @@ class FileResultStore:
                 f"the baseline at {path} declares suite {run.suite!r} but was "
                 f"read as {suite!r}"
             )
+        # An empty `promoted_at` in a document that names no writer is a
+        # reference from before promotions were stamped, and is read as one;
+        # a writer named and no stamp is a served projection. (ADR 0084 §1)
         if run.projected and (
-            not run.promoted_at or any(case.responses for case in run.results)
+            (not run.promoted_at and run.digline_version)
+            or any(case.responses for case in run.results)
         ):
             raise NotAReferenceError(
-                f"the baseline at {path} is a projection of a run nobody "
-                "promoted: it carries no promotion time, or answers. A served "
-                "projection is for a page, and what stands here is the "
-                "projection of the reference promote_baseline returned"
+                f"the baseline at {path} is a projection that is not of the "
+                "reference promote_baseline returned: it carries answers, or "
+                "it was written by a digline that stamps every promotion and "
+                "carries no stamp. A served projection is for a page, and what "
+                "stands here is the projection of that reference"
             )
         return run
 

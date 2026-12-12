@@ -59,10 +59,17 @@ def project(run: Run, mint: Minter) -> Run:
     - a run that is already projected, first, so that this sentence and not
       the next one is what a projected document meets;
     - a run that is not a promoted reference. **This is checked from what the
-      document says, and nothing more**: `promoted_at` must be set and no
-      recorded answer may remain. A `Run` built by hand with a stamp and no
-      answers passes. Nothing on the value says that `promote_baseline`
-      returned it, and nothing here can.
+      document says, and nothing more**: no recorded answer may remain, and a
+      document whose writer stamps every promotion must carry its stamp. A
+      `Run` built by hand with a stamp and no answers passes. Nothing on the
+      value says that `promote_baseline` returned it, and nothing here can.
+
+    **An empty `promoted_at` is not, by itself, *not promoted*.** The field
+    and `digline_version` arrived together, at schema 10 (ADR 0014 §3), so a
+    document that names no writer was written before any promotion was
+    stamped: a reference whose promotion time was not recorded, and it is
+    projected without one. A writer named and no stamp is refused, because
+    that writer stamps every promotion it makes. (ADR 0084 §1)
 
     **Why these two are this function's and not `project_served`'s.** Their
     reason is ADR 0034 §2's: start from a promotion, and inherit its refusals
@@ -77,11 +84,12 @@ def project(run: Run, mint: Minter) -> Run:
             "this run is already projected: its names are tokens, and "
             "projecting it again would mint tokens for tokens"
         )
-    if not run.promoted_at:
+    if not run.promoted_at and run.digline_version:
         raise ProjectionRefusedError(
-            "this run was not promoted: a projection to commit starts from the "
-            "reference promote_baseline returns, which carries the time it was "
-            "signed off, and this carries none. A page that shows it uses "
+            f"this run carries no promotion: it was written by digline "
+            f"{run.digline_version}, which stamps every promotion, so it is not "
+            "the reference promote_baseline returned, and a projection to "
+            "commit starts from that reference. A page that shows it uses "
             "project_served"
         )
     if any(case.responses for case in run.results):
