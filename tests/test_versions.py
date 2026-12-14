@@ -530,8 +530,7 @@ RECORDED: dict[str, dict[str, str]] = {
             "Status block, the walkthrough's note on why it was not owed for "
             "it, the cut that entered pytest-digline's comment lines, the "
             "release that pinned the fixed glibc and since which After the "
-            "tag reads the scan's counts, and the owed row's account of what "
-            "it accepted"
+            "tag reads the scan's counts"
         ),
         "1.7.0": (
             "the release before 1.7.1, told as history: its paragraph in the "
