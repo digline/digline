@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.8.0 — unreleased
+## 1.8.0 — 2026-12-14
 
 digline **1.8.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** an exit code changed. `rejudge` refuses with `64` a partial
@@ -147,9 +147,40 @@ line `compare` or `digline list` prints moves.
   never more. ([ADR 0084](docs/adr/0084-not-recorded-and-declared-empty.md)
   §3.2)
 
-## digline-bedrock 0.11.0 — unreleased
+### Seen working in a browser — not owed
+
+- **None of the three walkthroughs was owed for 1.8.0, and none ran.**
+  Nothing in the launch key, the hand-over or the promote form of
+  `--allow-promote`, in the key, the forms, the lines under the buttons or
+  the script that keeps them equal to the form of `--allow-record`, or in the
+  launch form, the count, the ceiling, the state page at `/run` or the
+  promote form's refusal of a partial measurement of `--allow-run`, changed
+  since 1.7.1. Between `v1.7.1` and `efe71517`, `src/` moves in 24 files, and
+  no added or removed line names a form, a button, an input, a cookie, the
+  hand-over or the flags of the three: the one line that says *launch* is a
+  comment in `run/replay.py` on a partial measurement's mark. What a person
+  meets moved in words and in one column. The comparison page says its exit
+  code and refers *What got worse* and *Uncertain verdicts* to each other.
+  The run list gains *Against the reference*, a cell added before the
+  actions cell, whose promote form did not change. The state page says *A
+  reference, and no run here*, with a command.
+
+## digline-bedrock 0.11.0 — 2026-12-14
 
 Published by `v1.8.0`, beside digline 1.8.0: public names added, so a minor.
+
+### Security
+
+- **A command that calls no model no longer resolves the AWS credentials.**
+  The target and each judge built their `bedrock-runtime` client while the
+  suite was loaded, and building one resolves the credentials, so every
+  command that loads a Bedrock suite and calls nothing resolved them too: the
+  read-only tools of `digline-mcp`, and `digline run --check` against 0.10.0.
+  Where the credential chain reaches the instance's or the container's
+  metadata endpoint, that is a network request no tool had asked for, against
+  `SECURITY.md`'s *No network call digline makes on its own*. The client is
+  now built on first use, below. No advisory: the check that found it found
+  no exposure. Affected: 0.1.0 to 0.10.0.
 
 ### Changed
 
