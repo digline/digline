@@ -1010,6 +1010,16 @@ The totals cross a boundary; the per-call counts on a recorded response do not
   **`None`** where digline cannot know whether a call was made: a judged check
   whose judge is not one `judge_totals` can read, such as a judge written as a
   function, or a `Billable` judge that keeps no `raised_calls`.
+  **A resumed run's judges' line is its last leg's** (#1208). The journal
+  carries each case's target bill and not its judges', so the earlier legs'
+  judge calls are on no line. `every_call_seen` is then `False` where a case
+  reused from an earlier leg holds a judged verdict that is not `error`, and
+  `None` where none does, because a retried case may have asked a judge before
+  it errored. `digline run` says why after the bill, as
+  `digline.wire.RESUMED_JUDGES`. A run document records no resume, so the
+  report says the figure is a lower bound, *at least*, and not why. Schema
+  train 27 carries the judges' bill on each journal record
+  ([ADR 0085](adr/0085-schema-train-27.md) §3).
 - **`every_cost_known` is `False`** where a call is on the line and its cost is
   not known: a `Response` whose `cost_usd` is `None`, a target that returned
   something that is not a `Response`, and a provider reply whose usage the

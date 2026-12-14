@@ -98,6 +98,18 @@ notes under them are this file, verbatim.
   `OUTPUT_VERSION` stays 8. ([ADR
   0087](docs/adr/0087-what-a-program-reading-a-store-may-rely-on.md), ruled
   2026-12-14)
+- **A resumed run no longer says every judge call was seen.** The journal
+  records each case's target bill and not its judges', so a run stopped and
+  finished with `--resume` billed the judge for its last leg only, and its
+  judge line said `every_call_seen: true`. Measured: three judge calls for
+  0.03 USD, written as one call for 0.01 USD (#1208). The line now says
+  `every_call_seen: false` where an earlier leg's case shows a judge
+  answered, and *not recorded* where none does. `digline run` says why after
+  the bill, and the report's header gives a line with unseen calls as *at
+  least* the figure, where it printed the figure as the whole (a line with
+  a call that raised included). No version moves. The whole bill is a
+  passenger of schema train 27 ([ADR
+  0085](docs/adr/0085-schema-train-27.md) §3).
 
 ## digline-mcp — unreleased
 

@@ -13,7 +13,10 @@
   `rejudged_from_suite`; [ADR 0084](0084-not-recorded-and-declared-empty.md)
   §3 and §4, `SystemConfig.reported` and `SystemConfig.reviewed`, the second
   of which is the `unreviewed` field of
-  [ADR 0030](0030-the-configuration-an-application-reports.md) §5.1
+  [ADR 0030](0030-the-configuration-an-application-reports.md) §5.1;
+  and, *added 2026-12-14 by Alessandro's ruling (P-1890)*, two journal keys
+  of its own, the judges' bill on each case record and the series on the
+  header (§1, §3, §8; #1208)
 - Does not carry: ADR 0084 §1, §2 and the order of `sighting` in §3.2, which
   need no key and leave with 1.8.0; the rest of §9 below
 - Assumes: [ADR 0014](0014-what-may-ride-a-schema-bump.md),
@@ -47,6 +50,8 @@ every place cited is in that tree.
 | `rejudged_from_suite: {suite, verified[]}`, present only beside `rejudged_from` | run; reference never, since promotion refuses a re-judge; `--json` of `compare`, added | ADR 0083 §4, §9 |
 | `reported` on a `SystemConfig`: `declared`, `answer`, `nothing`, `no_instrument` | run, both sides; reference; journal header and case records | ADR 0084 §3.1 |
 | `reviewed: [key]` on the target's `SystemConfig`, present only beside `reported: "answer"` | run; reference; journal | ADR 0084 §4 |
+| `judge_usage` on a journal case record: what that case's judge calls consumed, the bill line `usage` is for the target's | journal only | this record, added 2026-12-14 (§3) |
+| `series` on the journal header: the series the run names, absent where it names none | journal only | this record, added 2026-12-14 (§3) |
 
 ### 2. `SCHEMA_VERSION` 26 → 27
 
@@ -72,6 +77,31 @@ Measured at `543222a1`, two passengers reach the journal:
   each case's observed configuration (`:2180`).
 
 `rejudged_from_suite` does not reach it: `rejudge` writes no journal.
+
+*Added 2026-12-14, by Alessandro's ruling (P-1890).* Two keys of the journal's
+own ride the same move, so that a run that did not finish is billed whole and
+named by its series (#1208). Each was measured on a journal a real `digline
+run` wrote, at `5f9a9588`, with a local target and a priced local judge:
+
+- **`judge_usage` on each case record.** A case record carries `usage`, which
+  is the target's calls alone (`CaseProgress.usage`, ADR 0025 §11). The
+  judges' share is in no record. A three-case run stopped by `--max-cost`
+  after two cases and finished with `--resume` writes a judges' line of 1 call
+  and 0.01 USD, where 3 calls and 0.03 USD were made. Since `4424e3e1` that
+  line says `every_call_seen: false`, and `digline run` says why. The key
+  restates it whole, as `usage` restates the target's. A reader at 4 that
+  ignored it would resume and write the short line, which is a misreading:
+  the move to 5 is what refuses it by name.
+- **`series` on the header.** The journal names no series, so `series_spent`
+  can add up finished runs only, and a series' ceiling can be passed by runs
+  that did not finish with nothing saying so. With the key, `series_spent`
+  adds what each unfinished run of the series spent, the target's and the
+  judges', read through `unfinished_runs`, so a run resumed and then written
+  is counted once, as a written run. A journal without the key, written
+  before it, enters no sum, and the reading says how many such journals there
+  are. Alone, this key would not move the journal: digline 1.8.0, run from
+  its tag's source, resumed a journal whose header carried `series` and a key
+  no digline knows, with exit 0, as it resumed the same journal unmodified.
 
 A journal at version 4 is refused by name by a reader at 5, as every journal
 of another version is. A run interrupted under 1.8 is finished by 1.8, or
@@ -204,6 +234,15 @@ not counted here.
 - **The old readers**, as §5 says.
 - **The projection gate** classifies every new string.
 - **Under `OUTPUT_VERSION` 9**, `_ADDED` is empty.
+- **The journal's two keys** (§3, added 2026-12-14). On stores a real
+  `digline run` writes:
+  - a run stopped and resumed has the judges' line it would have had in one
+    leg, with `every_call_seen` true again;
+  - a series stopped at its ceiling counts the spend of its unfinished run;
+  - a run resumed and written is counted once;
+  - a journal without `series` enters no sum and is said.
+
+  One mutation each.
 
 ### 9. What the train does not carry
 
