@@ -63,6 +63,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.cost.usd": "{usd} USD",
         "header.cost.unknown": "unknown",
         "header.cost.at_least": "at least {usd} USD: not every call was seen",
+        "header.cost.at_least_unrecorded": (
+            "at least {usd} USD: whether every call was seen was not recorded"
+        ),
         "header.cost.unrecorded": (
             "not recorded: written as a function, it reports no calls or "
             "cost to digline"
@@ -2871,6 +2874,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "header.cost.usd": "{usd} USD",
         "header.cost.unknown": "non noto",
         "header.cost.at_least": "almeno {usd} USD: non ogni chiamata è stata vista",
+        "header.cost.at_least_unrecorded": (
+            "almeno {usd} USD: non è registrato se ogni chiamata sia stata vista"
+        ),
         "header.cost.unrecorded": (
             "non registrato: scritto come funzione, non riporta a digline né "
             "chiamate né costo"
