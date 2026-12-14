@@ -25,6 +25,7 @@ target stays allowed.
 from digline.host.artifacts import read_artifacts, read_pinned
 from digline.host.authorship import to_withhold, written_by_digline
 from digline.host.comparing import record_compare
+from digline.host.diffed import SUMMARY_LIMIT, Diffed, diffed
 from digline.host.environment import (
     DIRTY_SUFFIX,
     WORKTREE_NOTE,
@@ -153,6 +154,7 @@ from digline.host.toml_suite import (
     read_cases,
     suggest_model,
 )
+from digline.host.unfinished import Unfinished, unfinished_of, unfinished_runs
 from digline.host.where import (
     STATES,
     Compared,
@@ -289,6 +291,12 @@ __all__ = [
     "where",
     "Compared",
     "compared",
+    "SUMMARY_LIMIT",
+    "Diffed",
+    "diffed",
+    "Unfinished",
+    "unfinished_of",
+    "unfinished_runs",
     "SuiteFound",
     "record_lines",
     "suites_of",
