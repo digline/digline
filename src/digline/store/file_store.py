@@ -861,9 +861,10 @@ class FileResultStore:
                 f"the baseline at {path} declares suite {run.suite!r} but was "
                 f"read as {suite!r}"
             )
-        # An empty `promoted_at` in a document that names no writer is a
-        # reference from before promotions were stamped, and is read as one;
-        # a writer named and no stamp is a served projection. (ADR 0084 §1)
+        # An empty `promoted_at` in a document that names no writer is read
+        # as a reference; a writer named and no stamp is a served projection.
+        # What is checked is only that the document names no writer, not when
+        # it was written. (ADR 0084 §1)
         if run.projected and (
             (not run.promoted_at and run.digline_version)
             or any(case.responses for case in run.results)
