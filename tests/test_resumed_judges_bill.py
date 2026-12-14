@@ -45,6 +45,8 @@ class Judge(ScoreJudge):
                          pricing=Pricing({"j-1": ModelPrice(10_000.0, 0.0)}))
 
     def _complete(self, system, prompt):
+        if os.environ.get("JUDGE_DOWN"):
+            raise RuntimeError("the judge is down")
         return Completion(text=json.dumps({"score": 1.0, "reason": "ok"}),
                           usage=Usage(1, 0))
 
@@ -72,12 +74,15 @@ def repo(tmp_path: Path) -> Path:
 
 
 def run(
-    root: Path, *args: str, judged: bool = True
+    root: Path, *args: str, judged: bool = True, down: bool = False
 ) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
     env.pop("JUDGED", None)
+    env.pop("JUDGE_DOWN", None)
     if judged:
         env["JUDGED"] = "1"
+    if down:
+        env["JUDGE_DOWN"] = "1"
     return subprocess.run(
         [sys.executable, "-m", "digline.cli", "run", "--suite", "suite_bill.py", *args],
         cwd=root,
@@ -146,3 +151,38 @@ def test_a_resumed_run_with_no_judged_check_says_nothing_of_judges(
     assert isinstance(usage, dict)
     assert usage["judge"]["every_call_seen"] is True
     assert RESUMED_JUDGES not in said
+
+
+def test_a_judge_line_whose_completeness_was_not_recorded_is_a_lower_bound(
+    repo: Path,
+) -> None:
+    """A first leg whose judge raised on every case, and a resume whose judge
+    answers: the reused cases show no judge answering, so whether the earlier
+    leg's judge calls were all seen is not recorded, and the line says so.
+    The report printed its figure as the whole; it is a lower bound, with that
+    reason, the counterpart of *not every call was seen*."""
+    stopped = run(repo, "--json", "--max-cost", "0.03", down=True)
+    assert stopped.returncode == 2, stopped.stderr
+    key = json.loads(stopped.stdout)["journal"]
+    finished = run(repo, "--resume", key)
+    assert finished.returncode == 0, finished.stderr
+
+    store = FileResultStore(repo)
+    (ref,) = store.scan_runs("acme", "bill").runs
+    usage = store.read_run(ref).usage
+    assert usage is not None
+    assert usage.judge.calls == 3
+    assert usage.judge.every_call_seen is None
+    assert usage.judge.every_cost_known is True
+    assert "judge: at least 3 calls, completeness not recorded" in finished.stderr
+
+    run_page = store.read_run(ref)
+    english = render_run_html(run_page, locale="en")
+    assert (
+        "judge at least 0.03 USD: whether every call was seen was not recorded"
+        in english
+    )
+    assert "judge 0.03 USD" not in english
+    assert "non è registrato se ogni chiamata sia stata vista" in render_run_html(
+        run_page, locale="it"
+    )

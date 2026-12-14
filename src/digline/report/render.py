@@ -3662,6 +3662,12 @@ def _cost(run: Run, locale: Locale) -> str:
         # where it read as the whole. (#1208)
         if totals.every_call_seen is False:
             return phrase(locale, "header.cost.at_least", usd=usd)
+        # Calls on the line and no word on whether they were all of them: a
+        # resumed run whose reused cases show no judge answering, where the
+        # earlier legs' judge calls are not known to be none. Not the whole
+        # either, so a lower bound too, with the reason that is its own.
+        if totals.every_call_seen is None:
+            return phrase(locale, "header.cost.at_least_unrecorded", usd=usd)
         return phrase(locale, "header.cost.usd", usd=usd)
 
     return phrase(

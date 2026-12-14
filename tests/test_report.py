@@ -400,8 +400,14 @@ def test_the_header_says_what_the_run_cost_target_and_judge() -> None:
     billed = replace(
         run,
         usage=RunUsage(
-            target=CallTotals(calls=3, spent_usd=0.01357, every_cost_known=True),
-            judge=CallTotals(calls=6, spent_usd=0.002, every_cost_known=True),
+            # Whole on both markers: a line whose calls were not recorded as
+            # all seen is a lower bound, read in test_resumed_judges_bill.py.
+            target=CallTotals(
+                calls=3, spent_usd=0.01357, every_call_seen=True, every_cost_known=True
+            ),
+            judge=CallTotals(
+                calls=6, spent_usd=0.002, every_call_seen=True, every_cost_known=True
+            ),
         ),
     )
     document = render_html(comparison, billed, baseline, locale="en", declared=None)

@@ -122,6 +122,13 @@ notes under them are this file, verbatim.
   a call that raised included). No version moves. The whole bill is a
   passenger of schema train 27 ([ADR
   0085](docs/adr/0085-schema-train-27.md) §3).
+- **A judge line whose completeness was not recorded is a lower bound in the
+  report.** A line with calls on it and no record of whether they were all
+  of them printed its figure as the whole cost in the report's header. One
+  case is a resumed run whose reused cases show no judge answering. It now
+  reads *at least X USD: whether every call was seen was not recorded*, as
+  the terminal says *completeness not recorded* beside the calls. No version
+  moves.
 
 ## digline-mcp — unreleased
 
