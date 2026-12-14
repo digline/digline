@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from digline.core.compare import Comparison, TimingLine
 from digline.core.diff import Difference
-from digline.core.run import Run, TimingSummary
+from digline.core.run import Run, TimingSummary, case_latency
 from digline.report.text import Locale, phrase
 
 __all__ = [
+    "case_time_heading",
+    "case_time_lines",
     "compare_timing_lines",
     "diff_timing_lines",
     "run_timing_lines",
@@ -107,3 +109,39 @@ def timing_heading(run: Run, *, locale: Locale) -> str:
         locale,
         "timing.heading.replayed" if run.rejudged_from else "timing.heading",
     )
+
+
+def case_time_heading(run: Run, *, locale: Locale) -> str:
+    """The title of the section on each case's time, which says a re-judge's
+    times are the ones the run it replayed recorded, as `timing_heading` does."""
+    return phrase(
+        locale,
+        "case_time.heading.replayed" if run.rejudged_from else "case_time.heading",
+    )
+
+
+def case_time_lines(run: Run, *, locale: Locale) -> tuple[str, ...]:
+    """Each case's target time, from its recorded answers, then the line on
+    the judge's. A line per case where any case recorded one, a case with none
+    saying *not recorded* by name; one line saying how to record it where no
+    case did. Never a zero and never an empty cell for a time nobody measured.
+    Read, never judged: no line here moves an outcome or an exit code."""
+    found = [(case.case_id, case_latency(case)) for case in run.results]
+    if all(summary is None for _, summary in found):
+        lines = [phrase(locale, "case_time.none")]
+    else:
+        lines = [
+            phrase(locale, "case_time.unrecorded", case=case_id)
+            if summary is None
+            else phrase(
+                locale,
+                "case_time.one",
+                case=case_id,
+                median=_ms(summary.median_ms),
+                max=_ms(summary.max_ms),
+                samples=summary.samples,
+            )
+            for case_id, summary in found
+        ]
+    lines.append(phrase(locale, "case_time.judge"))
+    return tuple(lines)

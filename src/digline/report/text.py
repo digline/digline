@@ -107,6 +107,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "answers.column.case": "Case",
         "answers.column.input": "Question",
         "answers.column.output": "Answer",
+        "answers.column.latency": "Target time, ms",
+        "answers.latency.unrecorded": "not recorded",
         # The third state of the answer block: a run with no approved
         # reference. Not a verdict and not an empty box — the fact, stated.
         "noreference.title": "No reference to compare against",
@@ -1535,6 +1537,22 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "timing.reference": "the reference",
         "timing.heading": "Timings",
         "timing.heading.replayed": "Timings, as recorded by the run replayed",
+        # The target's time for each case, from its recorded answers, and the
+        # line that says the judge's is not recorded anywhere.
+        "case_time.heading": "Time per case, the target's",
+        "case_time.heading.replayed": (
+            "Time per case, the target's, as recorded by the run replayed"
+        ),
+        "case_time.one": (
+            "{case}: median {median} ms, worst {max} ms ({samples} samples)"
+        ),
+        "case_time.unrecorded": "{case}: not recorded, no answer of it carries a time",
+        "case_time.none": (
+            "Not recorded: this document carries no recorded answers. A run of "
+            "a suite that sets record_responses keeps the target's time with "
+            "each answer, in that run's own document and in no other."
+        ),
+        "case_time.judge": "The judge's time is not recorded: no document carries it.",
         "partial.cases.of": "{count} of {declared} cases",
         "partial.side": (
             "{side} is a partial measurement: {cases} × {samples} samples, "
@@ -2883,6 +2901,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "answers.column.case": "Caso",
         "answers.column.input": "Domanda",
         "answers.column.output": "Risposta",
+        "answers.column.latency": "Tempo del target, ms",
+        "answers.latency.unrecorded": "non registrato",
         "noreference.title": "Nessun riferimento con cui confrontare",
         "noreference.sentence": (
             "Questa è l'esecuzione così come è stata misurata. Se sia "
@@ -4204,6 +4224,25 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "timing.reference": "il riferimento",
         "timing.heading": "Tempi",
         "timing.heading.replayed": "Tempi, come li registrò l'esecuzione riprodotta",
+        "case_time.heading": "Tempo per caso, del target",
+        "case_time.heading.replayed": (
+            "Tempo per caso, del target, come lo registrò l'esecuzione riprodotta"
+        ),
+        "case_time.one": (
+            "{case}: mediana {median} ms, peggiore {max} ms ({samples} campioni)"
+        ),
+        "case_time.unrecorded": (
+            "{case}: non registrato, nessuna sua risposta porta un tempo"
+        ),
+        "case_time.none": (
+            "Non registrato: questo documento non porta risposte registrate. "
+            "Un'esecuzione di una suite con record_responses tiene il tempo del "
+            "target con ogni risposta, nel documento di quell'esecuzione e in "
+            "nessun altro."
+        ),
+        "case_time.judge": (
+            "Il tempo del giudice non è registrato: nessun documento lo porta."
+        ),
         "partial.cases.of": "{count} di {declared} casi",
         "partial.side": (
             "{side} è una misura parziale: {cases} × {samples} campioni, dove "

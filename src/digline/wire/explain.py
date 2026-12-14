@@ -31,7 +31,12 @@ from digline.core import (
     key_of,
 )
 from digline.report.explain import CheckFact, Fact, SettingFact, TallyFact
-from digline.wire.compare import before_interval_json, shape_json, timing_json
+from digline.wire.compare import (
+    before_interval_json,
+    case_latency_json,
+    shape_json,
+    timing_json,
+)
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.series import Series, series_json
 from digline.wire.text import neutralised
@@ -385,6 +390,10 @@ def explain_json(
                 for name, summary in sorted(run.timings.items())
             }
         ),
+        # Each case's target time, from the run's recorded answers; `null` for
+        # a case that recorded none, and for the whole key where no run was
+        # passed. An added key under 8.
+        "case_latency": None if run is None else case_latency_json(run),
     }
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)

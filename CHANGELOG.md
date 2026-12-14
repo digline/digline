@@ -6,6 +6,31 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+- **Each case's time, on the surfaces that read a run.** A run whose suite
+  sets `record_responses` already kept the target's `latency_ms` with every
+  answer, and nothing showed it per case. Now:
+  - `digline report`, on the comparison and on the run's own page, and the
+    run's page under `digline view`, carry a section *Time per case, the
+    target's*: for each case the median and the worst of its answers'
+    times, and how many answers there were. The table of recorded answers
+    gains a column with each answer's time.
+  - `digline explain` says the same lines in a section of its own.
+  - `--json`: `run --json`, `rejudge --json` and `explain --json` gain
+    `case_latency`, a list of `{case_id, target}` in the run's order, where
+    `target` is `{samples, median_ms, max_ms}` or `null` for a case whose
+    answers carry no time. Added keys: `OUTPUT_VERSION` stays 8, and the
+    stored document does not change, so the schema stays 26. On `run` the key
+    is absent under projection, because a time rides the recorded answers and
+    a projection carries none.
+
+  **Where no answer was recorded, the section says so and says how to record
+  one**: a suite without `record_responses`, a reference, and a redacted
+  document carry no answers, so no time. It is never a zero and never an
+  empty cell. **The judge's time is not recorded**, and every section says
+  so in one line: no document carries it, and none of this pretends to.
+
 ## 1.8.0 — 2026-12-14
 
 digline **1.8.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing

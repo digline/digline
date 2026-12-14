@@ -897,6 +897,13 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             unpriced=("model 'm' ran in a geography with no rate",),
         ),
     )
+    # The run passed in clear: each case's target time, from its recorded
+    # answers, `null` for a case that recorded none.
+    yield (
+        "run_json with each case's time",
+        "run",
+        run_json(ref, plan, errored_checks=0, run=_timed()[0]),
+    )
     # Under projection the sentences are withheld one by one, and the key keeps
     # its shape: a list of strings. (ADR 0004 §8.0, item 2)
     yield (

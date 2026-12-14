@@ -17,6 +17,7 @@ from digline.core import (
     SuiteDelta,
     TimingSummary,
     Verdict,
+    case_latency,
     key_of,
 )
 from digline.report import Headline, Shape, ShapeSide, shape
@@ -40,6 +41,7 @@ def accepted_json(item: AcceptedContradiction) -> dict[str, object]:
 
 __all__ = [
     "before_interval_json",
+    "case_latency_json",
     "compare_json",
     "config_json",
     "delta_json",
@@ -212,6 +214,18 @@ def rule_json(delta: SuiteDelta) -> dict[str, object]:
         "after": delta.after,
         "expansion": delta.expansion,
     }
+
+
+def case_latency_json(run: Run) -> list[dict[str, object]]:
+    """Each case's target time, in the run's order: the median and the worst
+    of its recorded answers' `latency_ms`, or `null` where it recorded none,
+    which is *not recorded* and never a time of zero. A reference and a
+    redacted document carry no answers, so every case of theirs reads `null`.
+    The judge's time has no key: no document records it."""
+    return [
+        {"case_id": case.case_id, "target": timing_json(case_latency(case))}
+        for case in run.results
+    ]
 
 
 def timing_json(summary: TimingSummary | None) -> dict[str, object] | None:

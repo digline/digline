@@ -80,6 +80,7 @@ __all__ = [
     "partial_to_dict",
     "artifacts_sha",
     "case_from_dict",
+    "case_latency",
     "case_to_dict",
     "config_from_dict",
     "config_hash",
@@ -1466,6 +1467,26 @@ def summarise_timings(
             samples=len(values), median_ms=_num(median), max_ms=_num(values[-1])
         )
     return summary
+
+
+def case_latency(case: CaseResult) -> TimingSummary | None:
+    """The target's time for one case: the median and the worst of the
+    `latency_ms` its recorded answers carry, or `None` where it carries none.
+
+    Read from the answers and from nothing else, so it exists exactly where
+    they do: under `record_responses`, in a complete run. A reference and a
+    redacted document carry no answers, and their cases read `None`, which is
+    *not recorded* and never a time of zero. The judge's time is not in it:
+    no answer records it.
+    """
+    return summarise_timings(
+        (
+            {"target": response.latency_ms}
+            for response in case.responses
+            if response.latency_ms is not None
+        ),
+        ("target",),
+    ).get("target")
 
 
 def record_steps(metadata: Mapping[str, object]) -> tuple[RecordedStep, ...] | None:
