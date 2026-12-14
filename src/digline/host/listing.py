@@ -38,7 +38,16 @@ from digline.store import (
     TenantMismatchError,
 )
 
-__all__ = ["SuiteRuns", "left_out", "left_out_parts", "one_table", "suite_runs"]
+__all__ = [
+    "RunKey",
+    "RunKeys",
+    "SuiteRuns",
+    "left_out",
+    "left_out_parts",
+    "one_table",
+    "run_keys",
+    "suite_runs",
+]
 
 #: How many refused runs the line names before it counts the rest. The line
 #: sits above or beside a table it qualifies, and every refused run is still
@@ -446,3 +455,61 @@ class _OneTable:
     def _fault(self, sentence: str) -> NoReturn:
         self.faulted = True
         raise ProjectionRefusedError(sentence)
+
+
+@dataclass(frozen=True, slots=True)
+class RunKey:
+    """One stored run, as its file's name says it: the key, and the day the
+    key begins with.
+
+    `day` is `YYYY-MM-DD`, the first ten characters of a key of the form
+    `key_of` gives, which keeps a `created_at`'s date as written. It is `None`
+    for a file named otherwise: a name is not a date because it looks like
+    one. The time of day is in the key too, made safe as a file name, and is
+    not given as a time, because the slug cannot be turned back into one."""
+
+    key: str
+    day: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RunKeys:
+    """What `run_keys` found: the stored runs of a suite by key, and the
+    scan's counts of what it left out, as `SuiteRuns` carries them.
+
+    `keys` is in key order, `suite_runs`'s order, which is chronological
+    where digline named the files. `skipped`, `unreadable_count` and
+    `misfiled` are the scan's exclusions, the same three `SuiteRuns` counts,
+    and counts only, so a list of them names no file in either regime."""
+
+    keys: tuple[RunKey, ...]
+    skipped: Mapping[int, int]
+    unreadable_count: int
+    misfiled: int
+
+
+def run_keys(store: ResultStore, tenant: str, suite: str) -> RunKeys:
+    """Every stored run of `suite` in `tenant` by key, without building one.
+
+    `suite_runs` reads and, projected, projects every document, because a
+    list that shows aggregates needs them. A program that wants the keys and
+    the days pays for the store's scan alone: `scan_runs` opens each file for
+    its schema, its `created_at` and its `config_hash`, builds no `Run`, and
+    leaves out what `suite_runs` leaves out before reading. Raises
+    `PathRefusedError` when `tenant` or `suite` is not one safe name.
+
+    **What it does not say.** Whether each run can be read: a document the
+    read would refuse is listed here, and is in `suite_runs`'s `refused`, not
+    its `runs`. Which run is the reference: `suite_runs` reads the baseline
+    for that. And anything a run holds. (ADR 0087)
+    """
+    listing = store.scan_runs(tenant, suite)
+    return RunKeys(
+        keys=tuple(
+            RunKey(key=ref.key, day=ref.key[:10] if is_run_key(ref.key) else None)
+            for ref in listing.runs
+        ),
+        skipped=dict(listing.skipped),
+        unreadable_count=len(listing.unreadable),
+        misfiled=len(listing.misfiled),
+    )
