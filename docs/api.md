@@ -21,6 +21,7 @@ motion.
 | `Disclosure` — what may leave the perimeter | `Mapper` `default_mapper` |
 | `Verdict` `Score` `Status` `Message` | |
 | `Run` `CaseResult` `compare` `redact` `config_hash` | |
+| `case_latency` `TimingSummary` — [each case's time](#each-cases-time-case_latency) | |
 | `project` `project_served` `Minter` `TokenKind` `is_token` `ProjectionRefusedError` — [the projection](#the-projection) | |
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
@@ -662,6 +663,22 @@ answer without knowing the question.
 `Output` is a closed union: `str`, `Mapping[str, object]` (structured output,
 tool call) or `Sequence[Message]` (a conversation). An empty sequence is an
 empty conversation, not an error.
+
+### Each case's time: `case_latency`
+
+`case_latency(case)` takes a `CaseResult` and returns a `TimingSummary`:
+`samples`, `median_ms` and `max_ms`, the median and the worst of the
+`latency_ms` its recorded answers carry. It reads the answers and nothing
+else, so a time exists exactly where they do: in a run of a suite that sets
+[`record_responses`](#suiterecord_responses-the-answers-for-judging-them-again),
+in that run's own document. A case whose answers carry no time, a reference
+and a redacted document return `None`, which means *not recorded* and never a
+time of zero. The judge's time is in no document, so it is not in this either.
+
+The report, the run page and `explain` print the same reading, and
+`digline run --json` and `explain --json` carry it as `case_latency`, one
+entry per case with `target` `null` where it is not recorded. Under
+`--names project` the run's key is absent: a projection carries no answers.
 
 ### The trajectory a function target reports
 
