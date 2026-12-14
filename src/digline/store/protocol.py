@@ -1059,10 +1059,11 @@ class JournalHeader:
     leg: int = 1
     #: The process that opened this leg, and the host it ran on: what tells a
     #: journal whose process is still running from one whose process was
-    #: killed. Diagnostic only, and never a fact the run asserts, so
-    #: `differences` below does not read them: every leg is opened by another
-    #: process. Absent from a journal an older digline wrote, which is still
-    #: read; `JOURNAL_VERSION` does not move for them. (#478)
+    #: killed. Never a fact the run asserts, so `differences` below does not
+    #: read them: every leg is opened by another process. Read by a public
+    #: API, `digline.host.unfinished_runs`, so they stay in the journal for as
+    #: long as `JOURNAL_VERSION` does not move (ADR 0087 §1). Absent from a
+    #: journal an older digline wrote, which is still read. (#478)
     pid: int | None = None
     host: str = ""
     #: What a partial measurement chose, as the run document will say it, and

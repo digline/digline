@@ -2511,6 +2511,10 @@ _CASE_TIME = "the target's time for each case, from its recorded answers"
 #: ADR 0086: a reference checked without its run, `digline reference --json`.
 _REFERENCE = "ADR 0086; a reference checked without its run, 2026-12-12"
 
+#: ADR 0087: the plan of `run --check --json`, and a run that stopped unwritten.
+_RUN_CHECK = "ADR 0087 §4; the plan run --check says, 2026-12-14"
+_RUN_STOPPED = "ADR 0087 §5; a run that stopped before it was written, 2026-12-14"
+
 #: Every key added under `OUTPUT_VERSION = 8` since its `_BASE` was pinned, one
 #: entry each, with the issue or ADR that added it. Appended to, never edited:
 #: changing an entry's types is a change a consumer can see, and the rule for
@@ -2579,6 +2583,61 @@ _ADDED: tuple[_AddedKey, ...] = (
         "where.reference",
         {"key": _STR, "promoted_at": _STR_OR_NULL},
         "where names a reference with no run under it, 2026-12-12 (#1175)",
+    ),
+    # `digline run --check --json`, which `run` refused until then: the plan,
+    # with nothing called and nothing written. A document of its own on a
+    # mode of an existing command whose `--json` was refused, as `promote
+    # --check --json` was on 2026-12-01, so no bump. (ADR 0087 §4)
+    *_shape_added(
+        "run_check",
+        {
+            "output_version": _INT,
+            "tenant": _STR,
+            "suite": _STR,
+            "cases": _INT,
+            "samples": _INT,
+            "target_calls": _INT,
+            "reused": _INT,
+            "calibration_calls": _INT,
+            "reviewed_calls": _INT,
+            "judge_calls_at_least": _BOOL,
+            "sentence": _STR,
+            "partial": _k(_Obj("partial"), "null"),
+            "max_cost": _NUM_OR_NULL,
+            "estimate": _k(_Obj("run_check.estimate"), "null"),
+            "no_estimate": _STR_OR_NULL,
+        },
+        _RUN_CHECK,
+    ),
+    *_shape_added(
+        "run_check.estimate",
+        {
+            "from_run": _STR,
+            "usd": _NUM,
+            "every_cost_known": _k("boolean", "null"),
+            "same_config": _BOOL,
+        },
+        _RUN_CHECK,
+    ),
+    # `digline run --json` for a run that stopped before it was written,
+    # where it printed nothing: why, and the journal left. A document of its
+    # own where stdout was empty, by the same rule, so no bump. (ADR 0087 §5)
+    *_shape_added(
+        "run_stopped",
+        {
+            "output_version": _INT,
+            "tenant": _STR,
+            "suite": _STR,
+            "run": _STR,
+            "reason": _STR,
+            "journal": _STR_OR_NULL,
+            "cases_journalled": _k("integer", "null"),
+            "spent_usd": _NUM_OR_NULL,
+            "ceiling_usd": _NUM_OR_NULL,
+            "series": _STR_OR_NULL,
+            "refusal": _STR_OR_NULL,
+        },
+        _RUN_STOPPED,
     ),
 )
 

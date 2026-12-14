@@ -243,6 +243,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "the train it orders has not started: `SCHEMA_VERSION` is 26 and "
         "`_STEPS` has no step keyed on 26"
     ),
+    "0087-what-a-program-reading-a-store-may-rely-on": (
+        "its code is in this tree and in no tag: `run --check --json` and the "
+        "`run_stopped` document arrive with the release after 1.8.0"
+    ),
 }
 
 

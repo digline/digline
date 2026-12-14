@@ -102,8 +102,10 @@ from digline.host import (
     resolve_key,
     revise,
     revise_file,
+    run_check_of,
     run_planned,
     slow_import_notes,
+    stopped_of,
     suggest_for,
     suggest_model,
     suggest_new,
@@ -197,6 +199,7 @@ from digline.wire import (
     EXIT_USAGE,
     EXIT_WORSE,
     OUTPUT_VERSION,
+    RunStopped,
     SetupValue,
     SuiteRecordings,
     TenantRecorder,
@@ -210,8 +213,10 @@ from digline.wire import (
     log_json,
     record_compare_json,
     recorder_status_json,
+    run_check_json,
     run_exit_code,
     run_json,
+    run_stopped_json,
     usage_lines,
 )
 from digline.wire.promotion import promotion_check_json
@@ -430,15 +435,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     # had just dirtied. The marker describes the repository as the user left it.
     commit = git_commit(Path(args.root))
     now = utc_now_iso()
-    if args.check and args.json:
-        # No `--json` form says a plan without a run: `run_json` is built
-        # from a run that was written, and none is. Refused before the suite
-        # is loaded, as a request that cannot be answered. (#1174)
-        raise UsageError(
-            "--json is for the run run writes, and --check writes none: the "
-            "plan and the estimate are lines on standard error. Drop --json"
-        )
-
     suite, loaded, store = _load(args)
     # A partial measurement, chosen at launch and refused by name before
     # anything is opened or called: the selection is the suite's to check.
@@ -512,6 +508,20 @@ def cmd_run(args: argparse.Namespace) -> int:
     max_cost: float | None = args.max_cost
     if ceiling is not None:
         if ceiling.spent:
+            # Refused before the first call, with 64 as before; under --json
+            # the document says why, and that no journal was left. (ADR 0087
+            # §5)
+            if args.json and not args.check:
+                _emit_stopped(
+                    stopped_of(
+                        store,
+                        planned,
+                        reason="series_ceiling",
+                        spent_usd=ceiling.series.usd,
+                        ceiling_usd=ceiling.ceiling_usd,
+                        series=ceiling.series.name,
+                    )
+                )
             raise UsageError(ceiling.refusal())
         say(f"digline: {ceiling.sentence()}", err=True)
         max_cost = ceiling.holds
@@ -550,10 +560,46 @@ def cmd_run(args: argparse.Namespace) -> int:
         say(f"digline: {stopped}.", err=True)
         # Where the ceiling that stopped it was a series' remainder, the
         # series and the remainder, beside it. (ADR 0073 §3)
-        if ceiling is not None and ceiling.remainder_holds:
+        by_series = ceiling is not None and ceiling.remainder_holds
+        if ceiling is not None and by_series:
             say(f"digline: {ceiling.stopped()}.", err=True)
         say(f"digline: finish it with {_finishing(args, key)}", err=True)
+        # And under --json, the same stop as a document, where stdout was
+        # empty. (ADR 0087 §5)
+        if args.json:
+            _emit_stopped(
+                stopped_of(
+                    store,
+                    planned,
+                    reason="series_ceiling" if by_series else "max_cost",
+                    spent_usd=stopped.spent_usd,
+                    ceiling_usd=stopped.ceiling_usd,
+                    series=ceiling.series.name
+                    if ceiling is not None and by_series
+                    else None,
+                )
+            )
         return EXIT_UNJUDGED
+    except REFUSALS as refused:
+        # Refused after the plan was announced, inside the run: the sentence
+        # goes to stderr through `main`, with 64, and under --json the stop
+        # says the refusal's type and the journal it left, if any. (ADR 0087
+        # §5; #1183)
+        if args.json:
+            _emit_stopped(
+                stopped_of(
+                    store, planned, reason="refused", refusal=type(refused).__name__
+                )
+            )
+        raise
+    except (KeyboardInterrupt, SystemExit):
+        # Ctrl-C, or code the suite reached asking to end the process: the
+        # exit stays what it was, and under --json the journal left is named
+        # first. A process killed by a signal it does not catch says nothing.
+        # (ADR 0087 §5)
+        if args.json:
+            _emit_stopped(stopped_of(store, planned, reason="interrupted"))
+        raise
     _say_accepted_schema(args.accepting_baseline_schema)
 
     # After the run is written, so the generated rules exist by then: the
@@ -720,7 +766,17 @@ def _run_check(
         "--check, which does not ask the target's preflight or a judge's",
         err=True,
     )
+    # The plan as a document, on stdout, where `run` prints a run's. Every
+    # line above stays on stderr. (ADR 0087 §4)
+    if args.json:
+        emit(json.dumps(run_check_json(run_check_of(planned, max_cost=max_cost))))
     return EXIT_OK
+
+
+def _emit_stopped(stopped: RunStopped) -> None:
+    """A run that stopped before it was written, on stdout as `run --json`
+    prints a run. (ADR 0087 §5)"""
+    emit(json.dumps(run_stopped_json(stopped)))
 
 
 def _as_typed(path: Path, root: str) -> Path:

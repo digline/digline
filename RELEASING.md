@@ -639,6 +639,14 @@ The row is what keeps the window from being forgotten. The capture is what
 makes the page a transcript of the release it describes, not of a commit on
 the way to it.
 
+**A printed line is not a contract, and neither is its Python value.** *Added
+2026-12-14.* This rule keeps a page true to what `digline` prints; it does not
+promise the words. `digline.host.diffed` returns the lines `digline diff`
+prints as a `Diffed`, and its promise is on the structured fields: the text of
+`lines()`, `header`, `sentence` and `summary` may change in a minor, with the
+row above owed where the README quotes it, and no version moved for it
+([ADR 0087](docs/adr/0087-what-a-program-reading-a-store-may-rely-on.md) §2).
+
 **Why this is a step and not a gate.** A gate would compare the page with the
 release the index serves. It would be red on exactly the pull request that
 repairs the code and the page together, and red until the release, because

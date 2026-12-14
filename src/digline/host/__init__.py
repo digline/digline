@@ -59,7 +59,14 @@ from digline.host.importing import (
     revise_file,
     written_lines,
 )
-from digline.host.launch import Planned, count_refusal, plan_run, run_planned
+from digline.host.launch import (
+    Planned,
+    count_refusal,
+    plan_run,
+    run_check_of,
+    run_planned,
+    stopped_of,
+)
 from digline.host.layout import choose_root, find_layout
 from digline.host.listing import (
     SuiteRuns,
@@ -305,4 +312,6 @@ __all__ = [
     "count_refusal",
     "plan_run",
     "run_planned",
+    "run_check_of",
+    "stopped_of",
 ]

@@ -27,8 +27,11 @@ motion.
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
 | `Partial` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
 | `Declared` `project_declared` — [the declaration](#the-declaration-declared-and-project_declared) | |
+| `Comparison` `Comparison.deltas` `AssertionDelta`, and of each delta `AssertionDelta.case_id` `AssertionDelta.assertion` `AssertionDelta.outcome` `AssertionDelta.scope` `AssertionDelta.canary` — [a comparison's rows](#a-comparisons-rows-for-a-program) | |
 
-The report lives in `digline.report` (`headline`, `render_html`, `Locale`,
+The report lives in `digline.report` (`headline`, which returns a `Headline`
+whose `Headline.unjudged_causes` names [the causes of
+`2`](#the-exit-code-exit_code-and-run_exit_code), `render_html`, `Locale`,
 [`render_run_html`](#the-first-round-render_run_html),
 [`case_history`](#one-case-across-runs-case_history) and
 [`suspension_snippet`](#setting-a-case-aside-suspension_snippet)), the
@@ -56,6 +59,10 @@ store for a program: `one_table`, which holds a minter to one answer
 [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs), which
 returns an `Unfinished` per run that was started and never written, beside
 `process_state` and `ProcessState`.
+And a series' spend, [read before a run](#runusage-and-what-a-line-means):
+`series_spent`, which returns a `Series` whose `Series.every_cost_known` says
+whether its sum is the whole bill, and `series_ceiling`, which returns a
+`SeriesCeiling` whose `SeriesCeiling.spent` says whether the run is refused.
 `digline.wire` is the machine surface: `OUTPUT_VERSION`, the exit codes, and the
 functions that build every `--json` and every MCP response. A script that loads
 a suite imports the first. A front end imports the second, and so does **a
@@ -3378,6 +3385,11 @@ and the code is `2`, not a pass.
 - **Which suite the declaration belongs to.** It carries no tenant, no suite
   name and no `config_hash`. A declaration held against another suite's run
   is not refused.
+- **That there are two sets.** A `Declared` may gain a set beside `subject`
+  and `watching` in a minor, as `watching` gained the reviewed answers. Read
+  `every` for every declared case, and do not assume `subject` and `watching`
+  are all of it
+  ([ADR 0087](adr/0087-what-a-program-reading-a-store-may-rely-on.md) §3).
 - **A case's data, its order or why it is suspended.** It has the ids and
   their two kinds, nothing else.
 - **What a run carries.** A declared case the run does not carry counts, and
@@ -3437,14 +3449,22 @@ Each of those is in `REFUSALS`.
 - **The `--json` document.** That is `digline.wire.diff_json`, built from the
   same `difference`, `labels` and `sentence`.
 
+**What is stable, and what is not.** The fields are the promise: `difference`,
+`labels`, and the presence and types of the others. **The text of `lines()`,
+`header`, `sentence` and `summary` may change in a minor**, as any line
+`digline diff` prints may. A program that needs a number or a check reads
+`difference`, never a sentence
+([ADR 0087](adr/0087-what-a-program-reading-a-store-may-rely-on.md) §2).
+
 ### Runs started and never written: `unfinished_runs`
 
 **`digline.host.unfinished_runs(store, tenant, suite)`** returns one
 **`Unfinished`** per run of `suite` that was started and never written, in key
 order, which is the order they started in. It reads the
 [journal](#the-run-that-was-killed) through a `FileResultStore`. It needs no
-suite file, and it writes nothing. `Series.unfinished` is how many rows it
-has.
+suite file, and it writes nothing. `Series.unfinished` is not how many rows
+it has: that count is every journal of the suite, a journal whose run file is
+already written included, which this reading leaves out.
 
 ```python
 from digline.host import unfinished_runs
@@ -3488,7 +3508,14 @@ answer:
 **`running` and `ended` read only the host name and the pid.** Two machines
 or two containers that report one host name and share the store are one host
 here, so either answer can then be wrong. And the answer is the moment's: the
-process can end, or a pid be reused, right after the row is built.
+process can end, or a pid be reused, right after the row is built. **The
+reading is of the moment, and at best**, and it is wrong in those cases without
+knowing it.
+
+**The words may grow.** `ProcessState` may gain a value in a minor. A reader
+treats one it does not know as `unknown`. `pid` and `host` stay in the journal
+for as long as `JOURNAL_VERSION` does not move
+([ADR 0087](adr/0087-what-a-program-reading-a-store-may-rely-on.md) §1).
 
 **What it does not say.**
 - **Whether the run can be resumed.** A resume is refused when the suite, its
@@ -3501,6 +3528,68 @@ process can end, or a pid be reused, right after the row is built.
   journalled has `cases_journalled` at `0`. So does a run refused before its
   first call that left its journal behind, which the reading does not tell
   apart (#1183).
+
+### Where `run --json` prints no run: the plan, and a run that stopped
+
+Two documents of `digline run --json` carry no run, and each is printed where
+nothing was printed before. A program tells them apart by key: a run has
+`key`, a plan has `target_calls`, a stop has `reason`. Neither moved
+`OUTPUT_VERSION`
+([ADR 0087](adr/0087-what-a-program-reading-a-store-may-rely-on.md) §4, §5).
+
+**`digline run --check --json`** prints the plan, exit `0`, with every line
+`--check` says still on standard error. Nothing is called and nothing is
+written. `digline.host.run_check_of(planned, *, max_cost)` builds it as a
+`RunCheck`, and `digline.wire.run_check_json` renders it:
+
+- `tenant`, `suite`, `cases`, `samples`, `target_calls`, `reused`,
+  `calibration_calls` and `reviewed_calls` are the plan's counts.
+  `judge_calls_at_least` is `true` where a judge's calls are a floor, not a
+  count, and `sentence` is the plan as the terminal says it.
+- `partial` is the partial measurement chosen, or `null`, and `max_cost` the
+  ceiling the run would be given, or `null`.
+- `estimate` is `from_run`, the run it was read from, `usd`, `same_config`,
+  and `every_cost_known`, **which is that run's**: no call of the run about to
+  be made has been priced. Where there is no estimate it is `null`, and
+  `no_estimate` says why.
+
+**A run that stopped before it was written** prints a `RunStopped` under
+`--json`, built by `digline.host.stopped_of` and rendered by
+`digline.wire.run_stopped_json`. The exit code and the sentence on standard
+error are the ones the command already gave. It carries `tenant`, `suite`,
+`run`, the key the run would have had, and:
+
+- `reason`: `max_cost` for the run's own ceiling (exit `2`); `series_ceiling`
+  for a series' ceiling, during the run (exit `2`) or already spent before its
+  first call (exit `64`); `interrupted` for Ctrl-C, or code the suite reached
+  that asked the process to end; `refused` for a refusal inside the run
+  (exit `64`). The words may grow in a minor;
+- `journal`, the key of the journal the stop left, as
+  [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs) reads
+  it after the stop, and `cases_journalled`; both `null` where none was left;
+- `spent_usd` and `ceiling_usd` for a ceiling, `series` for a series' one,
+  and `refusal`, the refusal's type name. Its sentence is not in it: it can
+  quote the suite's own code, and it stays on standard error.
+
+Not a stop: a request refused before the plan, which still prints nothing; a
+failure nobody anticipated, exit `70`; and a signal the process does not
+catch, after which nothing can print.
+
+### A comparison's rows, for a program
+
+`compare(run, baseline)` returns a `Comparison`, and **`Comparison.deltas`** is
+its rows, one `AssertionDelta` per check on either side. Five fields of a row
+are what a program keys and filters on:
+
+- **`case_id`**: the case, or the empty string for a check of the whole run;
+- **`assertion`**: the check's name, `score.name` in the run file;
+- **`outcome`**: one of the `Outcome` words, which may grow, as
+  `not_compared` was added in 1.6.0 (below);
+- **`scope`**: `case` or `run`;
+- **`canary`**: whether the row is a canary's, which watches the model rather
+  than measuring the system.
+
+The other fields are described where their reading is, below.
 
 ### `Loaded`: what `load_suite` returns
 
