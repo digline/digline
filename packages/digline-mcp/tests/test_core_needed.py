@@ -7,9 +7,10 @@ a call (P-1683). Since ADR 0071 the server also says a slow import with
 `compare` refuses a partial measurement with `refuse_partial`, and since
 ADR 0081 its `run` asks the count with `count_refusal`, neither of which
 1.6.1 carries. Its `run` now passes `run_json(run=)`, which 1.8.0 does not
-take, and the alarm reads that argument, which implies the older names. The floor in `pyproject.toml` is the rule
-that keeps an older core out; this is the alarm for an environment that
-installed around the floor, and it sounds before any tool is served.
+take, and the alarm reads that argument, which implies the older names. The
+floor in `pyproject.toml` is the rule that keeps an older core out; this
+is the alarm for an environment that installed around the floor, and it
+sounds before any tool is served.
 """
 
 from __future__ import annotations

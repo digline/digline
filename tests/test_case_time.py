@@ -8,6 +8,7 @@ Every number is a target's own: no clock is read, so every figure is exact.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import cast
 
 from digline.core import Run, redact, run_from_json, run_to_json
 from digline.core.assertions import Contains
@@ -152,10 +153,12 @@ def test_italian() -> None:
     )
 
 
-def run_json_document(run: Run) -> object:
+def run_json_document(run: Run) -> list[dict[str, object]]:
     from digline.run import CallPlan
     from digline.store import RunRef
 
     ref = RunRef(tenant="acme", suite="demo", key="k")
     plan = CallPlan(cases=len(run.results), samples=1, tenant="acme")
-    return run_json(ref, plan, errored_checks=0, run=run)["case_latency"]
+    rows = run_json(ref, plan, errored_checks=0, run=run)["case_latency"]
+    assert isinstance(rows, list)
+    return cast("list[dict[str, object]]", rows)
