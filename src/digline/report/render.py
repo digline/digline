@@ -3656,6 +3656,12 @@ def _cost(run: Run, locale: Locale) -> str:
         # dropped: `0.01 USD`, not `0.010000 USD`. A decimal point and never a
         # comma, in every locale, as every figure in the report.
         usd = f"{totals.spent_usd:.6f}".rstrip("0").rstrip(".")
+        # Calls were made and are on no line: a call that raised, or a
+        # resumed run's judge calls of the legs before the resume, which the
+        # journal does not record. The figure is a lower bound, and said so,
+        # where it read as the whole. (#1208)
+        if totals.every_call_seen is False:
+            return phrase(locale, "header.cost.at_least", usd=usd)
         return phrase(locale, "header.cost.usd", usd=usd)
 
     return phrase(

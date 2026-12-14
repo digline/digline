@@ -213,6 +213,7 @@ from digline.wire import (
     log_json,
     record_compare_json,
     recorder_status_json,
+    resumed_judges_note,
     run_check_json,
     run_exit_code,
     run_json,
@@ -652,6 +653,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         # must not land in the shell variable below. (ADR 0025 §9)
         for line in usage_lines(measured.run.usage):
             say(f"digline: {line}", err=True)
+        # A resumed run's judges' line is its last leg's, and the line's own
+        # markers say so: this says why. (#1208)
+        if (
+            note := resumed_judges_note(
+                measured.run, resumed=prepared.resume is not None
+            )
+        ) is not None:
+            say(f"digline: {note}", err=True)
         # Why a cost is not known, after the bill that says it is not: the
         # sentence the plugin or the price list wrote for the person who ran
         # the command, once each. It used to reach that person as the reason

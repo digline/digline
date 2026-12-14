@@ -62,7 +62,9 @@ from digline.wire.recordings import (
 from digline.wire.reference import ReferenceCheck, reference_check_json
 from digline.wire.refusal import WITHHELD, refusal_text
 from digline.wire.run import (
+    RESUMED_JUDGES,
     contradiction_notes,
+    resumed_judges_note,
     run_document,
     run_json,
     runs_json,
@@ -143,6 +145,8 @@ __all__ = [
     "run_json",
     "runs_json",
     "suggest_json",
+    "RESUMED_JUDGES",
+    "resumed_judges_note",
     "usage_lines",
     "where_command",
     "where_json",
