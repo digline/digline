@@ -1303,6 +1303,11 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "0.11.0": (
+            "the digline-bedrock release that builds its client on first use, "
+            "which the delta-pass over 1.8.0 found: a record of which release "
+            "corrected it"
+        ),
         "0.11.1": (
             "the digline-mcp release that fixed GHSA-333p-3wrq-vcc9: a record "
             "of which release fixed it"

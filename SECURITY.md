@@ -177,7 +177,18 @@ Reproduce on the artifact that actually travels, not on the code that builds it,
 and write the regression test so that it fails against the release just cut.
 
 It has run on 0.7.1, on every minor release of 0.x since, on 1.0.0, and on
-1.1.1, after its tag, where it found the three advisories 1.2.0 fixes. A pass
+1.1.1, after its tag, where it found the three advisories 1.2.0 fixes. It ran
+on 1.5.0, where it found the one digline-mcp 0.11.1 fixes, listed above. And
+it ran on 1.8.0 before its tag, over the surfaces added since 1.1.1: the
+server `digline view` starts, with its three flags, the recording proxy, the
+tools of `digline-mcp`, the readers of the documents a repository commits,
+the loader of a `suite.toml`, and the paths each of them is given. It found
+one thing, with no exposure and so no advisory: digline-bedrock built its
+client when a suite was loaded, so a command that calls no model resolved the
+AWS credentials, which digline-bedrock 0.11.0 corrects. What that pass did not
+cover: `/promote`, the recorder's switch and an import under real load;
+the extensions, the proposal's page and `digline suggest`; and the plugins
+beyond the point where each is loaded. A pass
 that found something is in the changelog, beside the fix it led to. One that
 found nothing often left no line there, and its report is kept in the
 maintainers' notes, which are not public. The pass

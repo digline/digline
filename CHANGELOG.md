@@ -169,6 +169,19 @@ line `compare` or `digline list` prints moves.
 
 Published by `v1.8.0`, beside digline 1.8.0: public names added, so a minor.
 
+### Security
+
+- **A command that calls no model no longer resolves the AWS credentials.**
+  The target and each judge built their `bedrock-runtime` client while the
+  suite was loaded, and building one resolves the credentials, so every
+  command that loads a Bedrock suite and calls nothing resolved them too: the
+  read-only tools of `digline-mcp`, and `digline run --check` against 0.10.0.
+  Where the credential chain reaches the instance's or the container's
+  metadata endpoint, that is a network request no tool had asked for, against
+  `SECURITY.md`'s *No network call digline makes on its own*. The client is
+  now built on first use, below. No advisory: the check that found it found
+  no exposure. Affected: 0.1.0 to 0.10.0.
+
 ### Changed
 
 - **The client is built on first use, not in the constructor** (#1176).
