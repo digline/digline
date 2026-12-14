@@ -48,7 +48,6 @@ from digline.core import (
     Run,
     Written,
     compare,
-    diff,
     key_of,
     nothing_judged,
     rubric_comparison,
@@ -62,6 +61,7 @@ from digline.host import (
     SAID_ALONE,
     SUITE_RULE,
     SUITE_SUFFIX,
+    SUMMARY_LIMIT,
     WORKTREE_NOTE,
     Loaded,
     Planned,
@@ -71,6 +71,7 @@ from digline.host import (
     carried_lines,
     check_promotion,
     check_reference,
+    diffed,
     explained,
     git_commit,
     history,
@@ -88,7 +89,6 @@ from digline.host import (
     need_baseline,
     plan_run,
     pricing_for,
-    process_state,
     promote,
     promotion_notes,
     read_run,
@@ -112,12 +112,14 @@ from digline.host import (
     switch_off,
     switch_on,
     tenants_under,
+    unfinished_of,
     unignored,
     unignored_notes,
     utc_now_iso,
     where,
     written_lines,
 )
+from digline.host.diffed import refuse_one_run
 from digline.host.gate import STALE_SECONDS
 from digline.host.importing import status_setups_said
 from digline.host.layout import ManyRootsError, choose_root
@@ -148,12 +150,10 @@ from digline.report import (
     summary_lines,
     suspended_words,
 )
-from digline.report import diff as diff_report
 from digline.report.pages import VIEW_PORT
 from digline.report.partial import partial_line
-from digline.report.per_sample import compare_per_sample, diff_per_sample
+from digline.report.per_sample import compare_per_sample
 from digline.report.render import (
-    commits_fact,
     nothing_judged_text,
     tolerance_fraction_lines,
     unfailed_lines,
@@ -162,7 +162,6 @@ from digline.report.timings import (
     case_time_heading,
     case_time_lines,
     compare_timing_lines,
-    diff_timing_lines,
     run_timing_lines,
     timing_heading,
 )
@@ -914,8 +913,9 @@ def _retry_note(retrying: Mapping[str, str]) -> str:
 def _whose(item: Pending) -> str:
     """What the process that opened the journal's newest leg is doing, as far
     as this one can tell. An invitation either way: nothing is refused, and no
-    lock is taken (ADR 0017 §5). (#478)"""
-    state = process_state(item.pid, item.host)
+    lock is taken (ADR 0017 §5). Read from the row `unfinished_runs` gives a
+    program, so the two cannot answer differently. (#478)"""
+    state = unfinished_of(item).process
     if state == "running":
         return (
             f"Its process, pid {item.pid} on this host, is still running, unless "
@@ -1132,11 +1132,6 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-#: How many regressions a terminal shows before pointing at the report. Not a
-#: silent cut: `summary_lines` says how many it left out.
-SUMMARY_LIMIT = 20
-
-
 def cmd_compare(args: argparse.Namespace) -> int:
     suite, loaded, store = _load(args)
     resolved = _resolved(store, suite, args.run)
@@ -1251,34 +1246,28 @@ def cmd_diff(args: argparse.Namespace) -> int:
     """
     suite, _loaded, store = _load(args)
     sides = tuple(_resolved(store, suite, k) for k in args.runs)
-    left_key, right_key = (side.key for side in sides)
-    if left_key == right_key:
-        raise UsageError(
-            f"both arguments resolve to the run {left_key}: a run diffed with "
-            "itself has nothing to report, because every line of the answer "
-            "would be a tautology"
-        )
-    left = read_run(store, suite, left_key)
-    right = read_run(store, suite, right_key)
+    keys = (sides[0].key, sides[1].key)
+    # Before either run is read, as `diffed` refuses it: on the keys,
+    # whatever the files hold.
+    refuse_one_run(keys)
+    left = read_run(store, suite, keys[0])
+    right = read_run(store, suite, keys[1])
     _warn_if_ahead(left, right)
 
-    difference = diff(left, right)
-    keys = (left_key, right_key)
-    labels = diff_report.run_labels(
-        left.created_at, right.created_at, left_key=left_key, right_key=right_key
-    )
-    sentence = diff_report.sentence(difference, locale=args.locale, labels=labels)
+    # The reading a program gets from `digline.host.diffed`, and the only one
+    # this command prints. (ADR 0011 §7)
+    reading = diffed(left, right, keys=keys, locale=args.locale)
 
     if args.json:
         emit(
             json.dumps(
                 diff_json(
-                    difference,
+                    reading.difference,
                     left,
                     right,
                     keys=keys,
-                    labels=labels,
-                    sentence=sentence,
+                    labels=reading.labels,
+                    sentence=reading.sentence,
                     full=args.json == "full",
                     notes=(sides[0].note, sides[1].note),
                 ),
@@ -1289,51 +1278,8 @@ def cmd_diff(args: argparse.Namespace) -> int:
         )
         return EXIT_OK
 
-    # The two runs bound to the labels everything below uses. No word in front
-    # of either: "run 1" and "run 2" would be a rank, and the order of two
-    # columns is not one. The key is dropped where the label already is the key.
-    for key, label, run in ((left_key, labels[0], left), (right_key, labels[1], right)):
-        stamp = "" if label == key else f"  {key}"
-        say(f"{label}{stamp}  {run.environment}")
-
-    # What differs about the systems, before what it did to the scores.
-    opening = list(
-        diff_report.header_lines(difference, locale=args.locale, labels=labels)
-    )
-    # The code, before the configuration: two runs at different commits
-    # differ by more than any line below can name. In argument order, as
-    # every pair in a diff is. Said in the terminal, like every line of this
-    # header: `--json` carries none of them, and no commit either.
-    commits = commits_fact(left.git_commit, right.git_commit, args.locale, key="diff")
-    if commits:
-        opening.insert(0, commits)
-    if opening:
-        say()
-        for line in opening:
-            say(f"  {line}")
-
-    say()
-    say(sentence)
-
-    lines = diff_report.summary_lines(
-        difference, locale=args.locale, labels=labels, limit=SUMMARY_LIMIT
-    )
-    if lines:
-        say()
-        for line in lines:
-            say(line)
-    # Each side per sample, from its recorded answers where it kept them, and
-    # what moved from the first to the second. Terminal only. (P-1794)
-    spent = diff_per_sample(left, right, labels=labels, locale=args.locale)
-    if spent is not None:
-        say()
-        say(spent)
-    # The same timing lines as `compare`'s, from both runs. (ADR 0077 §5)
-    timed = diff_timing_lines(difference, labels=labels, locale=args.locale)
-    if timed:
-        say()
-        for line in timed:
-            say(line)
+    for line in reading.lines():
+        say(line)
     return EXIT_OK
 
 
