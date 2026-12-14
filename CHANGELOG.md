@@ -37,6 +37,27 @@ notes under them are this file, verbatim.
   from the entry above. Three limits are written beside it: an abstention
   and a real error are one count, one aggregate reads one check, and with
   several samples a case is what its samples folded to.
+- **Three readings for a program that reads a store**, each named and
+  documented in `docs/api.md`. A program that read a store using only that
+  page stopped at all three.
+  - **The declaration**: `Declared` and `project_declared`, which
+    `digline.core` already exported and the page did not describe, with an
+    example that holds a declaration in clear against runs a projection
+    served, through one `one_table`.
+  - **`digline.host.diffed(left, right, *, keys, locale)`** returns a
+    `Diffed`, what `digline diff` prints of two runs, a partial measurement
+    beside a run of the suite included, and raises what the command refuses
+    with. The command now prints that reading and nothing else.
+    `SUMMARY_LIMIT` moved from the command line to `digline.host` with it.
+  - **`digline.host.unfinished_runs(store, tenant, suite)`** returns an
+    `Unfinished` per run that was started and never written: its key, when it
+    started, how many cases are journalled, and the process that opened its
+    newest leg with what this process can tell of it (`running`, `ended`,
+    `elsewhere`, `unknown`). The note `digline run` prints reads the same
+    answer.
+
+  No key of any `--json` moved, and `SCHEMA_VERSION`, `OUTPUT_VERSION` and
+  `JOURNAL_VERSION` stay where they were.
 
 ## digline-mcp — unreleased
 

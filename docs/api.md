@@ -26,6 +26,7 @@ motion.
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
 | `Partial` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
+| `Declared` `project_declared` — [the declaration](#the-declaration-declared-and-project_declared) | |
 
 The report lives in `digline.report` (`headline`, `render_html`, `Locale`,
 [`render_run_html`](#the-first-round-render_run_html),
@@ -47,7 +48,14 @@ Two more, for anything that drives digline rather than declares a suite.
 `refuse_partial` and `REFUSALS`, and `compared(run, reference, suite, *,
 locale)`, which returns a `Compared`: the exit code `digline compare` gives
 the pair, how many checks got worse, and the sentence it prints first, read
-by the functions that command calls and written nowhere.
+by the functions that command calls and written nowhere. Three more read a
+store for a program: `one_table`, which holds a minter to one answer
+[across a reading](#the-declaration-declared-and-project_declared);
+[`diffed`](#two-runs-side-by-side-diffed), which returns a `Diffed`, what
+`digline diff` prints of two runs, with `SUMMARY_LIMIT`; and
+[`unfinished_runs`](#runs-started-and-never-written-unfinished_runs), which
+returns an `Unfinished` per run that was started and never written, beside
+`process_state` and `ProcessState`.
 `digline.wire` is the machine surface: `OUTPUT_VERSION`, the exit codes, and the
 functions that build every `--json` and every MCP response. A script that loads
 a suite imports the first. A front end imports the second, and so does **a
@@ -1058,7 +1066,8 @@ suite, name)` adds up the suite's finished runs that name it and returns a
 `digline.wire.series.Series`: `name`, `runs`, `usd`, the bills' two lines
 added up, `every_cost_known` as above, and `unfinished`, the runs of the suite
 that were started and never written, which are in no sum because their
-journal records no metadata. `digline.host.series_ceiling(store, tenant,
+journal records no metadata, and which
+[`unfinished_runs`](#runs-started-and-never-written-unfinished_runs) lists. `digline.host.series_ceiling(store, tenant,
 suite, name, ceiling_usd, max_cost)` reads it before the first call and
 returns a `SeriesCeiling`: `spent` is whether the series is at or above the
 ceiling, and `holds` the ceiling the run is given, what is left or `max_cost`
@@ -2478,6 +2487,8 @@ Neither field is a fact the run asserts, so no resume is refused over them, and
 a running process is not a refusal either: nothing locks a journal, and the
 note is there so you do not resume a run another process is still paying for
 (ADR 0017 §5).
+A program reads the same rows, with the same answer about the process,
+through [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs).
 
 **A resumed run is not marked as one, because there is nothing to mark.** It
 carries the `created_at` of the run it finishes, writes the file that run was
@@ -3304,6 +3315,192 @@ expected_config_hash, *, declared, pins)` in `digline.store`, beside
 them, not of the one that promoted the reference: a release that adds one can
 turn an old reference from `holds` to `does not hold`, and says so in its
 changelog entry.
+
+### The declaration: `Declared` and `project_declared`
+
+A run document does not record which cases its suite declares, and whether a
+run judged anything is read against that declaration
+([ADR 0049](adr/0049-a-run-that-judged-nothing-does-not-pass.md) §3). So a
+program that gives a run its exit code, or its headline, hands it the
+declaration. These are the names it does that with, in `digline.core`:
+
+- **`Declared(subject=…, watching=…)`** is two frozen sets of case ids and
+  nothing else. `subject` holds the cases that measure the system. `watching`
+  holds the canaries, the calibration cases and the reviewed answers, which
+  watch the model or the judge
+  ([ADR 0059](adr/0059-a-reviewed-answer-a-grouped-listing-a-source-as-data.md)
+  §1). `every` is the two together. A suspended case is declared, under its
+  kind.
+- **`suite.declared()`** returns it for a loaded suite. A program with no suite
+  file builds it by hand from the ids it knows.
+- **`declared.of(run)`** narrows it to what `run` is about. A run of the suite
+  is about every case declared. A partial measurement is about the cases it
+  chose, and a selection with no subject case, of a suite that declares some,
+  counts nothing: both sets come back empty
+  ([ADR 0076](adr/0076-a-partial-measurement.md) §3).
+- **`project_declared(declared, mint)`** returns the same declaration with
+  each id minted as a projection mints a `case_id`. A projected run names its
+  cases by token, so a declaration in clear held against it finds none of
+  them, and the run reads as one that judged nothing
+  ([ADR 0054](adr/0054-the-names-a-server-lets-out.md) §7).
+
+A declaration in clear, held against runs a projection served:
+
+```python
+from digline.core import project_declared, project_served
+from digline.host import one_table
+from digline.store import FileResultStore, RunRef
+from digline.wire import run_exit_code
+
+table = one_table(mint, where="reading")  # mint: the owning process's
+ref = RunRef(tenant=tenant, suite=name, key=key)
+run = FileResultStore(project_root).read_run(ref)
+declared = suite.declared().of(run)  # in clear
+
+shown = project_served(run, table)
+code = run_exit_code(shown, declared=project_declared(declared, table))
+```
+
+`code` is the code the run has in clear. `declared.of(run)` and
+`project_declared(suite.declared(), table).of(shown)` give the same tokens.
+
+**One table for the declaration and every run it is held against.**
+`project_declared` checks nothing of what `mint` answers.
+`digline.host.one_table(mint, *, where)` wraps the minter, holds it to one
+token per kind and text for as long as you keep the wrapper, and refuses
+an answer without a token's form, a name given two tokens and a token given
+two names, as `ProjectionRefusedError`. `where` names the reading in the last
+two of those sentences. A declaration and a run
+minted through two tables do not pair. Every case then reads as undeclared,
+and the code is `2`, not a pass.
+
+**What it does not say.**
+- **Which suite the declaration belongs to.** It carries no tenant, no suite
+  name and no `config_hash`. A declaration held against another suite's run
+  is not refused.
+- **A case's data, its order or why it is suspended.** It has the ids and
+  their two kinds, nothing else.
+- **What a run carries.** A declared case the run does not carry counts, and
+  counts as not judged.
+
+### Two runs side by side: `diffed`
+
+**`digline.host.diffed(left, right, *, keys, locale)`** returns what `digline
+diff` reads of two runs, as a **`Diffed`**. The command prints that reading
+and nothing else, so a program and the terminal cannot read a pair
+differently. `keys` are the two runs' keys, as `RunRef.key` takes them, in the
+order of the command's arguments.
+
+```python
+from digline.host import diffed
+
+reading = diffed(whole, partial, keys=(whole_key, partial_key), locale="en")
+print("\n".join(reading.lines()))  # what `digline diff` prints
+```
+
+- **`difference`** is `diff(left, right)` from `digline.core`.
+- **`labels`** are the two names every line gives the runs.
+- **`sides`** has one line per run: its label, its key where the label is not
+  the key, and its environment.
+- **`header`** is what differs about the two systems, the commits first, then
+  which side is a partial measurement.
+- **`sentence`** is the counts.
+- **`summary`** lists the differing checks, at most `SUMMARY_LIMIT`, and
+  then how many were left out.
+- **`per_sample`** is each side's cost and time per sample, or `None`.
+- **`timing`** has the timing lines `compare` also prints.
+- **`lines()`** is all of it in the command's order, blank lines included.
+
+**A partial measurement beside a run of the suite** is read the way the
+command reads it
+([a partial measurement](#a-partial-measurement-run-case-and-samples)). A
+case's check is paired where both runs hold the case, and is on one side only
+where one does. An aggregate is read on the cases both runs judged
+([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md) §6).
+
+**The same outcome as the command.** Where `diffed` returns, `digline diff`
+exits `0`. Where it raises, the command refuses with the same sentence and
+exits `64`:
+- `UsageError` for two keys that name one run;
+- `diff()`'s refusals for two runs not measured the same way, among them two
+  partial measurements at different sample counts.
+
+Each of those is in `REFUSALS`.
+
+**What it does not say.**
+- **Which run is better.** Neither side is a reference, so no exit code is
+  derived from a diff ([ADR 0008](adr/0008-the-two-run-report.md) §1).
+- **What the command says on standard error.** Neither the note that
+  resolving `latest` makes nor the warning about a document from a newer
+  digline is in the reading. It takes two runs already read, not keys to
+  resolve.
+- **The `--json` document.** That is `digline.wire.diff_json`, built from the
+  same `difference`, `labels` and `sentence`.
+
+### Runs started and never written: `unfinished_runs`
+
+**`digline.host.unfinished_runs(store, tenant, suite)`** returns one
+**`Unfinished`** per run of `suite` that was started and never written, in key
+order, which is the order they started in. It reads the
+[journal](#the-run-that-was-killed) through a `FileResultStore`. It needs no
+suite file, and it writes nothing. `Series.unfinished` is how many rows it
+has.
+
+```python
+from digline.host import unfinished_runs
+from digline.store import FileResultStore
+
+for row in unfinished_runs(FileResultStore(project_root), "acme", "support"):
+    print(row.key, row.created_at, row.pid, row.host, row.process)
+```
+
+- **`key`** is the run's key, the one `digline run --resume KEY` takes.
+- **`created_at`** is when the run started, as its first leg recorded it. It
+  is the time the run's document will carry once the run is finished.
+- **`cases_journalled`** is how many cases the journal holds a result for.
+- **`legs`** is how many processes wrote the journal.
+- **`pid`** and **`host`** name the process that opened the **newest** leg.
+  After a resume, the first leg's process is the one that was killed.
+- **`process`** is what this process can tell of that one, read when the row
+  is built. It is the answer the note of `digline run` prints, from
+  `digline.host.process_state(pid, host)`.
+- **`refusal`** is set for a journal this digline cannot read. Its
+  `created_at` is then `None`, and it is still named, because it holds paid
+  work.
+
+**What `process` means.** One of four words, and only the first two are an
+answer:
+- **`running`**: the journal was opened on this host, by host name, and a
+  process with that pid exists now. It may belong to another user. That is
+  all it says. It does not say that the process is digline, or that it is
+  writing this journal: a pid the system gave to another process since reads
+  `running` too.
+- **`ended`**: the journal was opened on this host, and no process with that
+  pid exists now.
+- **`elsewhere`**: the journal was opened on a host with another name, so
+  nothing can be asked from here. This machine under a host name it has since
+  changed reads the same way.
+- **`unknown`**: the journal records no process, because a digline from
+  before the header carried one wrote it; the system is Windows, where the
+  question cannot be asked without ending the process; or the system refused
+  the question.
+
+**`running` and `ended` read only the host name and the pid.** Two machines
+or two containers that report one host name and share the store are one host
+here, so either answer can then be wrong. And the answer is the moment's: the
+process can end, or a pid be reused, right after the row is built.
+
+**What it does not say.**
+- **Whether the run can be resumed.** A resume is refused when the suite, its
+  cases, its files or its configuration moved since the run started, and only
+  `digline run --resume`, through `prepare`, asks that.
+- **What the run spent, or which cases are done.** It gives the count.
+- **A journal whose run file was written.** That run is finished, so it is
+  left out here. `digline run` removes such a journal and says so.
+- **Why a journal is empty.** A run killed before its first case was
+  journalled has `cases_journalled` at `0`. So does a run refused before its
+  first call that left its journal behind, which the reading does not tell
+  apart (#1183).
 
 ### `Loaded`: what `load_suite` returns
 
