@@ -405,7 +405,9 @@ same `--series` where there is one, never a replay, and the line names the
 series and the configuration it read), and
 `digline run --suite suite.toml --max-cost 0.50` stops the run between two
 cases once what it has measured is above 0.50 USD, exit 2, with the `--resume`
-command that finishes it. The ceiling is the command line's, not the file's:
+command that finishes it. It stops after the case that crossed the ceiling, so
+the run can spend more than 0.50 USD by at most one case, and what one case
+costs is not known before it is made. The ceiling is the command line's, not the file's:
 a suite does not declare one. ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 So is a ceiling over several runs: `--series NAME
 --max-cost-series USD` adds up the finished runs that name the series before

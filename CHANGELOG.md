@@ -80,6 +80,24 @@ notes under them are this file, verbatim.
   `interrupted` or `refused`, `journal` is the key of the journal it left,
   and the exit code and the stderr sentence are as before. Two documents of
   their own where none was printed: `OUTPUT_VERSION` stays 8.
+- **The two ceilings say how far they can be passed.** `docs/api.md` and
+  `docs/declarative.md` say that `--max-cost` stops after the case that
+  crossed it, so a run can spend more by at most one case, and that a case's
+  cost is not known before it is made. `docs/api.md` says that a `SIGTERM`
+  prints no stop document: `digline run` installs no handler for it.
+
+### Fixed
+
+- **A series no longer counts a run that was written as unfinished.**
+  `Series.unfinished`, the `unfinished_runs` key of `series` in `where --json`
+  and `explain --json`, and the sentence *"N runs of this suite did not
+  finish"* counted every journal of the suite, a journal whose run file was
+  already written included, which a process killed between the two leaves.
+  They now count the runs `digline.host.unfinished_runs` returns, read
+  through it, which is what the key was documented to count, so
+  `OUTPUT_VERSION` stays 8. ([ADR
+  0087](docs/adr/0087-what-a-program-reading-a-store-may-rely-on.md), ruled
+  2026-12-14)
 
 ## digline-mcp — unreleased
 

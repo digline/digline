@@ -24,7 +24,9 @@ class Series:
     `every_cost_known` is `False` where a run of it did not price every call,
     `None` where one did not record whether it did or recorded no bill, so the
     sum is low. `unfinished` is how many runs of the suite were started and
-    never written: they are in no series and their spend is in no sum."""
+    never written, the rows `unfinished_runs` returns: a journal whose run file
+    is already written is a run that finished. They are in no series and
+    their spend is in no sum."""
 
     name: str
     runs: int

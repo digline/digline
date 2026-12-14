@@ -180,10 +180,18 @@ and a signal the process does not catch, after which nothing can print.
 - **What an unfinished run spent, in a series' sum.** `series_spent` adds up
   finished runs only. A run stopped by `--max-cost` stops after the case that
   crossed it, so a series' ceiling can be passed with nothing saying so. The
-  journal records each case's bill. Whether a series' sum reads it, and what
-  the journal would need to name its series, is for a record of its own.
-- **`Series.unfinished` beside `unfinished_runs`.** The first counts every
-  journal `pending` returns, a journal whose run file is already written
-  included; the second leaves that one out. Which count is the series', and
-  whether moving it is a change of meaning on `where --json` and `explain
-  --json`, is not ruled.
+  journal records the target's bill of each case, and not the judges': *corrected
+  2026-12-14, measured on a journal `digline run` wrote with a priced judge.*
+  It said *"each case's bill"*, which was never true of a judge's share.
+  Whether a series' sum reads it, and what the journal would need to name its
+  series and carry a judge's bill, is for a record of its own.
+- ~~**`Series.unfinished` beside `unfinished_runs`.**~~ *Ruled 2026-12-14, by
+  Alessandro (P-1887): a run that was written is not unfinished.*
+  `Series.unfinished` is now the number of rows `unfinished_runs` returns,
+  read through it. That is what `docs/api.md` and ADR 0073 had said the count
+  was, so the meaning of `unfinished_runs` on `where --json` and `explain
+  --json` did not move, and `OUTPUT_VERSION` stays 8: the code was brought to
+  it. What this entry said, kept: *"The first counts every journal `pending`
+  returns, a journal whose run file is already written included; the second
+  leaves that one out. Which count is the series', and whether moving it is a
+  change of meaning on `where --json` and `explain --json`, is not ruled."*
