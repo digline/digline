@@ -16,9 +16,10 @@
 #
 # **Reconciliation, not notification.** One open issue at a time, labelled
 # `release-followup`. A failing run opens it or rewrites its body; a passing run
-# closes it with a comment. That is the part that matters — the locks were stale
-# for two releases precisely because nothing stayed open, and an email nobody
-# answers is the same as no email. The job also exits non-zero, so the run is
+# rewrites its title and body to its own reading and closes it with a comment.
+# That is the part that matters — the locks were stale for two releases
+# precisely because nothing stayed open, and an email nobody answers is the
+# same as no email. The job also exits non-zero, so the run is
 # red for whoever is looking; the red is not the channel.
 name: release-followup
 
@@ -446,10 +447,15 @@ jobs:
             echo "Not judged: a check could not be read, so the issue was left as it was." >> "$GITHUB_STEP_SUMMARY"
           elif [ "$ok" = "True" ]; then
             if [ -n "$mine" ]; then
-              gh issue comment "$mine" --body-file body.md
+              # The title and the body first, then the close: a closed issue
+              # reads as the reading that closed it. Closed under the title and
+              # body of the run before, it showed an unticked line and named an
+              # undone step on an issue that said it was done, on 1.7.1's and
+              # on 1.8.0's.
+              gh issue edit "$mine" --title "$title" --body-file body.md
               gh issue close "$mine" \
                 --comment "Every check above passes now; closed by release-followup.yml."
-              echo "closed #$mine"
+              echo "rewrote and closed #$mine"
             else
               echo "nothing open for this release, nothing to close"
             fi

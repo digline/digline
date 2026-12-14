@@ -7412,6 +7412,15 @@ notices, so a superseded release's issue could be closed by nothing but a
 person, and closing it as *superseded* while what it reported was still true
 would have been a false close.
 
+**The run that closes the issue first rewrites its title and body to its own
+reading**, which ticks every line and says the runbook is done, and only then
+closes it. *Added 2026-12-14.* Until then the closing run left the title and
+body of the run before it, and wrote its own reading in a comment. So #1179
+and #1192, the follow-ups of 1.7.1 and 1.8.0, were closed with a body that
+left the action's line unticked and a title that named it undone. Anyone who read the issue and
+not its last comment read an open step on a closed issue.
+`tests/test_release_followup.py` holds the order in the workflow's step.
+
 **Five of the seven are asked only about the newest release**, and this is
 what keeps such an issue from being immortal. The example locks, the `<minor>`
 and `latest` image tags, `digline-action`'s default image, the example reports
