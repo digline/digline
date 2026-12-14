@@ -6,14 +6,23 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.8.0 — unreleased
 
-The next minor: a correction to 1.7.0, a command, an option and public
-names, a comparison page, a run list and `where` that say more, and two
-readings that said more than a document recorded. No `--json` key of an
-existing document moves, one is added to `where`'s, and neither
-`SCHEMA_VERSION`, `OUTPUT_VERSION` nor a line `compare` or `digline list`
-prints moves.
+digline **1.8.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** an exit code changed. `rejudge` refuses with `64` a partial
+measurement that 1.7.0 and 1.7.1 re-judged with `0`. Everything else is
+added: a command, an option, public names, a key in `where --json` and the
+words of a state. No public name is removed or renamed, and no Python
+signature loses or renames a parameter or gains a required one.
+`SCHEMA_VERSION` stays 26, `JOURNAL_VERSION` 4 and `OUTPUT_VERSION` 8. This
+tag also publishes digline-bedrock 0.11.0, below. Every plugin's floor,
+`digline>=1.5.0,<2` and digline-mcp's `digline>=1.7.0,<2`, admits 1.8.0.
+
+A correction to 1.7.0, a command, an option and public names, a comparison
+page, a run list and `where` that say more, and two readings that said more
+than a document recorded. No `--json` key of an existing document moves, one
+is added to `where`'s, and neither `SCHEMA_VERSION`, `OUTPUT_VERSION` nor a
+line `compare` or `digline list` prints moves.
 
 ### Fixed
 
@@ -138,7 +147,9 @@ prints moves.
   never more. ([ADR 0084](docs/adr/0084-not-recorded-and-declared-empty.md)
   §3.2)
 
-## digline-bedrock — unreleased
+## digline-bedrock 0.11.0 — unreleased
+
+Published by `v1.8.0`, beside digline 1.8.0: public names added, so a minor.
 
 ### Changed
 

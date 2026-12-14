@@ -671,6 +671,17 @@ def run_exit_code(run: Run, *, declared: Declared | None) -> int:
 #   on, which went from *covered by the interval the samples spanned* to
 #   *covered by the declared floor* in 0.33.0. A word in a vocabulary is still
 #   outside it, as the next paragraph says.
+# - **refining a state of `where` into a new word** is not a bump of
+#   `OUTPUT_VERSION`. `where`'s `state` names the first of its states that
+#   holds, and a situation it reported under one word may come to be reported
+#   under a narrower one: the document keeps its keys and their types, and a
+#   consumer that branches on `state` meets a word it did not know, as it
+#   meets a key added to an object. *Written 2026-12-14*, as the rule the
+#   states added after the first release of `where --json` already followed:
+#   `no_reference`, `suites_ran`, `worse_than_reference` and `reference_only`,
+#   the last of which took a clone holding a reference and no run out of
+#   `nothing_recorded`. A key a new state carries is still an entry in
+#   `_ADDED`, as `reference` is.
 #
 # **A name is qualified by its role only where two things of the same kind can
 # stand in one document.** `compare` and `explain` carry `run_key` because a

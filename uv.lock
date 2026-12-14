@@ -632,7 +632,7 @@ wheels = [
 
 [[package]]
 name = "digline"
-version = "1.7.1"
+version = "1.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },
@@ -692,7 +692,7 @@ requires-dist = [
 
 [[package]]
 name = "digline-bedrock"
-version = "0.10.0"
+version = "0.11.0"
 source = { editable = "packages/digline-bedrock" }
 dependencies = [
     { name = "boto3" },
