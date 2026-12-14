@@ -892,6 +892,11 @@ def build_server(
             # (ADR 0004 §8.0, item 2; ADR 0011 §6)
             unpriced=measured.unpriced,
             mint=table_,
+            # Each case's target time, as the CLI passes it, so the two key
+            # sets stay equal; `run_json` leaves it out under `project`,
+            # because a time rides the recorded answers and a projection
+            # carries none.
+            run=measured.run,
             # What a partial measurement chose, its cases named by the tokens
             # the run carries under `project`. (ADR 0076 §2, §5)
             partial=(

@@ -38,6 +38,15 @@ notes under them are this file, verbatim.
   and a real error are one count, one aggregate reads one check, and with
   several samples a case is what its samples folded to.
 
+## digline-mcp — unreleased
+
+- **`run` answers with `case_latency`**, each case's target time from the
+  answers the run recorded, as `digline run --json` does, so the two front
+  ends keep one key set. Under `project` the key is absent: a time rides the
+  recorded answers, and a projection carries none. The floor owes the core
+  release that carries `run_json(run=)`, raised in this package's own
+  release once that core is on PyPI.
+
 ## 1.8.0 — 2026-12-14
 
 digline **1.8.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing

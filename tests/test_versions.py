@@ -525,6 +525,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.9.0": (
+            "the core's next minor, named in the table owed at the cut as the "
+            "floor digline-mcp owes for `run_json(run=)`: a promise the cut "
+            "keeps, not a release, and the cut deletes the row"
+        ),
         "1.7.1": (
             "the release before 1.8.0, told as history: its paragraph in the "
             "Status block, the walkthrough's note on why it was not owed for "

@@ -489,6 +489,7 @@ tag.
 
 | Package | Owed because | Raise to | Then |
 |---|---|---|---|
+| `digline-mcp` | `run` passes `run_json(run=)`, for each case's target time, first in the core's next minor; against 1.8.0 the call raises `TypeError` | `1.9.0` | raised in this package's own release pull request, after the index serves 1.9.0, which deletes this row |
 
 *Noted 2026-12-04 (P-1771), the rows above kept as written:* 1.5.0's tag
 publishes the core alone, by Alessandro Prandini's brief of that day, so no
