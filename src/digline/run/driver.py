@@ -637,6 +637,37 @@ def _takes_no_cases(judge: object) -> TypeGuard[JudgePreflight]:
     return True
 
 
+def _earlier_legs_unseen(
+    line: CallTotals,
+    suite: Suite,
+    reuse: Mapping[str, CaseResult],
+    spent: CallTotals | None,
+) -> CallTotals:
+    """The judges' line of a resumed run, which holds this leg's calls only.
+
+    The journal carries each case's target bill and not its judges', so the
+    earlier legs' judge calls are on no line (#1208). A line that said every
+    call was seen would claim what nobody counted. Where a case reused from an
+    earlier leg holds a judged verdict that is not `error`, a judge answered
+    there, so calls were made and missed: `every_call_seen` is `False`. Where
+    no reused case shows one, a retried case may still have asked a judge
+    before it errored, and nobody recorded whether: `None`. A run that is not
+    resumed, a resume whose journal held no case, and a suite with no judged
+    check keep the line as read. The counts are this leg's either way.
+    """
+    if spent is None or not (reuse or spent != NO_CALLS):
+        return line
+    if not any(judged(assertion) for assertion in suite.assertions):
+        return line
+    answered = any(
+        verdict.judged and verdict.status != "error"
+        for result in reuse.values()
+        for verdict in result.verdicts
+    )
+    marker = False if answered or line.every_call_seen is False else None
+    return replace(line, every_call_seen=marker)
+
+
 def judges(assertions: Sequence[object]) -> list[HasConfig]:
     """Every configured judge an assertion holds, wrappers followed through.
 
@@ -1966,7 +1997,12 @@ def execute(
             # another's calls. The per-case figure still feeds `CostBudget`,
             # which is what made it ride the record. (ADR 0025 §3)
             target=NO_CALLS if _replaying(target) else billed,
-            judge=_judge_share(judging_before, judge_totals(suite)),
+            judge=_earlier_legs_unseen(
+                _judge_share(judging_before, judge_totals(suite)),
+                suite,
+                reuse,
+                spent,
+            ),
         ),
         # The declared names, over every answer that reported them; absent
         # where the suite declares none. A replay's are the recorded ones,

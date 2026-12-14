@@ -69,10 +69,13 @@ from digline.host.launch import (
 )
 from digline.host.layout import choose_root, find_layout
 from digline.host.listing import (
+    RunKey,
+    RunKeys,
     SuiteRuns,
     left_out,
     left_out_parts,
     one_table,
+    run_keys,
     suite_runs,
 )
 from digline.host.loader import (
@@ -123,7 +126,12 @@ from digline.host.reading import (
     instant,
     reported,
 )
-from digline.host.recording import recorder_status, switch_off, switch_on
+from digline.host.recording import (
+    record_status,
+    recorder_status,
+    switch_off,
+    switch_on,
+)
 from digline.host.reference import check_reference
 from digline.host.refusals import NOT_REFUSALS, REFUSALS, SAID_ALONE
 from digline.host.register import entry_for, record
@@ -203,6 +211,8 @@ __all__ = [
     "Measured",
     "Prepared",
     "SourceOnlyLoader",
+    "RunKey",
+    "RunKeys",
     "SuiteRuns",
     "SuiteState",
     "CaseChecks",
@@ -271,6 +281,7 @@ __all__ = [
     "read_pinned",
     "read_run",
     "record",
+    "record_status",
     "recorder_status",
     "replacing",
     "reported",
@@ -278,6 +289,7 @@ __all__ = [
     "resolve_key",
     "stepped_over",
     "seed_observed",
+    "run_keys",
     "suite_runs",
     "suggest_for",
     "suggest_model",

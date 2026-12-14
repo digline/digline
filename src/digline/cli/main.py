@@ -79,7 +79,6 @@ from digline.host import (
     import_carry,
     import_elect,
     import_listing,
-    imported_since,
     in_a_worktree,
     instant,
     listed,
@@ -94,6 +93,7 @@ from digline.host import (
     read_run,
     record,
     record_compare,
+    record_status,
     recorder_status,
     refuse_partial,
     refuse_unreadable_baseline,
@@ -213,6 +213,7 @@ from digline.wire import (
     log_json,
     record_compare_json,
     recorder_status_json,
+    resumed_judges_note,
     run_check_json,
     run_exit_code,
     run_json,
@@ -652,6 +653,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         # must not land in the shell variable below. (ADR 0025 §9)
         for line in usage_lines(measured.run.usage):
             say(f"digline: {line}", err=True)
+        # A resumed run's judges' line is its last leg's, and the line's own
+        # markers say so: this says why. (#1208)
+        if (
+            note := resumed_judges_note(
+                measured.run, resumed=prepared.resume is not None
+            )
+        ) is not None:
+            say(f"digline: {note}", err=True)
         # Why a cost is not known, after the bill that says it is not: the
         # sentence the plugin or the price list wrote for the person who ran
         # the command, once each. It used to reach that person as the reason
@@ -2843,20 +2852,17 @@ def cmd_record_status(args: argparse.Namespace) -> int:
     With `--suite`, how many of its recordings came after its last import:
     the tenant is the suite's where `--tenant` does not name one, and is asked
     for only where `--suite` is a name with no suite to read it from."""
-    imports: dict[str, tuple[int | None, int]] = {}
-    tenant_named = args.tenant
+    loaded = None
     if args.suite is not None:
-        if tenant_named is None and not _names_a_suite(args.suite):
+        if args.tenant is None and not _names_a_suite(args.suite):
             raise UsageError(
                 f"`digline record status --suite {args.suite}` needs --tenant: "
                 "it is a name, not a suite file that declares one"
             )
-        suite, loaded = _record_suite(args)
-        tenant_named = tenant_named or suite.tenant
-        imports[suite.name] = imported_since(
-            Path(args.root), suite, loaded.module, tenant_named
-        )
-    tenants = recorder_status(Path(args.root), tenant_named, imports)
+        _, loaded = _record_suite(args)
+    # The reading a program calls, so the command and the program cannot read
+    # the recorder differently. (ADR 0087)
+    tenants = record_status(Path(args.root), tenant=args.tenant, loaded=loaded)
     if args.json:
         emit(
             json.dumps(

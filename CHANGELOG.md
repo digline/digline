@@ -85,6 +85,18 @@ notes under them are this file, verbatim.
   crossed it, so a run can spend more by at most one case, and that a case's
   cost is not known before it is made. `docs/api.md` says that a `SIGTERM`
   prints no stop document: `digline run` installs no handler for it.
+- **Two more readings for a program that reads a store**, in `docs/api.md`,
+  each with what it does not say:
+  - **`digline.host.run_keys(store, tenant, suite)`** returns a `RunKeys`:
+    a suite's stored runs by key and day, in `suite_runs`'s order and with
+    the scan's exclusions, without building a run. `suite_runs` read and
+    projected every document for the same keys.
+  - **`digline.host.record_status(root, *, tenant, loaded)`** returns what
+    `digline record status` reads: each tenant's recordings, the calls not
+    recorded counted by reason, and with a suite, the recordings since its
+    last import. The command now calls it.
+
+  The promise is on the fields, under ADR 0087. No version moves.
 
 ### Fixed
 
@@ -98,6 +110,18 @@ notes under them are this file, verbatim.
   `OUTPUT_VERSION` stays 8. ([ADR
   0087](docs/adr/0087-what-a-program-reading-a-store-may-rely-on.md), ruled
   2026-12-14)
+- **A resumed run no longer says every judge call was seen.** The journal
+  records each case's target bill and not its judges', so a run stopped and
+  finished with `--resume` billed the judge for its last leg only, and its
+  judge line said `every_call_seen: true`. Measured: three judge calls for
+  0.03 USD, written as one call for 0.01 USD (#1208). The line now says
+  `every_call_seen: false` where an earlier leg's case shows a judge
+  answered, and *not recorded* where none does. `digline run` says why after
+  the bill, and the report's header gives a line with unseen calls as *at
+  least* the figure, where it printed the figure as the whole (a line with
+  a call that raised included). No version moves. The whole bill is a
+  passenger of schema train 27 ([ADR
+  0085](docs/adr/0085-schema-train-27.md) §3).
 
 ## digline-mcp — unreleased
 

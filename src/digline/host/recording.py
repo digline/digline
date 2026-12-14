@@ -23,7 +23,13 @@ from pathlib import Path
 
 from digline.core.recording import Recording
 from digline.host.gate import gate_markers
-from digline.host.importing import SetupsRead, setups_read, split_recordings
+from digline.host.importing import (
+    SetupsRead,
+    imported_since,
+    setups_read,
+    split_recordings,
+)
+from digline.host.loader import Loaded
 from digline.recorder import SWITCH_KEYS, RecorderStartError, Switch, parse_switch
 from digline.store.file_store import (
     COUNTS_FILENAME,
@@ -161,6 +167,34 @@ def recorder_status(
             )
         )
     return tuple(_tenant(store, name, imports or {}) for name in names)
+
+
+def record_status(
+    root: Path, *, tenant: str | None = None, loaded: Loaded | None = None
+) -> tuple[TenantRecorder, ...]:
+    """What `digline record status` reads, for a program that reads a store:
+    each tenant's switch and recordings, the calls not recorded counted by
+    reason on each suite (`SuiteRecordings.not_recorded`), and with `loaded`,
+    what `load_suite` returned for one suite, how many of that suite's
+    recordings arrived since its last import (`imported`,
+    `since_last_import`). The command calls this and prints it.
+
+    `tenant` is the one to read, every tenant with a switch or recordings
+    where it is `None`; with `loaded` it defaults to the suite's.
+
+    **What it does not say.** No recording: the counts are read, and no
+    payload is returned. Whether a call the application made reached the
+    recorder at all: a process that keeps no counts file is counted in
+    `uncounted`, not in a reason. And `since_last_import` for a suite not
+    named here, which is `None`, *not read*, never *nothing arrived*.
+    (ADR 0058 §10; ADR 0087)
+    """
+    imports: dict[str, tuple[int | None, int]] = {}
+    if loaded is not None:
+        suite = loaded.suite
+        tenant = tenant or suite.tenant
+        imports[suite.name] = imported_since(root, suite, loaded.module, tenant)
+    return recorder_status(root, tenant, imports)
 
 
 def _a_tenant(name: str) -> bool:

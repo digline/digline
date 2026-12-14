@@ -58,7 +58,13 @@ store for a program: `one_table`, which holds a minter to one answer
 `digline diff` prints of two runs, with `SUMMARY_LIMIT`; and
 [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs), which
 returns an `Unfinished` per run that was started and never written, beside
-`process_state` and `ProcessState`.
+`process_state` and `ProcessState`. Two more list without reading:
+[`run_keys`](#a-suites-runs-by-key-run_keys), which returns a `RunKeys` of
+`RunKey`s, a suite's stored runs by `RunKey.key` and `RunKey.day`, and
+[`record_status`](#the-recorder-as-record-status-reads-it-record_status), what
+`digline record status` reads, as `TenantRecorder`s whose `SuiteRecordings`
+carry `SuiteRecordings.not_recorded`, `SuiteRecordings.imported` and
+`SuiteRecordings.since_last_import`.
 And a series' spend, [read before a run](#runusage-and-what-a-line-means):
 `series_spent`, which returns a `Series` whose `Series.every_cost_known` says
 whether its sum is the whole bill and whose `Series.unfinished` is how many
@@ -1010,6 +1016,16 @@ The totals cross a boundary; the per-call counts on a recorded response do not
   **`None`** where digline cannot know whether a call was made: a judged check
   whose judge is not one `judge_totals` can read, such as a judge written as a
   function, or a `Billable` judge that keeps no `raised_calls`.
+  **A resumed run's judges' line is its last leg's** (#1208). The journal
+  carries each case's target bill and not its judges', so the earlier legs'
+  judge calls are on no line. `every_call_seen` is then `False` where a case
+  reused from an earlier leg holds a judged verdict that is not `error`, and
+  `None` where none does, because a retried case may have asked a judge before
+  it errored. `digline run` says why after the bill, as
+  `digline.wire.RESUMED_JUDGES`. A run document records no resume, so the
+  report says the figure is a lower bound, *at least*, and not why. Schema
+  train 27 carries the judges' bill on each journal record
+  ([ADR 0085](adr/0085-schema-train-27.md) §3).
 - **`every_cost_known` is `False`** where a call is on the line and its cost is
   not known: a `Response` whose `cost_usd` is `None`, a target that returned
   something that is not a `Response`, and a provider reply whose usage the
@@ -3539,6 +3555,85 @@ for as long as `JOURNAL_VERSION` does not move
   journalled has `cases_journalled` at `0`. So does a run refused before its
   first call that left its journal behind, which the reading does not tell
   apart (#1183).
+
+### A suite's runs by key: `run_keys`
+
+**`digline.host.run_keys(store, tenant, suite)`** returns a **`RunKeys`**:
+the suite's stored runs by key, without building one. It is for a program
+that reads a store and wants the keys and the days, which
+[`suite_runs`](#reading-and-promoting-from-a-program) gives only by reading,
+and projecting, every document.
+
+```python
+from digline.host import run_keys
+from digline.store import FileResultStore
+
+for listed in run_keys(FileResultStore(project_root), "acme", "support").keys:
+    print(listed.key, listed.day)
+```
+
+- **`keys`** is one **`RunKey`** per run, in `suite_runs`'s order: key
+  order, which is chronological where digline named the files.
+- **`RunKey.key`** is the stored file's name, the key `read_run` takes.
+- **`RunKey.day`** is `YYYY-MM-DD`, the date a key of `key_of`'s form begins
+  with, or `None` for a file named otherwise.
+- **`skipped`**, **`unreadable_count`** and **`misfiled`** are the scan's
+  exclusions, the same three counts `SuiteRuns` carries: files at another
+  schema by version, files this version cannot place, and files whose name is
+  not their run's key. Counts, never names.
+
+It costs the store's scan: each file is opened for its schema, its
+`created_at` and its `config_hash`, and no `Run` is built.
+
+**What it does not say.**
+- **Whether each run can be read.** A document the read would refuse is
+  listed here by key, and is in `suite_runs`'s `refused`, not its `runs`.
+- **Which run is the reference.** `suite_runs` reads the baseline for that.
+- **The time of day.** It is in the key, made safe as a file name, and the
+  slug cannot be turned back into a time; `read_run(ref).created_at` is the
+  time.
+- **Anything a run holds.**
+
+### The recorder, as `record status` reads it: `record_status`
+
+**`digline.host.record_status(root, *, tenant=None, loaded=None)`** returns
+one **`TenantRecorder`** per tenant, with its switch and its recordings: every
+tenant with a switch file or recordings, or `tenant` alone. `digline record
+status` calls it and prints it, and `--json` is
+`digline.wire.recorder_status_json` of it, so a program and the command read
+the recorder the same way.
+
+```python
+from digline.host import load_suite, record_status
+
+_, loaded = load_suite("suite.py", root=project_root)
+for tenant in record_status(project_root, loaded=loaded):
+    for recorded in tenant.suites:
+        print(recorded.suite, dict(recorded.not_recorded), recorded.since_last_import)
+```
+
+- **`TenantRecorder.suites`** is one **`SuiteRecordings`** per suite:
+  `calls`, `episodes`, `orphans`, and **`SuiteRecordings.not_recorded`**, the
+  calls every process said it did not record, counted by reason (`ceiling`,
+  `sampled out`, `off for this tenant`, `config invalid` and the others the
+  recorder names).
+- **`SuiteRecordings.since_last_import`** is how many of the suite's
+  recordings were written after its last import, and
+  **`SuiteRecordings.imported`** whether its draft holds any case from the
+  recordings: `False` is *never imported*, with the total beside it. Both are
+  read for the suite `loaded` names, what `load_suite` returned, and are
+  `None` for every other suite: *not read*, never *nothing arrived*.
+- `tenant` defaults to the suite's where `loaded` is given.
+
+**What it does not say.**
+- **Any recording.** It reads counts and sizes, and returns no payload.
+- **A call the recorder never saw.** A process that keeps no counts file is
+  counted in `uncounted`, not under a reason.
+- **What `since_last_import` is for a suite not named.** `None`.
+
+Under ADR 0087 the promise is on the fields, not on the sentences the command
+prints from them
+([ADR 0087](adr/0087-what-a-program-reading-a-store-may-rely-on.md) §2).
 
 ### Where `run --json` prints no run: the plan, and a run that stopped
 
