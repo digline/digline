@@ -1,7 +1,9 @@
 # ADR 0084 — Not recorded, and declared empty
 
 - Status: accepted 2026-12-11
-- Shipped: unreleased
+- Shipped: 1.8.0 — §1, and §3.2's order in `sighting` for a document that
+  names no writer. §2, the rest of §3 (`reported`, what an old store sees,
+  the journal) and §4 are not built
 - Date: 2026-12-11
 - Opens: two fields of `SystemConfig`, `reported` and `reviewed`, asked of
   schema train 27; `JOURNAL_VERSION` with the same train, because the journal

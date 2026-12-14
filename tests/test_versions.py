@@ -525,6 +525,14 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.7.1": (
+            "the release before 1.8.0, told as history: its paragraph in the "
+            "Status block, the walkthrough's note on why it was not owed for "
+            "it, the cut that entered pytest-digline's comment lines, the "
+            "release that pinned the fixed glibc and since which After the "
+            "tag reads the scan's counts, and the owed row's account of what "
+            "it accepted"
+        ),
         "1.7.0": (
             "the release before 1.7.1, told as history: its paragraph in the "
             "Status block, the walkthrough of `--allow-run` added for its tag "
@@ -1200,6 +1208,8 @@ RECORDED: dict[str, dict[str, str]] = {
         "1.7.0": "'From 1.7.0, `--run latest` is the newest run that measured "
         "the suite' and a note 'from 1.7.0' — the release each changed in, "
         "told as history",
+        "1.7.1": "'in 1.7.0 and 1.7.1 the re-judge judged them' — the two "
+        "releases that accepted a partial measurement, told as history",
         "0.10.0": "'Until 0.10.0 the only way to find out was to pay the "
         "target' — the release `rejudge` arrived in, said as history on its own "
         "page",
@@ -1492,10 +1502,8 @@ RECORDED: dict[str, dict[str, str]] = {
     "docker/Dockerfile": {
         "0.9.0": "digline-openai's version, pinned to its own pyproject by "
         "tests/test_docker.py",
-        "0.10.0": "digline-bedrock's version, pinned to its own pyproject by "
-        "tests/test_docker.py",
-        "0.11.0": "digline-anthropic's version, pinned to its own pyproject by "
-        "tests/test_docker.py",
+        "0.11.0": "digline-anthropic's and digline-bedrock's version, each "
+        "pinned to its own pyproject by tests/test_docker.py",
         "25.0.1": "the pip the python:3.12-slim base bundled on a dated day, "
         "not a digline version",
         "26.2.2": "the pip the image upgrades to, held to an exact version by "

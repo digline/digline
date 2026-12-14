@@ -239,17 +239,9 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted before its code: `--from-suite` and `rejudged_from_suite` "
         "exist in no file, and ride schema train 27 (ADR 0085)"
     ),
-    "0084-not-recorded-and-declared-empty": (
-        "accepted before its code: §1, §2 and §3.2's order are owed to 1.8.0, "
-        "and `reported` and `reviewed` exist in no file and ride schema train 27"
-    ),
     "0085-schema-train-27": (
         "the train it orders has not started: `SCHEMA_VERSION` is 26 and "
         "`_STEPS` has no step keyed on 26"
-    ),
-    "0086-checking-a-reference-without-its-run": (
-        "its code is on main and no release carries it: `digline reference` "
-        "arrives with the next minor"
     ),
 }
 

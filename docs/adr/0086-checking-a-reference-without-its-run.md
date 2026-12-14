@@ -1,7 +1,7 @@
 # ADR 0086 — Checking a reference without its run
 
 - Status: accepted 2026-12-12
-- Shipped: unreleased
+- Shipped: 1.8.0
 - Date: 2026-12-12
 - Opens: a command, `digline reference`, and its `--json`, a new command's
   output under the contract's rule for a new command, so `OUTPUT_VERSION`
