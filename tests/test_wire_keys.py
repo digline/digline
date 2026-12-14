@@ -109,6 +109,13 @@ from digline.wire.contract import (  # pyright: ignore[reportPrivateUsage]
     _OneOf,  # pyright: ignore[reportPrivateUsage]
     _Type,  # pyright: ignore[reportPrivateUsage]
 )
+from digline.wire.launch import (
+    RunCheck,
+    RunCheckEstimate,
+    RunStopped,
+    run_check_json,
+    run_stopped_json,
+)
 from digline.wire.promotion import PromotionCheck, promotion_check_json
 from digline.wire.record_compare import (
     ComparedAnswer,
@@ -1335,6 +1342,78 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
                 held,
                 projected=True,
                 asked=(ConditionAsked("config_hash", False, "run k was produced"),),
+            )
+        ),
+    )
+
+    # `run --check --json`: a plan with an estimate and a partial measurement,
+    # and one with neither. (ADR 0087 §4)
+    planned = RunCheck(
+        tenant="acme",
+        suite="qa",
+        cases=2,
+        samples=3,
+        target_calls=6,
+        reused=0,
+        calibration_calls=0,
+        reviewed_calls=0,
+        judge_calls_at_least=False,
+        sentence="tenant 'acme' · 2 cases × 3 samples = 6 calls to the target",
+        partial=Partial(
+            cases=("c1",), samples=3, suite_samples=3, suite_config_hash="h"
+        ),
+        max_cost=0.5,
+        estimate=RunCheckEstimate(
+            from_run="k", usd=0.06, every_cost_known=None, same_config=True
+        ),
+        no_estimate=None,
+    )
+    yield ("run_check_json", "run_check", run_check_json(planned))
+    yield (
+        "run_check_json no estimate",
+        "run_check",
+        run_check_json(
+            dataclasses.replace(
+                planned,
+                partial=None,
+                max_cost=None,
+                estimate=None,
+                no_estimate="this suite has no stored run to read one from",
+            )
+        ),
+    )
+
+    # A run that stopped before it was written: a ceiling with its figures,
+    # and a refusal that left no journal. (ADR 0087 §5)
+    yield (
+        "run_stopped_json ceiling",
+        "run_stopped",
+        run_stopped_json(
+            RunStopped(
+                tenant="acme",
+                suite="qa",
+                run="k",
+                reason="series_ceiling",
+                journal="k",
+                cases_journalled=1,
+                spent_usd=0.03,
+                ceiling_usd=0.02,
+                series="s",
+            )
+        ),
+    )
+    yield (
+        "run_stopped_json refused",
+        "run_stopped",
+        run_stopped_json(
+            RunStopped(
+                tenant="acme",
+                suite="qa",
+                run="k",
+                reason="refused",
+                journal=None,
+                cases_journalled=None,
+                refusal="RefusedError",
             )
         ),
     )

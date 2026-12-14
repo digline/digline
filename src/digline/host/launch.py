@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from digline.core import Artifact
+from digline.core.run import key_of
 from digline.host.artifacts import read_artifacts, read_pinned
 from digline.host.estimate import Estimate, estimate
 from digline.host.measure import (
@@ -38,10 +39,19 @@ from digline.host.measure import (
     measure,
     prepare,
 )
+from digline.host.unfinished import unfinished_runs
 from digline.run import CallPlan, Suite, Target
 from digline.store import Pending
+from digline.wire.launch import RunCheck, RunCheckEstimate, RunStopped, StopReason
 
-__all__ = ["Planned", "count_refusal", "plan_run", "run_planned"]
+__all__ = [
+    "Planned",
+    "count_refusal",
+    "plan_run",
+    "run_check_of",
+    "run_planned",
+    "stopped_of",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,4 +203,70 @@ def count_refusal(
         f"{field}={given} does not match this suite, which "
         f"plans {expected} calls to the target. {plan.sentence()}. A suspended "
         "case is not counted, because it is never called."
+    )
+
+
+def run_check_of(planned: Planned, *, max_cost: float | None) -> RunCheck:
+    """What `run --check` says of `planned`, as a value `run_check_json`
+    renders: the calls the plan counts, the ceiling the run would be given,
+    and the estimate read or why there is none. Asks nothing that `run
+    --check` does not already ask. (ADR 0087 §4)"""
+    plan = planned.plan
+    found = planned.estimate
+    return RunCheck(
+        tenant=planned.suite.tenant,
+        suite=planned.suite.name,
+        cases=plan.cases,
+        samples=plan.samples,
+        target_calls=plan.target_calls,
+        reused=plan.reused,
+        calibration_calls=plan.calibration_calls,
+        reviewed_calls=plan.reviewed_calls,
+        judge_calls_at_least=plan.calibration_minimum or plan.reviewed_minimum,
+        sentence=plan.sentence(),
+        partial=planned.prepared.header.partial,
+        max_cost=max_cost,
+        estimate=None
+        if found.key is None
+        else RunCheckEstimate(
+            from_run=found.key,
+            usd=found.usd,
+            every_cost_known=found.every_cost_known,
+            same_config=found.same_config,
+        ),
+        no_estimate=found.why if found.key is None else None,
+    )
+
+
+def stopped_of(
+    store: JournallingStore,
+    planned: Planned,
+    *,
+    reason: StopReason,
+    spent_usd: float | None = None,
+    ceiling_usd: float | None = None,
+    series: str | None = None,
+    refusal: str | None = None,
+) -> RunStopped:
+    """`planned`, stopped before it was written, with the journal it left:
+    the row `unfinished_runs` has under the run's key, or none. Read after
+    the stop, so a journal the stop left is found and one it never opened is
+    not. (ADR 0087 §5)"""
+    suite = planned.suite
+    key = key_of(planned.prepared.created_at, planned.prepared.header.config_hash)
+    row = next(
+        (r for r in unfinished_runs(store, suite.tenant, suite.name) if r.key == key),
+        None,
+    )
+    return RunStopped(
+        tenant=suite.tenant,
+        suite=suite.name,
+        run=key,
+        reason=reason,
+        journal=None if row is None else row.key,
+        cases_journalled=None if row is None else row.cases_journalled,
+        spent_usd=spent_usd,
+        ceiling_usd=ceiling_usd,
+        series=series,
+        refusal=refusal,
     )

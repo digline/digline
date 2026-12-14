@@ -17,6 +17,11 @@
   the process and the host that opened it, and `run` says whether that
   process is running; a `.digline/.gitignore` the user already had is now
   checked with git, not assumed
+- Amended: 2026-12-14, by
+  [ADR 0087](0087-what-a-program-reading-a-store-may-rely-on.md) §1, in §5.
+  A leg's process id and host are read by a public API,
+  `digline.host.unfinished_runs`, and stay in the journal for as long as
+  `JOURNAL_VERSION` does not move. They are no longer diagnostic only
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) (the
   perimeter is a directory, and the payload stays where it is born);
   [ADR 0003](0003-artifacts-travel-only-when-the-suite-says-so.md) §3
@@ -286,6 +291,14 @@ records the process id and the host that opened it, outside the facts
 `differences` compares, and a plain `run` says whether the newest leg's
 process is still running, has ended, or cannot be told from here. The
 invitation to `--resume` stays an invitation.
+
+*Amended 2026-12-14, by [ADR 0087](0087-what-a-program-reading-a-store-may-rely-on.md)
+§1, the paragraph above kept as written.* The process id and the host are not
+diagnostic only any more: `digline.host.unfinished_runs` reads them, and what
+it says of the process, for a program. They stay in the journal for as long as
+`JOURNAL_VERSION` does not move. The reading is of the moment and at best, and
+its words may grow in a minor. They are still outside the facts `differences`
+compares, and still refuse nothing.
 
 ### 6. When a resume is refused, and why the list has that shape
 

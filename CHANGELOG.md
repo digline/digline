@@ -58,6 +58,28 @@ notes under them are this file, verbatim.
 
   No key of any `--json` moved, and `SCHEMA_VERSION`, `OUTPUT_VERSION` and
   `JOURNAL_VERSION` stay where they were.
+- **What a program reading a store may rely on**, decided in [ADR
+  0087](docs/adr/0087-what-a-program-reading-a-store-may-rely-on.md):
+  - a journal's `pid` and `host` stay in it for as long as `JOURNAL_VERSION`
+    does not move, the reading of the process is of the moment and at best,
+    and its words may grow in a minor, an unknown one read as `unknown`;
+  - `Diffed`'s promise is on its fields, and the text of `lines()`, `header`,
+    `sentence` and `summary` may change in a minor;
+  - `Declared` may gain a set in a minor.
+
+  `docs/api.md` also names `series_spent`, `series_ceiling`, `Series`,
+  `SeriesCeiling`, `Headline.unjudged_causes`, `Comparison.deltas` and the
+  five fields of `AssertionDelta` a program keys on. It no longer says
+  `Series.unfinished` counts what `unfinished_runs` returns: it counts every
+  journal, one whose run is already written included.
+- **`digline run --check --json` prints the plan** instead of being refused
+  with 64: the counts, the ceiling, and the estimate with the run it was read
+  from, or why there is none. Exit 0, nothing called, nothing written.
+- **`digline run --json` says why a run stopped before it was written**,
+  where it printed nothing: `reason` is `max_cost`, `series_ceiling`,
+  `interrupted` or `refused`, `journal` is the key of the journal it left,
+  and the exit code and the stderr sentence are as before. Two documents of
+  their own where none was printed: `OUTPUT_VERSION` stays 8.
 
 ## digline-mcp — unreleased
 

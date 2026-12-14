@@ -30,6 +30,15 @@ from digline.wire.contract import (
 )
 from digline.wire.diff import check_json, diff_json, interval_json
 from digline.wire.explain import explain_json, fact_json
+from digline.wire.launch import (
+    STOP_REASONS,
+    RunCheck,
+    RunCheckEstimate,
+    RunStopped,
+    StopReason,
+    run_check_json,
+    run_stopped_json,
+)
 from digline.wire.log import log_json
 from digline.wire.promotion import PromotionCheck, promotion_check_json
 from digline.wire.record_compare import (
@@ -118,6 +127,13 @@ __all__ = [
     "interval_json",
     "log_json",
     "promotion_check_json",
+    "STOP_REASONS",
+    "RunCheck",
+    "RunCheckEstimate",
+    "RunStopped",
+    "StopReason",
+    "run_check_json",
+    "run_stopped_json",
     "record_compare_json",
     "reference_check_json",
     "recorder_status_json",

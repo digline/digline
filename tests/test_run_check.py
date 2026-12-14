@@ -265,13 +265,41 @@ def test_a_finished_journal_is_named_and_left_for_run_to_remove(
     assert not pending.exists() or not any(pending.iterdir())
 
 
-def test_json_is_refused_because_no_form_says_a_plan(root: Path) -> None:
-    code, said = checked(root, "--json")
-    assert code == 64, said
-    assert said == [
-        "digline: --json is for the run run writes, and --check writes none: the "
-        "plan and the estimate are lines on standard error. Drop --json"
-    ]
+def test_json_prints_the_plan_and_still_writes_nothing(root: Path) -> None:
+    """`--check --json`, refused until ADR 0087 §4: the plan on stdout, every
+    line `--check` says still on stderr, nothing called and nothing written.
+    Then, after a run the check can read, the estimate it read."""
+    arm(root)
+    before = tree(root)
+    done = cli(root, "run", "--suite", "suite.py", "--check", "--json")
+    assert tree(root) == before, done.stderr
+    disarm(root)
+    assert done.returncode == 0, done.stderr
+    assert done.stderr.splitlines()[-1] == LAST
+    plan = json.loads(done.stdout)
+    assert {k: plan[k] for k in ("tenant", "suite", "cases", "samples")} == {
+        "tenant": "acme",
+        "suite": "support",
+        "cases": 3,
+        "samples": 1,
+    }
+    assert plan["target_calls"] == 3
+    assert plan["sentence"] == PLAN.removeprefix("digline: ")
+    assert plan["estimate"] is None
+    assert plan["no_estimate"] == "this suite has no stored run to read one from"
+
+    code, _ = ran(root)
+    assert code == 0
+    (written,) = (root / ".digline" / "acme" / "runs" / "support").glob("*.json")
+    arm(root)
+    again = cli(root, "run", "--suite", "suite.py", "--check", "--json")
+    disarm(root)
+    assert again.returncode == 0, again.stderr
+    estimate = json.loads(again.stdout)["estimate"]
+    assert estimate["from_run"] == written.stem
+    assert estimate["usd"] > 0
+    assert estimate["every_cost_known"] is True
+    assert json.loads(again.stdout)["no_estimate"] is None
 
 
 def test_the_control_the_armed_client_fails_a_run(root: Path) -> None:
