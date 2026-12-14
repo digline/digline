@@ -30,6 +30,13 @@ notes under them are this file, verbatim.
   document carry no answers, so no time. It is never a zero and never an
   empty cell. **The judge's time is not recorded**, and every section says
   so in one line: no document carries it, and none of this pretends to.
+- **`docs/metrics.md` says how to measure a system that may abstain**, with
+  what digline has: coverage as `PassRate` over a check that passes where the
+  system decided, the error among the decided cases as one minus `Accuracy`
+  over a check that is `error` where it abstained, and the time per case
+  from the entry above. Three limits are written beside it: an abstention
+  and a real error are one count, one aggregate reads one check, and with
+  several samples a case is what its samples folded to.
 
 ## 1.8.0 — 2026-12-14
 

@@ -834,6 +834,138 @@ against `refund`, and nothing counts it for `billing`. Which class each
 misrouted case went to is in its `equals` verdict's reason, one case at a
 time.
 
+### A system that may abstain
+
+A classifier that is allowed to say *I don't know* is read with three
+numbers. These are: **coverage**, the share of cases it decides on its own;
+**the error among the cases it decided**; and **the time per case**.
+digline has no aggregate made for this. The three are built from what it
+has: two checks of your own and two aggregates over them, and the run's
+recorded answers.
+
+```python
+from dataclasses import dataclass
+
+from digline.core import (
+    TEXT_ONLY,
+    Accuracy,
+    AssertionBase,
+    EvaluatorInputs,
+    OutputKind,
+    PassRate,
+    Verdict,
+)
+from digline.run import Case, Suite
+
+ABSTAINED = "undecided"
+
+
+@dataclass(frozen=True, slots=True)
+class Decided(AssertionBase):
+    """Passes where the system gave an answer of its own."""
+
+    name: str = "decided"
+    threshold: float = 1.0
+    tolerance: float | None = None
+    accepts: frozenset[OutputKind] = TEXT_ONLY
+
+    def __call__(self, inputs: EvaluatorInputs) -> Verdict:
+        if (err := self._accept(inputs.output)) is not None:
+            return err
+        assert isinstance(inputs.output, str)
+        said = inputs.output.strip()
+        return self._binary(said != ABSTAINED, f"answered {said!r}")
+
+
+@dataclass(frozen=True, slots=True)
+class RightIfDecided(AssertionBase):
+    """The answer against the expected one, and `error` where the system
+    abstained: an abstention is not a wrong answer."""
+
+    name: str = "right_if_decided"
+    threshold: float = 1.0
+    tolerance: float | None = None
+    accepts: frozenset[OutputKind] = TEXT_ONLY
+
+    def __call__(self, inputs: EvaluatorInputs) -> Verdict:
+        if (err := self._accept(inputs.output)) is not None:
+            return err
+        assert isinstance(inputs.output, str)
+        said = inputs.output.strip()
+        if said == ABSTAINED:
+            return self._error("the system abstained")
+        return self._binary(said == inputs.expected, f"answered {said!r}")
+
+
+suite = Suite(
+    tenant="acme",
+    environment="staging",
+    name="triage",
+    assertions=[Decided(), RightIfDecided()],
+    run_assertions=[
+        PassRate(over="decided", threshold="3/4", tolerance="1/20"),
+        Accuracy(over="right_if_decided", threshold="9/10", tolerance="1/20"),
+    ],
+    cases=[
+        Case(id="a", expected="refund", label="positive"),
+        Case(id="b", expected="refund", label="positive"),
+        Case(id="c", expected="refund", label="positive"),
+        Case(id="d", expected="refund", label="positive"),
+    ],
+    record_responses=True,
+)
+```
+
+- **Coverage is `pass_rate`**, over `decided`.
+- **The error among the decided cases is one minus `accuracy`**, over
+  `right_if_decided`. An abstention makes that check `error`, and `Accuracy`
+  leaves an errored case out of its denominator (`errored_excluded`). So the
+  figure is counted over the cases the system decided, and only those. Every
+  case is marked `label="positive"`, as for a classifier with more than two
+  classes above: the mark says *this case should agree*.
+- **The time per case** is the section *Time per case, the target's* in
+  `digline report` and `digline explain`, and `case_latency` in their
+  `--json`. It is read from the recorded answers, which is why the suite sets
+  `record_responses`.
+
+Where the system answers `refund`, `undecided`, `billing` and `refund` to the
+four cases, the run reads:
+- `pass_rate` 0.75: three cases decided out of four;
+- `accuracy` 2/3, with `1 could not be judged` in its reason: two right out
+  of the three decided;
+- an error among the decided cases of 1/3.
+
+**Three limits, which this recipe does not remove.**
+
+- **An abstention and a real error are one count.** In `Accuracy` both are
+  `errored_excluded`, and its reason says *could not be judged* for both.
+  In `PassRate` both count as not passed, so a target that failed on a case
+  lowers coverage as an abstention would. The two figures cannot tell a
+  system that declined from a system that broke. Each case's `decided` and
+  `right_if_decided` verdicts can, one case at a time, in their reasons.
+- **One aggregate reads one check.** `over` names a single check per case,
+  so the two figures are two aggregates over two checks, each with its own
+  threshold. No aggregate states the pair together.
+- **With several samples, a case is what its samples folded to.** A case
+  answered in some samples and abstained in others is not counted as part
+  decided. Each check's verdict is folded over the samples first, and the
+  fold decides the case:
+  - its score is the mean of the samples that were judged, held to the
+    check's threshold. At the threshold of `1.0` above, `decided` passes only
+    where every sample answered;
+  - an errored sample counts against agreement and never for it. Below the
+    suite's `min_agreement` the folded verdict is `error`, so a case whose
+    abstentions broke the agreement leaves the denominator of `accuracy` as
+    an abstaining case does.
+
+  The same holds for a flag a check writes into its metadata. A value that is
+  not a number survives the fold only where every sample wrote the same one,
+  and is dropped otherwise. So a custom aggregate that reads such a flag from
+  the metadata finds it missing exactly on the cases that wavered.
+
+There is no status of its own for an abstention. The recipe borrows `error`
+for one, and the first limit is what that costs.
+
 ---
 
 ---
