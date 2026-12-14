@@ -64,12 +64,14 @@ def project(run: Run, mint: Minter) -> Run:
       `Run` built by hand with a stamp and no answers passes. Nothing on the
       value says that `promote_baseline` returned it, and nothing here can.
 
-    **An empty `promoted_at` is not, by itself, *not promoted*.** The field
-    and `digline_version` arrived together, at schema 10 (ADR 0014 §3), so a
-    document that names no writer was written before any promotion was
-    stamped: a reference whose promotion time was not recorded, and it is
+    **An empty `promoted_at` is not, by itself, *not promoted*.** What is
+    checked is whether the document names its writer. One that names none is
+    read as a reference whose promotion time was not recorded, and it is
     projected without one. A writer named and no stamp is refused, because
-    that writer stamps every promotion it makes. (ADR 0084 §1)
+    that writer stamps every promotion it makes. The field and
+    `digline_version` arrived together, at schema 10 (ADR 0014 §3), which is
+    why the writer is what is read; the check does not read when the document
+    was written, so any document that names no writer passes it. (ADR 0084 §1)
 
     **Why these two are this function's and not `project_served`'s.** Their
     reason is ADR 0034 §2's: start from a promotion, and inherit its refusals
