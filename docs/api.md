@@ -61,7 +61,8 @@ returns an `Unfinished` per run that was started and never written, beside
 `process_state` and `ProcessState`.
 And a series' spend, [read before a run](#runusage-and-what-a-line-means):
 `series_spent`, which returns a `Series` whose `Series.every_cost_known` says
-whether its sum is the whole bill, and `series_ceiling`, which returns a
+whether its sum is the whole bill and whose `Series.unfinished` is how many
+rows `unfinished_runs` returns, and `series_ceiling`, which returns a
 `SeriesCeiling` whose `SeriesCeiling.spent` says whether the run is refused.
 `digline.wire` is the machine surface: `OUTPUT_VERSION`, the exit codes, and the
 functions that build every `--json` and every MCP response. A script that loads
@@ -1039,7 +1040,11 @@ it spent, the target's line with the earlier legs' and the judges' share, and
 above `USD` raises `digline.run.CostCeilingReached` before the next case. It
 is a `RefusedError` whose `done`, `declared`, `spent_usd` and `ceiling_usd`
 are the facts its sentence says; `digline run --max-cost USD` prints it with
-the `--resume` command and exits 2. A ceiling that is not a positive finite
+the `--resume` command and exits 2. **It stops after the case that crossed the
+ceiling, never inside it**, so a run can spend more than its ceiling by at
+most one case, that case's target calls and judges together. And how much one
+case costs is not known before it is made: the cost is read from what the
+calls report, and nothing a target or a judge declares bounds it. A ceiling that is not a positive finite
 number is refused before the first call, by
 `digline.run.refuse_cost_ceiling(max_cost)`, which raises `RefusedError` for
 one and returns for `None` or a positive finite figure: `execute()` calls it,
@@ -1082,6 +1087,12 @@ where that is lower, passed as `execute(max_cost=…)`. `digline where --json`
 and `digline explain --json` carry the series the run they read names as
 `series`, `{name, runs, usd, every_cost_known, unfinished_runs}`, or `null`.
 ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
+**The series' ceiling is held the same way, and can be passed the same way.**
+The run is given what is left as its `--max-cost`, so it stops after the case
+that crossed it, and the series can end above its ceiling by at most that
+case. And what a run that did not finish spent is in no sum, because its
+journal names no series and does not carry the judges' bill: a series can
+then be above its ceiling with `series_spent` saying it is below.
 
 In a sum, `False` wins over `None` and `None` over `True`, across cases,
 judges and the legs of a resumed run. `None` is also what a document written
@@ -3462,9 +3473,9 @@ Each of those is in `REFUSALS`.
 **`Unfinished`** per run of `suite` that was started and never written, in key
 order, which is the order they started in. It reads the
 [journal](#the-run-that-was-killed) through a `FileResultStore`. It needs no
-suite file, and it writes nothing. `Series.unfinished` is not how many rows
-it has: that count is every journal of the suite, a journal whose run file is
-already written included, which this reading leaves out.
+suite file, and it writes nothing. `Series.unfinished` is how many rows it
+has, read through it: a journal whose run file is already written is a run
+that finished, and neither counts it.
 
 ```python
 from digline.host import unfinished_runs
@@ -3573,7 +3584,9 @@ error are the ones the command already gave. It carries `tenant`, `suite`,
 
 Not a stop: a request refused before the plan, which still prints nothing; a
 failure nobody anticipated, exit `70`; and a signal the process does not
-catch, after which nothing can print.
+catch, after which nothing can print. **A `SIGTERM` is one of those**: `digline
+run` installs no handler for it, so a run ended that way prints no document,
+under `--json` or not, and leaves its journal for `unfinished_runs` to find.
 
 ### A comparison's rows, for a program
 

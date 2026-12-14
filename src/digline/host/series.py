@@ -27,6 +27,7 @@ from dataclasses import dataclass
 
 from digline.core.refused import RefusedError
 from digline.core.run import Run
+from digline.host.unfinished import unfinished_runs
 from digline.store.file_store import checked_name
 from digline.store.protocol import ResultStore, SupportsJournal
 from digline.wire.series import Series, series_qualified
@@ -87,9 +88,11 @@ def series_spent(store: ResultStore, tenant: str, suite: str, name: str) -> Seri
         runs=len(runs),
         usd=usd,
         every_cost_known=every_cost_known,
+        # Read as `unfinished_runs` reads it, so the count and the rows agree:
+        # a journal whose run file is already written is a run that finished.
         # A store that cannot journal holds no run that did not finish.
         unfinished=(
-            len(store.pending(tenant, suite))
+            len(unfinished_runs(store, tenant, suite))
             if isinstance(store, SupportsJournal)
             else 0
         ),
