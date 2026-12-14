@@ -85,6 +85,18 @@ notes under them are this file, verbatim.
   crossed it, so a run can spend more by at most one case, and that a case's
   cost is not known before it is made. `docs/api.md` says that a `SIGTERM`
   prints no stop document: `digline run` installs no handler for it.
+- **Two more readings for a program that reads a store**, in `docs/api.md`,
+  each with what it does not say:
+  - **`digline.host.run_keys(store, tenant, suite)`** returns a `RunKeys`:
+    a suite's stored runs by key and day, in `suite_runs`'s order and with
+    the scan's exclusions, without building a run. `suite_runs` read and
+    projected every document for the same keys.
+  - **`digline.host.record_status(root, *, tenant, loaded)`** returns what
+    `digline record status` reads: each tenant's recordings, the calls not
+    recorded counted by reason, and with a suite, the recordings since its
+    last import. The command now calls it.
+
+  The promise is on the fields, under ADR 0087. No version moves.
 
 ### Fixed
 
