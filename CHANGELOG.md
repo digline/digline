@@ -46,6 +46,9 @@ notes under them are this file, verbatim.
   recorded answers, and a projection carries none. The floor owes the core
   release that carries `run_json(run=)`, raised in this package's own
   release once that core is on PyPI.
+- **The alarm at start names that core**: `NEEDS_CORE` reads the argument
+  `run` of `run_json`, which an older core does not take, and refuses to
+  start against one, saying the core to install.
 
 ## 1.8.0 — 2026-12-14
 
