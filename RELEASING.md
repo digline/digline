@@ -489,6 +489,7 @@ tag.
 
 | Package | Owed because | Raise to | Then |
 |---|---|---|---|
+| `digline-mcp` | `run` passes `run_json(run=)`, for each case's target time, first in the core's next minor; against 1.8.0 the call raises `TypeError` | `1.9.0` | raised in this package's own release pull request, after the index serves 1.9.0, which deletes this row |
 
 *Noted 2026-12-04 (P-1771), the rows above kept as written:* 1.5.0's tag
 publishes the core alone, by Alessandro Prandini's brief of that day, so no
@@ -7411,6 +7412,15 @@ then an issue about another release was left open and only named in the run's
 notices, so a superseded release's issue could be closed by nothing but a
 person, and closing it as *superseded* while what it reported was still true
 would have been a false close.
+
+**The run that closes the issue first rewrites its title and body to its own
+reading**, which ticks every line and says the runbook is done, and only then
+closes it. *Added 2026-12-14.* Until then the closing run left the title and
+body of the run before it, and wrote its own reading in a comment. So #1179
+and #1192, the follow-ups of 1.7.1 and 1.8.0, were closed with a body that
+left the action's line unticked and a title that named it undone. Anyone who read the issue and
+not its last comment read an open step on a closed issue.
+`tests/test_release_followup.py` holds the order in the workflow's step.
 
 **Five of the seven are asked only about the newest release**, and this is
 what keeps such an issue from being immortal. The example locks, the `<minor>`

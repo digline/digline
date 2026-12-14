@@ -164,26 +164,31 @@ MEASURES = ToolAnnotations(
 
 
 #: The core this server reads, by the newest thing it reads that an older core
-#: does not carry: `count_refusal`, which `digline.host` exports from 1.7.0
-#: (ADR 0081 §4). Until 2026-12-10 it was `refuse_partial`, from the same
-#: release (ADR 0076 §5). Until 2026-12-09 it was `slow_import_notes`, which
-#: `digline.host` exports from the release after 1.4.0 (ADR 0071), and before
-#: 2026-12-03 `where`'s `idle_checks`, from 1.3.0; the newer name implies
-#: both. The floor in `pyproject.toml` is the rule, owed at the cut until that
-#: release; this is the alarm, for an environment that installed around it,
-#: so that the server says so at start and not in the middle of a call.
+#: does not carry: the argument `run` of `digline.wire.run_json`, which `run`
+#: passes for each case's target time, from the core's next minor. It is an
+#: argument and not a name, so the alarm reads the signature. Until
+#: 2026-12-14 it was `count_refusal`, which `digline.host` exports from 1.7.0
+#: (ADR 0081 §4); until 2026-12-10 `refuse_partial`, from the same release
+#: (ADR 0076 §5); until 2026-12-09 `slow_import_notes`, which `digline.host`
+#: exports from the release after 1.4.0 (ADR 0071), and before 2026-12-03
+#: `where`'s `idle_checks`, from 1.3.0; the newer one implies the rest. The
+#: floor in `pyproject.toml` is the rule, owed at the cut until that release;
+#: this is the alarm, for an environment that installed around it, so that
+#: the server says so at start and not in the middle of a call.
 #: (P-1683, P-1762)
-NEEDS_CORE = "1.7.0"
+NEEDS_CORE = "1.9.0"
 
-#: The name `core_missing` looks for, in `digline.host`.
-_NEWEST_READ = "count_refusal"
+#: What `core_missing` looks for, as its sentence names it.
+_NEWEST_READ = "the argument run of digline.wire.run_json"
 
 
 def core_missing() -> str | None:
     """Why the installed core cannot serve these tools, or `None`."""
-    import digline.host as host_module
+    import inspect
 
-    if _NEWEST_READ in getattr(host_module, "__all__", ()):
+    import digline.wire as wire_module
+
+    if "run" in inspect.signature(wire_module.run_json).parameters:
         return None
     try:
         found = _distribution_version("digline")
@@ -892,6 +897,11 @@ def build_server(
             # (ADR 0004 §8.0, item 2; ADR 0011 §6)
             unpriced=measured.unpriced,
             mint=table_,
+            # Each case's target time, as the CLI passes it, so the two key
+            # sets stay equal; `run_json` leaves it out under `project`,
+            # because a time rides the recorded answers and a projection
+            # carries none.
+            run=measured.run,
             # What a partial measurement chose, its cases named by the tokens
             # the run carries under `project`. (ADR 0076 §2, §5)
             partial=(

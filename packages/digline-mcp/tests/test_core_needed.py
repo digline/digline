@@ -6,10 +6,11 @@ a call (P-1683). Since ADR 0071 the server also says a slow import with
 `slow_import_notes`, which 1.4.0 does not carry, and since ADR 0076 its
 `compare` refuses a partial measurement with `refuse_partial`, and since
 ADR 0081 its `run` asks the count with `count_refusal`, neither of which
-1.6.1 carries. The alarm looks for the newest name, which implies the older
-ones. The floor in `pyproject.toml` is the rule
-that keeps an older core out; this is the alarm for an environment that
-installed around the floor, and it sounds before any tool is served.
+1.6.1 carries. Its `run` now passes `run_json(run=)`, which 1.8.0 does not
+take, and the alarm reads that argument, which implies the older names. The
+floor in `pyproject.toml` is the rule that keeps an older core out; this
+is the alarm for an environment that installed around the floor, and it
+sounds before any tool is served.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-import digline.host as host_module
+import digline.wire as wire_module
 from digline_mcp import server
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -35,8 +36,10 @@ def test_this_workspace_s_core_is_served() -> None:
 def test_a_core_without_what_the_server_reads_is_refused_at_start(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    older = [name for name in host_module.__all__ if name != "count_refusal"]
-    monkeypatch.setattr(host_module, "__all__", older)
+    def older(ref: object, plan: object, *, errored_checks: int) -> object:
+        raise AssertionError("never called: the alarm reads the signature")
+
+    monkeypatch.setattr(wire_module, "run_json", older)
 
     def never(*args: object, **kwargs: object) -> object:
         raise AssertionError("the server was built against a core it cannot read")
@@ -47,8 +50,8 @@ def test_a_core_without_what_the_server_reads_is_refused_at_start(
     # The parser's own refusal, as for every flag this server refuses.
     assert stopped.value.code == 64
     said = capsys.readouterr().err
-    assert "digline-mcp needs digline 1.7.0 or later" in said
-    assert "Install digline>=1.7.0." in said
+    assert "digline-mcp needs digline 1.9.0 or later" in said
+    assert "Install digline>=1.9.0." in said
     assert "KeyError" not in said
 
 

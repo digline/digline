@@ -317,6 +317,7 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.checks[].case_id": ("c", gate.case),
         "$.facts[].assertion": ("c", gate.check),
         "$.facts[].case_id": ("c", gate.case),
+        "$.case_latency[].case_id": ("c", gate.case),
         "$.facts[].name": ("c", gate.check),
         "$.facts[].before": ("c", gate.token),
         "$.facts[].shape.assertion": ("c", gate.check),

@@ -2505,6 +2505,9 @@ _BASE: Mapping[str, Mapping[str, _Key]] = _derive(
     (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8, *_TIMINGS, *_PARTIAL),
 )
 
+#: Each case's target time on the surfaces, from the recorded answers.
+_CASE_TIME = "the target's time for each case, from its recorded answers"
+
 #: ADR 0086: a reference checked without its run, `digline reference --json`.
 _REFERENCE = "ADR 0086; a reference checked without its run, 2026-12-12"
 
@@ -2514,6 +2517,25 @@ _REFERENCE = "ADR 0086; a reference checked without its run, 2026-12-12"
 #: that is a bump. Empty until a release has written 8
 #: (`test_a_bump_since_the_last_release_leaves_added_empty`).
 _ADDED: tuple[_AddedKey, ...] = (
+    # Each case's target time, from the run's recorded answers: the median and
+    # the worst of their `latency_ms`, `null` for a case that recorded none.
+    # On `explain`, `null` as a whole where no run was passed; on `run`,
+    # absent under projection and where the caller passes no run, because a
+    # time rides the recorded answers and a projection carries none.
+    _AddedKey(
+        "explain", "case_latency", _k(_arr(_Obj("case_latency")), "null"), _CASE_TIME
+    ),
+    _AddedKey(
+        "run",
+        "case_latency",
+        _k(_arr(_Obj("case_latency")), optional=True),
+        _CASE_TIME,
+    ),
+    *_shape_added(
+        "case_latency",
+        {"case_id": _STR, "target": _k(_Obj("timing"), "null")},
+        _CASE_TIME,
+    ),
     # `digline reference --json`, a new command's document, so no bump
     # (ADR 0012 §8): the reference in force held against the suite in force
     # from its document alone. `not_asked` is never empty, which is why the

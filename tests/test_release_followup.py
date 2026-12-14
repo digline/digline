@@ -1087,6 +1087,29 @@ def test_the_issue_step_asks_again_before_it_opens_an_issue() -> None:
     assert step.count("gh issue create") == 1
 
 
+def test_a_closed_issue_carries_the_reading_that_closed_it() -> None:
+    """A passing run closed the issue under the title and body of the run
+    before: on 1.7.1's and on 1.8.0's, a closed issue showed an unticked line
+    and a title naming an undone step. The branch that closes now rewrites
+    both first, from this run's report, whose title says everything is done.
+    The shell is not run here, so this holds the order in the step."""
+    workflow = (ROOT / ".github" / "workflows" / "release-followup.yml").read_text(
+        encoding="utf-8"
+    )
+    step = workflow[
+        workflow.index("name: Open, rewrite or close this release's issue") :
+    ]
+    closing = step[step.index('elif [ "$ok" = "True" ]; then') :]
+    closing = closing[: closing.index("            else\n")]
+    edit = closing.index('gh issue edit "$mine" --title "$title" --body-file body.md')
+    assert edit < closing.index('gh issue close "$mine"')
+    done = followup.report([sound("a")], "1.8.0")
+    assert done["ok"] is True
+    assert done["title"] == (
+        "Release follow-up for v1.8.0: everything the runbook asks for is done"
+    )
+
+
 # --------------------------------------------------------------------------- #
 # 5. The example reports
 # --------------------------------------------------------------------------- #

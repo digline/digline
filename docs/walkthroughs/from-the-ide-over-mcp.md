@@ -534,6 +534,10 @@ Nothing in this group.
 
 What moved
 cap-9886a52f697cd007-1d630127 · llm_rubric failed at 0.000000, and a person said yes to the answer: the judge contradicts the person, and the case fails.
+
+Time per case, the target's
+  Not recorded: this document carries no recorded answers. A run of a suite that sets record_responses keeps the target's time with each answer, in that run's own document and in no other.
+  The judge's time is not recorded: no document carries it.
 ```
 
 The person said a return is a refund, and the judge, asked three times, said

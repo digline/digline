@@ -159,6 +159,8 @@ from digline.report.render import (
     unfailed_lines,
 )
 from digline.report.timings import (
+    case_time_heading,
+    case_time_lines,
     compare_timing_lines,
     diff_timing_lines,
     run_timing_lines,
@@ -595,6 +597,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                     ),
                     errored_checks=errored,
                     unpriced=measured.unpriced,
+                    # Each case's target time, from the answers it recorded.
+                    run=measured.run,
                 )
             )
         )
@@ -1118,6 +1122,8 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
                     notes=notes,
                     errored_checks=len(errored_verdicts(run)),
                     unpriced=unpriced,
+                    # The times the run it replayed recorded with its answers.
+                    run=run,
                 )
             )
         )
@@ -2051,6 +2057,13 @@ def cmd_explain(args: argparse.Namespace) -> int:
         say(timing_heading(read.run, locale=args.locale))
         for line in timed:
             say(f"  {line}")
+    # Each case's target time, from the answers the run recorded, and the
+    # line that says the judge's is recorded nowhere: always said, so a run
+    # that recorded no answer says so rather than saying nothing.
+    say()
+    say(case_time_heading(read.run, locale=args.locale))
+    for line in case_time_lines(read.run, locale=args.locale):
+        say(f"  {line}")
     # The judge's words, after the facts and in the terminal alone: read off
     # the run, never a fact, never in --json. (ADR 0012 §4, as amended
     # 2026-11-12)

@@ -85,7 +85,12 @@ from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
 from digline.report.partial import partial_line
 from digline.report.sheet import SHEET
 from digline.report.text import Locale, phrase, strings
-from digline.report.timings import run_timing_lines, timing_heading
+from digline.report.timings import (
+    case_time_heading,
+    case_time_lines,
+    run_timing_lines,
+    timing_heading,
+)
 
 __all__ = [
     "causes_text",
@@ -2573,6 +2578,19 @@ def _timings_block(run: Run, locale: Locale) -> str:
     return f'<section class="timings"><h2>{title}</h2><ul>{items}</ul></section>\n'
 
 
+def _case_time_block(run: Run, locale: Locale) -> str:
+    """Each case's target time, from its recorded answers, and the line that
+    says the judge's is not recorded. Always present: where no case recorded
+    a time, the section says so and how to record one, because a section that
+    vanished would read as a suite with no time to report. Read, never
+    judged."""
+    title = escape(case_time_heading(run, locale=locale))
+    items = "".join(
+        f"<li>{escape(line)}</li>" for line in case_time_lines(run, locale=locale)
+    )
+    return f'<section class="timings"><h2>{title}</h2><ul>{items}</ul></section>\n'
+
+
 #: The confidence the bound below is stated at.
 _CONFIDENCE = 0.95
 
@@ -4166,6 +4184,7 @@ def render_html(
         f"{_uncertain_block(run, locale, worse=worse)}"
         f"{_unfailed_block(run, locale)}"
         f"{_timings_block(run, locale)}"
+        f"{_case_time_block(run, locale)}"
         "</body>\n"
         "</html>\n"
     )
@@ -4525,17 +4544,30 @@ def _recorded_answers(run: Run, locale: Locale) -> str:
                 else f"{escape(case.case_id)} · {index}"
             )
             question = "" if response.input is None else response.input
+            # The target's time for this answer, as the answer recorded it:
+            # said as not recorded where it carries none, never as a zero.
+            took = (
+                phrase(locale, "answers.latency.unrecorded")
+                if response.latency_ms is None
+                else f"{response.latency_ms:.1f}"
+            )
             rows.append(
                 "<tr>"
                 f"<td><code>{label}</code></td>"
                 f"<td><pre>{escape(question)}</pre></td>"
                 f"<td><pre>{escape(response.output)}</pre></td>"
+                f"<td>{escape(took)}</td>"
                 "</tr>"
             )
     if not rows:
         return ""
     table = _table(
-        ("answers.column.case", "answers.column.input", "answers.column.output"),
+        (
+            "answers.column.case",
+            "answers.column.input",
+            "answers.column.output",
+            "answers.column.latency",
+        ),
         rows,
         locale,
     )
@@ -4618,6 +4650,7 @@ def render_run_html(
         f"{_uncertain_block(run, locale)}"
         f"{_unfailed_block(run, locale)}"
         f"{_timings_block(run, locale)}"
+        f"{_case_time_block(run, locale)}"
         f"{_recorded_answers(run, locale)}\n"
         "</body>\n"
         "</html>\n"

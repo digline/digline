@@ -240,10 +240,12 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
-        "1.7.0": "NEEDS_CORE, the oldest core the server reads since "
-        "digline-mcp 0.12.0, and the comment that names the core that first "
-        "exports `count_refusal`: a floor and history, not a claim of the "
+        "1.9.0": "NEEDS_CORE, the core's next minor, the first to take "
+        "`run_json(run=)`: the floor owed at the cut, not a claim of the "
         "current release",
+        "1.7.0": "the comment on NEEDS_CORE, which names the core that first "
+        "exports `count_refusal`, NEEDS_CORE from digline-mcp 0.12.0: history, "
+        "not a claim of the current release",
         "1.5.0": "NEEDS_CORE, the oldest core the server reads, and the "
         "comments that name the delta-pass over 1.5.0 as what found F1 and F4: "
         "a floor and history, not a claim of the current release",
@@ -525,6 +527,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.9.0": (
+            "the core's next minor, named in the table owed at the cut as the "
+            "floor digline-mcp owes for `run_json(run=)`: a promise the cut "
+            "keeps, not a release, and the cut deletes the row"
+        ),
         "1.7.1": (
             "the release before 1.8.0, told as history: its paragraph in the "
             "Status block, the walkthrough's note on why it was not owed for "

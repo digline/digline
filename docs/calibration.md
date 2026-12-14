@@ -159,6 +159,10 @@ said-no · llm_rubric passed at 0.900000, and a person said no to the answer: th
 bad-1 · llm_rubric is under its bar at 0.000000. The bar is 0.700000.
 bad-2 · llm_rubric is under its bar at 0.000000. The bar is 0.700000.
 unsure · llm_rubric could not be judged.
+
+Time per case, the target's
+  Not recorded: this document carries no recorded answers. A run of a suite that sets record_responses keeps the target's time with each answer, in that run's own document and in no other.
+  The judge's time is not recorded: no document carries it.
 ```
 
 `explain` exits `1`: a reviewed answer was contradicted, and that outranks

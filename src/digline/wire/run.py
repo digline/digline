@@ -29,7 +29,7 @@ from digline.report import contradicted_said
 from digline.run import CallPlan
 from digline.store import Listing, RunRef
 from digline.store.protocol import skipped_advice
-from digline.wire.compare import accepted_json
+from digline.wire.compare import accepted_json, case_latency_json
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.text import neutralised
 
@@ -252,6 +252,7 @@ def run_json(
     unpriced: Sequence[str] | None = None,
     mint: Minter | None = None,
     partial: Partial | None = None,
+    run: Run | None = None,
 ) -> dict[str, object]:
     """The written run, named, with what it cost to make.
 
@@ -329,6 +330,13 @@ def run_json(
     # and so does `digline-mcp`'s `run` from the release whose floor names a
     # core that takes `mint`; a release of the server below that floor does
     # not. (ADR 0004 §8.0, item 2, and §8.3)
+    # Each case's target time, from the answers the run recorded, where the
+    # caller passes the run and reads in clear. A time rides the recorded
+    # answers, which a projection never carries, so under `mint` the key is
+    # absent rather than a list of `null`s that would say *not recorded* of
+    # answers that were. An added key under 8.
+    if run is not None and mint is None:
+        payload["case_latency"] = case_latency_json(run)
     if unpriced is not None:
         payload["unpriced"] = [
             Withheld("cost_reason", sentence, quoted=False).rendered(mint)
