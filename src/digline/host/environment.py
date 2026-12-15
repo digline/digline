@@ -134,19 +134,29 @@ def process_state(pid: int | None, host: str) -> ProcessState:
     on a system that cannot ask. **`running` says a process with that id is
     running**, which is the digline that opened the leg unless the id was
     reused; the invitation says it that way. (#478)
+
+    **The system is asked about one process and never more.** A pid of 0 or
+    below is never a digline process, and `os.kill` reads it as a group: 0 is
+    the caller's own process group, -1 every process it may signal, and any
+    other negative number the group of that number. Such a pid is `unknown`
+    and nothing is asked. So is one the system does not take as a pid, too
+    large for its type, which `os.kill` refuses with `OverflowError`: a journal
+    is a file anyone who writes the store can write.
     """
     if pid is None or not host or sys.platform == "win32":
         # On Windows `os.kill` with a signal it does not know ends the process.
         return "unknown"
     if host != socket.gethostname():
         return "elsewhere"
+    if pid <= 0:
+        return "unknown"
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return "ended"
     except PermissionError:
         return "running"  # it exists, and belongs to another user
-    except OSError:
+    except (OSError, OverflowError, ValueError):
         return "unknown"
     return "running"
 

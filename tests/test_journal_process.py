@@ -120,6 +120,52 @@ def test_no_process_recorded_cannot_be_told_either() -> None:
     assert process_state(None, "") == "unknown"
 
 
+@pytest.mark.parametrize("pid", [0, -1, -12345])
+def test_a_pid_that_names_a_group_is_never_asked_about(
+    pid: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`os.kill` reads 0 as the caller's own process group, -1 as every
+    process it may signal and any other negative number as a group: no digline
+    wrote such a pid, and the system is not asked about it. (P-1902)"""
+    asked: list[int] = []
+
+    def kill(pid: int, signal: int) -> None:
+        asked.append(pid)
+
+    monkeypatch.setattr("digline.host.environment.os.kill", kill)
+    assert process_state(pid, socket.gethostname()) == "unknown"
+    assert asked == []
+    # The control: a pid of one process is asked about.
+    assert process_state(os.getpid(), socket.gethostname()) == "running"
+    assert asked == [os.getpid()]
+
+
+def test_a_pid_the_system_does_not_take_is_unknown() -> None:
+    """A journal is a file: a pid too large for the system's type is refused
+    by `os.kill` with `OverflowError`, which is no answer. (P-1902)"""
+    assert process_state(2**70, socket.gethostname()) == "unknown"
+
+
+def test_unfinished_runs_reads_a_pid_the_system_does_not_take(project: Path) -> None:
+    """The function its docstring describes: it raises only where the journal
+    directory cannot be opened, and a row whose pid cannot be asked about
+    reads `unknown`. (P-1902)"""
+    from digline.host import unfinished_runs
+
+    assert cli(project, "run", "--suite", "suite.py").returncode == 9
+    (leg,) = sorted((project / ".digline").rglob("*.jsonl"))
+    lines = leg.read_text(encoding="utf-8").splitlines()
+    header = json.loads(lines[0])
+    header["pid"], header["host"] = 2**70, socket.gethostname()
+    leg.write_text("\n".join([json.dumps(header), *lines[1:]]) + "\n", encoding="utf-8")
+    (row,) = unfinished_runs(FileResultStore(project), TENANT, SUITE)
+    assert (row.pid, row.process) == (2**70, "unknown")
+    (project / "die.txt").write_text("99", encoding="utf-8")
+    done = cli(project, "run", "--suite", "suite.py")
+    assert done.returncode == 0, done.stderr
+    assert "--resume" in done.stderr
+
+
 # --- the invitation ----------------------------------------------------------------
 
 

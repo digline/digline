@@ -197,3 +197,94 @@ def test_the_commands_print_it_and_no_json_key_carries_it(tmp_path: Path) -> Non
     )
     assert "Per sample" not in as_json.stdout
     assert "per_sample" not in json.dumps(json.loads(as_json.stdout))
+
+
+def an_unwhole_run() -> Run:
+    """Recorded answers, and a bill that does not know every call's cost."""
+    suite = Suite(
+        tenant="acme",
+        environment="dev",
+        name="spend",
+        record_responses=True,
+        assertions=[Contains(needle="ok")],
+        cases=[Case(id="a"), Case(id="b")],
+    )
+    return execute(
+        suite,
+        lambda case: Response(
+            output="ok", cost_usd=0.002 if case.id == "a" else None, latency_ms=10.0
+        ),
+        created_at="2026-12-06T00:00:00Z",
+    )
+
+
+@pytest.mark.parametrize("whole", [True, False])
+def test_a_reference_that_carries_answers_is_read_from_its_bill(whole: bool) -> None:
+    """A reference file can carry recorded answers, though promotion strips
+    them. `compare` reads it as it reads one without: from its bill, and not
+    at all where the bill is not whole. It used to assert, and the command
+    stopped on an internal error. Mutation: reading the reference through
+    `per_sample()` again turns both red."""
+    now = a_run({"a": 0.003, "b": 0.006})
+    reference = a_run({"a": 0.001, "b": 0.002}) if whole else an_unwhole_run()
+    assert compare_per_sample(now, reference, locale="en") == compare_per_sample(
+        now, without_responses(reference), locale="en"
+    )
+
+
+UNWHOLE_SUITE = """
+from digline.core import Contains
+from digline.run import Case, Response, Suite
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="spend",
+    record_responses=True,
+    assertions=[Contains(needle="ok")],
+    cases=[Case(id="a"), Case(id="b")],
+)
+
+
+def target(case):
+    return Response(
+        output="ok", cost_usd=0.002 if case.id == "a" else None, latency_ms=10.0
+    )
+"""
+
+
+def test_compare_answers_with_its_own_code_on_a_reference_that_carries_answers(
+    tmp_path: Path,
+) -> None:
+    """The reference file is given its run's recorded answers by hand, as a
+    store that does not strip them would write it, over a bill that is not
+    whole. `compare` exits with its verdict's code, never 70."""
+    (tmp_path / "suite.py").write_text(UNWHOLE_SUITE, encoding="utf-8")
+    assert cli(tmp_path, "run", "--suite", "suite.py").returncode == 0
+    [first] = (tmp_path / ".digline" / "acme" / "runs" / "spend").glob("*.json")
+    promoted = cli(
+        tmp_path,
+        "promote",
+        "--suite",
+        "suite.py",
+        "--run",
+        first.stem,
+        "--replacing",
+        "none",
+    )
+    assert promoted.returncode == 0, promoted.stderr
+    reference = tmp_path / ".digline" / "acme" / "baselines" / "spend.json"
+    document = json.loads(reference.read_text(encoding="utf-8"))
+    answers = {
+        case["case_id"]: case["responses"]
+        for case in json.loads(first.read_text(encoding="utf-8"))["results"]
+    }
+    for case in document["results"]:
+        case["responses"] = answers[case["case_id"]]
+    reference.write_text(json.dumps(document), encoding="utf-8")
+    assert cli(tmp_path, "run", "--suite", "suite.py").returncode == 0
+    compared = cli(tmp_path, "compare", "--suite", "suite.py", "--run", "latest")
+    assert compared.returncode == 0, compared.stderr
+    assert "not anticipated" not in compared.stderr
+    assert "Per sample, this run:" in compared.stdout
+    assert "The reference:" not in compared.stdout

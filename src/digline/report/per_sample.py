@@ -4,10 +4,13 @@ A sample is one call to the target. Where a run recorded its answers
 (`record_responses`), each answer carries the cost and the time of the call
 that gave it, and a side says their mean and their median. Where it did not,
 the run's bill is all there is: what the target's calls cost, over how many
-there were, which is a mean and nothing else. **A reference is always the
-second kind**: promotion writes it without its answers (ADR 0015 §5), so
-`compare` says the reference's mean from its bill and says that it has no
-median and no time, rather than leaving a reader to wonder. Reading the run
+there were, which is a mean and nothing else. **A reference is read as the
+second kind, whatever it carries**: promotion writes it without its answers
+(ADR 0015 §5), so `compare` says the reference's mean from its bill and says
+that it has no median and no time, rather than leaving a reader to wonder. A
+reference file that does carry answers, which digline does not write and a
+store of one's own may, is read from its bill all the same, and one whose
+bill is not whole is not said at all, as one without answers is not. Reading the run
 it was promoted from would answer one way on a laptop and another in CI,
 where `runs/` is not kept, and CI is where `compare` counts (P-1794).
 
@@ -60,6 +63,11 @@ def per_sample(run: Run) -> PerSample | None:
             recorded=len(answers),
             billed_usd=None if billed is None else billed[0],
         )
+    return _from_bill(billed)
+
+
+def _from_bill(billed: tuple[float, int] | None) -> PerSample | None:
+    """The figures a bill alone gives: its mean, over its calls."""
     if billed is None:
         return None
     return PerSample(mean_usd=billed[0], calls=billed[1], billed_usd=billed[0])
@@ -132,15 +140,14 @@ def _side(figures: PerSample, label: str, *, locale: Locale) -> str:
     )
 
 
-def _reference(figures: PerSample, *, locale: Locale) -> str:
+def _reference(mean: float, calls: int, *, locale: Locale) -> str:
     """The reference in a sentence: its bill's mean, and that it has nothing
     else. Said in clear wherever the reference is on the line. (P-1794)"""
-    assert figures.billed_usd is not None
     return phrase(
         locale,
-        f"per_sample.reference.{_count(figures.calls)}",
-        mean=_usd(figures.billed_usd),
-        calls=figures.calls,
+        f"per_sample.reference.{_count(calls)}",
+        mean=_usd(mean),
+        calls=calls,
     )
 
 
@@ -173,21 +180,24 @@ def compare_per_sample(run: Run, baseline: Run, *, locale: Locale) -> str | None
     """`compare`'s line: this run per sample, the reference's mean from its
     bill and that it has nothing else, and what moved, bill against bill.
     `None` where neither side says anything."""
-    now, before = per_sample(run), per_sample(baseline)
-    if now is None and before is None:
+    # The reference from its bill alone, even where its file carries answers:
+    # the bill is what promotion keeps, and the one figure set against it.
+    billed = _billed(baseline)
+    now = per_sample(run)
+    if now is None and billed is None:
         return None
     said: list[str] = []
     if now is not None:
         said.append(_side(now, phrase(locale, "per_sample.this_run"), locale=locale))
-    if before is not None:
-        said.append(_reference(before, locale=locale))
+    if billed is not None:
+        said.append(_reference(billed[0], billed[1], locale=locale))
     # The bill's mean on both sides, never this run's recorded mean against
     # the reference's bill: the two are read from different things, and a
     # retried call is on the bill and not among the answers. (P-1794)
-    if now is not None and before is not None:
+    if now is not None and billed is not None:
         said.append(
             _moved(
-                PerSample(mean_usd=before.billed_usd),
+                PerSample(mean_usd=billed[0]),
                 PerSample(mean_usd=now.billed_usd),
                 locale,
                 billed=True,
