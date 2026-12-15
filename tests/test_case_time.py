@@ -7,8 +7,12 @@ Every number is a target's own: no clock is read, so every figure is exact.
 
 from __future__ import annotations
 
+import json
+import math
 from collections.abc import Sequence
 from typing import cast
+
+import pytest
 
 from digline.core import Run, redact, run_from_json, run_to_json
 from digline.core.assertions import Contains
@@ -104,6 +108,45 @@ def test_a_case_with_no_recorded_time_says_not_recorded() -> None:
     assert run_json_document(run)[1] == {"case_id": "c2", "target": None}
     page = render_run_html(run, locale="en")
     assert "<td>not recorded</td>" in page
+
+
+@pytest.mark.parametrize(
+    "odd", [-5.0, math.nan, math.inf], ids=["negative", "nan", "infinite"]
+)
+def test_a_time_that_is_not_a_finite_non_negative_number_is_not_recorded(
+    odd: float,
+) -> None:
+    """A target's clock can step back and a division can give NaN. Such a
+    time is not recorded: it is left out, a case whose every time was left
+    out reads as not recorded, and no surface raises. The mixed case is the
+    second: one answer of two carries it, and the summary is the other's.
+    The run's document stays JSON, and a run that holds a negative time, which
+    1.8.0 wrote and read, is read the same way. (P-1902)"""
+    # Whichever order the four calls are made in, c1's two answers and one of
+    # c2's carry the odd time.
+    run = _run([odd, odd, odd, 12.0], cases=2, samples=2)
+    assert case_time_lines(run, locale="en") == (
+        "c1: not recorded, no answer of it carries a time",
+        "c2: median 12.0 ms, worst 12.0 ms (1 samples)",
+        JUDGE_EN,
+    )
+    assert run_json_document(run) == [
+        {"case_id": "c1", "target": None},
+        {"case_id": "c2", "target": {"samples": 1, "median_ms": 12.0, "max_ms": 12.0}},
+    ]
+    render_run_html(run, locale="en")
+    written = run_to_json(run)
+    json.loads(written, parse_constant=_refused)
+    read = run_from_json(written)
+    assert explain_json((), reading="run", exit_code=0, run=read)["case_latency"] == [
+        {"case_id": "c1", "target": None},
+        {"case_id": "c2", "target": {"samples": 1, "median_ms": 12.0, "max_ms": 12.0}},
+    ]
+    render_run_html(read, locale="en")
+
+
+def _refused(name: str) -> object:
+    raise AssertionError(f"the run's document holds {name}, which is not JSON")
 
 
 def test_a_suite_that_records_no_answer_says_how_to_record_one() -> None:

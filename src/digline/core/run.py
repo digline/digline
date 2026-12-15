@@ -1478,12 +1478,21 @@ def case_latency(case: CaseResult) -> TimingSummary | None:
     redacted document carry no answers, and their cases read `None`, which is
     *not recorded* and never a time of zero. The judge's time is not in it:
     no answer records it.
+
+    **A time that is not a finite, non-negative number is not recorded
+    either**: a target's clock can step back, a division can give NaN, and
+    a run written by 1.8.0 can hold a negative time, which that release read.
+    Such a time is left out, so `samples` counts the times read, below the
+    answers where one was left out; a case whose every time was left out reads
+    `None`. Never an error: the run it is read from may have been paid for.
     """
     return summarise_timings(
         (
             {"target": response.latency_ms}
             for response in case.responses
             if response.latency_ms is not None
+            and math.isfinite(response.latency_ms)
+            and response.latency_ms >= 0
         ),
         ("target",),
     ).get("target")
@@ -4211,7 +4220,10 @@ def _response_to_dict(response: RecordedResponse) -> dict[str, object]:
         payload["input"] = response.input
     if response.cost_usd is not None:
         payload["cost_usd"] = _num(response.cost_usd)
-    if response.latency_ms is not None:
+    # A time that is NaN or infinite is not written: JSON has no such number,
+    # and every reader refuses a document holding one, this one included. The
+    # field is absent, which every schema reads as *not recorded*.
+    if response.latency_ms is not None and math.isfinite(response.latency_ms):
         payload["latency_ms"] = _num(response.latency_ms)
     if response.usage is not None:
         payload["usage"] = usage_to_dict(response.usage)
