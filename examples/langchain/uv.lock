@@ -193,27 +193,27 @@ wheels = [
 
 [[package]]
 name = "digline"
-version = "1.8.0"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/93/de/62a0cda2d88f2053517f50c3d5011f083669c6d8ad403966964506c12de0/digline-1.8.0.tar.gz", hash = "sha256:5da769699c689d7432b3d4cc01b98c6331b71f02a454489d10a0dec529f3bcd0", size = 4468099, upload-time = "2026-12-14T09:13:02.27Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/52/33/15c2e54c52d28948b4c7715b41bd69a102c0c00f9ea50b4f59472766acfa/digline-1.9.0.tar.gz", hash = "sha256:4141a01bd6e941a64b823fbaf02e29f8bcd4d30748ff0041487023fa33c7af33", size = 4516130, upload-time = "2026-12-15T15:17:40.598Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/17/da/017d32c4740e8aeb3af7050be7a1f0b8ce386ab2ef973d1a2da86382120b/digline-1.8.0-py3-none-any.whl", hash = "sha256:5166caddd7f15930c6411356608b10673fa2b79097446247a740e6e21bb27859", size = 1126961, upload-time = "2026-12-14T09:12:58.839Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/f4/ed8969694e0abf0e31bcefb1b88c5cf9c9ff7f646826c7c1a30df3b4a155/digline-1.9.0-py3-none-any.whl", hash = "sha256:272978b86b636745ad25f690b63a9f4441f27282e994d3b4cf2d420d1e181587", size = 1139749, upload-time = "2026-12-15T15:17:36.838Z" },
 ]
 
 [[package]]
 name = "digline-anthropic"
-version = "0.11.0"
+version = "0.11.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anthropic" },
     { name = "digline" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5c/d9/460d60d554ae58350a09084c44626a516b6f46a95c30e3e41106a47a848c/digline_anthropic-0.11.0.tar.gz", hash = "sha256:4c2d1b895597719f99defba9ba23ed4b1e74f7f2a5699647545040aa75b95164", size = 41357, upload-time = "2026-12-04T08:54:51.909Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3c/16/2defe640e61ff104c9946b102f81f951ba02e6b0d6fb1322d4787079a79a/digline_anthropic-0.11.1.tar.gz", hash = "sha256:76c4781495bd2e985c54d54247cd37e90db984d9e1381075a273941a3e3bc7ca", size = 41654, upload-time = "2026-12-15T15:17:42.292Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b9/8b/325d82b2e704ed307e2b2b57daaf284a28e4611d47c160b1ccaaf9564606/digline_anthropic-0.11.0-py3-none-any.whl", hash = "sha256:373e686ff9a1fe6dcfec2efdb5b1b85ccffcef376a478767f5c3dbccc2a19a40", size = 24884, upload-time = "2026-12-04T08:54:49.557Z" },
+    { url = "https://files.pythonhosted.org/packages/83/fe/aa70f2e70d819713375c238cd3382b36a838dc2c86e4455c90fbddc1c69c/digline_anthropic-0.11.1-py3-none-any.whl", hash = "sha256:3e3517f1ac9e9c4e4aa1071ddd207d5abf09769fada8a2f991288f1c14644cce", size = 25053, upload-time = "2026-12-15T15:17:38.925Z" },
 ]
 
 [[package]]
