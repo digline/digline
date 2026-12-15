@@ -84,7 +84,7 @@ def marker(run_id: str = KEY) -> dict[str, object]:
 # -- the marker ----------------------------------------------------------------- #
 
 
-def test_a_run_in_progress_has_a_marker_and_leaves_nothing_when_it_ends(
+def test_a_run_in_progress_has_a_marker_and_leaves_none_when_it_ends(
     tmp_path: Path,
 ) -> None:
     with marking(
@@ -103,8 +103,66 @@ def test_a_run_in_progress_has_a_marker_and_leaves_nothing_when_it_ends(
             "suite": "triage",
         }
         assert gate_markers(tmp_path, "acme").run_id == KEY
-    assert not place(tmp_path).exists()
+    assert list(place(tmp_path).iterdir()) == []
     assert place(tmp_path).parent.is_dir()
+
+
+#: One process of the race below: it waits for the start file, so every
+#: process begins together, then makes and removes its marker `ROUNDS` times,
+#: and prints one line per failure, its type and errno.
+RACER = """
+import sys, time
+from pathlib import Path
+from digline.host.gate import marking
+
+root, start = Path(sys.argv[1]), Path(sys.argv[4])
+index, rounds = int(sys.argv[2]), int(sys.argv[3])
+while not start.exists():
+    time.sleep(0.001)
+for turn in range(rounds):
+    try:
+        key = f"2026-12-15T00-00-00-000000-00-00-{index:04d}{turn:012d}"
+        with marking(root, "acme", run_id=key, started_at="x", suite=f"s{index}"):
+            pass
+    except OSError as error:
+        print(type(error).__name__, error.errno, flush=True)
+"""
+
+
+def test_runs_of_one_tenant_at_once_each_make_their_marker(tmp_path: Path) -> None:
+    """Concurrent runs of a tenant share `runs/.gate/`. A run that removed it,
+    empty, as it ended raced another making its marker there, and the other
+    stopped before its first call: `EINVAL` on its `.partial` on macOS, or
+    `EEXIST` from its `mkdir`, or `ENOENT`. One run in about 1900 was lost so
+    with ten `digline run`s on one store. Here in separate processes, each its
+    own interpreter, started together: no marker may fail."""
+    processes, rounds = 8, 250
+    start = tmp_path / "start"
+    racers = [
+        subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                RACER,
+                str(tmp_path),
+                str(index),
+                str(rounds),
+                str(start),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for index in range(processes)
+    ]
+    start.touch()
+    failures: list[str] = []
+    for racer in racers:
+        out, err = racer.communicate(timeout=300)
+        assert racer.returncode == 0, err
+        failures.extend(out.splitlines())
+    assert failures == []
+    assert list(place(tmp_path).iterdir()) == []
 
 
 def test_a_run_that_raises_removes_its_marker_too(tmp_path: Path) -> None:
@@ -113,7 +171,7 @@ def test_a_run_that_raises_removes_its_marker_too(tmp_path: Path) -> None:
         marking(tmp_path, "acme", run_id=KEY, started_at="x", suite="triage"),
     ):
         raise RuntimeError("the target broke")
-    assert not place(tmp_path).exists()
+    assert list(place(tmp_path).iterdir()) == []
 
 
 def test_another_runs_marker_keeps_the_directory_and_its_own_place(
@@ -370,7 +428,7 @@ def test_measure_marks_the_run_while_it_calls_and_removes_the_mark_after(
     )
     key = key_of(measured.run.created_at, measured.run.config_hash)
     assert target.seen == [key, key]
-    assert not place(tmp_path).exists()
+    assert list(place(tmp_path).iterdir()) == []
 
 
 def a_triage(target: Looking) -> tuple[Suite, Any]:
@@ -403,7 +461,7 @@ def test_a_call_written_for_1_0_marks_the_run_as_digline_run_does(
     )
     key = key_of(measured.run.created_at, measured.run.config_hash)
     assert target.seen == [key, key]
-    assert not place(tmp_path).exists()
+    assert list(place(tmp_path).iterdir()) == []
 
 
 def test_none_said_by_the_caller_still_writes_no_marker(tmp_path: Path) -> None:
@@ -704,7 +762,7 @@ def test_a_run_against_an_app_behind_the_proxy_is_recorded_as_the_gate(
         ("gate", key),
         (None, None),
     ]
-    assert not place(tmp_path).exists()
+    assert list(place(tmp_path).iterdir()) == []
 
     code = main(
         [

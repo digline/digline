@@ -229,7 +229,12 @@ def test_digline_list_names_the_directory_instead_of_listing_nothing(
 ) -> None:
     write_suite(tmp_path)
     run_key(tmp_path)
-    (directory,) = (tmp_path / ".digline").glob("*/runs/*")
+    # The suite's directory, and not `.gate`, which a run leaves in place.
+    (directory,) = (
+        found
+        for found in (tmp_path / ".digline").glob("*/runs/*")
+        if not found.name.startswith(".")
+    )
 
     with unreadable(directory):
         done = cli(tmp_path, "list", "--suite", "suite_qa.py")

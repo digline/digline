@@ -533,20 +533,50 @@ literal in that page to the current release or to `RECORDED`. What it cannot
 see is a sentence with no number in it. So read these two, by name, against the
 tree being tagged, and not the page as a whole:
 
-1. **The delta-pass sentence**, in *The delta-pass*: *"It has run on 0.7.1 and
-   on every minor release since, each recorded in the changelog — except the
-   newest minor while its own pass is still owed"*. At a minor's cut the minor
-   before it stops being the newest, so its pass has to be in the changelog
-   already:
+1. **The delta-pass sentence**, in *The delta-pass*, which names each pass
+   by the release it ran on: *"It has run on 0.7.1, on every minor release of
+   0.x since, on 1.0.0, and on 1.1.1, after its tag, … It ran on 1.5.0, …
+   And it ran on 1.8.0 before its tag"*, then *"A pass that found something
+   is in the changelog, beside the fix it led to. One that found nothing
+   often left no line there, and its report is kept in the maintainers'
+   notes"*. At a minor's cut, read two things for the minor before it, with
+   its dots escaped:
 
    ```sh
-   grep -n 'delta-pass over <the previous minor>' CHANGELOG.md
+   grep -n -E 'on <the previous minor, as 1\.8\.0>[ ,.]' SECURITY.md
+   git -C private ls-tree --name-only origin/main delta-pass-<the previous minor>.md
    ```
 
-   No line, and the sentence turns false at this tag. Either the pass has not
-   run, or it ran, found nothing and left no line, and from outside the two
-   look the same. Run the pass or record it before the tag, or correct the
-   sentence. A patch does not move it.
+   The first finds the sentence naming the pass, which is where a pass is
+   recorded publicly; the changelog is not read for it, because a finding is
+   entered there in the words of its fix (*"the check that found it"*, under
+   digline-bedrock 0.11.0's *Security*), not by the pass's name. The second
+   finds its report in the notes, on `origin/main`, after a fetch. No line from
+   either, and the pass is not recorded: either it has not run, or it ran and
+   left no record, and from outside the two look the same. Run the pass or
+   record it before the tag, in `SECURITY.md` and in the notes. A patch does
+   not move it.
+
+   Against `SECURITY.md` at `44150d22`: `on 1\.8\.0[ ,.]` finds line
+   182 and `on 1\.5\.0[ ,.]` line 181, exit 0; `on 1\.7\.0[ ,.]` finds
+   nothing, exit 1, and no record names a pass over 1.7.0.
+   `on 1\.6\.0[ ,.]` finds nothing either, though `delta-pass-1.6.0.md` is
+   in the notes: a pass that ran and that the sentence does not name, which
+   the first line catches and the second does not.
+
+   *Changed 2026-12-15 (P-1895).* `SECURITY.md` had come to name each pass,
+   and the step still quoted it as it read before, and searched the
+   changelog for a phrase the 1.8.0 pass was never entered under. The step
+   read: *"1. **The delta-pass sentence**, in *The delta-pass*: *"It has run
+   on 0.7.1 and on every minor release since, each recorded in the changelog
+   — except the newest minor while its own pass is still owed"*. At a
+   minor's cut the minor before it stops being the newest, so its pass has
+   to be in the changelog already:"*, then `grep -n 'delta-pass over <the
+   previous minor>' CHANGELOG.md`, then *"No line, and the sentence turns
+   false at this tag. Either the pass has not run, or it ran, found nothing
+   and left no line, and from outside the two look the same. Run the pass or
+   record it before the tag, or correct the sentence. A patch does not move
+   it."*
 
    *Noted 2026-10-29, the step above kept as written.* At the cut of 1.0.0,
    the first cut this step was in force for (it landed in `3cbb3182`, after
@@ -7025,6 +7055,15 @@ arguments" from a sentence in the brief rather than from the record. A findings
 file that is not committed somewhere is a findings file that expires. `private/`
 is the right somewhere: a separate repository, gitignored here, and already
 where the frictions log lives for the same reason.
+
+**A report given in a conversation is not the file.** *Added 2026-12-15
+(P-1895).* What a session says in its answer lives in that conversation,
+which the next pass does not read and cannot search. The 1.8.0 pass was
+reported that way, by the maintainer's account (P-1895), and on 2026-12-15
+no report of it was in the notes or found by its name on his machine: what
+the next pass may skip was not where the next pass looks. So the pass is
+done when the file is on the notes' `origin/main`, committed by the session
+that ran it, and the answer names its commit.
 
 **When a finding earns a GHSA, the session creates the draft.** `SECURITY.md`
 draws the line between an advisory and a changelog entry; this says who does
