@@ -129,6 +129,16 @@ notes under them are this file, verbatim.
   reads *at least X USD: whether every call was seen was not recorded*, as
   the terminal says *completeness not recorded* beside the calls. No version
   moves.
+- **A run could be lost when other runs of its tenant ran at once.** Every
+  run of a tenant keeps its marker in one directory, `runs/.gate/`, and a run
+  that ended removed that directory when it was left empty. A run making its
+  marker there at the same moment failed, with `OSError: [Errno 22] Invalid
+  argument` on its `.partial` on macOS, or `FileExistsError` from its
+  `mkdir`, and stopped with 64 before its first call. Nothing was spent, and
+  its journal was left for `--resume`. Measured on macOS, APFS, ten `digline
+  run`s at once on one store, each its own suite: 3 runs of 1900 lost, and 0
+  of 1900 with this change. The directory now stays, empty or not; an empty
+  one is no run to every reader. The store's layout and no version move.
 
 ## digline-mcp — unreleased
 
