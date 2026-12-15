@@ -320,6 +320,11 @@ what.
 About six. §1, §2 and §3.2's order need no schema key and can land before
 the train, in 1.8.0. §3.1, §3.4 and §4 ride train 27, in 1.9.0.
 
+*Noted 2026-12-15, by Alessandro Prandini's ruling (P-1905), the paragraph
+above kept as written.* **Train 27 does not leave with 1.9.0**, which moves
+no schema. It leaves with the minor that carries it, and that minor has no
+number yet ([ADR 0085](0085-schema-train-27.md), *Amended* 2026-12-15).
+
 ## Not decided here
 
 - **A suite with no judge, in older documents.** A pre-27 judge side
