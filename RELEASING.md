@@ -536,18 +536,22 @@ tree being tagged, and not the page as a whole:
 1. **The delta-pass sentence**, in *The delta-pass*, which names each pass
    by the release it ran on: *"It has run on 0.7.1, on every minor release of
    0.x since, on 1.0.0, and on 1.1.1, after its tag, … It ran on 1.5.0, …
-   And it ran on 1.8.0 before its tag"*, then *"A pass that found something
+   It ran on 1.6.0 after its tag, … And it ran on 1.8.0 before its tag"*,
+   then *"A pass that found something
    is in the changelog, beside the fix it led to. One that found nothing
    often left no line there, and its report is kept in the maintainers'
    notes"*. At a minor's cut, read two things for the minor before it, with
    its dots escaped:
 
    ```sh
-   grep -n -E 'on <the previous minor, as 1\.8\.0>[ ,.]' SECURITY.md
+   grep -c --null-data -E 'on[[:space:]]+<the previous minor, as 1\.8\.0>[[:space:],.]' SECURITY.md
    git -C private ls-tree --name-only origin/main delta-pass-<the previous minor>.md
    ```
 
-   The first finds the sentence naming the pass, which is where a pass is
+   `--null-data` reads the file as one record, and `[[:space:]]` takes a
+   line break where a space was, so a sentence wrapped between `on` and the
+   number is still found; the count is `1` when it is, `0` with exit 1 when
+   it is not. The first finds the sentence naming the pass, which is where a pass is
    recorded publicly; the changelog is not read for it, because a finding is
    entered there in the words of its fix (*"the check that found it"*, under
    digline-bedrock 0.11.0's *Security*), not by the pass's name. The second
@@ -563,6 +567,19 @@ tree being tagged, and not the page as a whole:
    `on 1\.6\.0[ ,.]` finds nothing either, though `delta-pass-1.6.0.md` is
    in the notes: a pass that ran and that the sentence does not name, which
    the first line catches and the second does not.
+
+   *Changed 2026-12-15 (P-1899), the examples above kept as measured.* The
+   first line read `grep -n -E 'on <the previous minor, as 1\.8\.0>[ ,.]'
+   SECURITY.md`, one line at a time. The first wrapping of the sentence with
+   1.6.0 named put `1.8.0` at the head of a line, and `on 1\.8\.0[ ,.]` then
+   found nothing: a pass the sentence names, reported as not recorded. The
+   wrapping committed keeps `on 1.8.0` on one line, so the old form finds it
+   too; the form changed so that the next wrapping cannot do it again.
+   Against `SECURITY.md` with 1.6.0 named, the form above finds 1.5.0, 1.6.0
+   and 1.8.0, exit 0, and not 1.7.0, exit 1; it finds `on\n1.8.0 before` in
+   a two-line control file, where the old form found nothing. Read with
+   macOS's `/usr/bin/grep` and with ugrep 7.8.4; GNU grep documents the same
+   option and was not run.
 
    *Changed 2026-12-15 (P-1895).* `SECURITY.md` had come to name each pass,
    and the step still quoted it as it read before, and searched the
