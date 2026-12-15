@@ -527,28 +527,34 @@ def measure(
             suite=suite.name,
         )
     )
-    with marker, running():
-        run = execute(
-            suite,
-            target,
-            created_at=prepared.created_at,
-            mapper=mapper,
-            git_commit=prepared.header.git_commit,
-            run_metadata=run_metadata,
-            artifacts=artifacts,
-            pinned=pinned,
-            modules_unchecked=modules_unchecked,
-            done=prepared.done,
-            spent=prepared.spent,
-            on_case=journal.append,
-            on_unpriced=unpriced.append,
-            around_target=around_target(target),
-            max_cost=max_cost,
-            timed=prepared.timed,
-            on_undeclared_timing=undeclared.append,
-        )
-    ref = store.write_run(run)
-    journal.complete()
+    # The document is written and the journal completed inside the marker's
+    # block, before the marker is removed: a removal that fails then raises
+    # over a run already stored, instead of losing one whose calls were paid
+    # for. Left behind, the marker is what a killed run leaves, and it goes
+    # stale (`host.gate`).
+    with marker:
+        with running():
+            run = execute(
+                suite,
+                target,
+                created_at=prepared.created_at,
+                mapper=mapper,
+                git_commit=prepared.header.git_commit,
+                run_metadata=run_metadata,
+                artifacts=artifacts,
+                pinned=pinned,
+                modules_unchecked=modules_unchecked,
+                done=prepared.done,
+                spent=prepared.spent,
+                on_case=journal.append,
+                on_unpriced=unpriced.append,
+                around_target=around_target(target),
+                max_cost=max_cost,
+                timed=prepared.timed,
+                on_undeclared_timing=undeclared.append,
+            )
+        ref = store.write_run(run)
+        journal.complete()
     return Measured(
         ref=ref,
         run=run,
