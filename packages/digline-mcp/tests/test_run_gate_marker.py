@@ -51,4 +51,5 @@ def test_a_run_through_the_server_is_marked_while_it_calls(repo: Path) -> None:
         repo, "run", suite=str(repo / "suite_marked.py"), acknowledge_calls=1
     )
     assert (repo / "seen.txt").read_text(encoding="utf-8") == written["key"]
-    assert not (repo / ".digline" / "acme-bank" / "runs" / ".gate").exists()
+    # The marker is gone; the directory stays, as `digline run` leaves it.
+    assert list((repo / ".digline" / "acme-bank" / "runs" / ".gate").iterdir()) == []

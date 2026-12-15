@@ -190,9 +190,8 @@ def marking(
         )
         + "\n"
     )
-    # Twice at most: a digline before 1.9.0 ending its run removes the
-    # directory, empty, and may do it between this one making it and writing
-    # into it.
+    # Twice at most: an older digline ending its run removes the directory,
+    # empty, and may do it between this one making it and writing into it.
     for attempt in (1, 2):
         place.mkdir(parents=True, exist_ok=True)
         try:
