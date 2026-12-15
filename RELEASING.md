@@ -7228,6 +7228,14 @@ names.
    whether the gate held is the finding `release-followup` reports, not the
    run's green. A session does not call the approvals endpoint. See *Whether
    the reviewer gate actually held*, below.
+   **Approve within 30 minutes of the tag.** `docker-publish` waits for the
+   index for 1800 seconds (`TIMEOUT` in its wait for the pins) and then
+   fails, because what it waits for is a person pressing a button. A later
+   click costs a red `docker-publish`, and the image waits for a
+   `gh run rerun <id> --failed` once the upload is served, after reading
+   which pins the red names (*The index race*).
+   *Added 2026-12-15, after 1.9.0.* The wait ran out at 15:01:28Z, the
+   `PyPI` job started at 15:17:14Z, and the image was built by attempt 2.
 2. **`docker-publish`:** read its log, not its green. That means the `served`
    lines and a clean `pip install` of the released versions in the same `RUN`,
    and all three image tags on one digest. See *The index race*.
