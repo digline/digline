@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -132,7 +133,7 @@ class HooksTest {
         try (FakeProvider provider = new FakeProvider(wire);
                 var suite = DiglineRecorder.suite("refunds")) {
             ChatCompletion reply = openai(provider, recorder).chat().completions().create(OPENAI_ASKED);
-            assertEquals("Je regarde.", reply.choices().get(0).message().content().orElseThrow());
+            assertEquals("Je regarde.", reply.choices().orElseThrow().get(0).message().orElseThrow().content().orElseThrow());
             heldToItsReading(wire, provider);
         }
     }
@@ -155,8 +156,8 @@ class HooksTest {
                 var suite = DiglineRecorder.suite("refunds");
                 var stream = openai(provider, recorder).chat().completions()
                         .createStreaming(OPENAI_ASKED)) {
-            stream.stream().forEach(chunk -> chunk.choices().forEach(
-                    choice -> choice.delta().content().ifPresent(text::append)));
+            stream.stream().forEach(chunk -> chunk.choices().orElseThrow().forEach(
+                    choice -> choice.delta().orElseThrow().content().ifPresent(text::append)));
             stream.close();
             heldToItsReading(wire, provider);
         }
@@ -424,7 +425,7 @@ class HooksTest {
         DiglineRecorder recorder = recorder();
         try (FakeProvider provider = new FakeProvider(wire)) {
             ChatCompletion answered = openai(provider, recorder).chat().completions().create(OPENAI_ASKED);
-            assertEquals(List.of(), answered.choices());
+            assertEquals(Optional.of(List.of()), answered.choices());
         }
         assertEquals(List.of(), recordings());
         assertEquals(Map.of("map", 1L), recorder.counts().get("not_recorded"));
@@ -488,7 +489,7 @@ class HooksTest {
         try (FakeProvider provider = new FakeProvider(wire("openai-stream"), 500);
                 var stream = openai(provider, recorder).chat().completions().createStreaming(OPENAI_ASKED)) {
             ChatCompletionChunk first = stream.stream().findFirst().orElseThrow();
-            assertEquals("gpt-4o-mini", first.model());
+            assertEquals(Optional.of("gpt-4o-mini"), first.model());
         }
         assertEquals(List.of(), recordings());
         assertEquals(Map.of("stream abandoned", 2L), recorder.counts().get("not_recorded"));
