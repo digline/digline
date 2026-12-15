@@ -115,13 +115,14 @@ import sys, time
 from pathlib import Path
 from digline.host.gate import marking
 
-root, index, rounds, start = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), Path(sys.argv[4])
+root, start = Path(sys.argv[1]), Path(sys.argv[4])
+index, rounds = int(sys.argv[2]), int(sys.argv[3])
 while not start.exists():
     time.sleep(0.001)
 for turn in range(rounds):
     try:
-        with marking(root, "acme", run_id=f"2026-12-15T00-00-00-000000-00-00-{index:04d}{turn:012d}",
-                     started_at="x", suite=f"s{index}"):
+        key = f"2026-12-15T00-00-00-000000-00-00-{index:04d}{turn:012d}"
+        with marking(root, "acme", run_id=key, started_at="x", suite=f"s{index}"):
             pass
     except OSError as error:
         print(type(error).__name__, error.errno, flush=True)
