@@ -16,8 +16,11 @@ Under `runs/`, which is ignored by git like everything a run leaves, and in a
 directory whose name starts with a dot, which no listing of suites reads.
 
 **Live is a recent modification time, not the content.** The run touches its
-marker every `HEARTBEAT_SECONDS` and removes it when it ends, in error too,
-with the directory where no other run's marker is left in it. A
+marker every `HEARTBEAT_SECONDS` and removes it when it ends, in error too.
+The directory stays: it is every run's of the tenant, and one run removing it
+while another made its marker in it lost the other run, which stopped on
+`EINVAL`, `ENOENT` or `EEXIST` before its first call. An empty
+directory is no run to every reader. A
 marker not touched for `STALE_SECONDS` is a run that was killed before it
 could remove it: ignored by every writer, and said by `digline record status`.
 **So is one dated more than `STALE_SECONDS` in the future**: a run touches
@@ -187,8 +190,9 @@ def marking(
         )
         + "\n"
     )
-    # Twice at most: another run ending may remove the directory, empty,
-    # between this one making it and writing into it.
+    # Twice at most: a digline before 1.9.0 ending its run removes the
+    # directory, empty, and may do it between this one making it and writing
+    # into it.
     for attempt in (1, 2):
         place.mkdir(parents=True, exist_ok=True)
         try:
@@ -216,7 +220,8 @@ def marking(
         heart.join()
         with suppress(FileNotFoundError):
             path.unlink()
-        # Left empty, the directory goes too, so a run leaves nothing behind;
-        # another run's marker in it keeps it, which is the refusal here.
-        with suppress(OSError):
-            place.rmdir()
+        # The directory is left, empty or not. Removed here, it raced every
+        # other run of the tenant making its marker in it: the other's
+        # `mkdir` or its open of the `.partial` failed between the two, and
+        # that run was lost. Measured on macOS, APFS: 20 of 4000 markers made
+        # by ten processes at once.
