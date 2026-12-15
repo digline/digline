@@ -212,14 +212,17 @@ and digline-mcp's `digline>=1.7.0,<2`, admits 1.9.0.
   and one column: the run's page carries *Time per case, the target's*, and
   its table of recorded answers gains the time.
 
-## digline-mcp — unreleased
+## digline-mcp 0.13.0 — 2026-12-15
+
+A minor: `run` answers with a key more, and the floor rises to a new minor
+of the core, `digline>=1.9.0,<2`. No tool is added or removed, and no
+parameter moves. Published by the tag `digline-mcp-v0.13.0`.
 
 - **`run` answers with `case_latency`**, each case's target time from the
   answers the run recorded, as `digline run --json` does, so the two front
   ends keep one key set. Under `project` the key is absent: a time rides the
-  recorded answers, and a projection carries none. The floor owes the core
-  release that carries `run_json(run=)`, raised in this package's own
-  release once that core is on PyPI.
+  recorded answers, and a projection carries none. The floor rises to the
+  core release that carries `run_json(run=)`, 1.9.0.
 - **The alarm at start names that core**: `NEEDS_CORE` reads the argument
   `run` of `run_json`, which an older core does not take, and refuses to
   start against one, saying the core to install.
