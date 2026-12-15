@@ -240,9 +240,6 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
-        "1.9.0": "NEEDS_CORE, the core's next minor, the first to take "
-        "`run_json(run=)`: the floor owed at the cut, not a claim of the "
-        "current release",
         "1.7.0": "the comment on NEEDS_CORE, which names the core that first "
         "exports `count_refusal`, NEEDS_CORE from digline-mcp 0.12.0: history, "
         "not a claim of the current release",
@@ -531,10 +528,12 @@ RECORDED: dict[str, dict[str, str]] = {
             "not a digline version: the ugrep the delta-pass check was read "
             "with on 2026-12-15"
         ),
-        "1.9.0": (
-            "the core's next minor, named in the table owed at the cut as the "
-            "floor digline-mcp owes for `run_json(run=)`: a promise the cut "
-            "keeps, not a release, and the cut deletes the row"
+        "1.8.0": (
+            "the release before 1.9.0, told as history: its paragraph in the "
+            "Status block, the owed row's account of the core that refuses "
+            "`run_json(run=)`, the delta-pass step's quotation and its two "
+            "measurements, the pass reported in a conversation, and the "
+            "follow-up closed with a body"
         ),
         "1.7.1": (
             "the release before 1.8.0, told as history: its paragraph in the "
@@ -1314,6 +1313,10 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.8.0": (
+            "'And it ran on 1.8.0 before its tag' — the release whose "
+            "delta-pass ran on 2026-12-14, told as history"
+        ),
         "1.6.0": (
             "'It ran on 1.6.0 after its tag' — the release whose delta-pass ran "
             "on 2026-12-07 and found nothing that crosses the perimeter, told "
@@ -1526,8 +1529,10 @@ RECORDED: dict[str, dict[str, str]] = {
     "docker/Dockerfile": {
         "0.9.0": "digline-openai's version, pinned to its own pyproject by "
         "tests/test_docker.py",
-        "0.11.0": "digline-anthropic's and digline-bedrock's version, each "
-        "pinned to its own pyproject by tests/test_docker.py",
+        "0.11.1": "digline-anthropic's version, pinned to its own pyproject by "
+        "tests/test_docker.py",
+        "0.11.0": "digline-bedrock's version, pinned to its own pyproject by "
+        "tests/test_docker.py",
         "25.0.1": "the pip the python:3.12-slim base bundled on a dated day, "
         "not a digline version",
         "26.2.2": "the pip the image upgrades to, held to an exact version by "
@@ -1660,6 +1665,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "pass it was",
     },
     "src/digline/core/run.py": {
+        "1.8.0": "`case_latency`'s docstring: a run 1.8.0 wrote can hold a "
+        "negative target time, which that release read. Names the release that "
+        "wrote such a file, and moving it would say a later one did",
         "0.25.2": "the delta-pass over 0.25.2 is the pass `is_run_key` came "
         "out of (F-1), and the number says which pass it was",
         "0.25.0": (

@@ -6,7 +6,20 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.9.0 — unreleased
+
+digline **1.9.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** an exit code changed. `digline run --check --json` prints the
+plan with `0`, where 1.8.0 refused it with `64`. Everything else is added or
+repaired: public names, the fields of `Diffed`, `RunKey`, `RunKeys`,
+`Unfinished`, `RunCheck`, `RunCheckEstimate` and `RunStopped`, the key
+`case_latency` in `run --json` and `explain --json`, and two documents of
+their own, the plan and the stop. No public name is removed or renamed, and
+no Python signature loses or renames a parameter or gains a required one:
+`run_json` gains `run=`, optional. `SCHEMA_VERSION` stays 26,
+`JOURNAL_VERSION` 4 and `OUTPUT_VERSION` 8. This tag also publishes
+digline-anthropic 0.11.1, below. Every plugin's floor, `digline>=1.5.0,<2`
+and digline-mcp's `digline>=1.7.0,<2`, admits 1.9.0.
 
 - **Each case's time, on the surfaces that read a run.** A run whose suite
   sets `record_responses` already kept the target's `latency_ms` with every
@@ -165,6 +178,14 @@ notes under them are this file, verbatim.
   document, where it made the file one that no reader accepts: the field is
   absent, which every schema reads as not recorded. No verdict, key or
   version moves.
+  **A run file an earlier version already wrote with such a time stays
+  unreadable**, by this version as by the one that wrote it: `explain` and
+  `report` refuse it with exit 64, naming `latency_ms`, and
+  `digline migrate` reports it as current and leaves it as it is. To read it
+  again, remove from the file each `latency_ms` field whose value is `NaN`,
+  `Infinity` or `-Infinity`; that answer's time then reads as not recorded,
+  and nothing else in the run changes. Or remove the run with `digline
+  delete --run KEY`.
 - **A journal's process id is only ever asked about as one process.**
   `digline.host.unfinished_runs`, and `digline run` with it, stopped with exit
   70 on a journal whose process id was too large for the system to take, and
@@ -185,7 +206,9 @@ notes under them are this file, verbatim.
   `run` of `run_json`, which an older core does not take, and refuses to
   start against one, saying the core to install.
 
-## digline-anthropic — unreleased
+## digline-anthropic 0.11.1 — unreleased
+
+Published by `v1.9.0`, beside digline 1.9.0: a price added, so a patch.
 
 - **Claude Sonnet 4.6 is priced**, as `claude-sonnet-4-6`: $3 / $15 per
   million tokens, with cache reads at $0.30 and 5-minute writes at $3.75.

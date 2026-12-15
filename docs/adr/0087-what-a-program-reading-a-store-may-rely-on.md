@@ -1,7 +1,7 @@
 # ADR 0087 — What a program reading a store may rely on
 
 - Status: accepted 2026-12-14
-- Shipped: unreleased
+- Shipped: 1.9.0
 - Date: 2026-12-14
 - Amends: [ADR 0017](0017-the-journal-and-the-resumed-run.md) §5, where a
   leg's process id and host are diagnostic only
