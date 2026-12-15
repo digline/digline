@@ -149,6 +149,12 @@ notes under them are this file, verbatim.
   is stale two minutes after its last touch. This holds for `digline run`,
   a run launched from `digline view --allow-run` and the `run` tool of
   `digline-mcp`, which all pass through `measure()`. No version moves.
+- **`compare` no longer stops on an internal error over a reference file
+  digline did not write.** The per-sample line could read such a file in a
+  way that ended the command with exit 70, after the comparison had been
+  printed. The reference is now read from its bill alone, as digline's own
+  references are, and `compare` exits with its verdict's code. Terminal text
+  only: no verdict, `--json` key or version moves.
 
 ## digline-mcp — unreleased
 
