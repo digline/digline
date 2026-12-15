@@ -1665,6 +1665,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "pass it was",
     },
     "src/digline/core/run.py": {
+        "1.8.0": "`case_latency`'s docstring: a run 1.8.0 wrote can hold a "
+        "negative target time, which that release read. Names the release that "
+        "wrote such a file, and moving it would say a later one did",
         "0.25.2": "the delta-pass over 0.25.2 is the pass `is_run_key` came "
         "out of (F-1), and the number says which pass it was",
         "0.25.0": (
