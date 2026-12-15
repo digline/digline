@@ -478,6 +478,8 @@ PUBLISHED = {
     "claude-fable-5": (10.0, 50.0, 1.0, 12.50),
     "claude-opus-5": (5.0, 25.0, 0.50, 6.25),
     "claude-sonnet-5": (2.0, 10.0, 0.20, 2.50),
+    # Sonnet 4.6, read on 2026-12-15 from the first page alone.
+    "claude-sonnet-4-6": (3.0, 15.0, 0.30, 3.75),
     "claude-haiku-4-5": (1.0, 5.0, 0.10, 1.25),
     "claude-haiku-4-5-20251001": (1.0, 5.0, 0.10, 1.25),
 }
