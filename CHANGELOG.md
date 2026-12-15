@@ -178,6 +178,14 @@ and digline-mcp's `digline>=1.7.0,<2`, admits 1.9.0.
   document, where it made the file one that no reader accepts: the field is
   absent, which every schema reads as not recorded. No verdict, key or
   version moves.
+  **A run file an earlier version already wrote with such a time stays
+  unreadable**, by this version as by the one that wrote it: `explain` and
+  `report` refuse it with exit 64, naming `latency_ms`, and
+  `digline migrate` reports it as current and leaves it as it is. To read it
+  again, remove from the file each `latency_ms` field whose value is `NaN`,
+  `Infinity` or `-Infinity`; that answer's time then reads as not recorded,
+  and nothing else in the run changes. Or remove the run with `digline
+  delete --run KEY`.
 - **A journal's process id is only ever asked about as one process.**
   `digline.host.unfinished_runs`, and `digline run` with it, stopped with exit
   70 on a journal whose process id was too large for the system to take, and
