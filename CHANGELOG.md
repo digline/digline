@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.9.0 — unreleased
+## 1.9.0 — 2026-12-15
 
 digline **1.9.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** an exit code changed. `digline run --check --json` prints the
@@ -179,8 +179,8 @@ and digline-mcp's `digline>=1.7.0,<2`, admits 1.9.0.
   absent, which every schema reads as not recorded. No verdict, key or
   version moves.
   **A run file an earlier version already wrote with such a time stays
-  unreadable**, by this version as by the one that wrote it: `explain` and
-  `report` refuse it with exit 64, naming `latency_ms`, and
+  unreadable**, by this version as by the one that wrote it: `explain`,
+  `report` and `compare` refuse it with exit 64, naming `latency_ms`, and
   `digline migrate` reports it as current and leaves it as it is. To read it
   again, remove from the file each `latency_ms` field whose value is `NaN`,
   `Infinity` or `-Infinity`; that answer's time then reads as not recorded,
@@ -194,6 +194,24 @@ and digline-mcp's `digline>=1.7.0,<2`, admits 1.9.0.
   never asked about such an id. A journal is a file anyone who can write the
   store can write. No version moves.
 
+### Seen working in a browser — not owed
+
+- **None of the three walkthroughs was owed for 1.9.0, and none ran.**
+  Nothing in the launch key, the hand-over or the promote form of
+  `--allow-promote`, in the key, the forms, the lines under the buttons or
+  the script that keeps them equal to the form of `--allow-record`, or in the
+  launch form, the count, the ceiling, the state page at `/run` or the
+  promote form's refusal of a partial measurement of `--allow-run`, changed
+  since 1.8.0. Between `v1.8.0` and `73995fdf`, `src/` moves in 28 files;
+  `cli/view.py`, `store/promotion.py` and `report/pages.py` are not among
+  them, and no added or removed line names a form, a button, an input, a
+  cookie, the hand-over or the flags of the three. The lines that say
+  *launch* are imports: `host/launch.py` gains `run_check_of` and
+  `stopped_of`, which `digline run --check --json` and a stopped `digline
+  run` call, and the page does not. What a person meets moved in one section
+  and one column: the run's page carries *Time per case, the target's*, and
+  its table of recorded answers gains the time.
+
 ## digline-mcp — unreleased
 
 - **`run` answers with `case_latency`**, each case's target time from the
@@ -206,7 +224,7 @@ and digline-mcp's `digline>=1.7.0,<2`, admits 1.9.0.
   `run` of `run_json`, which an older core does not take, and refuses to
   start against one, saying the core to install.
 
-## digline-anthropic 0.11.1 — unreleased
+## digline-anthropic 0.11.1 — 2026-12-15
 
 Published by `v1.9.0`, beside digline 1.9.0: a price added, so a patch.
 

@@ -7,6 +7,14 @@
   8 → 9. The train leaves with 1.9.0, after 1.8.0, which moves no schema.
   The passengers' records decide *what* each key is, and this record decides
   *how they land together*
+- Amended: 2026-12-15, by Alessandro Prandini's ruling (P-1905), the line
+  above kept as written. **The train does not leave with 1.9.0**, which
+  moves no schema either: `SCHEMA_VERSION` 26, `JOURNAL_VERSION` 4 and
+  `OUTPUT_VERSION` 8. The train has no date and is built when it is needed.
+  It leaves with the minor that carries it, and that minor has no number
+  yet. Wherever this record names 1.9.0 for the train, read that minor:
+  §4, §6 (`RELEASED["1.9.0"]`, and the workspace the bump moves to 1.9.0)
+  and §7 (*nine for 1.9.0*). No decision moves
 - Carries: [ADR 0081](0081-launch-and-a-proposals-numbers-changed-from-the-page.md)
   Part B, `partial.proposal`;
   [ADR 0083](0083-rejudging-another-suites-recorded-answers.md),
