@@ -155,6 +155,23 @@ notes under them are this file, verbatim.
   printed. The reference is now read from its bill alone, as digline's own
   references are, and `compare` exits with its verdict's code. Terminal text
   only: no verdict, `--json` key or version moves.
+- **A target time that is not a finite, non-negative number is read as not
+  recorded.** A target whose `latency_ms` was negative, NaN or infinite made
+  `run --json` end with exit 70 after its calls were paid for, and `explain`
+  and `report` end the same way on the run it wrote, among them a run 1.8.0
+  wrote and read. The time of each case now leaves such a time out, and a
+  case whose every time was left out reads *not recorded*, on every surface
+  that shows it. A NaN or infinite time is no longer written into the run's
+  document, where it made the file one that no reader accepts: the field is
+  absent, which every schema reads as not recorded. No verdict, key or
+  version moves.
+- **A journal's process id is only ever asked about as one process.**
+  `digline.host.unfinished_runs`, and `digline run` with it, stopped with exit
+  70 on a journal whose process id was too large for the system to take, and
+  a process id of 0 or below was read as a running process, the system being
+  asked about a process group. Both now read *unknown*, and the system is
+  never asked about such an id. A journal is a file anyone who can write the
+  store can write. No version moves.
 
 ## digline-mcp — unreleased
 
