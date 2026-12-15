@@ -6,7 +6,7 @@ cases. Which door it goes through depends on what makes the call:
 
 | What makes the call | The door | How it was read |
 |---|---|---|
-| The official OpenAI Java SDK, the official Anthropic Java SDK, the AWS SDK v2 for Bedrock | **Two files copied into the project**, a writer and a hook for the client | run by `recorders/java`'s tests, on each SDK's real client against a fake provider on `127.0.0.1`: measured at the versions [ADR 0062](adr/0062-the-recorder-out-of-process-and-in-other-processes.md) read, and run by CI at those `recorders/java/pom.xml` names |
+| The official OpenAI Java SDK, the official Anthropic Java SDK, the AWS SDK v2 for Bedrock | **Two files copied into the project**, a writer and a hook for the client | run by `recorders/java`'s tests, on each SDK's real client against a fake provider on `127.0.0.1`: measured at the versions [ADR 0062](adr/0062-the-recorder-out-of-process-and-in-other-processes.md) read, and run by CI at those `recorders/java/pom.xml` names. For the OpenAI SDK that is openai-java 5.4.0: 4.119.0 was the last 4.x the tests ran, and they run on 5 alone since then |
 | LangChain4j, Quarkus-LangChain4j | **[`digline record proxy`](record.md#through-the-proxy-digline-record-proxy)**, with the base URL from configuration and the suite in a header or the path | LangChain4j with a header, single and streamed, run through the proxy by the CI job `through-the-proxy` on every pull request; Quarkus-LangChain4j by the path alone, run through the proxy for [ADR 0062](adr/0062-the-recorder-out-of-process-and-in-other-processes.md) on 2026-11-04 |
 | Spring AI | not measured | no version of it was read |
 
@@ -51,6 +51,15 @@ needs only the SDK it hooks:
 | `com.openai:openai-java`, or any OkHttp client calling Chat Completions | `DiglineRecorder.java`, `DiglineOkHttp.java` | `addInterceptor` on the client's builder |
 | `com.anthropic:anthropic-java` | `DiglineRecorder.java`, `DiglineAnthropic.java`, `DiglineMessages.java` | `addInterceptor` on the client's builder, with the SDK's own interface, not OkHttp's |
 | `software.amazon.awssdk:bedrockruntime` | `DiglineRecorder.java`, `DiglineAws.java`, `DiglineMessages.java` | an execution interceptor on the client's configuration |
+
+**openai-java 4 or 5: the same files.** `DiglineOkHttp.java` is an OkHttp
+interceptor and imports no `com.openai` type, and both majors reach the
+network through OkHttp 4: openai-java 4.119.0 declares OkHttp 4.12.0, and
+5.4.0 declares 4.12.1. The tests run on 5 alone, so what holds an
+application on 4 is that last run, on 4.119.0, and the transport the two
+majors share. A major of openai-java that moves to another transport, or
+to OkHttp 5, whose artifact carries none of the `okhttp3` classes the hook
+compiles against, ends that.
 
 **Which of Bedrock's calls are recorded.** `converse` and `converseStream`,
 and `invokeModel` and `invokeModelWithResponseStream` with an Anthropic model,

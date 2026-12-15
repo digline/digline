@@ -225,7 +225,7 @@ class PageTest {
         } finally {
             pool.shutdown();
         }
-        assertEquals("Je regarde.", answered.choices().get(0).message().content().orElseThrow());
+        assertEquals("Je regarde.", answered.choices().orElseThrow().get(0).message().orElseThrow().content().orElseThrow());
         Map<String, Object> call = recordings().get(0);
         assertEquals("refunds", call.get("suite"));
         assertEquals(turn, call.get("episode"));

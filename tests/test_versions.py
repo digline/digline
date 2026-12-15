@@ -124,6 +124,22 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "docs/record-java.md": {
+        "5.4.0": (
+            "openai-java's version, not digline's: the one `recorders/java/pom.xml` "
+            "named when the tests moved to openai-java 5 (#1203)"
+        ),
+        "4.119.0": (
+            "openai-java's version, not digline's: the last 4.x the Java "
+            "recorder's tests ran, told as history (#1203)"
+        ),
+        "4.12.0": (
+            "OkHttp's version, not digline's: what openai-java 4.119.0 declares, "
+            "read from its POM for #1203"
+        ),
+        "4.12.1": (
+            "OkHttp's version, not digline's: what openai-java 5.4.0 declares, "
+            "read from its POM for #1203"
+        ),
         "1.2.0": (
             "in the proxy's section, what 1.2.0 does with a company proxy, "
             "measured on 2026-11-12, told as history; its *Arrives with "

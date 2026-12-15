@@ -6,6 +6,17 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## Unreleased
+
+- **The Java recorder's tests run on openai-java 5.** They moved from 4.119.0
+  to 5.4.0, where a response's required fields come back as `Optional`, so
+  the tests unwrap `choices()`, a choice's `message()` and `delta()`, and a
+  chunk's `model()`. The files an application copies did not change: the
+  OpenAI hook is an OkHttp interceptor and imports no `com.openai` type, and
+  both majors call through OkHttp 4, so an application on openai-java 4
+  copies the same files. The tests no longer run on 4
+  ([`docs/record-java.md`](docs/record-java.md)).
+
 ## 1.9.0 — 2026-12-15
 
 digline **1.9.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing
