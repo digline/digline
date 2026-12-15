@@ -139,6 +139,16 @@ notes under them are this file, verbatim.
   run`s at once on one store, each its own suite: 3 runs of 1900 lost, and 0
   of 1900 with this change. The directory now stays, empty or not; an empty
   one is no run to every reader. The store's layout and no version move.
+- **A run whose calls were made is stored even when its gate marker cannot
+  be removed.** The run's document was written after the marker was
+  removed, so a removal that failed with anything but a missing file, a
+  directory made read-only among them, raised before the write: the calls
+  were paid for and the run was not stored. The document is now written and
+  the journal completed first, and the failure is still raised, over a run
+  already kept. The marker left behind is what a killed run leaves, and it
+  is stale two minutes after its last touch. This holds for `digline run`,
+  a run launched from `digline view --allow-run` and the `run` tool of
+  `digline-mcp`, which all pass through `measure()`. No version moves.
 
 ## digline-mcp — unreleased
 
@@ -151,6 +161,15 @@ notes under them are this file, verbatim.
 - **The alarm at start names that core**: `NEEDS_CORE` reads the argument
   `run` of `run_json`, which an older core does not take, and refuses to
   start against one, saying the core to install.
+
+## digline-anthropic — unreleased
+
+- **Claude Sonnet 4.6 is priced**, as `claude-sonnet-4-6`: $3 / $15 per
+  million tokens, with cache reads at $0.30 and 5-minute writes at $3.75.
+  Read on 2026-12-15 from platform.claude.com/docs/en/about-claude/pricing;
+  no other row was read again. Before, a target or a judge on Sonnet 4.6 was
+  refused at `preflight` until the suite passed a `pricing=`, which still
+  overrides this list. digline-bedrock has priced the same model since 0.9.1.
 
 ## 1.8.0 — 2026-12-14
 

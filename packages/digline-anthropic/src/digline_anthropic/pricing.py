@@ -2,7 +2,8 @@
 
     Read from platform.claude.com/docs/en/about-claude/pricing on 2026-10-02.
     Claude Sonnet 5.5's cache reads alone were read again from that page on
-    2026-11-19; `PRICES_READ_ON` is the date of the rest.
+    2026-11-19, and Claude Sonnet 4.6 was read from it on 2026-12-15;
+    `PRICES_READ_ON` is the date of the rest.
 
 Cache **writes** are billed at 1.25x the input rate and are counted separately:
 the API does not fold them into `input_tokens` (friction 25). That is the
@@ -114,6 +115,16 @@ ANTHROPIC_PRICING = Pricing(
             output_per_mtok=10.0,
             cache_read_per_mtok=0.20,
             cache_write_per_mtok=2.50,
+        ),
+        # Sonnet 4.6, read on 2026-12-15: $3 / $15, cache hits $0.30 and
+        # 5-minute writes $3.75. Its id has no date: from 4.6 on the dateless
+        # id is the pinned snapshot, so there is no second form to list. The
+        # page prices its whole 1M context at this rate.
+        "claude-sonnet-4-6": ModelPrice(
+            input_per_mtok=3.0,
+            output_per_mtok=15.0,
+            cache_read_per_mtok=0.30,
+            cache_write_per_mtok=3.75,
         ),
         # Haiku 4.5. Both forms: a suite is written with whichever id its author
         # had in front of them, and an alias that is not in the list fails

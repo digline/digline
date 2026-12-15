@@ -527,6 +527,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "7.8.4": (
+            "not a digline version: the ugrep the delta-pass check was read "
+            "with on 2026-12-15"
+        ),
         "1.9.0": (
             "the core's next minor, named in the table owed at the cut as the "
             "floor digline-mcp owes for `run_json(run=)`: a promise the cut "
@@ -1310,6 +1314,15 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.6.0": (
+            "'It ran on 1.6.0 after its tag' — the release whose delta-pass ran "
+            "on 2026-12-07 and found nothing that crosses the perimeter, told "
+            "as history"
+        ),
+        "1.5.3": (
+            "'what the core changed since 1.5.3' — the release the 1.6.0 "
+            "delta-pass diffed against, told as history"
+        ),
         "0.11.0": (
             "the digline-bedrock release that builds its client on first use, "
             "which the delta-pass over 1.8.0 found: a record of which release "

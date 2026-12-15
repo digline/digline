@@ -446,6 +446,36 @@ def a_triage(target: Looking) -> tuple[Suite, Any]:
     )
 
 
+class Locking(Looking):
+    """A target that, at its call, takes the write permission off the gate's
+    directory, so the marker in it cannot be removed when the run ends."""
+
+    def __call__(self, case: Case) -> Response:
+        place(self.root).chmod(0o500)
+        return super().__call__(case)
+
+
+def test_a_marker_that_cannot_be_removed_loses_no_run(tmp_path: Path) -> None:
+    """The removal fails with `EACCES`, a real refusal of the filesystem, not a
+    stand-in. The run's calls were made, so its document is stored and its
+    journal completed before the marker is removed, and the failure is raised
+    over a run already kept, never in place of it."""
+    target = Locking(tmp_path)
+    suite, prepared = a_triage(target)
+    store = FileResultStore(tmp_path)
+    try:
+        with pytest.raises(PermissionError):
+            measure(suite, target, store=store, prepared=prepared, marker_root=tmp_path)
+    finally:
+        place(tmp_path).chmod(0o700)
+    assert len(target.seen) == 2
+    [ref] = store.list_runs("acme", "triage")
+    assert [r.case_id for r in store.read_run(ref).results] == ["one", "two"]
+    assert store.pending("acme", "triage") == ()
+    [left] = gate_markers(tmp_path, "acme").live
+    assert left.run_id == key_of(prepared.created_at, prepared.header.config_hash)
+
+
 def test_a_call_written_for_1_0_marks_the_run_as_digline_run_does(
     tmp_path: Path,
 ) -> None:
