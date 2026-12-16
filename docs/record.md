@@ -616,7 +616,8 @@ wraps: `recordings/p<pid>-…/` from Python, `recordings/j<pid>-…/` from Java,
 `recordings/n<pid>-…/` from Node; the format leaves the name free. digline's recorder keeps its counts there
 beside its recordings, so the status reads them from any process. With
 `--suite`, it also says how many recordings the suite gained since its last
-import. In the application, `client.digline_counts` gives the counts of that
+import. A suite that declares no capture source has no draft to import into,
+and the status says so beside its counts instead of refusing. In the application, `client.digline_counts` gives the counts of that
 client, in that process.
 
 A process that wrote recordings and keeps no counts file, as a program in

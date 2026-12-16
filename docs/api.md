@@ -3816,6 +3816,11 @@ for tenant in record_status(project_root, loaded=loaded):
   recordings: `False` is *never imported*, with the total beside it. Both are
   read for the suite `loaded` names, what `load_suite` returned, and are
   `None` for every other suite: *not read*, never *nothing arrived*.
+- **`SuiteRecordings.import_not_read`** says why they are `None`:
+  `"not_named"` for a suite `loaded` does not name, and `"no_capture"` for
+  the one it names where that suite declares no capture source, which has no
+  draft to import into. That suite is answered, not refused. `None` where the
+  import was read.
 - `tenant` defaults to the suite's where `loaded` is given.
 
 **What it does not say.**
@@ -3868,7 +3873,8 @@ Each suite:
 | `orphans` | integer | the calls marked orphans |
 | `not_recorded` | object of integers | the calls every process said it did not record, by reason |
 | `noted` | object of integers | the calls recorded with something noted, by note |
-| `imported`, `since_last_import` | boolean or `null`, integer or `null` | whether the suite's draft holds a case from the recordings, and how many recordings came after its last import; `null` for every suite but the one `--suite` names |
+| `imported`, `since_last_import` | boolean or `null`, integer or `null` | whether the suite's draft holds a case from the recordings, and how many recordings came after its last import; `null` where the import was not read |
+| `import_not_read` | string or `null` | why the import was not read: `not_named`, a suite `--suite` does not name, or `no_capture`, the suite it names declares no capture source; `null` where it was read |
 | `from_gate` | integer | the recordings kept apart as the gate's, counted in none of the above |
 | `setups_in_force` | object | per form, `single_calls` and `episodes`, the first eight characters of the setup the import holds, or `null` |
 | `under_earlier_setups`, `earlier_setups` | integer, array of strings | the eligible recordings under another setup, and those setups, eight characters each |

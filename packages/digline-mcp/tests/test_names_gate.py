@@ -265,6 +265,9 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.state": ("a", gate.word()),
         "$.checks[].type": ("a", gate.form(_WORD)),
         "$.tenants[].switch.state": ("a", gate.word()),
+        # Why a suite's import was not read: `not_named` or `no_capture`.
+        # (P-1918)
+        "$.tenants[].recordings.suites[].import_not_read": ("a", gate.word()),
         # (a) digline's words
         "$.results[].verdicts[].status": ("a", gate.word()),
         "$.aggregate[].status": ("a", gate.word()),

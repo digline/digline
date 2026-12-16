@@ -1415,10 +1415,15 @@ class ViewHandler(BaseHTTPRequestHandler):
             return
         root = Path(self.root)
         imports: dict[str, tuple[int | None, int]] = {}
+        unread: dict[str, str] = {}
         suite = self._suite
-        if suite is not None and tenant == suite.tenant and suite.capture is not None:
-            imports[suite.name] = imported_since(root, suite, self.module, tenant)
-        [status] = recorder_status(root, tenant, imports)
+        if suite is not None and tenant == suite.tenant:
+            # Not read without a capture source, and said why. (P-1918)
+            if suite.capture is None:
+                unread[suite.name] = "no_capture"
+            else:
+                imports[suite.name] = imported_since(root, suite, self.module, tenant)
+        [status] = recorder_status(root, tenant, imports, unread)
         self._page(
             recorder_pages.recorder_page(
                 status,
