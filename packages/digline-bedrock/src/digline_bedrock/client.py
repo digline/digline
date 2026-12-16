@@ -23,8 +23,8 @@ credentials on the first call and not on the constructor. That was false at the
 version measured, and the client was built in every constructor.
 
 **Nothing here reads the environment.** No `os.environ`, no `getenv`, and no
-credential parameter of any kind. `os` is imported for `os.devnull` alone, the
-path `configured_region` gives botocore for the credentials file so that
+credential parameter of any kind, and no `os`: `configured_region` gives
+botocore the empty path for the credentials file, which is not a file, so that
 loading a suite opens none (#1176) — the chain (env, profile, IAM role, IMDS) is
 boto3's job, and a key a suite could set is a key that ends up in a repository.
 
@@ -39,7 +39,6 @@ that goes through code review on someone else's laptop.
 from __future__ import annotations
 
 import json
-import os
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
@@ -148,6 +147,11 @@ NO_REGION = (
 )
 
 
+#: The path `configured_region` gives botocore for the shared credentials
+#: file: empty, so no file is found there and none is opened. (#1176)
+NO_CREDENTIALS_FILE = ""
+
+
 def configured_region(region: str | None) -> str:
     """The region a client built now would have, read without building one and
     without opening the shared credentials file.
@@ -163,8 +167,9 @@ def configured_region(region: str | None) -> str:
     configuration, `Session.full_config`, which opens the shared credentials
     file, `~/.aws/credentials`, and parses it for its profile names. So loading
     a suite opened that file, and with it every key in it, for a command that
-    calls nothing. Here `credentials_file` is set to `os.devnull`, which is not
-    a file, so botocore finds no credentials file and opens none. A `region`
+    calls nothing. Here `credentials_file` is set to `NO_CREDENTIALS_FILE`, the
+    empty path, which botocore does not find as a file (`raw_config_parse`
+    asks `os.path.isfile` first), so it opens none. A `region`
     written in the credentials file and nowhere else is then not read: write it
     in the config file, or in `AWS_DEFAULT_REGION`, or pass `region=`. The
     config file is still opened where no variable names the region, because
@@ -183,9 +188,10 @@ def configured_region(region: str | None) -> str:
     # would be built in, with the credentials file left out.
     default: Any = boto3.DEFAULT_SESSION
     if default is not None:
-        for name, value in default._session.instance_variables().items():
+        carried = cast("dict[str, object]", default._session.instance_variables())
+        for name, value in carried.items():
             session.set_config_variable(name, value)
-    session.set_config_variable("credentials_file", os.devnull)
+    session.set_config_variable("credentials_file", NO_CREDENTIALS_FILE)
     found: object = session.get_config_variable("region")
     if not isinstance(found, str) or not found:
         raise ValueError(NO_REGION)
