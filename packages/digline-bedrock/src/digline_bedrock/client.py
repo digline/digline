@@ -4,8 +4,9 @@ Two things here are not like the other two plugins, and both are deliberate.
 
 **The region is resolved at construction, and the client is built on first
 use.** The price list follows from the region, so the region cannot wait: it is
-read from the argument, or from the configuration boto3's session reads, or
-from a client handed in, and a missing one fails in the constructor. The client
+read from the argument, or from the configuration boto3's session reads less
+the shared credentials file, or from a client handed in, and a missing one
+fails in the constructor. The client
 waits for the first call, or for `preflight`, which builds it so that a client
 that cannot be built fails before the first paid call, where it is asked for.
 A command that loads the suite and calls nothing, a read-only tool of
@@ -22,7 +23,9 @@ credentials on the first call and not on the constructor. That was false at the
 version measured, and the client was built in every constructor.
 
 **Nothing here reads the environment.** No `os.environ`, no `getenv`, and no
-credential parameter of any kind — the chain (env, profile, IAM role, IMDS) is
+credential parameter of any kind. `os` is imported for `os.devnull` alone, the
+path `configured_region` gives botocore for the credentials file so that
+loading a suite opens none (#1176) — the chain (env, profile, IAM role, IMDS) is
 boto3's job, and a key a suite could set is a key that ends up in a repository.
 
 **An AWS error is scrubbed before it escapes.** `scrub` exists because of where
@@ -36,6 +39,7 @@ that goes through code review on someone else's laptop.
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
@@ -144,26 +148,44 @@ NO_REGION = (
 
 
 def configured_region(region: str | None) -> str:
-    """The region a client built now would have, read without building one.
+    """The region a client built now would have, read without building one and
+    without opening the shared credentials file.
 
-    `region` where it is given. Otherwise the configuration of boto3's default
-    session, which `boto3.client` builds with: `AWS_DEFAULT_REGION`, then the
-    profile's `region`. Measured at botocore 1.44.19: `Session._resolve_region_name`
-    reads `get_config_variable("region")`, whose chain is that variable and the
-    profile (`botocore/configprovider.py`, line 60); the instance metadata is
-    read only to choose a defaults mode, never for the region. No credential is
-    read here. Where nothing gives one, the sentence names what fixes it.
+    `region` where it is given. Otherwise botocore's own chain for the region,
+    on a session of its own: what a suite set on boto3's default session with
+    `boto3.setup_default_session`, then `AWS_DEFAULT_REGION`, then the
+    profile's `region` in the config file (`botocore/configprovider.py`, the
+    `region` row). Where nothing gives one, the sentence names what fixes it.
+
+    **The credentials file is pointed at nothing.** Measured at botocore
+    1.44.23: reading the profile's `region` builds the session's whole
+    configuration, `Session.full_config`, which opens the shared credentials
+    file, `~/.aws/credentials`, and parses it for its profile names. So loading
+    a suite opened that file, and with it every key in it, for a command that
+    calls nothing. Here `credentials_file` is set to `os.devnull`, which is not
+    a file, so botocore finds no credentials file and opens none. A `region`
+    written in the credentials file and nowhere else is then not read: write it
+    in the config file, or in `AWS_DEFAULT_REGION`, or pass `region=`. The
+    config file is still opened where no variable names the region, because
+    that is where the profile's region is. (#1176)
     """
     if region is not None:
         return region
     import boto3  # pyright: ignore[reportMissingTypeStubs]
-    from boto3.session import Session  # pyright: ignore[reportMissingTypeStubs]
+    from botocore.session import (  # pyright: ignore[reportMissingTypeStubs]
+        Session,
+    )
 
-    # The session `boto3.client` would use: the one a suite set up with
-    # `boto3.setup_default_session`, or a new one reading the same chain.
+    session: Any = cast("Any", Session)()
+    # What a suite set on boto3's default session — a profile, a region, a
+    # config file — is carried over, so the region is the one `boto3.client`
+    # would be built in, with the credentials file left out.
     default: Any = boto3.DEFAULT_SESSION
-    session: Any = default if default is not None else cast("Any", Session)()
-    found: object = session.region_name
+    if default is not None:
+        for name, value in default._session.instance_variables().items():
+            session.set_config_variable(name, value)
+    session.set_config_variable("credentials_file", os.devnull)
+    found: object = session.get_config_variable("region")
     if not isinstance(found, str) or not found:
         raise ValueError(NO_REGION)
     return found
