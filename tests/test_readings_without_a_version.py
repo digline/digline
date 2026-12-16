@@ -249,9 +249,13 @@ def toml_suite(tmp_path: Path) -> Path:
     return tmp_path / "suite.toml"
 
 
-def test_the_declaration_is_the_loaded_suite_s(toml_suite: Path) -> None:
+def test_the_declaration_is_the_loaded_suite_s(
+    toml_suite: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The control: loading the suite builds Bedrock's judge, and the
-    declaration read without building it says the same cases by kind."""
+    declaration read without building it says the same cases by kind. The
+    judge needs a region to be built, and no credential."""
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
     declared = read_toml_declaration(toml_suite)
     suite, _ = load_suite(str(toml_suite), root=toml_suite.parent)
     assert declared == TomlDeclaration(

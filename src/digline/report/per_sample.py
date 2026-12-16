@@ -54,8 +54,8 @@ def per_sample(run: Run) -> PerSample | None:
     answers = [answer for case in run.results for answer in case.responses]
     costs = [a.cost_usd for a in answers if a.cost_usd is not None]
     # A time that is not a finite, non-negative number is not recorded, as
-    # `case_latency` reads it: a target's clock can step back, and a run
-    # written by 1.8.0 can hold a negative time, which a mean would take in.
+    # `case_latency` reads it: a target's clock can step back, and a run an
+    # older release wrote can hold a negative time, which a mean would take in.
     times = [
         a.latency_ms
         for a in answers
