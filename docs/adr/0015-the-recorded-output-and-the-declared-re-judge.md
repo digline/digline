@@ -14,6 +14,14 @@
   §2 names as payload. What holds is that no recorded answer is committed.
   The same sentence in ADR 0018 §2 gains the same note. Nothing in the code
   moved (#391)
+- Amended: 2026-12-16, by
+  [ADR 0089](0089-a-target-that-declares-it-replays-captured-answers.md) §4,
+  in §7, with Alessandro Prandini's ruling of that day (P-1921). The refusal
+  stays the refusal of a run that declares `rejudged_from`. A run whose
+  answers were given before it, by a target that declares it replays them or
+  by a suite whose cases asked no target, is promoted, and `compare` pairs it
+  only with its own kind, with 64 across kinds. Not built yet: it rides
+  schema train 27
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) §2 (the
   payload stays where it is born, the verdict travels), §3 (`Disclosure` is
   asymmetric), §8 (promotion has three conditions);
@@ -289,6 +297,24 @@ It is the fourth condition on promotion and it sits with the other three
 (ADR 0002 §8): the configuration must match, the run must have judged every
 case, the tenant must be the perimeter — and the answers must have been
 measured.
+
+*Amended 2026-12-16, by [ADR 0089](0089-a-target-that-declares-it-replays-captured-answers.md)
+§4 and Alessandro Prandini's ruling of that day (P-1921), the section above
+kept as written.* **The refusal is of a replay, and it is not extended to
+every run whose answers were not measured.** A run whose answers were given
+before it has zero target variance too: a target that declares
+`answers: "captured"`, or a suite every case of which is a reviewed answer or
+a calibration case. Such a run is promoted, and the reference records its
+kind. Its harm, a noise floor measured without the noise, is kept out by a
+pairing rather than a refusal: `compare` pairs a run only with a reference of
+the same kind, the system's answers or answers given before the run, and
+exits 64 across kinds. `promote_baseline` still refuses a run that declares
+`rejudged_from`, with `ReplayedRunError`, as above. The last sentence of this
+section, *"the answers must have been measured"*, reads: the answers must not
+be a replay, and a run whose answers were not the system's is held against
+its own kind alone. [ADR 0002](0002-three-worlds-and-where-the-data-lives.md)
+§8, item 4, takes the same note with the change that implements it. Until
+the train carries it, `compare` exits on the verdicts across kinds, as before.
 
 ### 8. What the reader sees
 

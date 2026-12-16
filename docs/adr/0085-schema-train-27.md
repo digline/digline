@@ -39,6 +39,16 @@
   that says it is a round of `rejudge --reviewed`, and the refusal it carries
   (§1, noted the same day). It **changes an exit code**, which this record
   says of no other passenger
+- Noted: 2026-12-16, by Alessandro Prandini's ruling of that day (P-1921),
+  the lines above kept as written. **Two more passengers**:
+  [ADR 0088](0088-the-judges-time-and-a-runs-duration.md), a run's duration
+  and the judges' time, on the run, the reference and the journal, and
+  [ADR 0089](0089-a-target-that-declares-it-replays-captured-answers.md),
+  `answers` on the run and the reference, whose pairing by kind **changes an
+  exit code** too (§1, §7 and §8, noted the same day). The estimates are
+  revised in §7. *Noted again the same day (P-1922):* ADR 0088's decision 3
+  is ruled, so the train also begins to write `Run.resumed_at`, a key of
+  schema 11 that nothing wrote (§1, §7)
 - Assumes: [ADR 0014](0014-what-may-ride-a-schema-bump.md),
   [ADR 0055](0055-a-migration-step-that-renames.md) and
   [ADR 0056](0056-a-migration-step-that-transforms.md), the steps that change
@@ -101,6 +111,45 @@ train. Until then `compare` does not change its exit code.*
   `compare` and `explain` no longer say that the cases changed, and no
   sentence names `promote` for it. That is text, ruled the same day, and
   ADR 0065 §2 takes the note.
+
+*Noted 2026-12-16, by Alessandro Prandini's ruling of that day (P-1921), the
+table and the note above kept as written.* **An eighth and a ninth
+passenger**, each decided by its record:
+
+| Key | Documents | Decided by |
+|---|---|---|
+| `duration: {wall_ms, target_ms, judges_ms, legs_timed, left_out}` on the run, and `resumed_at` written on a resumed run (P-1922), and `judge_time: {samples, median_ms, max_ms}` on each case | run; reference; `--json` of `compare` and `explain`, added | ADR 0088 §2 |
+| `target_ms` and `judge_ms` on each journal case record, and `wall_ms` on each leg | journal only | ADR 0088 §2 |
+| `answers: "captured"`, present only where the target declared it | run; reference; `--json` of `compare`, `explain` and `run`, added | ADR 0089 §2 |
+
+- **ADR 0088's decision 3 is held**: whether a resumed run records its legs,
+  and under which key. `Run.resumed_at`, boarded with schema 11 by ADR 0018
+  §3, is one of the ways, and opens no key. Whichever way is ruled boards
+  this train if it is ruled before the train's step for ADR 0088.
+  *Ruled the same day (P-1922), the item above kept as written:* the way
+  (a). The train begins to write `Run.resumed_at`, one time of day per leg
+  after the first, and `duration` carries `legs_timed`. No key opens for
+  it: `resumed_at` is schema 11's, absent on every document digline has
+  written, and the projection gate already classifies it as a time
+  (`$.resumed_at[]`, `tests/test_projection_gate.py`). ADR 0018 §3 takes a
+  dated note (done, the same day), and `resumed_at` joins ADR 0017 §10's
+  named keys.
+- **The exit code moves for a second passenger.** With ADR 0089, `compare`
+  of a run against a reference of the other kind, the system's answers
+  against answers given before the run, exits 64 where it exits on the
+  verdicts today. The reviewed round's refusal and this one are read from
+  the same function, `measured_the_system` (ADR 0089 §5).
+- **Every key here is absent on a schema-26 document**, and absent is *not
+  recorded*, or *not declared* for `answers`. So §2 holds of them, and the
+  step of §5 still writes nothing.
+- **Under projection**: `answers`' value is digline's word, in clear; the
+  times are numbers, which the projection gate does not classify (ADR 0034
+  §4).
+- **The journal**: the two lists and the leg's time are keys of the journal's
+  own, like `judge_usage`, and ride the move to 5 that §3 already makes.
+- **ADR 0017 §10** takes a dated note for ADR 0088 (done, the same day),
+  **ADR 0015 §7** one for ADR 0089 (done), and, each with the change that
+  builds it, ADR 0012 §3 for both and ADR 0002 §8, item 4, for ADR 0089.
 
 ### 2. `SCHEMA_VERSION` 26 → 27
 
@@ -268,6 +317,53 @@ ADR 0084's keys, 2 for ADR 0083, 2 for ADR 0081 Part B, and 1 for the
 cut. That is nine for 1.9.0. The 2½ that 1.8.0 carries for ADR 0084 are
 not counted here.
 
+*Noted 2026-12-16, by Alessandro Prandini's ruling of that day (P-1921), the
+order and the estimate above kept as written.* **Two steps more, before the
+cut**, which becomes step 7:
+
+5. **The reviewed round's field and ADR 0089.**
+   - The field of a round of `rejudge --reviewed`, and its refusal.
+   - `answers` on a target and on the run, `replays_captured`, and the
+     reference's copy.
+   - `measured_the_system` in `digline.core`, with the suite whose cases
+     asked no target.
+   - The pairing by kind, its 64, and the sentence in `compare`, `explain`,
+     the report and `run`.
+   - ADR 0002 §8's and ADR 0012 §3's notes.
+
+   One step, because both refusals are read from one function.
+6. **ADR 0088.**
+   - The driver's timing of each call.
+   - `duration` and `judge_time` on the run and the reference.
+   - The journal's lists and each leg's time.
+   - The resumed run's sums.
+   - ADR 0017 §10's test with its two keys.
+   - The lines of `compare`, and the section of `explain` and the report.
+   - ADR 0012 §3's note.
+   - The legs: `resumed_at` written by the host on each leg after the first
+     (decision 3, ruled in P-1922), and removed by name in ADR 0017 §10's
+     test.
+
+5 goes before 6 because nothing in 6 reads 5, and 5 moves an exit code,
+which is the step a release note has to name first.
+
+**The estimate, revised**, still estimated rather than measured:
+- the nine above;
+- 1 for the reviewed round's field and refusal, which the note of P-1919
+  did not count;
+- 3 for ADR 0089;
+- 3 for ADR 0088, and ½ more for the legs under whichever way decision 3
+  rules.
+
+That is sixteen, and sixteen and a half with the legs, for the minor that
+carries the train.
+
+*Revised again the same day (P-1922), the estimate above kept as written:*
+decision 3 ruled the way (a), so the ½ for the legs is counted. Writing
+`resumed_at` opens no key and reuses a time the host already passes in, so
+it stays ½. **Sixteen and a half sessions** for the minor that carries the
+train, estimated rather than measured.
+
 ### 8. The train's test plan
 
 - **Each passenger's own test plan**, in its record.
@@ -280,6 +376,10 @@ not counted here.
   absent, except `reported`, which a run of 27 writes on both sides because
   it records what happened, not a feature asked for. `tests/test_schema_train_27.py`
   holds both halves.
+  *Noted 2026-12-16 (P-1921), the item above kept as written:* `duration`
+  and each case's `judge_time` are written on every run of 27 too, for the
+  same reason as `reported`: they record what happened, not a feature asked
+  for. `answers` is absent unless the target declares it.
 - **The old readers**, as §5 says.
 - **The projection gate** classifies every new string.
 - **Under `OUTPUT_VERSION` 9**, `_ADDED` is empty.
