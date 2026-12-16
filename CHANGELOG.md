@@ -40,6 +40,16 @@ notes under them are this file, verbatim.
 
 ### Fixed
 
+- **`record status --suite` refused a suite that declares no capture
+  source**, exiting 64 and printing nothing else. It answers now: the suite's
+  counts are read, and its import is not, since it has no draft. `--json`
+  says `imported` and `since_last_import` `null` and, in the added key
+  `import_not_read`, why: `no_capture`, or `not_named` for a suite not
+  named. `OUTPUT_VERSION` stays 8. `digline view`'s recorder page and
+  `suite_state` give the same reason.
+- **`record status` printed *writes to:* under an invalid switch file**,
+  which keeps the recorder from writing. It no longer does; the state and the
+  refusal are printed as before.
 - **A re-judge named declared cases absent that it could not carry.** A run
   of `rejudge --reviewed` holds its source's reviewed answers alone, and
   `compare` and `explain` named every other declared case as not in it. A
