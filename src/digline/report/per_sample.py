@@ -35,7 +35,12 @@ class PerSample:
     read from; `0` where they are read from the bill, which has a mean cost
     and nothing else, over `calls`. `billed_usd` is the bill's mean wherever
     the bill knows every call's cost, recorded answers or not: it is the one
-    figure a reference has, so it is the one `compare` sets against it."""
+    figure a reference has, so it is the one `compare` sets against it.
+
+    `timed` is how many of the `recorded` answers the time is read from, and
+    `times_left_out` how many carried a time that is not one, negative or not
+    finite: the line says the time over `timed` wherever it is fewer than
+    `recorded`, so the time and its count say the same. (P-1915)"""
 
     mean_usd: float | None
     median_usd: float | None = None
@@ -44,6 +49,8 @@ class PerSample:
     recorded: int = 0
     calls: int = 0
     billed_usd: float | None = None
+    timed: int = 0
+    times_left_out: int = 0
 
 
 def per_sample(run: Run) -> PerSample | None:
@@ -72,6 +79,9 @@ def per_sample(run: Run) -> PerSample | None:
             median_ms=median(times) if times else None,
             recorded=len(answers),
             billed_usd=None if billed is None else billed[0],
+            timed=len(times),
+            times_left_out=sum(1 for a in answers if a.latency_ms is not None)
+            - len(times),
         )
     return _from_bill(billed)
 
@@ -133,12 +143,25 @@ def _side(figures: PerSample, label: str, *, locale: Locale) -> str:
             )
         )
     if figures.mean_ms is not None and figures.median_ms is not None:
+        # Over how many the time is read, where it is fewer than the answers
+        # the line counts: an answer with no time, or one left out. (P-1915)
         parts.append(
             phrase(
                 locale,
-                "per_sample.time",
+                "per_sample.time"
+                if figures.timed == figures.recorded
+                else f"per_sample.time.of.{_count(figures.timed)}",
                 mean=_ms(figures.mean_ms),
                 median=_ms(figures.median_ms),
+                timed=figures.timed,
+            )
+        )
+    elif figures.times_left_out:
+        parts.append(
+            phrase(
+                locale,
+                f"per_sample.time.left_out.{_count(figures.times_left_out)}",
+                count=figures.times_left_out,
             )
         )
     return phrase(

@@ -500,6 +500,9 @@ COMPARE_KEYS = {
     # and neither moves an exit code.
     "awaiting",
     "awaiting_unjudged",
+    # The declared cases the run does not carry, named. An added key, and it
+    # moves no exit code. (P-1915)
+    "absent_cases",
     # ADR 0069 §2: how many checks read a case's expectation that changed
     # since the reference, and whether that could not be read because one
     # side is redacted. Added keys, and neither moves an exit code.

@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "CaseKinds",
+    "absent_cases",
     "CasesChanged",
     "Declared",
     "NotPassing",
@@ -183,6 +184,22 @@ def not_passing(run: Run) -> NotPassing:
         )
     )
     return NotPassing(cases=cases, run_level=run_level)
+
+
+def absent_cases(run: Run, declared: Declared | None) -> tuple[str, ...]:
+    """The cases the suite declares and `run` does not carry, sorted: for a
+    partial measurement, among the cases it chose. Empty with no declaration
+    to read.
+
+    Such a case is one of the cases that count and is not judged (ADR 0049
+    §3), and it is not a regression (ADR 0076, *Context*, 3): it does not move
+    the code, and `promote` refuses the run (ADR 0065 §2). It is named so
+    that *every case could be judged* is never said over a run that lacks
+    one. (Ruled 2026-12-16, P-1915)"""
+    if declared is None:
+        return ()
+    carried = frozenset(case.case_id for case in run.results)
+    return tuple(sorted(declared.of(run).every - carried))
 
 
 def awaiting_cases(run: Run) -> frozenset[str]:

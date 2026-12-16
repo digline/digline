@@ -9,6 +9,7 @@ the medians and what moved. Terminal text only. (P-1794)
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import subprocess
@@ -320,4 +321,29 @@ def test_diff_leaves_out_a_time_that_is_not_a_time(tmp_path: Path) -> None:
     left, right = per_sample_line.split(". Per sample, ", 1)
     assert "time mean 100.0 ms" in left
     assert "time mean" not in right.split(". Moved:")[0]
+    # And it says why there is none, beside the two answers it counts.
+    assert "no time: the 2 recorded are not times, over 2 recorded answers" in right
     assert "-250.5" not in per_sample_line
+
+
+def test_the_time_says_how_many_answers_it_is_read_from() -> None:
+    """The mixed case: one time left out and one read. The line counted two
+    recorded answers beside a time read from one, so the time and its count
+    said two different things. (P-1915)"""
+    run = a_run({"a": 0.001, "b": 0.002})
+    left_out = dataclasses.replace(
+        run.results[0],
+        responses=(dataclasses.replace(run.results[0].responses[0], latency_ms=-5.0),),
+    )
+    run = dataclasses.replace(run, results=(left_out, run.results[1]))
+    figures = per_sample(run)
+    assert figures is not None
+    assert (figures.recorded, figures.timed, figures.times_left_out) == (2, 1, 1)
+    line = diff_per_sample(run, run, labels=("L", "R"), locale="en")
+    assert line is not None
+    assert (
+        "time mean 200.0 ms, median 200.0 ms from 1 of them, over 2 recorded answers"
+        in line
+    )
+    whole = per_sample(a_run({"a": 0.001, "b": 0.002}))
+    assert whole is not None and (whole.timed, whole.times_left_out) == (2, 0)

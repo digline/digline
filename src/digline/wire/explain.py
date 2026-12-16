@@ -152,6 +152,10 @@ def fact_json(
             # Only on `shape`, so every other fact is byte for byte what it was.
             if fact.shape is not None:
                 payload["shape"] = shape_json(fact.shape)
+            # Only on `absent`, for the same reason: each declared case the
+            # run does not carry, beside the count. (P-1915)
+            if fact.absent_cases:
+                payload["absent_cases"] = list(fact.absent_cases)
             # Only where a band was left, for the same reason: each case beside
             # the count, what the report's section shows. (ADR 0024 §4.5)
             if fact.bands:

@@ -280,6 +280,8 @@ def compare_json(
     # A list on the wire, as every other array here: `asdict` leaves the
     # headline's tuple a tuple, and a document is JSON's shapes. (ADR 0053)
     payload["unjudged_causes"] = list(head.unjudged_causes)
+    # The same, for the declared cases the run does not carry. (P-1915)
+    payload["absent_cases"] = list(head.absent_cases)
     # The number `AGENTS.md` §6 calls the contract, computed by the one function
     # that knows the precedence — a regression outranks an unjudged case. A
     # caller left to derive it from `worse` and `unjudged` has to know that

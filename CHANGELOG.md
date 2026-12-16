@@ -40,6 +40,19 @@ notes under them are this file, verbatim.
 
 ### Fixed
 
+- **`compare`, `explain` and `view` said "Every case could be judged." over a
+  run that lacked a case the suite declares**, which was false: that case was
+  not judged. They now say how many such cases there are and name them, and
+  the sentence is not said beside them. `compare --json` lists them in the
+  added key `absent_cases`, and `explain --json` as a fact of kind `absent`
+  with `absent_cases`; `OUTPUT_VERSION` stays 8. The exit code does not move,
+  and `promote` still refuses such a run. `absent_cases(run, declared)` in
+  `digline.core` reads them.
+- **The per-sample line's time says how many answers it is read from**,
+  where that is fewer than the recorded answers it counts: a time left out
+  because it was negative was counted in *over N recorded answers* beside a
+  time that did not take it in. Where no time is left, the line says that the
+  times recorded were not times.
 - **`diff`'s per-sample line leaves out a time that is negative**, as each
   case's time already did: a run whose stored answers held one gave a mean
   that took it in.
