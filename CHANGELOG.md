@@ -40,6 +40,13 @@ notes under them are this file, verbatim.
 
 ### Fixed
 
+- **A command that calls no model reads no credential, tested for the three
+  provider plugins.** `tests/test_loading_reads_no_credential.py` runs
+  `run --check`, `where`, `reference` and every reading tool of `digline-mcp`
+  in a process of its own, for a `suite.toml` and a `suite.py`, and fails if
+  a key variable is read or the AWS credentials file opened. The fix it found
+  is `digline-bedrock`'s, below. `docs/api.md` says what a target built at
+  the module's top level costs (#1176).
 - **Two sentences no longer said of a re-judge beside the reference.**
   `compare` and `explain` said *"The cases changed since the reference"* of
   a run that declares `rejudged_from`, whose cases are its source's: the
@@ -95,6 +102,32 @@ notes under them are this file, verbatim.
   other subject cases keeps its code, and `promote` is what refuses such a run,
   with `CasesChangedError`. The page says so now. The behaviour did not
   change.
+
+## digline-bedrock — unreleased
+
+### Security
+
+- **Loading a Bedrock suite no longer opens the AWS credentials file.** The
+  region was read through boto3's session, and botocore builds its whole
+  configuration to read a profile's region, which opens
+  `~/.aws/credentials` and parses it for its profile names: every command
+  that loads a Bedrock suite opened that file, `run --check`, `where`,
+  `reference` and the reading tools of `digline-mcp` among them, with every
+  key in it. Measured at botocore 1.44.23, for a `suite.toml` and a
+  `suite.py`, with the region in `AWS_DEFAULT_REGION` and with it in the
+  profile. The region is now read on a session whose credentials file is
+  pointed at nothing. No advisory: the file was read into the process and
+  not written or sent anywhere. Affected: 0.11.0 and every earlier version
+  (#1176).
+
+### Changed
+
+- **A region written only in `~/.aws/credentials` is no longer read.** It is
+  read from `region=`, `AWS_DEFAULT_REGION`, or the profile in the config
+  file, `~/.aws/config` or `AWS_CONFIG_FILE`. Where none gives one, the
+  sentence that refuses the suite says so, as before, and now ends *"A region
+  written in the shared credentials file is not read: write it in the config
+  file"*. `digline run --check` still says it before any call.
 
 ## 1.9.0 — 2026-12-15
 
