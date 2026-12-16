@@ -28,9 +28,12 @@ target = BedrockTarget(
 
 `model` takes a model id or an inference profile id. The **region** is resolved
 when the target is built — from `region=` if you pass one, otherwise from the
-configuration boto3 reads, `AWS_DEFAULT_REGION` or the profile — and the price
-list follows from it. The client is built on first use, in that region, or by
-the run's preflight, so a command that calls nothing builds none:
+configuration boto3 reads, `AWS_DEFAULT_REGION` or the profile in the config
+file — and the price list follows from it. The shared credentials file,
+`~/.aws/credentials`, is not opened to find it, so a region written only there
+is not read: write it in the config file. The client is built on first use, in
+that region, or by the run's preflight, so a command that calls nothing builds
+none and reads no credential:
 
 ```python
 from pathlib import Path

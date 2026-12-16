@@ -122,6 +122,11 @@ RECORDED: dict[str, dict[str, str]] = {
             "the client does with credentials and the region was measured "
             "(#1176)"
         ),
+        "1.44.23": (
+            "botocore's version, not digline's: the one in the lock when the "
+            "region was measured opening the credentials file, and read "
+            "without it (#1176)"
+        ),
     },
     "docs/record-java.md": {
         "5.4.0": (

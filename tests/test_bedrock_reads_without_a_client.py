@@ -13,10 +13,12 @@ The reference they read is made first, by a run whose client answers. And the
 control: with the client failing, `digline run` does fail, because a run is
 what builds one.
 
-What this does not cover: a `suite.py` that builds its target at import still
-builds it, and the core's TOML loader still constructs the target while the
-suite is loaded. With the plugin's client built on first use, that
-construction resolves the region and nothing else. (#1176, the core's part)
+What this does not cover: the core's TOML loader still constructs the target
+while the suite is loaded, and a `suite.py` builds it at import. With the
+plugin's client built on first use, that construction resolves the region and
+nothing else, without opening the credentials file, and
+`test_loading_reads_no_credential.py` holds that for both forms and for the
+three plugins, in a process of its own. (#1176)
 """
 
 from __future__ import annotations

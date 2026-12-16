@@ -293,6 +293,21 @@ def target(case: Case) -> Response:
 
 Loading the suite only checks that `target` is callable, and calls nothing.
 
+**A target built at the top level is built by every command, and so is what
+its constructor reads.** The targets and judges of `digline-anthropic`,
+`digline-openai` and `digline-bedrock` read no credential when they are built
+and build no client: the first call does, or the run's preflight. Each is
+tested in a process of its own, over `run --check`, `where`, `reference` and
+every reading tool of `digline-mcp`, for a key variable read or the AWS
+credentials file opened. So building one of them at the module's top level
+costs a command that calls nothing no credential. `digline-bedrock` reads the
+region there, from `region=`, `AWS_DEFAULT_REGION` or the profile in the AWS
+config file, and never opens the shared credentials file to find it. A target
+of your own whose constructor reads a key or opens a client does it on every
+command, a reading tool of `digline-mcp` included: build that part at its first
+call, as above. A `suite.toml`'s provider target is built by the loader the
+same way, so the same holds for it.
+
 A command that reads the suite and does not call
 the target says so when the import took more than five seconds, on standard
 error and never in a `--json` or a report. For example, with the duration
