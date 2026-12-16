@@ -996,11 +996,21 @@ def _unpaired_text(
         if len(pairs) == 1
         else "\n".join(f"- {text}" for text in described),
     )
-    step = phrase(
-        locale,
-        "fact.unpaired.step",
-        run=key_of(run.created_at, run.config_hash),
-        reference=key_of(baseline.created_at, baseline.config_hash),
+    # Never a step `promote` refuses: a re-judge cannot be made the reference
+    # (ADR 0015 §7), so the way back is a run that measures the suite. (P-1919)
+    step = (
+        phrase(
+            locale,
+            "fact.unpaired.step.rejudged",
+            reference=key_of(baseline.created_at, baseline.config_hash),
+        )
+        if run.rejudged_from is not None
+        else phrase(
+            locale,
+            "fact.unpaired.step",
+            run=key_of(run.created_at, run.config_hash),
+            reference=key_of(baseline.created_at, baseline.config_hash),
+        )
     )
     return f"{said} {step}"
 
@@ -1360,7 +1370,13 @@ def headline(
     reference_unreconciled_text = reference_unreconciled_fact(reference_gaps, locale)
     refused = misnamed(run)
     misnamed_text = misnamed_fact(refused, locale)
-    cases_text = cases_changed_fact(comparison.cases, locale)
+    # Not for a re-judge: what it carries is its source's, so the cases it
+    # lacks are said where the source is read. (P-1919)
+    cases_text = (
+        ""
+        if run.rejudged_from is not None
+        else cases_changed_fact(comparison.cases, locale)
+    )
     expectations_text = expectations_fact(
         [(d.case_id, d.assertion) for d in comparison.expectations_changed],
         unread=comparison.expectations_unread,

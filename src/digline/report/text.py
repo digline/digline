@@ -207,6 +207,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "them again: digline promote --suite <suite> --run {run} "
             "--replacing {reference}."
         ),
+        # The same way back for a re-judge, which `promote` refuses (ADR 0015
+        # §7): a run that measures the suite with these checks, made the
+        # reference. Never the re-judge's own key. (P-1919)
+        "fact.unpaired.step.rejudged": (
+            "If the change was meant, run the suite with these checks and make "
+            "that run the reference to compare them again: this run is a "
+            "re-judge, which cannot be. digline run --suite <suite>, then "
+            "digline promote --suite <suite> --run KEY --replacing {reference}, "
+            "with KEY the key that run prints."
+        ),
         "fact.unpaired.pair": (
             "{case} · {check}, {before} in the reference and {after} here"
         ),
@@ -3005,6 +3015,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Se il cambiamento era voluto, rendi questa esecuzione il riferimento "
             "per confrontarli di nuovo: digline promote --suite <suite> --run "
             "{run} --replacing {reference}."
+        ),
+        "fact.unpaired.step.rejudged": (
+            "Se il cambiamento era voluto, esegui la suite con queste verifiche e "
+            "rendi quell'esecuzione il riferimento per confrontarli di nuovo: "
+            "questa esecuzione è un nuovo giudizio, che non può esserlo. digline "
+            "run --suite <suite>, poi digline promote --suite <suite> --run "
+            "CHIAVE --replacing {reference}, con CHIAVE la chiave che quella "
+            "esecuzione stampa."
         ),
         "fact.unpaired.pair": (
             "{case} · {check}, {before} nel riferimento e {after} qui"

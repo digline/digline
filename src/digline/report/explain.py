@@ -1322,7 +1322,9 @@ def case_words(run: Run, baseline: Run | None, *, locale: Locale) -> tuple[str, 
         carried,
     )
     lines = (
-        cases_changed_fact(moved, locale),
+        # Not for a re-judge, as `compare` does not say it: its cases are its
+        # source's, read where the source is. (P-1919)
+        "" if run.rejudged_from is not None else cases_changed_fact(moved, locale),
         # Which of the cases added this run fails, and what the reference
         # itself does not pass: `compare`'s two sentences. (ADR 0072 §6)
         added_failing_fact(
