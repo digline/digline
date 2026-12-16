@@ -237,7 +237,11 @@ def anthropic_client() -> Any:
         stop_reason="end_turn",
         model=MODELS["anthropic"],
     )
-    return SimpleNamespace(messages=SimpleNamespace(create=lambda **_: reply))
+
+    def create(**_: object) -> object:
+        return reply
+
+    return SimpleNamespace(messages=SimpleNamespace(create=create))
 
 
 def openai_client() -> Any:
@@ -259,8 +263,12 @@ def openai_client() -> Any:
         model=MODELS["openai"],
         system_fingerprint=None,
     )
+
+    def create(**_: object) -> object:
+        return reply
+
     return SimpleNamespace(
-        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **_: reply))
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
     )
 
 
@@ -276,6 +284,14 @@ class BedrockClient:
             "stopReason": "end_turn",
             "usage": {"inputTokens": 10, "outputTokens": 2, "totalTokens": 12},
         }
+
+
+def openai_built(base_url: str | None, api_key: str | None) -> Any:
+    return openai_client()
+
+
+def bedrock_built(service: str, region_name: str | None = None) -> BedrockClient:
+    return BedrockClient(region_name)
 
 
 def environment(root: Path, region_from: str) -> dict[str, str]:
@@ -333,14 +349,8 @@ def made(
     monkeypatch.setattr(
         digline_anthropic.target, "build_client", lambda: anthropic_client()
     )
-    monkeypatch.setattr(
-        digline_openai.client, "build_client", lambda *_: openai_client()
-    )
-    monkeypatch.setattr(
-        boto3,
-        "client",
-        lambda _service, region_name=None: BedrockClient(region_name),  # pyright: ignore[reportUnknownLambdaType]
-    )
+    monkeypatch.setattr(digline_openai.client, "build_client", openai_built)
+    monkeypatch.setattr(boto3, "client", bedrock_built)
     assert main(["run", "--suite", suite]) == 0
     promoted = ["promote", "--suite", suite, "--run", "latest", "--replacing", "none"]
     assert main(promoted) == 0
