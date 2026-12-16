@@ -1108,6 +1108,16 @@ def commits_fact(
     )
 
 
+def _flipped(delta: AssertionDelta) -> bool:
+    """Whether this row's verdict passed in the reference and fails now."""
+    return (
+        delta.baseline is not None
+        and delta.current is not None
+        and delta.baseline.status == "pass"
+        and delta.current.status == "fail"
+    )
+
+
 def headline(
     comparison: Comparison,
     run: Run,
@@ -1162,7 +1172,20 @@ def headline(
         and not d.instrument
         for d in comparison.deltas
     )
-    if regressed == 0 and judged_nothing and not compared:
+    # A check on a reviewed answer or a calibration case measures the judge
+    # and is counted apart (ADR 0059 §1, ADR 0024 §4.4), but one that went
+    # from pass to fail did get worse, and *Nothing got worse* beside it is
+    # false. A suite of reviewed answers alone has no other check to compare,
+    # and said it over a red gate. (P-1929)
+    judge_flips = sum(1 for d in comparison.deltas if d.instrument and _flipped(d))
+    if regressed == 0 and judge_flips:
+        worse_text = phrase(
+            locale,
+            f"fact.worse.judge.{'beside' if compared else 'alone'}."
+            f"{'one' if judge_flips == 1 else 'many'}",
+            count=judge_flips,
+        )
+    elif regressed == 0 and judged_nothing and not compared:
         worse_text = ""
     elif regressed == 0:
         worse_text = phrase(locale, "fact.worse.none")
