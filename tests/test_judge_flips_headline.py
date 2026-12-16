@@ -15,6 +15,9 @@ turns; no model is called.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -150,6 +153,9 @@ def test_the_report_and_explain_say_the_same(tmp_path: Path) -> None:
     html = out.read_text(encoding="utf-8")
     assert NOTHING not in html
     assert ALONE in html
+    # The answer above the sentence says the same: not *No* in the fine style.
+    assert '<section class="answer worse">' in html
+    assert '<p class="verdict">Did it get worse? Yes</p>' in html
     explained = cli(tmp_path, "explain", "--suite", "suite.py", "--run", "latest")
     assert explained.returncode == 1, explained.stderr
     assert NOTHING not in explained.stdout
@@ -198,6 +204,22 @@ def test_where_nothing_turned_nothing_got_worse_is_still_said(
     assert code == 0
     assert NOTHING in text
     assert "measure the judge" not in text
+    out = tmp_path / "report.html"
+    cli(
+        tmp_path,
+        "report",
+        "--suite",
+        "suite.py",
+        "--run",
+        "latest",
+        "--locale",
+        "en",
+        "--out",
+        str(out),
+    )
+    html = out.read_text(encoding="utf-8")
+    assert '<section class="answer fine">' in html
+    assert '<p class="verdict">Did it get worse? No</p>' in html
 
 
 def test_in_italian_too(tmp_path: Path) -> None:
@@ -209,3 +231,105 @@ def test_in_italian_too(tmp_path: Path) -> None:
         "rispetto al riferimento; nessun controllo del sistema è stato confrontato."
         in text
     )
+
+
+#: The reproduction as it was measured on 1.9.0: twenty answers a person said
+#: yes to and ten they said no to, two samples, and a judge that an environment
+#: variable breaks against the yeses.
+MEASURED = """
+import os
+
+from digline.core import JudgeReply, LlmRubric
+from digline.run import Case, ReviewedAnswer, Suite
+
+BAD = ["rude reply"]
+
+
+def judge(prompt):
+    bad = BAD + (["polite reply"] if os.environ.get("BREAK_JUDGE") else [])
+    return JudgeReply(
+        score=0.0 if any(phrase in prompt for phrase in bad) else 1.0, reason="list"
+    )
+
+
+suite = Suite(
+    tenant="repro",
+    environment="local",
+    name="reviewed",
+    assertions=[
+        LlmRubric(rubric="polite?", judge=judge, threshold=0.5, tolerance=0.05)
+    ],
+    cases=[
+        Case(
+            id=f"yes-{n:02d}",
+            reviewed_answer=ReviewedAnswer(
+                output="polite reply", check="llm_rubric", good=True, input="q"
+            ),
+        )
+        for n in range(20)
+    ]
+    + [
+        Case(
+            id=f"no-{n:02d}",
+            reviewed_answer=ReviewedAnswer(
+                output="rude reply", check="llm_rubric", good=False, input="q"
+            ),
+        )
+        for n in range(10)
+    ],
+    samples=2,
+    min_agreement="2/2",
+)
+"""
+
+
+def test_the_sentence_the_keys_and_the_code_say_one_thing(tmp_path: Path) -> None:
+    """What each says, and why they agree. The code is 1, because the judge
+    contradicted a person. `worse` and `counts` are the system's and stay at
+    nothing, because a reviewed answer's row is flagged `reviewed` and counted
+    in no outcome (ADR 0059 §1); its twenty rows read `regressed`, each
+    flagged. And the sentence says the twenty, never *nothing got worse*."""
+    (tmp_path / "suite.py").write_text(MEASURED, encoding="utf-8")
+    assert cli(tmp_path, "run", "--suite", "suite.py").returncode == 0
+    promoted = cli(
+        tmp_path,
+        "promote",
+        "--suite",
+        "suite.py",
+        "--run",
+        "latest",
+        "--replacing",
+        "none",
+    )
+    assert promoted.returncode == 0, promoted.stderr
+    broken = subprocess.run(
+        [sys.executable, "-m", "digline.cli", "run", "--suite", "suite.py"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "BREAK_JUDGE": "1"},
+    )
+    assert broken.returncode == 0
+    assert "the judge contradicted a person on 20 reviewed answers." in broken.stderr
+    done = cli(
+        tmp_path,
+        "compare",
+        "--suite",
+        "suite.py",
+        "--run",
+        "latest",
+        "--json",
+        "full",
+    )
+    assert done.returncode == 1
+    document = json.loads(done.stdout)
+    assert document["exit_code"] == 1
+    assert document["reviewed_failed_yes"] == 20
+    assert document["worse"] is False
+    assert all(count == 0 for count in document["counts"].values())
+    regressed = [d for d in document["deltas"] if d["outcome"] == "regressed"]
+    assert len(regressed) == 20
+    assert all(d["reviewed"] for d in regressed)
+    assert NOTHING not in document["sentence"]
+    assert ALONE in document["sentence"]

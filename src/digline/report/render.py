@@ -1118,6 +1118,15 @@ def _flipped(delta: AssertionDelta) -> bool:
     )
 
 
+def _judge_flips(comparison: Comparison) -> int:
+    """The checks that measure the judge, on a reviewed answer or a calibration
+    case, that passed in the reference and fail now. Counted apart from the
+    system's checks (ADR 0059 §1, ADR 0024 §4.4), and read by the headline's
+    sentence and the report's answer alike, so neither says *nothing got
+    worse* beside them. (P-1929)"""
+    return sum(1 for d in comparison.deltas if d.instrument and _flipped(d))
+
+
 def headline(
     comparison: Comparison,
     run: Run,
@@ -1177,7 +1186,7 @@ def headline(
     # from pass to fail did get worse, and *Nothing got worse* beside it is
     # false. A suite of reviewed answers alone has no other check to compare,
     # and said it over a red gate. (P-1929)
-    judge_flips = sum(1 for d in comparison.deltas if d.instrument and _flipped(d))
+    judge_flips = _judge_flips(comparison)
     if regressed == 0 and judge_flips:
         worse_text = phrase(
             locale,
@@ -4302,7 +4311,11 @@ def render_html(
     document is what it was.
     """
     head = headline(comparison, run, baseline, locale=locale, declared=declared)
-    answer = phrase(locale, "answer.yes" if head.worse else "answer.no")
+    # *Did it get worse? No* beside a check that measures the judge and went
+    # from pass to fail would deny what the sentence under it says. `worse`
+    # stays the system's, as the key is. (P-1929)
+    got_worse = head.worse or _judge_flips(comparison) > 0
+    answer = phrase(locale, "answer.yes" if got_worse else "answer.no")
     tally = "".join(
         f"<li>{escape(phrase(locale, f'tally.{outcome}'))} "
         f"<b>{head.counts[outcome]}</b></li>"
@@ -4341,7 +4354,7 @@ def render_html(
         "<body>\n"
         f"<h1>{escape(title)}</h1>\n"
         f'<dl class="meta">{_meta(comparison, run, baseline, locale)}</dl>\n'
-        f'<section class="answer {"worse" if head.worse else "fine"}">\n'
+        f'<section class="answer {"worse" if got_worse else "fine"}">\n'
         f'<p class="verdict">{escape(phrase(locale, "answer.question"))} '
         f"{escape(answer)}</p>\n"
         f"{code}"
