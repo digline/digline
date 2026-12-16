@@ -25,6 +25,7 @@ from typing import assert_never
 from digline.core import (
     AgreementReading,
     AgreementTally,
+    ExpectedFalseWorse,
     RubricComparison,
     Run,
     index_verdicts,
@@ -34,6 +35,8 @@ from digline.report.explain import CheckFact, Fact, SettingFact, TallyFact
 from digline.wire.compare import (
     before_interval_json,
     case_latency_json,
+    expected_json,
+    false_worse_json,
     shape_json,
     timing_json,
 )
@@ -89,6 +92,10 @@ def fact_json(
                 "noise_sd": fact.noise.sd,
                 "noise_judged": list(fact.noise.judged),
                 "noise_source": fact.noise_source,
+                # What the floor says about its own false alarms, as on
+                # `delta_json`. Added keys, so `output_version` does not move.
+                # (ADR 0090, decision e)
+                **false_worse_json(fact.false_worse),
                 # The range the reference's samples spanned, as on
                 # `delta_json` and under the same name. An added key. (#1)
                 "before_interval": (
@@ -342,6 +349,7 @@ def explain_json(
     baseline: Run | None = None,
     show_held_out: bool = False,
     series: Series | None = None,
+    expected_false_worse: ExpectedFalseWorse | None = None,
 ) -> dict[str, object]:
     """The whole reading, for a program.
 
@@ -365,6 +373,11 @@ def explain_json(
 
     `series` is the series the run names and what its finished runs spent,
     `null` where it names none. An added key. (ADR 0073 §3)
+
+    `expected_false_worse` is how many of the checks with a noise floor a
+    clean run is expected to report worse, the sum of their rates, as
+    `compare --json` says it; `null` where the reading is not a comparison.
+    An added key. (ADR 0090, decision d)
     """
     spans = _reference_spans(baseline)
     payload: dict[str, object] = {
@@ -398,6 +411,14 @@ def explain_json(
         # a case that recorded none, and for the whole key where no run was
         # passed. An added key under 8.
         "case_latency": None if run is None else case_latency_json(run),
+        # The expected count of checks reported worse on a clean run, as on
+        # `compare --json`; `null` with no comparison. An added key under 8.
+        # (ADR 0090, decision d)
+        "expected_false_worse": (
+            None
+            if expected_false_worse is None
+            else expected_json(expected_false_worse)
+        ),
     }
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)

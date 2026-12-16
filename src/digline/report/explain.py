@@ -38,6 +38,7 @@ from digline.core import (
     Denominator,
     Direction,
     Expansion,
+    FalseWorse,
     Noise,
     RecordedResponse,
     RubricComparison,
@@ -312,6 +313,10 @@ class CheckFact:
     #: not a floor, and the two must not read alike. `""` where there is none.
     #: (ADR 0050)
     noise_source: Literal["", "reference", "run"] = ""
+    #: What the check's noise floor says about its own false alarms, as the
+    #: comparison read it: `None` where there is no comparison, or the check
+    #: was not sampled. (ADR 0090)
+    false_worse: FalseWorse | None = None
     #: The interval this check measured covers its own threshold, so the verdict
     #: rests on which samples were drawn. Beside the kind rather than replacing
     #: it — the check really did pass or fail, and this says how firmly.
@@ -885,6 +890,7 @@ def _check_fact(delta: AssertionDelta) -> CheckFact:
             asked=delta.noise_asked,
         ),
         noise_source="reference" if delta.noise_min is not None else "",
+        false_worse=delta.false_worse,
         # Read off *this run's* verdict, not the delta's interval: the noise
         # above is the baseline's, because that is what a movement is judged
         # against, while being on the line is a fact about the measurement this

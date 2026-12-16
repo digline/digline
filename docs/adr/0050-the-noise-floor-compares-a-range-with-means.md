@@ -16,6 +16,9 @@
   Corrected 2026-10-21: the false-worse rate in decision 1's amendment is one
   tail and the reference is a t, not a normal; and the passenger rule named the
   wrong document as unpromotable.
+  Noted 2026-12-16, by [ADR 0090](0090-what-a-checks-noise-floor-says-about-its-own-false-alarms.md):
+  what a floor says about its own false alarms is now stated per check and
+  for the run; this text is kept as written.
   Proposed 2026-10-15. **What it decides was ruled before it was
   written:** the maintainer ruled the decision below on 2026-10-15, on #496.
   The text is not yet accepted, and nothing in it is implemented. #496 stays
@@ -271,6 +274,18 @@ landed in #579, the list read *"Three things this carries"* and held the first t
 same day, the third item gained its last two sentences, which name the page its sentence
 will live on and the test that will hold it. Nothing holds it yet. As landed, it ended at
 *"rather than leaving each author to find it out"*.
+
+*Noted 2026-12-16, by [ADR 0090](0090-what-a-checks-noise-floor-says-about-its-own-false-alarms.md),
+the five items above kept as written.* The rate at which a check with a declared floor
+is reported worse when nothing changed, one tail of a t with K−1 degrees of freedom at the
+declared width, which the correction of 2026-10-21 to the first decision computed for
+K = 5 and a width of 2 and which stood only there, is now stated beside every such check
+by `compare`, `explain`, the report and `--json`, with the smallest drop the check reports
+and the run's expected count. Each item above is said beside it where it bears: the fifth
+as *"the real rate is higher than this"* where the reference's samples were judged again
+over stored answers, the third as the reason a binary check states no rate, and the first
+decision's *"the tolerance or the floor"* as the rate becoming an upper bound where the
+tolerance is wider.
 
 *Added 2026-10-18, by the maintainer, before acceptance.* The fifth item, and with it the
 heading, which read *"Four things this carries"* until then. The fifth item says which way

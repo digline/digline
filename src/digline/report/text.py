@@ -1168,6 +1168,96 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "error of the mean of {mean_se}, and √2 times that, {movement_se}, "
             "for the movement"
         ),
+        # What a check's noise floor says about its own false alarms, in
+        # words a reader who knows no statistics cannot take for a promise:
+        # an expectation, for this check alone, under an assumption said in
+        # the same breath. (ADR 0090 §3)
+        "false_worse.title": "How often these checks raise a false alarm",
+        "false_worse.rate": (
+            "If nothing changed, a run would report this check worse about "
+            "{rate} times in 100. That is a rough expectation for this check "
+            "alone, not for the whole run, and it assumes the check's samples "
+            "vary in a run the way they varied in the reference."
+        ),
+        "false_worse.rate.rare": (
+            "If nothing changed, a run would report this check worse fewer "
+            "than once in 100 runs. That is a rough expectation for this check "
+            "alone, not for the whole run, and it assumes the check's samples "
+            "vary in a run the way they varied in the reference."
+        ),
+        "false_worse.rate.bound": (
+            "If nothing changed, a run would report this check worse at most "
+            "about {rate} times in 100: its tolerance is wider than its noise "
+            "floor, and can only make that rarer. That is a rough expectation "
+            "for this check alone, not for the whole run, and it assumes the "
+            "check's samples vary in a run the way they varied in the reference."
+        ),
+        "false_worse.rate.bound.rare": (
+            "If nothing changed, a run would report this check worse fewer "
+            "than once in 100 runs, and its tolerance, wider than its noise "
+            "floor, can only make that rarer. That is a rough expectation for "
+            "this check alone, not for the whole run, and it assumes the "
+            "check's samples vary in a run the way they varied in the reference."
+        ),
+        "false_worse.replayed": (
+            " The reference's samples were judged again over stored answers, "
+            "which vary less than a live run, so the real rate is higher than "
+            "this."
+        ),
+        "false_worse.flips": (
+            " A drop from pass to fail is reported whatever this number says."
+        ),
+        "false_worse.drop.floor": (
+            " The check is reported worse when its score falls more than "
+            "{drop} below the reference's (its noise floor). A run's score is noisy "
+            "too, so a real worsening of about that size is reported only about "
+            "half the time."
+        ),
+        "false_worse.drop.tolerance": (
+            " The check is reported worse when its score falls more than "
+            "{drop} below the reference's (its tolerance). A run's score is noisy "
+            "too, so a real worsening of about that size is reported only about "
+            "half the time."
+        ),
+        "false_worse.drop.flips_at": (
+            " A smaller drop, of more than {gap}, takes it below its threshold "
+            "and is reported as a failure."
+        ),
+        "false_worse.absent.undeclared": (
+            "No false-alarm rate is stated for this check: it declares no "
+            "noise floor, so its tolerance alone decides."
+        ),
+        "false_worse.absent.fewer_than_two": (
+            "No false-alarm rate is stated for this check: fewer than two of "
+            "the reference's samples were judged, so its tolerance alone "
+            "decides."
+        ),
+        "false_worse.absent.binary": (
+            "No false-alarm rate is stated for this check: its samples are all "
+            "0 or 1, and such a check is decided by its tolerance alone."
+        ),
+        "false_worse.absent.tied": (
+            "No false-alarm rate is stated for this check: the reference's "
+            "samples are all equal, so its tolerance alone decides."
+        ),
+        "false_worse.run": (
+            "In a run where nothing changed, expect about {count} of the {of} "
+            "checks with a noise floor to be reported worse. That is the sum "
+            "of each check's own rate, a rough expectation and not a promise, "
+            "and it leaves out drops from pass to fail and checks with no "
+            "noise floor."
+        ),
+        "false_worse.run.bounded": (
+            " {bounded} of those rates are upper bounds, so this count is one too."
+        ),
+        "false_worse.run.replayed": (
+            " Some of the reference's samples were judged again over stored "
+            "answers, so the real count is higher."
+        ),
+        "false_worse.run.none": (
+            "No check in this comparison has a noise floor, so no count of "
+            "false alarms is stated."
+        ),
         # What `promote` says, one line per check, where a check met its
         # agreement with a sample that never voted. It does not refuse:
         # `min_agreement` is the suite author's declaration of how many samples
@@ -3873,6 +3963,109 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "campioni giudicati dei {asked} chiesti ({values}), un errore "
             "standard della media di {mean_se}, e √2 volte quello, "
             "{movement_se}, per il movimento"
+        ),
+        # Cosa dice il pavimento di rumore di un controllo sui suoi falsi
+        # allarmi, con parole che chi non conosce la statistica non può
+        # prendere per una promessa. (ADR 0090 §3)
+        "false_worse.title": "Quanto spesso questi controlli danno un falso allarme",
+        "false_worse.rate": (
+            "Se non è cambiato niente, un'esecuzione riporterebbe questo "
+            "controllo peggiorato circa {rate} volte su 100. È una stima "
+            "approssimativa per questo controllo da solo, non per tutta "
+            "l'esecuzione, e presuppone che i campioni del controllo varino in "
+            "un'esecuzione come hanno variato nel riferimento."
+        ),
+        "false_worse.rate.rare": (
+            "Se non è cambiato niente, un'esecuzione riporterebbe questo "
+            "controllo peggiorato meno di una volta su 100. È una stima "
+            "approssimativa per questo controllo da solo, non per tutta "
+            "l'esecuzione, e presuppone che i campioni del controllo varino in "
+            "un'esecuzione come hanno variato nel riferimento."
+        ),
+        "false_worse.rate.bound": (
+            "Se non è cambiato niente, un'esecuzione riporterebbe questo "
+            "controllo peggiorato al massimo circa {rate} volte su 100: la sua "
+            "tolleranza è più larga del pavimento di rumore, e può solo "
+            "renderlo più raro. È una stima approssimativa per questo controllo "
+            "da solo, non per tutta l'esecuzione, e presuppone che i campioni "
+            "del controllo varino in un'esecuzione come hanno variato nel "
+            "riferimento."
+        ),
+        "false_worse.rate.bound.rare": (
+            "Se non è cambiato niente, un'esecuzione riporterebbe questo "
+            "controllo peggiorato meno di una volta su 100, e la sua "
+            "tolleranza, più larga del pavimento di rumore, può solo renderlo "
+            "più raro. È una stima approssimativa per questo controllo da "
+            "solo, non per tutta l'esecuzione, e presuppone che i campioni del "
+            "controllo varino in un'esecuzione come hanno variato nel "
+            "riferimento."
+        ),
+        "false_worse.replayed": (
+            " I campioni del riferimento sono stati giudicati di nuovo su "
+            "risposte salvate, che variano meno di un'esecuzione dal vivo: il "
+            "tasso vero è più alto di questo."
+        ),
+        "false_worse.flips": (
+            " Un calo da superato a fallito è riportato qualunque cosa dica "
+            "questo numero."
+        ),
+        "false_worse.drop.floor": (
+            " Il controllo è riportato peggiorato quando il suo punteggio "
+            "scende più di {drop} sotto quello del riferimento (il suo "
+            "pavimento di rumore). Anche il punteggio di un'esecuzione è "
+            "rumoroso, quindi un peggioramento vero di circa quella misura è "
+            "riportato solo circa metà delle volte."
+        ),
+        "false_worse.drop.tolerance": (
+            " Il controllo è riportato peggiorato quando il suo punteggio "
+            "scende più di {drop} sotto quello del riferimento (la sua "
+            "tolleranza). Anche il punteggio di un'esecuzione è rumoroso, "
+            "quindi un "
+            "peggioramento vero di circa quella misura è riportato solo circa "
+            "metà delle volte."
+        ),
+        "false_worse.drop.flips_at": (
+            " Un calo più piccolo, di più di {gap}, lo porta sotto la sua "
+            "soglia ed è riportato come un fallimento."
+        ),
+        "false_worse.absent.undeclared": (
+            "Per questo controllo non si dice un tasso di falsi allarmi: non "
+            "dichiara un pavimento di rumore, quindi decide la sua tolleranza "
+            "da sola."
+        ),
+        "false_worse.absent.fewer_than_two": (
+            "Per questo controllo non si dice un tasso di falsi allarmi: meno "
+            "di due campioni del riferimento sono stati giudicati, quindi "
+            "decide la sua tolleranza da sola."
+        ),
+        "false_worse.absent.binary": (
+            "Per questo controllo non si dice un tasso di falsi allarmi: i suoi "
+            "campioni sono tutti 0 o 1, e un controllo così lo decide la sua "
+            "tolleranza da sola."
+        ),
+        "false_worse.absent.tied": (
+            "Per questo controllo non si dice un tasso di falsi allarmi: i "
+            "campioni del riferimento sono tutti uguali, quindi decide la sua "
+            "tolleranza da sola."
+        ),
+        "false_worse.run": (
+            "In un'esecuzione in cui non è cambiato niente, aspettati circa "
+            "{count} dei {of} controlli con un pavimento di rumore riportati "
+            "peggiorati. È la somma dei tassi di ciascun controllo, una stima "
+            "approssimativa e non una promessa, e lascia fuori i cali da "
+            "superato a fallito e i controlli senza pavimento di rumore."
+        ),
+        "false_worse.run.bounded": (
+            " {bounded} di quei tassi sono limiti superiori, quindi lo è anche "
+            "questo conteggio."
+        ),
+        "false_worse.run.replayed": (
+            " Alcuni campioni del riferimento sono stati giudicati di nuovo su "
+            "risposte salvate: il conteggio vero è più alto."
+        ),
+        "false_worse.run.none": (
+            "Nessun controllo di questo confronto ha un pavimento di rumore, "
+            "quindi non si dice un conteggio di falsi allarmi."
         ),
         "promote.unjudged_samples": (
             "{case} · {check}: giudicati {judged} campioni su {asked}, quindi il "

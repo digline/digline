@@ -34,6 +34,7 @@ from digline.core.run import (
     SystemConfig,
     TimingSummary,
 )
+from digline.core.student import upper_tail
 from digline.core.types import (
     ConfigValue,
     Verdict,
@@ -62,6 +63,9 @@ __all__ = [
     "DifferentTenantsError",
     "Direction",
     "Expansion",
+    "ExpectedFalseWorse",
+    "FalseWorse",
+    "FloorAbsence",
     "Noise",
     "Outcome",
     "Scope",
@@ -480,6 +484,14 @@ class AssertionDelta:
     #: What moved the count, wherever it moved, for every aggregate. (ADR 0078
     #: §5)
     causes: Causes | None = None
+    #: What this check's noise floor says about its own false alarms: the rate
+    #: at which it is reported worse when nothing changed, and the smallest
+    #: drop it reports, or why neither can be said. On a case's row where the
+    #: reference's verdict was sampled and both sides are present, whatever
+    #: the outcome: it is a fact about the check against this reference, not
+    #: about what this run did. `None` on an aggregate's row, an unsampled
+    #: check, and a row with one side. (ADR 0090)
+    false_worse: FalseWorse | None = None
 
     @property
     def incomparable(self) -> bool:
@@ -904,6 +916,38 @@ class Comparison:
         """The deltas of the reviewed answers, which `counts` leaves out."""
         return tuple(d for d in self.deltas if d.reviewed)
 
+    @property
+    def expected_false_worse(self) -> ExpectedFalseWorse:
+        """How many of the checks with a noise floor a run of an unchanged
+        system is expected to report worse: the sum of their stated rates.
+
+        A sum of expectations is the expectation of the sum whether or not the
+        checks are independent, which they are not — they share cases, a judge
+        and samples — so the count needs no independence. It is not the
+        probability that at least one is reported, and no bound on it is
+        stated. (ADR 0090, decision d)
+
+        Over the rows `counts` counts, so a check left out of every count of
+        the system is left out of this one: a calibration case and a reviewed
+        answer measure the judge, and an incomparable row is no movement.
+        """
+        stated = [
+            d.false_worse
+            for d in self.deltas
+            if not d.instrument
+            and not d.incomparable
+            and d.false_worse is not None
+            and d.false_worse.rate is not None
+        ]
+        return ExpectedFalseWorse(
+            # Of the rates as stated, at storage precision, so a reader who adds
+            # up the rates printed beside each check gets this number.
+            count=at_precision(sum(f.rate for f in stated if f.rate is not None)),
+            of=len(stated),
+            bounded=sum(1 for f in stated if f.bound),
+            replayed=any(f.replayed for f in stated),
+        )
+
 
 def _changed(deltas: Sequence[ConfigDelta]) -> bool:
     return any(d.outcome not in ("same", "unknown") for d in deltas)
@@ -1141,6 +1185,77 @@ _EXCLUSIONS = (
     "reviewed_excluded",
     "not_asked_excluded",
 )
+
+
+#: Why a sampled check has no noise floor, and so no false-alarm rate: it
+#: declares no `floor_standard_errors`; fewer than two of the reference's
+#: samples were judged; the samples are all 0 or 1; or they are all equal. The
+#: four reasons `_floor` gives for having none, in its order. (ADR 0050;
+#: ADR 0090 §1.4)
+type FloorAbsence = Literal["undeclared", "fewer_than_two", "binary", "tied"]
+
+#: Which of the two terms sets the smallest drop a check reports.
+type DropFrom = Literal["tolerance", "floor"]
+
+
+@dataclass(frozen=True, slots=True)
+class FalseWorse:
+    """What a check's noise floor says about its own false alarms.
+
+    `rate` is `P(T > w)` for a Student t with `degrees_of_freedom = K - 1`,
+    where `K` is the number of the reference's samples that were judged and `w`
+    the declared width: the rate at which a run of an unchanged system reports
+    this check worse past its floor. It does not depend on the true
+    dispersion, which nobody knows, and holds under assumptions every surface
+    states beside it: the judged samples are independent and roughly normal,
+    and a run is as noisy as the reference. It is an average over the
+    references one could have promoted, not the rate of the one promoted.
+    (ADR 0050, decision 1 as corrected 2026-10-21; ADR 0090 §1)
+
+    `bound` is true where the tolerance is wider than the floor: the tolerance
+    is tried first and can only report fewer movements, so `rate` is then an
+    upper bound. No estimate of the rate with the tolerance is made.
+    (ADR 0090, decision b)
+
+    `replayed` is true where the reference's samples were judged again over
+    stored answers (`rejudged_from`): they vary less than a live run's, so the
+    floor is narrower than the live noise warrants and the true rate is higher
+    than `rate`. (ADR 0050, the fifth item)
+
+    `smallest_drop` is the smallest drop of the score this check reports,
+    `max(tolerance, floor)`, read from the rule and exact; `drop_from` names
+    which term set it. It is not what the check detects: a real worsening of
+    about that size is reported about half the time. `flips_at` is the
+    distance from the reference's score down to the threshold where that is
+    nearer than `smallest_drop`: a drop past it is a failure, reported
+    whatever its size. (ADR 0090 §2, decision c)
+
+    Where `absent` names a reason, there is no floor and nothing above is
+    stated: every number is `None`. (ADR 0090 §1.4)
+    """
+
+    rate: float | None = None
+    degrees_of_freedom: int | None = None
+    bound: bool = False
+    replayed: bool = False
+    smallest_drop: float | None = None
+    drop_from: DropFrom | None = None
+    flips_at: float | None = None
+    absent: FloorAbsence | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExpectedFalseWorse:
+    """How many checks with a noise floor a run of an unchanged system is
+    expected to report worse: `count` of `of`. `bounded` of them state an upper
+    bound, so where it is not zero `count` is one too; `replayed` says some
+    reference's samples came from a replay, and the true count is then higher.
+    Flips and checks with no floor are not in it. (ADR 0090, decision d)"""
+
+    count: float = 0.0
+    of: int = 0
+    bounded: int = 0
+    replayed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -1530,6 +1645,75 @@ def asked_samples(verdict: Verdict) -> int | None:
     return None
 
 
+def _spread(judged: Sequence[float]) -> float:
+    """The judged samples' standard deviation, at storage precision: the number
+    printed beside the floor, so a reader who rebuilds the interval from the
+    sentence gets the interval the sentence states, digit for digit. (ADR 0050,
+    the fourth item)"""
+    return at_precision(stdev(judged))
+
+
+def _half_width(width: float, spread: float, count: int) -> float:
+    """`width * sqrt(2) * s / sqrt(K)`: how far either side of the reference's
+    score the floor reaches. (ADR 0050, decision 1 as amended 2026-10-21)"""
+    return width * math.sqrt(2) * spread / math.sqrt(count)
+
+
+def _floor_absence(before: Verdict) -> FloorAbsence | None:
+    """Why the reference's samples give no floor, whatever width is declared,
+    or `None` where they give one. The three reasons on the data, in the order
+    `_floor` tries them; the fourth, a width not declared, is on the rule and
+    read where the rule is. One place, so the floor and the reading of its
+    false alarms cannot give a check two different reasons. (ADR 0090 §1.4)"""
+    score = before.score
+    judged = score.samples
+    if len(judged) < 2:
+        return "fewer_than_two"
+    if not score.sample_means and all(value in (0.0, 1.0) for value in judged):
+        return "binary"
+    if _spread(judged) == 0:
+        return "tied"
+    return None
+
+
+def false_worse(now: Verdict, before: Verdict, *, replayed: bool) -> FalseWorse | None:
+    """What this check's noise floor says about its own false alarms, read from
+    the reference's samples and the rule in force. `None` where the reference's
+    verdict was not sampled or has no score: there is no question to answer.
+    `replayed` is whether the reference's samples came from a replay.
+    (ADR 0090)"""
+    score = before.score
+    if not score.sampled or score.score is None:
+        return None
+    width = now.floor_standard_errors
+    absent: FloorAbsence | None = (
+        "undeclared" if width is None else _floor_absence(before)
+    )
+    if absent is not None or width is None:
+        return FalseWorse(absent=absent or "undeclared")
+    judged = score.samples
+    tolerance = tolerance_or_zero(now.tolerance)
+    half = _half_width(width, _spread(judged), len(judged))
+    # The tolerance is tried first, so where it is wider it decides every
+    # same-side movement the floor would have, and more: the floor's rate is
+    # then an upper bound, and the smallest drop reported is the tolerance.
+    bound = tolerance > half
+    smallest = at_precision(max(tolerance, half))
+    # A drop through the threshold is a flip, reported whatever its size, so
+    # where the reference passes nearer to its threshold than the smallest
+    # drop, a smaller drop is reported too. (ADR 0090 §2)
+    gap = at_precision(score.score - now.threshold) if before.status == "pass" else None
+    return FalseWorse(
+        rate=at_precision(upper_tail(width, len(judged) - 1)),
+        degrees_of_freedom=len(judged) - 1,
+        bound=bound,
+        replayed=replayed,
+        smallest_drop=smallest,
+        drop_from="tolerance" if bound else "floor",
+        flips_at=gap if gap is not None and 0 <= gap < smallest else None,
+    )
+
+
 def _floor(now: Verdict, before: Verdict) -> tuple[Noise, str]:
     """A case's floor, and the clause that says why there is none.
 
@@ -1572,26 +1756,26 @@ def _floor(now: Verdict, before: Verdict) -> tuple[Noise, str]:
         return Noise(), ""
     judged = score.samples
     absent = ", and no noise floor applies: "
-    if len(judged) < 2:
-        return Noise(), (
-            absent + "fewer than two of the baseline's samples were judged, so "
-            "their dispersion is not defined and the tolerance decides"
-        )
-    if not score.sample_means and all(value in (0.0, 1.0) for value in judged):
-        return Noise(), (
-            absent + "the baseline's samples are all 0 or 1, so the tolerance "
-            "decides (ADR 0050: a binary check is the tolerance's business)"
-        )
-    # At storage precision, the number printed beside the floor: a reader who
-    # rebuilds the interval from the sentence gets the interval the sentence
-    # states, digit for digit. (ADR 0050, the fourth item)
-    spread = at_precision(stdev(judged))
-    if spread == 0:
-        return Noise(), (
-            absent + "the baseline's samples are all equal, so their dispersion "
-            "is zero and the tolerance decides"
-        )
-    half = width * math.sqrt(2) * spread / math.sqrt(len(judged))
+    match _floor_absence(before):
+        case "fewer_than_two":
+            return Noise(), (
+                absent + "fewer than two of the baseline's samples were judged, so "
+                "their dispersion is not defined and the tolerance decides"
+            )
+        case "binary":
+            return Noise(), (
+                absent + "the baseline's samples are all 0 or 1, so the tolerance "
+                "decides (ADR 0050: a binary check is the tolerance's business)"
+            )
+        case "tied":
+            return Noise(), (
+                absent + "the baseline's samples are all equal, so their dispersion "
+                "is zero and the tolerance decides"
+            )
+        case None | "undeclared":
+            pass
+    spread = _spread(judged)
+    half = _half_width(width, spread, len(judged))
     return (
         Noise(
             at_precision(score.score - half),
@@ -1986,6 +2170,23 @@ def compare(run: Run, baseline: Run) -> Comparison:
     deltas = [
         replace(delta, expectation_changed=True)
         if expectation_changed(delta.current, delta.baseline)
+        else delta
+        for delta in deltas
+    ]
+    # And what each check's floor says about its own false alarms, on every
+    # case row with both sides, whatever branch decided it: the rate is a fact
+    # about the check against this reference, so a flip carries it as well as a
+    # row the floor excused. A reference re-judged over stored answers is a
+    # replay, whose samples vary less than a live run's. (ADR 0090)
+    replayed = baseline.rejudged_from is not None
+    deltas = [
+        replace(
+            delta,
+            false_worse=false_worse(delta.current, delta.baseline, replayed=replayed),
+        )
+        if delta.scope == "case"
+        and delta.current is not None
+        and delta.baseline is not None
         else delta
         for delta in deltas
     ]

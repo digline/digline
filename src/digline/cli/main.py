@@ -156,6 +156,7 @@ from digline.report.pages import VIEW_PORT
 from digline.report.partial import partial_line
 from digline.report.per_sample import compare_per_sample
 from digline.report.render import (
+    false_alarm_lines,
     nothing_judged_text,
     tolerance_fraction_lines,
     unfailed_lines,
@@ -2022,6 +2023,11 @@ def cmd_explain(args: argparse.Namespace) -> int:
                     baseline=read.baseline,
                     show_held_out=args.show_held_out,
                     series=read.series,
+                    expected_false_worse=(
+                        None
+                        if read.comparison is None
+                        else read.comparison.expected_false_worse
+                    ),
                 ),
                 sort_keys=True,
                 indent=2,
@@ -2055,6 +2061,20 @@ def cmd_explain(args: argparse.Namespace) -> int:
         show_held_out=args.show_held_out,
     ):
         say(line)
+    # What each check's noise floor says about its own false alarms, after the
+    # facts, by the function the report says it with: the run's expected count
+    # first, then one line per sampled check. Nothing where no check was
+    # sampled, or the run is read alone. (ADR 0090)
+    alarms = (
+        []
+        if read.comparison is None
+        else false_alarm_lines(read.comparison, locale=args.locale)
+    )
+    if alarms:
+        say()
+        say(phrase(args.locale, "false_worse.title"))
+        for line in alarms:
+            say(f"  {line}")
     # The series the run names, and what its finished runs spent, after the
     # facts: a sum over runs, not a fact about this one. (ADR 0073 §3)
     if read.series is not None:

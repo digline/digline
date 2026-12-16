@@ -13,6 +13,8 @@ from digline.core import (
     AssertionDelta,
     Comparison,
     ConfigDelta,
+    ExpectedFalseWorse,
+    FalseWorse,
     Run,
     SuiteDelta,
     TimingSummary,
@@ -45,6 +47,9 @@ __all__ = [
     "compare_json",
     "config_json",
     "delta_json",
+    "expected_false_worse_json",
+    "expected_json",
+    "false_worse_json",
     "rule_json",
 ]
 
@@ -67,6 +72,50 @@ def before_interval_json(before: Verdict | None) -> dict[str, object] | None:
         "min": score.sample_min,
         "max": score.sample_max,
         "samples": len(score.samples),
+    }
+
+
+def false_worse_json(reading: FalseWorse | None) -> dict[str, object]:
+    """What a check's noise floor says about its own false alarms, flat on a
+    comparison's row and on `explain`'s check, like the `noise_*` keys beside
+    it. `null` and `false` where nothing is stated; `false_worse_reason` names
+    why, where the check was sampled and has no floor. (ADR 0090)
+
+    `noise_false_worse` is the rate at which an unchanged check is reported
+    worse past its floor, one tail of a t with `noise_degrees_of_freedom`: an
+    upper bound where `noise_false_worse_bound`, and too low where
+    `noise_replayed`. `smallest_reported_drop` is what the rule reports, not
+    what it detects: a real worsening of about that size is reported about
+    half the time. Flips are in none of it."""
+    if reading is None:
+        reading = FalseWorse()
+    return {
+        "noise_false_worse": reading.rate,
+        "noise_degrees_of_freedom": reading.degrees_of_freedom,
+        "noise_false_worse_bound": reading.bound,
+        "noise_replayed": reading.replayed,
+        "smallest_reported_drop": reading.smallest_drop,
+        "smallest_reported_drop_from": reading.drop_from,
+        "smallest_reported_drop_flips_at": reading.flips_at,
+        "false_worse_reason": reading.absent,
+    }
+
+
+def expected_false_worse_json(comparison: Comparison) -> dict[str, object]:
+    """How many checks with a noise floor a run of an unchanged system is
+    expected to report worse: the sum of the stated rates. Not the probability
+    that one is, and no bound on it. (ADR 0090, decision d)"""
+    return expected_json(comparison.expected_false_worse)
+
+
+def expected_json(expected: ExpectedFalseWorse) -> dict[str, object]:
+    """`ExpectedFalseWorse` on the wire, one shape for `compare` and
+    `explain`. (ADR 0090, decision d)"""
+    return {
+        "count": expected.count,
+        "of": expected.of,
+        "bounded": expected.bounded,
+        "replayed": expected.replayed,
     }
 
 
@@ -111,6 +160,9 @@ def delta_json(delta: AssertionDelta) -> dict[str, object]:
         "noise_width": delta.noise_width,
         "noise_sd": delta.noise_sd,
         "noise_judged": list(delta.noise_judged),
+        # What the floor says about its own false alarms. Added keys, so
+        # `output_version` does not move. (ADR 0090, decision e)
+        **false_worse_json(delta.false_worse),
         # The range the reference's samples spanned, on every row and a flip's
         # included: the scale of the movement, beside the verdict and never
         # inside it. An added key. (#1; ADR 0006 §6, amended)
@@ -314,6 +366,10 @@ def compare_json(
     # The declared timings, both sides, in every shape: read, never an exit
     # code. An added key under 8. (ADR 0077 §5)
     payload["timings"] = timings_json(comparison)
+    # How many checks with a noise floor a clean run is expected to report
+    # worse, in every shape: a reading, never an exit code. An added key under
+    # 8. (ADR 0090, decision d)
+    payload["expected_false_worse"] = expected_false_worse_json(comparison)
     if full:
         payload["deltas"] = [delta_json(d) for d in comparison.deltas]
         # The shape reading's numbers, beside the deltas they are read from. An

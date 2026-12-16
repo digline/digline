@@ -254,8 +254,9 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "schema train 27 (ADR 0085)"
     ),
     "0090-what-a-checks-noise-floor-says-about-its-own-false-alarms": (
-        "proposed and not accepted: no `noise_false_worse` and no "
-        "`smallest_reported_drop` exist on a comparison or a reading"
+        "its code is in this tree and in no tag: `noise_false_worse`, "
+        "`smallest_reported_drop` and `expected_false_worse` arrive with the "
+        "release after 1.9.0"
     ),
 }
 
