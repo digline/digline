@@ -4,6 +4,11 @@
 - Shipped: 1.8.0 — §1, and §3.2's order in `sighting` for a document that
   names no writer. §2, the rest of §3 (`reported`, what an old store sees,
   the journal) and §4 are not built
+- Noted: 2026-12-16 (P-1913). §2 is not built in 1.9.0 either:
+  `judge_totals` (`src/digline/run/driver.py`) reads no verdict at
+  `16221256`. ADR 0085 says in three places that §2 leaves with 1.8.0, and
+  the line above says it did not. The line above is the one that holds.
+  ADR 0085 takes the same note
 - Date: 2026-12-11
 - Opens: two fields of `SystemConfig`, `reported` and `reviewed`, asked of
   schema train 27; `JOURNAL_VERSION` with the same train, because the journal
