@@ -243,6 +243,14 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "the train it orders has not started: `SCHEMA_VERSION` is 26 and "
         "`_STEPS` has no step keyed on 26"
     ),
+    "0088-the-judges-time-and-a-runs-duration": (
+        "proposed and not accepted: no `duration` and no `judge_time` exist on "
+        "a run, a reference or a journal record"
+    ),
+    "0089-a-target-that-declares-it-replays-captured-answers": (
+        "proposed and not accepted: no target member `answers` and no "
+        "`replays_captured` exist, and no run records `answers`"
+    ),
 }
 
 
