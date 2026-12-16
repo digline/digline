@@ -66,7 +66,7 @@ def grown(tmp_path: Path) -> tuple[Path, str]:
     """Two runs of two cases, the first promoted, and the suite then
     declaring a third. The second run's key is returned."""
     suite_with(tmp_path, "")
-    keys = []
+    keys: list[str] = []
     for _ in range(2):
         done = digline(tmp_path, "run", "--suite", "suite.py")
         assert done.returncode == 0, done.stderr
