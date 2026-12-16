@@ -516,6 +516,9 @@ COMPARE_KEYS = {
     # ADR 0077 §5: the declared timings, both sides, or null where the run
     # records none. Read, never an exit code.
     "timings",
+    # ADR 0090 §4: the run's expected count of false alarms, the sum of each
+    # sampled check's rate. Read, never an exit code.
+    "expected_false_worse",
 }
 
 

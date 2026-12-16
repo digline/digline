@@ -6,7 +6,8 @@ with a declared noise floor is reported worse when nothing changed is one tail
 of a t with K−1 degrees of freedom (ADR 0050, decision 1 as corrected
 2026-10-21; ADR 0090 §1), and K−1 is always a whole number, so the tail has a
 closed finite form: Abramowitz and Stegun, *Handbook of Mathematical
-Functions*, 26.7.3 for odd degrees of freedom and 26.7.4 for even ones. No
+Functions*, section 26.7, formula 3 for odd degrees of freedom and
+formula 4 for even ones. No
 iteration and no series to cut short, so the only error is floating-point
 rounding over at most `df / 2` terms. (ADR 0090 §5)
 """
@@ -43,8 +44,9 @@ def upper_tail(t: float, df: int) -> float:
     if df % 2 == 1:
         total = 0.0
         if df > 1:
-            # The terms of 26.7.3 after `theta`: each is the one before times
-            # `cos^2 * (j - 1) / j`, starting from `cos(theta)`.
+            # The terms of section 26.7's formula 3 after `theta`: each is
+            # the one before times `cos^2 * (j - 1) / j`, starting from
+            # `cos(theta)`.
             term = math.cos(theta)
             total = term
             for j in range(3, df - 1, 2):
@@ -52,8 +54,8 @@ def upper_tail(t: float, df: int) -> float:
                 total += term
         inside = (2.0 / math.pi) * (theta + math.sin(theta) * total)
     else:
-        # The terms of 26.7.4: each is the one before times `cos^2 * (j - 1) /
-        # j`, starting from 1.
+        # The terms of section 26.7's formula 4: each is the one before
+        # times `cos^2 * (j - 1) / j`, starting from 1.
         term = 1.0
         total = 1.0
         for j in range(2, df - 1, 2):
