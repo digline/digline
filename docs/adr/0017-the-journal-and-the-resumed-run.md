@@ -22,6 +22,12 @@
   A leg's process id and host are read by a public API,
   `digline.host.unfinished_runs`, and stay in the journal for as long as
   `JOURNAL_VERSION` does not move. They are no longer diagnostic only
+- Amended: 2026-12-16, by
+  [ADR 0088](0088-the-judges-time-and-a-runs-duration.md) §4, in §10, with
+  Alessandro Prandini's ruling of that day (P-1921). A resumed run is byte
+  for byte the uninterrupted one less two named time keys, `duration` on the
+  run and `judge_time` on each case. Not built yet: the keys ride schema
+  train 27
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) (the
   perimeter is a directory, and the payload stays where it is born);
   [ADR 0003](0003-artifacts-travel-only-when-the-suite-says-so.md) §3
@@ -474,6 +480,26 @@ travels in clear like `digline_version` and `promoted_at`, being a fact about th
 software house's own instrument. It does not ride today because nothing forces
 the schema to move today, and ADR 0014's closing rule is that waiting is the
 intended behaviour.
+
+*Amended 2026-12-16, by [ADR 0088](0088-the-judges-time-and-a-runs-duration.md)
+§4 and Alessandro Prandini's ruling of that day (P-1921), the section above
+kept as written.* **The promise narrows to byte for byte, less the named time
+keys.** A duration differs between two executions of the same run whether or
+not one was killed, so no uninterrupted document exists to be equal to in
+those keys. The keys, by name:
+
+- `duration`, on the run;
+- `judge_time`, on each case.
+
+Every other key of a resumed run is still the uninterrupted run's, byte for
+byte, and `test_the_resumed_run_is_the_document_the_kill_prevented` removes
+these two by name and no others. A key joins this list only by a dated note
+here. Whether the legs of a resumed run are recorded, and under which key, is
+ADR 0088's decision 3, held. `resumed_at`, the brief above, boarded with
+schema 11 by [ADR 0018](0018-the-recorded-trajectory-and-the-agent-under-test.md)
+§3, and nothing writes it, so today's test holds with it absent. This note
+holds once the keys are built, on train 27; until then the section holds
+as written.
 
 ### 11. One composition, two front ends; one new verb, on one of them
 
