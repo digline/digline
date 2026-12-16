@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from digline.core import (
+    Comparison,
     Minter,
     RubricComparison,
     Run,
@@ -85,6 +86,11 @@ class Explained:
     #: where it names none, and under a projection, which names no series:
     #: the reading is the store's owner's. (ADR 0073 §3)
     series: Series | None = None
+    #: The comparison the facts were read from, where the reading is one:
+    #: what each check's floor says about its own false alarms is said from
+    #: it, by the function the report says it with. `None` where the run is
+    #: read alone. (ADR 0090)
+    comparison: Comparison | None = None
 
 
 def explained(
@@ -160,6 +166,7 @@ def explained(
         "comparison",
         exit_code(head),
         series,
+        comparison,
     )
 
 

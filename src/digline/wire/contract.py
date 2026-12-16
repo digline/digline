@@ -2521,6 +2521,8 @@ _RUN_STOPPED = "ADR 0087 §5; a run that stopped before it was written, 2026-12-
 #: that is a bump. Empty until a release has written 8
 #: (`test_a_bump_since_the_last_release_leaves_added_empty`).
 _ABSENT = "ADR 0049 §3, ADR 0076; a declared case the run does not carry, P-1915"
+#: ADR 0090: what a check's noise floor says about its own false alarms.
+_FALSE_WORSE = "ADR 0090; a check's noise floor and its own false alarms, 2026-12-16"
 _ADDED: tuple[_AddedKey, ...] = (
     # Each case's target time, from the run's recorded answers: the median and
     # the worst of their `latency_ms`, `null` for a case that recorded none.
@@ -2654,6 +2656,55 @@ _ADDED: tuple[_AddedKey, ...] = (
             "refusal": _STR_OR_NULL,
         },
         _RUN_STOPPED,
+    ),
+    # What a check's noise floor says about its own false alarms, flat on a
+    # comparison's row and on `explain`'s check like the `noise_*` keys beside
+    # them: the rate at which it is reported worse when nothing changed, the
+    # degrees of freedom of the t it is a tail of, whether it is an upper bound
+    # (a tolerance wider than the floor) and whether the reference's samples
+    # came from a replay (the true rate higher), the smallest drop the rule
+    # reports with the term that set it and the nearer threshold, and why none
+    # of it is said. Added keys, so `OUTPUT_VERSION` stays 8. (ADR 0090)
+    *(
+        _AddedKey(shape, key, spec, _FALSE_WORSE)
+        for shape in ("delta", "fact.check")
+        for key, spec in (
+            ("noise_false_worse", _NUM_OR_NULL),
+            ("noise_degrees_of_freedom", _k("integer", "null")),
+            ("noise_false_worse_bound", _BOOL),
+            ("noise_replayed", _BOOL),
+            ("smallest_reported_drop", _NUM_OR_NULL),
+            ("smallest_reported_drop_from", _STR_OR_NULL),
+            ("smallest_reported_drop_flips_at", _NUM_OR_NULL),
+            ("false_worse_reason", _STR_OR_NULL),
+        )
+    ),
+    # The run's expected count of checks reported worse when nothing
+    # changed, the sum of the stated rates, on `compare` in every shape and on
+    # `explain`, `null` there where the reading is not a comparison.
+    # (ADR 0090, decision d)
+    _AddedKey(
+        "compare",
+        "expected_false_worse",
+        _k(_Obj("expected_false_worse")),
+        _FALSE_WORSE,
+    ),
+    _AddedKey(
+        "compare.full",
+        "expected_false_worse",
+        _k(_Obj("expected_false_worse")),
+        _FALSE_WORSE,
+    ),
+    _AddedKey(
+        "explain",
+        "expected_false_worse",
+        _k(_Obj("expected_false_worse"), "null"),
+        _FALSE_WORSE,
+    ),
+    *_shape_added(
+        "expected_false_worse",
+        {"count": _NUM, "of": _INT, "bounded": _INT, "replayed": _BOOL},
+        _FALSE_WORSE,
     ),
 )
 

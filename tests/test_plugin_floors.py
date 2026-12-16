@@ -583,7 +583,12 @@ UNDATED: dict[tuple[str, str, str], str] = {}
 #: the release that carries it (RELEASING.md, *Before the tag: moving the
 #: number*). `test_plugin_calls.py` holds that every entry here is in no tag,
 #: so a name the cut forgot to move fails there rather than staying here.
-UNRELEASED: dict[tuple[str, str, str], str] = {}
+UNRELEASED: dict[tuple[str, str, str], str] = {
+    # digline-mcp's explain hands the run's expected count of false alarms to
+    # `explain_json`, read from the comparison the reading kept. (ADR 0090 §4)
+    ("digline.core.compare", "Comparison", "expected_false_worse"): "ADR 0090",
+    ("digline.host.reading", "Explained", "comparison"): "ADR 0090",
+}
 
 
 def plugins() -> list[Path]:

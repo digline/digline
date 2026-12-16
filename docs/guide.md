@@ -665,6 +665,63 @@ rather than an omission:
   tolerance's business by rule, not because their dispersion vanishes. There the
   tolerance alone decides, and every later change of mind is still reported.
 
+#### How often a floor raises a false alarm
+
+A floor is a width, and a width can be crossed by noise alone. So a check with a
+floor will, now and then, be reported worse when nothing changed. How often is
+a number digline can state, because it depends only on how many samples the
+baseline judged and on the width you declared — not on how noisy the check is,
+which nobody knows.
+
+The figure to keep in mind: with **5 judged samples in the baseline and a width
+of 2** (`floor_standard_errors=2`), a run of an unchanged system reports that
+check worse **about 5.8% of the time** — roughly 6 runs in 100. That holds
+under four conditions, and each one matters:
+
+- **For one check, not for the run.** A suite with twenty such checks expects
+  about one of them to read worse in a run where nothing changed.
+- **The samples vary in the run the way they varied in the baseline**, are
+  independent of each other, and are roughly normal. A judge that answers on a
+  scale of three values is not normal, and the rate moves.
+- **The tolerance does not already absorb the movement.** Where the tolerance is
+  wider than the floor, the check reports less often, and 5.8% is only an upper
+  limit.
+- **It does not count a drop from pass to fail**, which is reported whatever
+  its size.
+
+And one condition that pushes the other way: if the baseline was judged again
+over stored answers (a run whose `rejudged_from` is set), its samples vary less
+than a live run does, the floor is too narrow, and the real rate is **higher**.
+
+More samples or a wider width bring it down: 3 samples at a width of 2 give
+about 9 in 100; 10 samples at a width of 3 give fewer than 1 in 100. The price
+is the drop the check can see. A wider floor reports only larger drops.
+
+You do not have to work this out. Since ADR 0090, `compare`, `explain`, the
+report and `digline view` state it beside every sampled check, in two
+sentences:
+
+- **The rate,** with its conditions written beside it: *"If nothing changed, a
+  run would report this check worse about 6 times in 100…"*. Where the
+  tolerance is wider than the floor it says *at most*, and where the baseline
+  was replayed it says the real rate is higher.
+- **The smallest drop the check reports,** and in the same sentence that a real
+  worsening of about that size is reported only about half the time. It is the
+  edge of what the rule reports, not a size the check reliably catches. Where
+  the threshold is nearer than that, the sentence says a smaller drop is
+  reported too, because it crosses the threshold.
+
+For the run as a whole, they state a count, not a probability: *"In a run where
+nothing changed, expect about 1.2 of the 20 checks with a noise floor to be
+reported worse."* It is the sum of the rates above, so a run that shows one or
+two such reds has done what was expected of it. Where a check has nothing to say
+— no floor declared, fewer than two samples judged, a binary check, samples all
+equal — the reading says which, and states no rate.
+
+In `--json` the same facts are the keys `noise_false_worse`,
+`noise_degrees_of_freedom`, `smallest_reported_drop` and their companions, on
+each row, and `expected_false_worse` for the run.
+
 ## 5. The threshold goes where the system is
 
 The tolerance is about movement. The threshold is about level, and it is decided

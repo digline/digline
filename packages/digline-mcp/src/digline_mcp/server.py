@@ -530,6 +530,13 @@ def build_server(
             # In clear only: under `project` the reading names no series.
             # (ADR 0073 §3)
             series=read.series,
+            # The expected count of false alarms, as the CLI's `--json` says
+            # it. (ADR 0090, decision d)
+            expected_false_worse=(
+                None
+                if read.comparison is None
+                else read.comparison.expected_false_worse
+            ),
         )
 
     @answered

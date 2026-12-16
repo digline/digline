@@ -40,6 +40,8 @@ from digline.core import (
     Denominator,
     ErrorKind,
     Exclusion,
+    ExpectedFalseWorse,
+    FalseWorse,
     Instability,
     Noise,
     Outcome,
@@ -94,6 +96,9 @@ from digline.report.timings import (
 
 __all__ = [
     "causes_text",
+    "expected_false_worse_sentence",
+    "false_alarm_lines",
+    "false_worse_sentence",
     "fmt_score",
     "agreement_lines",
     "agreement_section",
@@ -2614,6 +2619,44 @@ def _unfailed_block(run: Run, locale: Locale) -> str:
     return f'<section class="unfailed"><h2>{title}</h2><ul>{items}</ul></section>\n'
 
 
+def false_alarm_lines(comparison: Comparison, *, locale: Locale) -> list[str]:
+    """What each check's noise floor says about its own false alarms, one line
+    per check whose reference was sampled, after the run's expected count; or
+    nothing where no row carries a reading, so a comparison of a suite that
+    samples nothing reads as it always did. The rows `expected_false_worse`
+    counts over, so the count is the sum of the rates on the lines below it.
+    (ADR 0090)"""
+    rows = [
+        d
+        for d in comparison.deltas
+        if d.false_worse is not None and not d.instrument and not d.incomparable
+    ]
+    if not rows:
+        return []
+    lines = [
+        expected_false_worse_sentence(comparison.expected_false_worse, locale=locale)
+    ]
+    for delta in rows:
+        assert delta.false_worse is not None
+        lines.append(
+            f"{delta.case_id} · {delta.assertion}: "
+            f"{false_worse_sentence(delta.false_worse, locale=locale)}"
+        )
+    return lines
+
+
+def _false_alarm_block(comparison: Comparison, locale: Locale) -> str:
+    """`false_alarm_lines` as a section, or nothing where it has none. Never
+    folded, like the run's other readings: the first line is a sentence about
+    the run, and the rest say how far each check may be trusted. (ADR 0090)"""
+    found = false_alarm_lines(comparison, locale=locale)
+    if not found:
+        return ""
+    title = escape(phrase(locale, "false_worse.title"))
+    items = "".join(f"<li>{escape(line)}</li>" for line in found)
+    return f'<section class="false-alarms"><h2>{title}</h2><ul>{items}</ul></section>\n'
+
+
 def _timings_block(run: Run, locale: Locale) -> str:
     """The run's declared timings as a section, one line per name, or nothing
     where the run records none: a report of a suite that declares no timing
@@ -3155,6 +3198,67 @@ def on_the_line_count(run: Run) -> int:
         )
         if on_the_line(verdict)
     )
+
+
+# What a check's noise floor says about its own false alarms, in words: one
+# rendering for the report, the page `digline view` serves, which is the
+# report, and `explain`, so the numbers in `--json` and the sentence a person
+# reads cannot drift apart. (ADR 0090)
+def _per_hundred(rate: float) -> int:
+    """A rate as a whole number of times in 100. In prose and never to three
+    digits, so it is not read as a measured property of this run: the figure to
+    six decimals is in `--json` and beside the floor's inputs. (ADR 0090 §6)"""
+    return round(rate * 100)
+
+
+def false_worse_sentence(reading: FalseWorse, *, locale: Locale) -> str:
+    """The rate at which this check is reported worse when nothing changed,
+    and the smallest drop it reports, with what neither says in the same
+    sentences; or why nothing is said. (ADR 0090, decisions a to c; §3)"""
+    if reading.absent is not None:
+        return phrase(locale, f"false_worse.absent.{reading.absent}")
+    assert reading.rate is not None and reading.smallest_drop is not None
+    times = _per_hundred(reading.rate)
+    bound = ".bound" if reading.bound else ""
+    rare = ".rare" if times < 1 else ""
+    text = phrase(locale, f"false_worse.rate{bound}{rare}", rate=times)
+    if reading.replayed:
+        text += phrase(locale, "false_worse.replayed")
+    text += phrase(locale, "false_worse.flips")
+    text += phrase(
+        locale,
+        f"false_worse.drop.{reading.drop_from}",
+        drop=fmt_score(reading.smallest_drop),
+    )
+    if reading.flips_at is not None:
+        text += phrase(
+            locale, "false_worse.drop.flips_at", gap=fmt_score(reading.flips_at)
+        )
+    return text
+
+
+def _expected_count(count: float) -> str:
+    """The expected count with one decimal, two below one: a count of 0.04
+    read as 0.0 would say none is expected, which is not what was summed."""
+    return f"{count:.1f}" if count >= 1 else f"{count:.2f}"
+
+
+def expected_false_worse_sentence(
+    expected: ExpectedFalseWorse, *, locale: Locale
+) -> str:
+    """How many of the checks with a noise floor a clean run is expected to
+    report worse: the sum of their rates. Never the probability that one is,
+    and no bound on it. (ADR 0090, decision d)"""
+    if expected.of == 0:
+        return phrase(locale, "false_worse.run.none")
+    text = phrase(
+        locale, "false_worse.run", count=_expected_count(expected.count), of=expected.of
+    )
+    if expected.bounded:
+        text += phrase(locale, "false_worse.run.bounded", bounded=expected.bounded)
+    if expected.replayed:
+        text += phrase(locale, "false_worse.run.replayed")
+    return text
 
 
 def _noise_interval(delta: AssertionDelta, locale: Locale) -> str:
@@ -4243,6 +4347,10 @@ def render_html(
         }"
         f"{_uncertain_block(run, locale, worse=worse)}"
         f"{_unfailed_block(run, locale)}"
+        # After the readings of this run, because it is a reading of the
+        # checks against the reference: how often each says *worse* when
+        # nothing changed. Nothing where no check was sampled. (ADR 0090)
+        f"{_false_alarm_block(comparison, locale)}"
         f"{_timings_block(run, locale)}"
         f"{_case_time_block(run, locale)}"
         "</body>\n"

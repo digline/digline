@@ -253,6 +253,11 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`replays_captured` exist, no run records `answers`, and it rides "
         "schema train 27 (ADR 0085)"
     ),
+    "0090-what-a-checks-noise-floor-says-about-its-own-false-alarms": (
+        "its code is in this tree and in no tag: `noise_false_worse`, "
+        "`smallest_reported_drop` and `expected_false_worse` arrive with the "
+        "release after 1.9.0"
+    ),
 }
 
 

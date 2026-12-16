@@ -281,6 +281,13 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.facts[].about": ("a", gate.word()),
         "$.facts[].kind": ("a", gate.word()),
         "$.facts[].noise_source": ("a", gate.word(empty=True)),
+        # Why a sampled check states no false-alarm rate, and which term set
+        # the smallest drop it reports: digline's words, `null` where there is
+        # nothing to name. (ADR 0090)
+        "$.deltas[].false_worse_reason": ("a", gate.word()),
+        "$.deltas[].smallest_reported_drop_from": ("a", gate.word()),
+        "$.facts[].false_worse_reason": ("a", gate.word()),
+        "$.facts[].smallest_reported_drop_from": ("a", gate.word()),
         "$.facts[].outcome": ("a", gate.word()),
         "$.facts[].scope": ("a", gate.word()),
         "$.reading": ("a", gate.word()),
