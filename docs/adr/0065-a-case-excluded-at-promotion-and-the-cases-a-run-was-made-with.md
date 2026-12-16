@@ -169,6 +169,12 @@ What is read, and where:
   as an added key, in `--json` and over MCP. It never makes the run *"suite
   changed"*: the checks did not change, and the cases both sides share are
   compared as before.
+  *Noted 2026-12-16, by Alessandro Prandini's ruling of that day (P-1919),
+  the bullet above kept as written:* **not of a re-judge.** A run that
+  declares `rejudged_from` carries its source's cases (ADR 0015 §6, ADR 0067
+  §1 (d)), so the cases it lacks are said where the source is read, and
+  `compare` and `explain` do not say the sentence of it. The counts stay in
+  `--json`.
 - **`where`: a state `cases_changed`**, asked after `never_run` and before
   `judge_disagrees`.
   *Noted at the build, 2026-11-13:* a case the suite added holds this state

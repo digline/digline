@@ -40,6 +40,15 @@ notes under them are this file, verbatim.
 
 ### Fixed
 
+- **Two sentences no longer said of a re-judge beside the reference.**
+  `compare` and `explain` said *"The cases changed since the reference"* of
+  a run that declares `rejudged_from`, whose cases are its source's: the
+  cases it lacks are said where the source is read. And where a check could
+  not be paired, the sentence named `digline promote --run` for the re-judge
+  itself, which `promote` refuses. It now names a run of the suite, made the
+  reference. Text only: the exit code does not move, and the counts stay in
+  `compare --json`. `compare` refusing a round of `rejudge --reviewed` rides
+  the schema train (ADR 0085, noted 2026-12-16).
 - **`record status --suite` refused a suite that declares no capture
   source**, exiting 64 and printing nothing else. It answers now: the suite's
   counts are read, and its import is not, since it has no draft. `--json`
