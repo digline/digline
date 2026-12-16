@@ -574,9 +574,15 @@ def test_a_run_of_errors_says_why_and_not_that_every_case_could_be_judged(
 @pytest.mark.parametrize("locale", LOCALES)
 def test_a_run_that_judged_something_keeps_both_sentences(locale: Locale) -> None:
     """The other control: the silence is for a run that judged nothing, and
-    one judged case beside a suspension keeps the sentences it always had."""
+    one judged case beside a suspension keeps the sentences it always had.
+
+    Declared as the run carries its cases: `SUBJECT` also declares a canary
+    and a calibration case this run does not carry, and since P-1915 those
+    are named and *every case could be judged* is not said beside them, which
+    `test_absent_cases.py` holds."""
+    carried = Declared(subject=frozenset({"s1", "s2"}), watching=frozenset())
     head = headline(
-        compare(SOMETHING, GOOD), SOMETHING, GOOD, locale=locale, declared=SUBJECT
+        compare(SOMETHING, GOOD), SOMETHING, GOOD, locale=locale, declared=carried
     )
     assert phrase(locale, "fact.worse.none") in head.sentence
     assert phrase(locale, "fact.unjudged.none") in head.sentence
