@@ -40,6 +40,17 @@ notes under them are this file, verbatim.
 
 ### Fixed
 
+- **A re-judge named declared cases absent that it could not carry.** A run
+  of `rejudge --reviewed` holds its source's reviewed answers alone, and
+  `compare` and `explain` named every other declared case as not in it. A
+  re-judge carries what its source carried, so it names no case absent now.
+  A partial measurement was already read against the cases it chose, and a
+  test holds it.
+- **`docs/record.md` said that *from gate runs* counts the calls a `digline
+  run` made.** It counts every call of the application written under the same
+  root and tenant while a run is in progress, as ADR 0058 §4 rules. The page
+  says so now, and `docs/api.md` lists the keys of `record status --json`.
+  The behaviour did not change.
 - **`compare`, `explain` and `view` said "Every case could be judged." over a
   run that lacked a case the suite declares**, which was false: that case was
   not judged. They now say how many such cases there are and name them, and

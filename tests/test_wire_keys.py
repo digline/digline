@@ -703,9 +703,11 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         "explain",
         explain_json(
             # A declared case the run does not carry: the `absent` fact and
-            # its `absent_cases`. (P-1915)
+            # its `absent_cases`. (P-1915) Read off a run measured by the
+            # target, since a re-judge, which these fixtures declare, names no
+            # case absent. (ADR 0012 §3, as amended 2026-12-16)
             facts(
-                now,
+                dataclasses.replace(now, rejudged_from=None),
                 comparison,
                 declared=Declared(
                     subject=frozenset(

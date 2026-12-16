@@ -479,6 +479,27 @@ three shapes:
     longer holds it, the fact says so. Only on a re-judge holding a reviewed
     answer. It moves no exit code.
 
+  *Amended 2026-12-16, by Alessandro Prandini's ruling of that day (P-1917),
+  the fifteenth amendment.* **`absent` joins the list**: how many cases the
+  suite declares that the run does not carry, and which. The ruling, in his
+  words: *a case the suite declares and the run does not carry is a fact of
+  its own; `compare`, `explain` and the pages name it, it does not count as
+  worse, and it does not change the exit code.*
+  - **Why it passes this section's test.** The headline says it. A reading
+    that left it out said *"Every case could be judged."* over a run that
+    lacked a declared case, which was false: that case was not judged. It is
+    the third kind admitted because a reading said something false.
+  - **What it carries, and what it does not.** The count, and the case ids,
+    sorted, in `absent_cases`, an added key on the tally, so `OUTPUT_VERSION`
+    stays 8. Beside it, *"Every case could be judged."* is not said.
+  - **Where it reads from.** The run, and the suite's declaration the front
+    end hands in, as the exit code reads it: for a partial measurement, the
+    cases it chose (ADR 0076 §3). **Only a case the run would have had to
+    carry**: a re-judge has none, because it replays its source's answers
+    (ADR 0015 §6), or its source's reviewed answers and nothing else (ADR 0067
+    §1 (d)). It moves no exit code (ADR 0049 §3), and `promote` still refuses
+    such a run (ADR 0065 §2).
+
 Not one wide type with fifteen optional fields, and not ten types with one each.
 Three is what the data has, and a union of three discriminated by `kind` is what
 lets both renderers dispatch with `match` — Python's structural pattern match,

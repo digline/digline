@@ -596,10 +596,20 @@ and `client gone` for a client that left before it had sent its whole request
 (both through the proxy), `config invalid` and the rest, and what was **recorded with
 something noted**: `usage not reported`, `ended after its episode`. A suite
 says only what it holds: a suite of episodes whose calls name another suite
-shows no calls. Apart from those, **from gate runs**: the calls a `digline
-run` made, while it was in progress, to an application that records itself,
-which no list, import or compare reads
-([the recording's format](recording-format.md#a-run-in-progress-the-gates-calls)).
+shows no calls. Apart from those, **from gate runs**: while a `digline run` is
+in progress, the calls of the application written under the same root and
+tenant are counted apart, every one of them and not only those the run made,
+and no list, import or compare reads them. The rule errs towards the gate on
+purpose
+([ADR 0058](adr/0058-the-recorder-a-call-recorded-where-the-application-makes-it.md)
+§4;
+[the recording's format](recording-format.md#a-run-in-progress-the-gates-calls)).
+*Corrected 2026-12-16:* this said *"the calls a `digline run` made, while it
+was in progress, to an application that records itself"*, which reads as the
+run's own calls alone. It never was: any call of the application written
+during the run is counted here.
+The keys of `--json` are listed in
+[the API reference](api.md#the-recorder-as-record-status-reads-it-record_status).
 
 **Each process writes one subdirectory per tenant**, however many clients it
 wraps: `recordings/p<pid>-…/` from Python, `recordings/j<pid>-…/` from Java,
