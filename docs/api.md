@@ -26,7 +26,7 @@ motion.
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
 | `Partial` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
-| `Declared` `project_declared` — [the declaration](#the-declaration-declared-and-project_declared) | |
+| `Declared` `project_declared` `CaseKinds` — [the declaration](#the-declaration-declared-and-project_declared) | |
 | `Comparison` `Comparison.deltas` `AssertionDelta`, and of each delta `AssertionDelta.case_id` `AssertionDelta.assertion` `AssertionDelta.outcome` `AssertionDelta.scope` `AssertionDelta.canary` — [a comparison's rows](#a-comparisons-rows-for-a-program) | |
 
 The report lives in `digline.report` (`headline`, which returns a `Headline`
@@ -64,18 +64,31 @@ returns an `Unfinished` per run that was started and never written, beside
 [`record_status`](#the-recorder-as-record-status-reads-it-record_status), what
 `digline record status` reads, as `TenantRecorder`s whose `SuiteRecordings`
 carry `SuiteRecordings.not_recorded`, `SuiteRecordings.imported` and
-`SuiteRecordings.since_last_import`.
+`SuiteRecordings.since_last_import`. Two more read one file each:
+[`baseline_key`](#the-references-run-baseline_key), the key of the run the
+reference was promoted from, and
+[`read_toml_declaration`](#a-suitetomls-declaration-read_toml_declaration),
+which returns a `TomlDeclaration` of a suite written as data without
+building its target or its judges.
 And a series' spend, [read before a run](#runusage-and-what-a-line-means):
 `series_spent`, which returns a `Series` whose `Series.every_cost_known` says
 whether its sum is the whole bill and whose `Series.unfinished` is how many
 rows `unfinished_runs` returns, and `series_ceiling`, which returns a
 `SeriesCeiling` whose `SeriesCeiling.spent` says whether the run is refused.
 `digline.wire` is the machine surface: `OUTPUT_VERSION`, the exit codes, and the
-functions that build every `--json` and every MCP response. A script that loads
+functions that build every `--json` and every MCP response, with the two
+documents [`run --json` prints where there is no
+run](#where-run-json-prints-no-run-the-plan-and-a-run-that-stopped):
+`RunCheck`, with its `RunCheckEstimate`, and `RunStopped`. A script that loads
 a suite imports the first. A front end imports the second, and so does **a
 program that needs the number a run exits with**: two functions in it,
 [`exit_code` and `run_exit_code`](#the-exit-code-exit_code-and-run_exit_code),
 give that number without a front end.
+
+`digline.targets` is what a plugin is written against, and what finds one:
+[the plugin contract](#the-plugin-contract-diglineproviders), `GROUP`,
+`Provider`, `resolve`, `ProviderNotFound`, and `installed`, which names the
+providers this environment declares without importing one.
 
 **These moved in 0.6.0.** `load_suite` and its neighbours used to live in
 `digline.cli.loader`, which was two layers wearing one name — the host, and the
@@ -918,6 +931,79 @@ Real providers live in separate packages — `pip install digline` must not pull
 somebody's HTTP client along with it — and the layering gate enforces it in both
 directions: nothing under `src/` may import a plugin, and `digline.targets` may
 not import an SDK.
+
+### The plugin contract: `digline.providers`
+
+digline finds a provider **by name, never by import**. A plugin registers
+one object under the entry point group **`digline.providers`**, which is
+`digline.targets.GROUP`, and the entry's name is the provider's name: the
+first half of a coordinate such as `anthropic/claude-haiku-4-5`.
+
+```toml
+# the plugin's pyproject.toml
+[project.entry-points."digline.providers"]
+acme = "digline_acme:PROVIDER"
+```
+
+```python
+# digline_acme/__init__.py
+from digline.targets import Provider
+
+PROVIDER = Provider(
+    name="acme",  # the entry's name, repeated: a run records it
+    target=AcmeTarget,
+    judge=AcmeJudge,
+    claim_judge=AcmeClaimJudge,
+)
+```
+
+**What a provider offers** is a **`digline.targets.Provider`** and its three
+factories, because a plugin is a target **and** a judge
+([ADR 0004](adr/0004-every-plugin-is-a-target-and-a-judge.md) §1):
+
+- `target`, which builds a `Target`, usually a
+  [`ProviderTarget`](#providertarget);
+- `judge`, which builds a `Judge`, and `claim_judge`, which builds a
+  `ClaimJudge`, usually a `ScoreJudge` and a `ClaimCountJudge` on
+  [`JudgeBase`](#judgebase-and-why-a-plugin-ships-two-of-them).
+
+Each factory is **called with keywords**, and `model` is the one keyword the
+contract fixes; every other is the plugin's own. `name` must be the entry's
+name: a plugin that answers to another is refused when it is resolved.
+
+**`digline.targets.resolve(name)`** imports the one plugin registered under
+`name`, when it is asked and not before, and returns its `Provider`. It raises
+**`digline.targets.ProviderNotFound`**, a `LookupError`, where no plugin
+declares the name, where the entry gives an object that is not a `Provider`,
+and where the `Provider` calls itself by another name. The message names what
+to install.
+
+**Whether a provider is installed, without importing it:
+`digline.targets.installed()`** returns the names this environment declares
+under the group, sorted. It reads the installed packages' metadata and imports
+nothing, so asking it costs no plugin's SDK.
+
+```python
+from digline.targets import installed
+
+if "bedrock" not in installed():
+    print("this suite's judge needs digline-bedrock")
+```
+
+What `installed()` does not say:
+
+- **That the plugin loads.** A name is declared by metadata. Whether the
+  package imports, and gives a `Provider` of that name, is what `resolve`
+  finds out, by importing it.
+- **A plugin installed after the first call.** The answer is read once per
+  process.
+- **Which models a provider prices.** That is the plugin's price list, read
+  from the object `resolve` returns.
+
+A plugin may register a second group, `digline.recording_maps`, which the
+recorder reads to know a client's call
+([ADR 0058](adr/0058-the-recorder-a-call-recorded-where-the-application-makes-it.md)
+§6). It is not part of what makes a provider a provider.
 
 ### `JudgeBase`, and why a plugin ships two of them
 
@@ -3419,8 +3505,39 @@ and the code is `2`, not a pass.
   ([ADR 0087](adr/0087-what-a-program-reading-a-store-may-rely-on.md) §3).
 - **A case's data, its order or why it is suspended.** It has the ids and
   their two kinds, nothing else.
-- **What a run carries.** A declared case the run does not carry counts, and
-  counts as not judged.
+- **What a run carries.** A declared case the run does not carry is one of
+  the cases that count, and it is not judged. **It does not make the code
+  `2` by itself**: `2` says that no case that counts was judged, so a run
+  that judged its other subject cases keeps the code it has without the
+  missing one, `0` where nothing else moved. `compare` says the same: a
+  case missing from a run is not a regression
+  ([ADR 0076](adr/0076-a-partial-measurement.md), *Context*, item 3). What
+  refuses such a run is `promote`, with `CasesChangedError`, naming the case
+  ([ADR 0065](adr/0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md)
+  §2). To find one, set `declared.every` against the run's case ids.
+  *Corrected 2026-12-16:* this said *"A declared case the run does not carry
+  counts, and counts as not judged"*, which a reader took to mean the code
+  becomes `2`. It does not, and it never did.
+
+**The cases by kind: `CaseKinds`.** `suite.case_kinds()` returns a
+**`CaseKinds`**, in `digline.core`: the declared cases in four frozen sets of
+ids, **`subject`**, **`canaries`**, **`calibration`** and **`reviewed`**.
+A case is of one kind only, which `Case` holds, and a suspended case is in its
+kind. **`counts()`** is how many of each, keyed by those four names, and
+**`declared`** is the same cases as a `Declared`, equal to
+`suite.declared()`. A `suite.toml` gives the same value without building its
+target or its judges, through
+[`read_toml_declaration`](#a-suitetomls-declaration-read_toml_declaration).
+
+It sits beside `Declared` and not inside it, which ADR 0087 §3 would have
+allowed: a `Declared` a program builds by hand would carry three sets nobody
+filled, and an empty one reads as *none of that kind*. A `CaseKinds` is built
+from a suite and from nothing else.
+
+What it does not say: what a run is about (`of(run)` is `Declared`'s, and a
+partial measurement's choice is not applied here); the ids projected
+(`project_declared(kinds.declared, mint)` projects the two sets the exit code
+reads); and a kind that a minor may add, as `Declared` may gain a set.
 
 ### Two runs side by side: `diffed`
 
@@ -3588,11 +3705,78 @@ It costs the store's scan: each file is opened for its schema, its
 **What it does not say.**
 - **Whether each run can be read.** A document the read would refuse is
   listed here by key, and is in `suite_runs`'s `refused`, not its `runs`.
-- **Which run is the reference.** `suite_runs` reads the baseline for that.
+- **Which run is the reference.**
+  [`baseline_key`](#the-references-run-baseline_key) reads that.
 - **The time of day.** It is in the key, made safe as a file name, and the
   slug cannot be turned back into a time; `read_run(ref).created_at` is the
   time.
 - **Anything a run holds.**
+
+### The reference's run: `baseline_key`
+
+**`digline.host.baseline_key(store, tenant, suite)`** returns the key of the
+run the suite's reference was promoted from, the string a `RunKey.key`
+matches, or `None` where the suite has no reference. It reads one document,
+the reference. `suite_runs` says the same as `SuiteRuns.baseline_key`, by
+reading and building every run as well.
+
+```python
+from digline.host import baseline_key, run_keys
+from digline.store import FileResultStore
+
+store = FileResultStore(project_root)
+reference = baseline_key(store, "acme", "support")
+for listed in run_keys(store, "acme", "support").keys:
+    print(listed.key, "reference" if listed.key == reference else "")
+```
+
+A reference this digline cannot read raises what `read_baseline` raises,
+`DocumentRefusedError` among them, and is never `None`: `None` says there is
+no reference, and a reference that is there and unread is not that.
+`suite_runs` says the second case as `baseline_refused`.
+
+**What it does not say.**
+- **Whether the run is stored.** A reference is committed and `runs/` is
+  not, so in a clone or in CI the key names a run that is not there.
+- **Whether the reference still holds** against the suite.
+  [`check_reference`](#asking-of-a-reference-check_reference) asks that.
+- **Who promoted it, or when.** The register keeps the history, and the
+  reference's `promoted_at` the time.
+
+### A `suite.toml`'s declaration: `read_toml_declaration`
+
+**`digline.host.read_toml_declaration(path, *, root=None)`** returns a
+**`TomlDeclaration`**: the suite's `tenant`, `environment` and `name`, as
+`[suite]` writes them, and `kinds`, its cases by kind as a
+[`CaseKinds`](#the-declaration-declared-and-project_declared). It opens the
+suite file and the cases files it names, and nothing else: **no plugin is
+imported, no target or judge is built, and no credential is looked up.**
+Loading the suite does all three, because its judges are built from their
+coordinates when it is loaded.
+
+```python
+from pathlib import Path
+
+from digline.host import read_toml_declaration
+
+declaration = read_toml_declaration(Path("suite.toml"))
+print(declaration.tenant, declaration.name, declaration.kinds.counts())
+declared = declaration.kinds.declared  # what run_exit_code is handed
+```
+
+The cases are read by the function `load_suite` reads them with, held to the
+same perimeter, `root` or the suite's directory, and each case is refused by
+`Case` as it is there. A file, a `[suite]` or a cases file that cannot be read
+raises `UsageError`.
+
+**What it does not say: `not_read`.** A field, so a program reads it rather
+than this page: `checks`, `target`, `judges`, `config_hash` and `loads`. The
+checks, the target and the judges are not built, so `config_hash` is not
+known, and a suite that `load_suite` would refuse, for one of them or for a
+rule `Suite` holds across its cases (two cases with one id, a canary in a
+suite of one sample), is read here without a refusal. The words may grow in
+a minor. Nor does it read a `suite.py`, which is code: importing it is the
+only way to know what it declares.
 
 ### The recorder, as `record status` reads it: `record_status`
 
@@ -3646,7 +3830,8 @@ nothing was printed before. A program tells them apart by key: a run has
 **`digline run --check --json`** prints the plan, exit `0`, with every line
 `--check` says still on standard error. Nothing is called and nothing is
 written. `digline.host.run_check_of(planned, *, max_cost)` builds it as a
-`RunCheck`, and `digline.wire.run_check_json` renders it:
+`digline.wire.RunCheck`, whose `estimate` is a `digline.wire.RunCheckEstimate`
+or `None`, and `digline.wire.run_check_json` renders it:
 
 - `tenant`, `suite`, `cases`, `samples`, `target_calls`, `reused`,
   `calibration_calls` and `reviewed_calls` are the plan's counts.
@@ -3659,9 +3844,11 @@ written. `digline.host.run_check_of(planned, *, max_cost)` builds it as a
   be made has been priced. Where there is no estimate it is `null`, and
   `no_estimate` says why.
 
-**A run that stopped before it was written** prints a `RunStopped` under
-`--json`, built by `digline.host.stopped_of` and rendered by
-`digline.wire.run_stopped_json`. The exit code and the sentence on standard
+**A run that stopped before it was written** prints a
+`digline.wire.RunStopped` under `--json`, built by `digline.host.stopped_of`
+and rendered by `digline.wire.run_stopped_json`. The three classes are
+`digline.wire`'s, beside the functions that render them, and `digline.host`
+does not export them: the host builds them, the wire owns their shape. The exit code and the sentence on standard
 error are the ones the command already gave. It carries `tenant`, `suite`,
 `run`, the key the run would have had, and:
 

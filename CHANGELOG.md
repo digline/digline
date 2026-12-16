@@ -16,6 +16,42 @@ notes under them are this file, verbatim.
   both majors call through OkHttp 4, so an application on openai-java 4
   copies the same files. The tests no longer run on 4
   ([`docs/record-java.md`](docs/record-java.md)).
+- **Four readings for a program that reads a store**, in `docs/api.md`,
+  none of which moves a version
+  ([ADR 0087](docs/adr/0087-what-a-program-reading-a-store-may-rely-on.md)):
+  - `suite.case_kinds()` returns a `CaseKinds`, the declared cases in four
+    sets, subject, canaries, calibration cases and reviewed answers, with
+    `counts()` and `declared`. It sits beside `Declared`, not inside it.
+  - `digline.host.baseline_key(store, tenant, suite)` is the key of the run
+    the reference was promoted from, read from the reference alone. `None`
+    is no reference; a reference that cannot be read raises.
+  - `digline.host.read_toml_declaration(path)` returns a `TomlDeclaration`,
+    a `suite.toml`'s tenant, environment, name and cases by kind, with no
+    plugin imported and no target or judge built. `not_read` names what only
+    loading the suite says.
+  - The plugin contract is written down: the entry point group
+    `digline.providers`, what a `Provider` offers, `resolve`, and
+    `digline.targets.installed()`, which names the installed providers
+    without importing one.
+- **`docs/api.md` names `RunCheck`, `RunCheckEstimate` and `RunStopped` as
+  `digline.wire`'s**, which is where they are exported from, beside
+  `run_check_json` and `run_stopped_json`. The page named them without a
+  package.
+
+### Fixed
+
+- **`diff`'s per-sample line leaves out a time that is negative**, as each
+  case's time already did: a run whose stored answers held one gave a mean
+  that took it in.
+- **`record status` leaves out a count that is negative** in a process's
+  counts file, as it left out one that was not an integer: it was printed as
+  it stood.
+- **`docs/api.md` said that a declared case the run does not carry "counts,
+  and counts as not judged"**, which reads as a run exiting `2` for it. It
+  does not: `2` says no case that counts was judged, so a run that judged its
+  other subject cases keeps its code, and `promote` is what refuses such a run,
+  with `CasesChangedError`. The page says so now. The behaviour did not
+  change.
 
 ## 1.9.0 — 2026-12-15
 

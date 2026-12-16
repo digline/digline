@@ -27,6 +27,13 @@
   header (§1, §3, §8; #1208)
 - Does not carry: ADR 0084 §1, §2 and the order of `sighting` in §3.2, which
   need no key and leave with 1.8.0; the rest of §9 below
+- Noted: 2026-12-16 (P-1913), the line above kept as written. **ADR 0084
+  §2 did not leave with 1.8.0**, nor with 1.9.0: ADR 0084's *Shipped* line
+  says it is not built, and `judge_totals` (`src/digline/run/driver.py`)
+  reads no verdict at `16221256`. This record says it leaves with 1.8.0
+  here, in §7 step 0 and in §9. Read in the three places that it has not
+  left. It still opens no key, so it stays off the train, as *Alternatives
+  considered* rules. ADR 0084 takes the same note
 - Assumes: [ADR 0014](0014-what-may-ride-a-schema-bump.md),
   [ADR 0055](0055-a-migration-step-that-renames.md) and
   [ADR 0056](0056-a-migration-step-that-transforms.md), the steps that change
@@ -273,6 +280,10 @@ not counted here.
 - A program reading `--json` meets `OUTPUT_VERSION` 9 from the third pull
   request on.
 - 1.8.0 is the last release that can resume a journal of version 4.
+  *Noted 2026-12-16 (P-1913), the line kept as written:* 1.9.0 can too.
+  It moved no version, by the amendment of 2026-12-15, and its
+  `JOURNAL_VERSION` is 4, read at the tag `v1.9.0`. The last release that can
+  resume a journal of version 4 is the last minor before the train.
 
 ## Alternatives considered
 

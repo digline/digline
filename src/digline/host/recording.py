@@ -211,7 +211,9 @@ def _not_recorded(
     """Per suite and reason, what every process said it did not record, or
     with `key="noted"` what it recorded with something said beside it: the
     sum of the counts file each process keeps in its subdirectory. A file
-    that does not read as counts is left out."""
+    that does not read as counts is left out, and so is a count that is not
+    a whole number of calls, a negative one included: no recorder writes one,
+    and a sum that took it in would print less than was left out."""
     found: dict[str, dict[str, int]] = {}
     for path in sorted(directory.glob(f"*/{COUNTS_FILENAME}")):
         try:
@@ -220,7 +222,7 @@ def _not_recorded(
             for name, counts in suites.items():
                 reasons = found.setdefault(str(name), {})
                 for reason, n in counts.get(key, {}).items():
-                    if type(n) is int:
+                    if type(n) is int and n >= 0:
                         reasons[str(reason)] = reasons.get(str(reason), 0) + n
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue

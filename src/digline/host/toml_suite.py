@@ -39,6 +39,7 @@ from digline.core import (
     Accuracy,
     Affix,
     Before,
+    CaseKinds,
     Contains,
     CostBudget,
     Equals,
@@ -92,6 +93,7 @@ from digline.run import (
     Suite,
     Target,
 )
+from digline.run.suite import case_kinds_of
 from digline.targets import (
     HttpTarget,
     ModelPrice,
@@ -119,8 +121,11 @@ __all__ = [
     "SUITE_SUFFIX",
     "assistant_of",
     "check_of",
+    "NOT_READ",
+    "TomlDeclaration",
     "load_toml_suite",
     "read_toml",
+    "read_toml_declaration",
     "suggest_model",
 ]
 
@@ -257,20 +262,7 @@ def load_toml_suite(path: Path, *, root: Path | None = None) -> tuple[Suite, Tar
             'with cases_file, repository ("private" or "public") and check '
             "(ADR 0059 §4)"
         )
-    if "cases" not in table:
-        raise UsageError(
-            f"{where}, [suite]: no `cases`. Cases are always a file — "
-            '`cases = "cases.json"` — because a suite is rules and cases are '
-            "data, and a diff has to say which one moved (ADR 0007 §4)"
-        )
-    if not _paths(table["cases"]):
-        # Said without the value: a table or an array written here holds
-        # cases, and a case is the end company's payload. An array of paths
-        # is files, and is read in order (ADR 0059 §4).
-        raise UsageError(
-            f"{where}, [suite]: `cases` must be the path of a JSON file or an "
-            "array of paths, not a table or cases written in the suite"
-        )
+    _refuse_cases_value(table, where)
 
     # Every key `Suite` takes with no default, named in digline's words rather
     # than in the constructor's `TypeError`. `assertions` is the file's own
@@ -293,21 +285,7 @@ def load_toml_suite(path: Path, *, root: Path | None = None) -> tuple[Suite, Tar
         )
 
     declared = dict(table)
-    capture = (
-        _capture(_table(document, "capture", where), path, perimeter, where)
-        if "capture" in document
-        else None
-    )
-    cases: list[Case] = []
-    for file in _case_files(declared.pop("cases")):
-        resolved = within_perimeter(path.parent / file, perimeter, "cases", where)
-        # The capture file is absent until the first import writes it, and a
-        # suite that names it is not broken before then: absent is no case,
-        # as `read_cases` has it for a `suite.py`. Any other file is required.
-        if capture is not None and resolved.absolute() == capture.cases_file:
-            cases.extend(read_cases(resolved))
-        else:
-            cases.extend(_cases(resolved, where))
+    cases, capture = _suite_cases(document, declared.pop("cases"), path, perimeter)
     declared["cases"] = cases
     if capture is not None:
         declared["capture"] = capture
@@ -373,6 +351,112 @@ def load_toml_suite(path: Path, *, root: Path | None = None) -> tuple[Suite, Tar
         # and may declare none; one with any other case may not. (ADR 0059 §1)
         return suite, no_target(suite, f"{path.name}: no [target] table")
     return suite, _target(document, path, perimeter)
+
+
+def _refuse_cases_value(table: Mapping[str, object], where: str) -> None:
+    """`cases`, present and a path or an array of paths, or refused."""
+    if "cases" not in table:
+        raise UsageError(
+            f"{where}, [suite]: no `cases`. Cases are always a file — "
+            '`cases = "cases.json"` — because a suite is rules and cases are '
+            "data, and a diff has to say which one moved (ADR 0007 §4)"
+        )
+    if not _paths(table["cases"]):
+        # Said without the value: a table or an array written here holds
+        # cases, and a case is the end company's payload. An array of paths
+        # is files, and is read in order (ADR 0059 §4).
+        raise UsageError(
+            f"{where}, [suite]: `cases` must be the path of a JSON file or an "
+            "array of paths, not a table or cases written in the suite"
+        )
+
+
+def _suite_cases(
+    document: Mapping[str, object], files: object, path: Path, perimeter: Path
+) -> tuple[list[Case], CaptureSource | None]:
+    """The cases the files in `cases` hold, in order, and `[capture]` where
+    the suite declares one. Read by `load_toml_suite` and by
+    `read_toml_declaration`, so the two cannot read a suite's cases two ways.
+    """
+    where = path.name
+    capture = (
+        _capture(_table(document, "capture", where), path, perimeter, where)
+        if "capture" in document
+        else None
+    )
+    cases: list[Case] = []
+    for file in _case_files(files):
+        resolved = within_perimeter(path.parent / file, perimeter, "cases", where)
+        # The capture file is absent until the first import writes it, and a
+        # suite that names it is not broken before then: absent is no case,
+        # as `read_cases` has it for a `suite.py`. Any other file is required.
+        if capture is not None and resolved.absolute() == capture.cases_file:
+            cases.extend(read_cases(resolved))
+        else:
+            cases.extend(_cases(resolved, where))
+    return cases, capture
+
+
+#: What `read_toml_declaration` does not read, because only building the
+#: suite's objects says it. The words may grow in a minor (ADR 0087 §1's
+#: rule, applied here).
+NOT_READ = ("checks", "target", "judges", "config_hash", "loads")
+
+
+@dataclass(frozen=True, slots=True)
+class TomlDeclaration:
+    """What a `suite.toml` declares, read from the file and the cases files
+    it names, with no plugin imported and no target or judge built.
+
+    `tenant`, `environment` and `name` are `[suite]`'s, as written. `kinds`
+    is the cases by kind, as `Suite.case_kinds()` gives them for the loaded
+    suite, and `kinds.declared` is what the exit code is read with.
+    `not_read` names what only building the suite says: its checks, its
+    target, its judges, its `config_hash`, and whether it loads at all.
+    """
+
+    tenant: str
+    environment: str
+    name: str
+    kinds: CaseKinds
+    not_read: tuple[str, ...] = NOT_READ
+
+
+def read_toml_declaration(path: Path, *, root: Path | None = None) -> TomlDeclaration:
+    """The declaration of the `suite.toml` at `path`: its tenant, environment
+    and name, and its cases by kind, read without building a target or a
+    judge, so no plugin is imported and no credential is looked up.
+
+    The cases are read as `load_toml_suite` reads them, by the same function,
+    held to the same perimeter, `root` or the suite's directory, and each
+    refused by `Case` as it is there. **What it does not read** is
+    `TomlDeclaration.not_read`: the checks, the target and the judges are
+    not built, so `config_hash` is not known, and a suite that `load_suite`
+    would refuse for one of them, or for a rule `Suite` holds across its
+    cases, is read here without a refusal. Raises `UsageError` where the file,
+    `[suite]` or a cases file cannot be read.
+    """
+    document = read_toml(path)
+    where = path.name
+    perimeter = (root or path.parent).resolve()
+    table = _table(document, "suite", where)
+    _refuse_cases_value(table, where)
+    words: dict[str, str] = {}
+    for key in ("tenant", "environment", "name"):
+        value = table.get(key)
+        if not isinstance(value, str) or not value:
+            raise UsageError(
+                f"{where}, [suite]: `{key}` is mandatory, a non-empty string "
+                "(docs/declarative.md, [suite])"
+            )
+        words[key] = value
+    cases, _ = _suite_cases(document, table["cases"], path, perimeter)
+    return TomlDeclaration(
+        tenant=words["tenant"],
+        environment=words["environment"],
+        name=words["name"],
+        kinds=case_kinds_of(cases),
+    )
 
 
 def suggest_model(path: Path) -> str | None:

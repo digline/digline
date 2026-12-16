@@ -72,6 +72,7 @@ from digline.host.listing import (
     RunKey,
     RunKeys,
     SuiteRuns,
+    baseline_key,
     left_out,
     left_out_parts,
     one_table,
@@ -165,8 +166,10 @@ from digline.host.suggest import (
 )
 from digline.host.toml_suite import (
     SUITE_SUFFIX,
+    TomlDeclaration,
     load_toml_suite,
     read_cases,
+    read_toml_declaration,
     suggest_model,
 )
 from digline.host.unfinished import Unfinished, unfinished_of, unfinished_runs
@@ -290,6 +293,9 @@ __all__ = [
     "stepped_over",
     "seed_observed",
     "run_keys",
+    "baseline_key",
+    "read_toml_declaration",
+    "TomlDeclaration",
     "suite_runs",
     "suggest_for",
     "suggest_model",

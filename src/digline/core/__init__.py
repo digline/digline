@@ -89,6 +89,7 @@ from digline.core.compare import (
     withhold_artifacts,
 )
 from digline.core.declared import (
+    CaseKinds,
     CasesChanged,
     Declared,
     all_awaiting,
@@ -488,6 +489,7 @@ __all__ = [
     "Difference",
     "DifferentJudgesError",
     "DifferentRegimesError",
+    "CaseKinds",
     "CasesChanged",
     "Declared",
     "cases_changed",
