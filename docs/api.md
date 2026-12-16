@@ -3514,7 +3514,13 @@ and the code is `2`, not a pass.
   ([ADR 0076](adr/0076-a-partial-measurement.md), *Context*, item 3). What
   refuses such a run is `promote`, with `CasesChangedError`, naming the case
   ([ADR 0065](adr/0065-a-case-excluded-at-promotion-and-the-cases-a-run-was-made-with.md)
-  §2). To find one, set `declared.every` against the run's case ids.
+  §2). **`absent_cases(run, declared)`**, in `digline.core`, returns them,
+  sorted, and `()` with no declaration. `compare`, `explain` and `view`'s
+  comparison page name them, and say *every case could be judged* only when
+  there are none; `Headline.absent_cases` holds them, which is
+  `absent_cases` on `compare --json`, and `explain --json` states them as a
+  fact of kind `absent` whose `absent_cases` lists them. None of them moves
+  the code.
   *Corrected 2026-12-16:* this said *"A declared case the run does not carry
   counts, and counts as not judged"*, which a reader took to mean the code
   becomes `2`. It does not, and it never did.
