@@ -1,12 +1,13 @@
 # ADR 0088 — The judges' time and a run's duration
 
 - Status: accepted 2026-12-16, by Alessandro Prandini, with the decisions
-  listed below (P-1921), **except decision 3, the legs of a resumed run,
-  which is held**: it was ruled on a claim of this record's draft that was
-  false, and an accepted record it did not name already holds a field for
-  the same fact (§4). Proposed the same day by the session that wrote it, at
-  his request (P-1920), and accepted before any of it is built. No code
-  follows it in the prompt that accepted it
+  listed below (P-1921). Decision 3, the legs of a resumed run, was held
+  that day, because it was ruled on a claim of this record's draft that was
+  false and an accepted record it did not name already holds a field for the
+  same fact (§4); it was ruled the same day, the way (a): `Run.resumed_at`
+  is written (P-1922). Proposed the same day by the session that wrote it,
+  at his request (P-1920), and accepted before any of it is built. No code
+  follows it in the prompts that accepted it
 - Shipped: unreleased
 - Date: 2026-12-16
 - Opens: keys on the run, the reference and the journal (§2), so
@@ -14,7 +15,10 @@
   They ride schema train 27 ([ADR 0085](0085-schema-train-27.md), noted
   2026-12-16 for this record)
 - Amends: [ADR 0017](0017-the-journal-and-the-resumed-run.md) §10, by a
-  dated note beside it, with the list of the keys (§4). When it is built,
+  dated note beside it, with the list of the keys (§4);
+  [ADR 0018](0018-the-recorded-trajectory-and-the-agent-under-test.md) §3,
+  by a dated note saying when `resumed_at` begins to be written. When it is
+  built,
   [ADR 0012](0012-the-reading.md) §3, whose fact list is closed: the
   section `explain` gains (§7) takes a dated note there, as ADR 0085 asks of
   ADR 0067 §1 (d)
@@ -45,18 +49,20 @@
 1. A run records its total duration, the target's time, the judges' time,
    and the judges' time on each case, with the names in §2.
 2. The reference keeps them.
-3. *Held.* A run records the legs of a resumed run. The ruling rested on
-   this record's draft, which said that `resumed_at` was only foreseen; it
-   has been a field of `Run` since schema 11, and nothing writes it (§4).
-   The ways are in §4, and the ruling is asked again.
+3. A run records the legs of a resumed run by writing `Run.resumed_at`,
+   the field ADR 0018 §3 boarded with schema 11: one time of day per leg.
+   No field `legs`. *Held in P-1921*, because the draft said `resumed_at`
+   was only foreseen, and *ruled in P-1922*: the way (a) of §4.
 4. ADR 0017 §10's promise narrows to *byte for byte, less the named time
-   keys*, by a dated note on ADR 0017 with the list of the keys.
+   keys*, by a dated note on ADR 0017 with the list of the keys, and
+   `resumed_at` joins that list (P-1922).
 5. The keys ride the schema train: 27 (ADR 0085).
 
 **How to read the clauses.** *Measured* names the tree it was read on.
-*Derived* follows a record it names. *Ruled* is Alessandro's, in P-1921.
-*Held* waits on a ruling. Every place cited was read on `main` at `dcf6167e`
-for the proposal, and at `1762a66e` for what P-1921 added.
+*Derived* follows a record it names. *Ruled* is Alessandro's, in P-1921,
+or in P-1922 for decision 3. Every place cited was read on `main` at
+`dcf6167e` for the proposal, and at `1762a66e` for what P-1921 and P-1922
+added.
 
 ## Context
 
@@ -87,10 +93,10 @@ slower, and a run stopped by its ceiling cannot say how long it ran.
 *Derived.* The `host` layer alone reads the clock, and a duration is not a
 clock (`CLAUDE.md`, *Structure*): `perf_counter` is allowed in a target and in
 a judge, and is what fills `latency_ms`. Every value here is a duration in
-milliseconds from `perf_counter`. No timestamp is added by this record:
-`created_at` stays the launch, passed in, as ADR 0017 §8 keeps it. Whether
-the legs are recorded as times of day, in `resumed_at`, is decision 3, held
-(§4).
+milliseconds from `perf_counter`. `created_at` stays the launch, passed in,
+as ADR 0017 §8 keeps it. The one time of day this record has written is
+not new: `resumed_at`, ADR 0018 §3's field, one entry per leg after the
+first, read by the host as `created_at` is and passed in (decision 3, §4).
 
 ### 2. What is recorded, where, under which names
 
@@ -110,6 +116,7 @@ the legs are recorded as times of day, in `resumed_at`, is decision 3, held
     "wall_ms": 81234.0,
     "target_ms": 60010.0,
     "judges_ms": 19020.0,
+    "legs_timed": 2,
     "left_out": 0
   }
   ```
@@ -121,8 +128,9 @@ the legs are recorded as times of day, in `resumed_at`, is decision 3, held
     may leave out.
   - `judges_ms`: the judges' calls, the sum `JudgeBase` already keeps.
   - `left_out`: §3.
-  - *Held with decision 3:* the drafted `legs` and `legs_timed`, and where a
-    reading learns that a leg recorded no time (§4, §5).
+  - `legs_timed`: how many legs recorded their wall time. How many legs
+    there were is `resumed_at`'s length plus one (decision 3, §4), so no
+    field `legs`.
   - **No third phase.** The rest is not derived as `wall_ms − target_ms −
     judges_ms`. The driver calls in sequence today, so that difference would
     hold, but it would stop holding the day calls overlap. And it would hide
@@ -166,16 +174,16 @@ for byte.
   byte. A duration differs between two executions of the same run whether or
   not one was killed, so no uninterrupted document exists to be equal to. The
   promise becomes *byte for byte, less the named time keys*: **`duration` on
-  the run and `judge_time` on each case**. The test compares the two
-  documents with those keys removed by name, so any other key is still
-  compared byte for byte. ADR 0017 §10 carries the note, dated, with the
-  list.
+  the run, `judge_time` on each case, and `resumed_at` on the run** (the
+  third by decision 3, P-1922). The test compares the two documents with
+  those keys removed by name, so any other key is still compared byte for
+  byte. ADR 0017 §10 carries the note, dated, with the list.
 - **What is lost.** The strongest form of the promise, that the document says
   nothing about the run's history. And a test that needed no list of
   exceptions now needs one, which a later key could be added to wrongly.
   That list is the price.
 
-**The legs: decision 3, held.**
+**The legs: decision 3, held in P-1921 and ruled in P-1922.**
 
 *Corrected 2026-12-16 (P-1921), the draft's sentence was never true:* it
 said *"ADR 0017 §10's brief foresaw `resumed_at` as a passenger for a later
@@ -191,7 +199,7 @@ exists.
 
 A count `legs` beside it, as the draft proposed, would be a second place for
 one fact. The ruling on decision 3 was given on the draft's sentence, so it
-is held, and the ways are these:
+was held in P-1921, with these ways:
 
 - **(a) Write `resumed_at`, as ADR 0018 §3 boarded it.** One time of day per
   leg after the first, read by the host as `created_at` is and passed in.
@@ -210,19 +218,25 @@ is held, and the ways are these:
 
 *Recommended:* (a), because the fact then has the one place two accepted
 records gave it, and the time of day it costs was already judged to travel.
-Nothing about the legs is built until the ruling.
+
+*Ruled 2026-12-16, by Alessandro Prandini (P-1922), the ways above kept as
+written:* **(a).** The legs of a resumed run are recorded by writing
+`Run.resumed_at`, one time of day per leg after the first. No field `legs`.
+`resumed_at` joins ADR 0017 §10's list of named keys. It begins to be
+written by the change that builds this record on schema train 27, and ADR
+0018 §3 carries a dated note that says so. `duration` carries `legs_timed`
+for §5's *at least*.
 
 ### 5. A resumed run's sums
 
-*Ruled* with decision 1, except where a leg's count is named, which waits on
-decision 3.
+*Ruled* with decisions 1 and 3.
 
 - `target_ms` and `judges_ms` are the sums of every case record of every leg,
   as the bill is (ADR 0025 §11), so they are whole for the cases measured.
 - `wall_ms` is the sum of the legs that recorded one. A leg killed before it
-  ended wrote none. *Held with decision 3:* the reading then says *"at least
-  81234.0 ms; 1 of 3 legs did not record its time"*, never a total read as
-  whole, and which key gives it the two counts is decision 3's.
+  ended wrote none. Then `legs_timed` is less than the legs, which are
+  `resumed_at`'s length plus one, and every reading says *"at least 81234.0
+  ms; 1 of 3 legs did not record its time"*, never a total read as whole.
 - A case retried on resume (ADR 0017 §9) has its errored record replaced, and
   the calls of the replaced record are in no phase sum. They are in the wall
   time of the leg that made them, if that leg recorded one. This is why no
@@ -241,7 +255,7 @@ decision 3.
 - No time moves an exit code. A recorded time with no threshold is a fact on
   the document, as ADR 0025 reads fixed decision 4, not a metric gated on.
 - No percentile beyond the median and the worst, as in ADR 0077 §7.
-- No time of day, unless decision 3 rules (a).
+- No time of day beyond `resumed_at`, which ADR 0018 §3 already boarded.
 
 ### 7. What is printed
 
@@ -251,8 +265,8 @@ decision 3.
   never an exit code. For example *"judges: median 410.0 ms → 980.0 ms, worst
   1200.0 → 3100.0 ms (60 and 60 calls)"*. Against a reference that records
   none, the line says *"the reference records no judges' time"*.
-- `explain` and `report`: a section with the run's duration by phase, and,
-  once decision 3 is ruled, the legs. It is a new fact in `explain`'s closed
+- `explain` and `report`: a section with the run's duration by phase, and
+  the legs, each with its time of day. It is a new fact in `explain`'s closed
   list, so ADR 0012 §3 takes a dated note when it is built. It passes that
   section's test: the report states it, and a reading that left it out would
   give a slower suite no way to say which part slowed.
@@ -263,9 +277,9 @@ decision 3.
 
 - *"The system got slower"* and *"the judge got slower"* become two lines.
 - A run stopped by its ceiling says how long it ran.
-- ADR 0017 §10 takes a note, and its test a list of two keys.
-- A resumed run is told apart from an uninterrupted one once decision 3 is
-  ruled, by whichever key it names.
+- ADR 0017 §10 takes a note, and its test a list of three keys.
+- A resumed run is told apart from an uninterrupted one, by `resumed_at`,
+  which a run of 27 is the first to write. ADR 0018 §3 takes a note.
 - The journal's case record grows by two lists of numbers per case.
 
 ## Alternatives considered
@@ -297,11 +311,12 @@ decision 3.
 - A case whose checks call no judge: `judge_time: {samples: 0}`, and a reader
   that says *no call*, not *not recorded*.
 - A run killed and resumed: `target_ms` and `judges_ms` equal the
-  uninterrupted run's call counts times the known sleeps. The legs, once
-  decision 3 is ruled: the count, and the *at least* line where the killed
-  leg wrote no end.
+  uninterrupted run's call counts times the known sleeps. `resumed_at` holds
+  one entry per leg after the first, each the time passed in to that leg,
+  and the *at least* line appears where the killed leg wrote no end.
+- A run nobody resumed writes no `resumed_at`, as today.
 - A NaN and a negative time: left out, counted, never an error.
 - A document written before the keys: every reader says *"not recorded"*.
-- `test_the_resumed_run_is_the_document_the_kill_prevented`, with `duration`
-  and `judge_time` removed by name, still byte for byte, and a mutation that
+- `test_the_resumed_run_is_the_document_the_kill_prevented`, with `duration`,
+  `judge_time` and `resumed_at` removed by name, still byte for byte, and a mutation that
   writes any other key differently on resume turns it red.

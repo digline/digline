@@ -25,6 +25,11 @@
   and the text is kept as written.** It repeated ADR 0015 §5's sentence, which
   is corrected the same day: a promoted baseline holds no recorded answer and
   no trajectory, and it keeps every `reason` (#391)
+- Noted: 2026-12-16, by
+  [ADR 0088](0088-the-judges-time-and-a-runs-duration.md) §4 and Alessandro
+  Prandini's ruling of that day (P-1922), in §3. `resumed_at` boarded here
+  and nothing has written it since. It begins to be written on schema train
+  27, by the change that builds ADR 0088
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) §2 (the
   payload stays where it is born, the verdict travels);
   [ADR 0004](0004-every-plugin-is-a-target-and-a-judge.md) §6 ("the names, not
@@ -493,6 +498,22 @@ nothing**: `tool_calls` absent already reads as the empty tuple, and `resumed_at
 absent already reads as *not recorded*. Every key it could add would mean what
 its absence means, and adding them would churn every committed baseline in the
 world to say nothing. `_NON_ADDITIVE` gains no row and no document is refused.
+
+*Noted 2026-12-16, by [ADR 0088](0088-the-judges-time-and-a-runs-duration.md)
+§4 and Alessandro Prandini's ruling of that day (P-1922), the section above
+kept as written.* **`resumed_at` boarded here and was never written.**
+Measured on `main` at `1762a66e`: the field is on `Run`, `run_to_dict` writes
+it where it is not empty and `_run_from_mapping` reads it back, and the only
+assignments are the redaction's copy and the reader; no leg of a resumed run
+fills it. So every run digline has written omits it, which reads as *a run
+nobody resumed* whether or not one was. **It begins to be written on schema
+train 27, by the change that builds ADR 0088** ([ADR 0085](0085-schema-train-27.md),
+noted 2026-12-16): one time of day per leg after the first, read by the host
+and passed in, as `created_at` is. A document written before that change
+says nothing of its legs, and its absent `resumed_at` is *not recorded*, as
+the table above says. The three conditions it was checked against here are
+unchanged, and ADR 0017 §10's promise names it among the keys a resumed run
+may differ in.
 
 ### 4. The replay hands back what it recorded, and refuses when it cannot
 
