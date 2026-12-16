@@ -12,7 +12,9 @@ were written after the newest `examined_through` among them; `false` is
 *never imported*, with `since_last_import` the total. Both are `null` where
 the status was not asked about that suite (`--suite`): the draft is the
 suite's file, and only the suite says where it is. `null` is *not read*,
-never *nothing arrived*.
+never *nothing arrived*, and `import_not_read` says why: `"not_named"`, or
+`"no_capture"` for a suite named that declares no capture source, which has no
+draft. (P-1918)
 """
 
 from __future__ import annotations
@@ -51,6 +53,11 @@ class SuiteRecordings:
     noted: Mapping[str, int] = field(default_factory=dict[str, int])
     imported: bool | None = None
     since_last_import: int | None = None
+    #: Why `imported` is `None`: `"not_named"`, a suite the status was not
+    #: asked about (`--suite`), or `"no_capture"`, the suite named declares no
+    #: capture source, so it has no draft to have been imported into. `None`
+    #: where the import was read. (P-1918)
+    import_not_read: str | None = None
     #: Recordings of the gate's own calls, made while a `digline run` was in
     #: progress (`origin: "gate"`), counted here and in none of the above.
     from_gate: int = 0
@@ -151,6 +158,7 @@ def _tenant_json(tenant: TenantRecorder) -> dict[str, object]:
                     "noted": dict(suite.noted),
                     "imported": suite.imported,
                     "since_last_import": suite.since_last_import,
+                    "import_not_read": suite.import_not_read,
                     "from_gate": suite.from_gate,
                     "setups_in_force": {
                         form: None if digest is None else digest[:8]

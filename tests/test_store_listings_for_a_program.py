@@ -221,6 +221,56 @@ def test_without_a_suite_the_import_is_not_read(recorded: Path) -> None:
     (triage,) = tenant.suites
     assert dict(triage.not_recorded) == {"ceiling": 2}
     assert (triage.imported, triage.since_last_import) == (None, None)
+    assert triage.import_not_read == "not_named"
+
+
+def test_a_suite_with_no_capture_source_is_answered_not_refused(
+    recorded: Path,
+) -> None:
+    """`record status --suite` on a suite that declares no `[capture]`
+    refused the whole status with 64. It answers now, as `view`'s page does:
+    the import is not read, `imported` and `since_last_import` are `null`,
+    and `import_not_read` says why. The counts beside it are read as ever.
+    (P-1918)"""
+    (recorded / "suite.py").write_text(
+        # The same suite, up to its capture source, and closed there.
+        CAPTURING_SUITE_PY.split("    capture=")[0] + ")\n",
+        encoding="utf-8",
+    )
+    as_json = digline(recorded, "record", "status", "--suite", "suite.py", "--json")
+    assert as_json.returncode == 0, as_json.stderr
+    ((triage,),) = [
+        tenant["recordings"]["suites"]
+        for tenant in json.loads(as_json.stdout)["tenants"]
+    ]
+    assert triage["suite"] == "triage"
+    assert (triage["imported"], triage["since_last_import"]) == (None, None)
+    assert triage["import_not_read"] == "no_capture"
+    assert triage["not_recorded"] == {"ceiling": 2}
+
+    text = digline(recorded, "record", "status", "--suite", "suite.py")
+    assert text.returncode == 0, text.stderr
+    assert (
+        "since the last import: not read, the suite declares no capture source"
+        in text.stdout
+    )
+
+
+def test_an_invalid_switch_says_no_place_it_writes_to(recorded: Path) -> None:
+    """An invalid switch file keeps the recorder from writing, so the status
+    does not say where it writes: it said *writes to:* beside *refused:*.
+    The control, the same tenant with a valid file, still says it. (P-1918)"""
+    valid = digline(recorded, "record", "status", "--tenant", "acme")
+    assert valid.returncode == 0, valid.stderr
+    assert "  writes to:  " in valid.stdout
+
+    switch = recorded / ".digline" / "acme" / "recorder.toml"
+    switch.write_text("on = true\nsample = 7\n", encoding="utf-8")
+    invalid = digline(recorded, "record", "status", "--tenant", "acme")
+    assert invalid.returncode == 0, invalid.stderr
+    assert "switch file invalid" in invalid.stdout
+    assert "  refused:    " in invalid.stdout
+    assert "writes to:" not in invalid.stdout
 
 
 def test_the_command_prints_the_reading(recorded: Path) -> None:

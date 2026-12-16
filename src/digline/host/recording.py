@@ -143,12 +143,14 @@ def recorder_status(
     root: Path,
     tenant: str | None = None,
     imports: Mapping[str, tuple[int | None, int]] | None = None,
+    unread: Mapping[str, str] | None = None,
 ) -> tuple[TenantRecorder, ...]:
     """Each tenant's switch and recordings: `tenant` alone, or every tenant
     under `.digline/` with a switch file or a `recordings/` directory.
 
     `imports` is, per suite name, what `digline.host.importing.imported_since`
-    read from that suite's draft; a suite not in it says *not read*."""
+    read from that suite's draft; a suite not in it says *not read*, for the
+    reason `unread` gives it, `"not_named"` where it gives none."""
     store = FileResultStore(root)
     if tenant is not None:
         names = [tenant]
@@ -166,7 +168,7 @@ def recorder_status(
                 or (entry / RECORDINGS_DIRNAME).is_dir()
             )
         )
-    return tuple(_tenant(store, name, imports or {}) for name in names)
+    return tuple(_tenant(store, name, imports or {}, unread or {}) for name in names)
 
 
 def record_status(
@@ -190,11 +192,18 @@ def record_status(
     (ADR 0058 §10; ADR 0087)
     """
     imports: dict[str, tuple[int | None, int]] = {}
+    unread: dict[str, str] = {}
     if loaded is not None:
         suite = loaded.suite
         tenant = tenant or suite.tenant
-        imports[suite.name] = imported_since(root, suite, loaded.module, tenant)
-    return recorder_status(root, tenant, imports)
+        # A suite with no capture source has no draft, so no import to be
+        # after: not read, and said why, as `where` and `view` say it, never
+        # a refusal of the whole status. (P-1918)
+        if suite.capture is None:
+            unread[suite.name] = "no_capture"
+        else:
+            imports[suite.name] = imported_since(root, suite, loaded.module, tenant)
+    return recorder_status(root, tenant, imports, unread)
 
 
 def _a_tenant(name: str) -> bool:
@@ -234,6 +243,7 @@ def _suite(
     counts: list[int],
     imported: tuple[int | None, int] | None,
     missed: Mapping[str, int],
+    unread: str,
     noted: Mapping[str, int],
 ) -> SuiteRecordings:
     since, total = imported if imported is not None else (None, 0)
@@ -253,6 +263,7 @@ def _suite(
         else total
         if since is None
         else since,
+        import_not_read=unread if imported is None else None,
     )
 
 
@@ -274,6 +285,7 @@ def _tenant(
     store: FileResultStore,
     tenant: str,
     imports: Mapping[str, tuple[int | None, int]],
+    unread: Mapping[str, str],
 ) -> TenantRecorder:
     path = store.recorder_path(tenant)
     switch: Switch | None = None
@@ -360,6 +372,7 @@ def _tenant(
                     counts,
                     imports.get(name),
                     missed.get(name, {}),
+                    unread.get(name, "not_named"),
                     noted.get(name, {}),
                 ),
                 setups_read(split_recordings(everything, name).eligible),

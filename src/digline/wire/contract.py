@@ -2623,6 +2623,15 @@ _ADDED: tuple[_AddedKey, ...] = (
     # The cases the suite declares and the run does not carry, on
     # `compare`'s headline: an added key, so `OUTPUT_VERSION` stays 8, as
     # `awaiting` was added beside it. (Ruled 2026-12-16, P-1915)
+    # Why the import was not read: a suite not named, or one named that
+    # declares no capture source, which `record status --suite` refused
+    # before. An added key, so `OUTPUT_VERSION` stays 8. (P-1918)
+    _AddedKey(
+        "record_status.suite",
+        "import_not_read",
+        _STR_OR_NULL,
+        "P-1918; a suite with no capture source answers instead of refusing",
+    ),
     _AddedKey("compare", "absent_cases", _STRINGS, _ABSENT),
     _AddedKey("compare.full", "absent_cases", _STRINGS, _ABSENT),
     _AddedKey("fact.tally", "absent_cases", _k(_arr("string"), optional=True), _ABSENT),

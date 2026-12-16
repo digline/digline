@@ -2899,7 +2899,10 @@ def cmd_record_status(args: argparse.Namespace) -> int:
             # production is held to it and shows as refused above, and one
             # that does not is a development file, where it is noise.
             say(f"  values:     {_values_line(tenant)}")
-        say(f"  writes to:  {tenant.recordings_path}")
+        # Not under an invalid file, which keeps the recorder from writing:
+        # the line would say where nothing goes. (P-1918)
+        if tenant.switch != "invalid":
+            say(f"  writes to:  {tenant.recordings_path}")
         # The size the ceiling is held against: the recordings as written.
         ceiling = "" if tenant.ceiling is None else f", ceiling {tenant.ceiling}"
         stopped = "; stopped at the ceiling" if tenant.stopped_at_ceiling else ""
@@ -2908,7 +2911,12 @@ def cmd_record_status(args: argparse.Namespace) -> int:
             f"(as written; disk use is higher){ceiling}{stopped}"
         )
         for suite in tenant.suites:
-            if suite.imported is None:
+            if suite.import_not_read == "no_capture":
+                since = (
+                    "since the last import: not read, the suite declares no "
+                    "capture source"
+                )
+            elif suite.imported is None:
                 since = "since the last import: not read (pass --suite)"
             elif suite.imported:
                 since = f"{suite.since_last_import} since the last import"

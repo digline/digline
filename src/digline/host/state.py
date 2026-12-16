@@ -122,9 +122,12 @@ def suite_state(
     # suite that declares where captured cases go, as the recorder's page
     # reads it.
     imports: dict[str, tuple[int | None, int]] = {}
+    unread: dict[str, str] = {}
     if suite.capture is not None:
         imports[suite.name] = imported_since(root, suite, module, tenant)
-    [status] = recorder_status(root, tenant, imports)
+    else:
+        unread[suite.name] = "no_capture"
+    [status] = recorder_status(root, tenant, imports, unread)
     return SuiteState(
         where=found,
         cases=cases,
