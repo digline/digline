@@ -2520,6 +2520,7 @@ _RUN_STOPPED = "ADR 0087 §5; a run that stopped before it was written, 2026-12-
 #: changing an entry's types is a change a consumer can see, and the rule for
 #: that is a bump. Empty until a release has written 8
 #: (`test_a_bump_since_the_last_release_leaves_added_empty`).
+_ABSENT = "ADR 0049 §3, ADR 0076; a declared case the run does not carry, P-1915"
 _ADDED: tuple[_AddedKey, ...] = (
     # Each case's target time, from the run's recorded answers: the median and
     # the worst of their `latency_ms`, `null` for a case that recorded none.
@@ -2619,6 +2620,12 @@ _ADDED: tuple[_AddedKey, ...] = (
         },
         _RUN_CHECK,
     ),
+    # The cases the suite declares and the run does not carry, on
+    # `compare`'s headline: an added key, so `OUTPUT_VERSION` stays 8, as
+    # `awaiting` was added beside it. (Ruled 2026-12-16, P-1915)
+    _AddedKey("compare", "absent_cases", _STRINGS, _ABSENT),
+    _AddedKey("compare.full", "absent_cases", _STRINGS, _ABSENT),
+    _AddedKey("fact.tally", "absent_cases", _k(_arr("string"), optional=True), _ABSENT),
     # `digline run --json` for a run that stopped before it was written,
     # where it printed nothing: why, and the journal left. A document of its
     # own where stdout was empty, by the same rule, so no bump. (ADR 0087 §5)

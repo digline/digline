@@ -67,7 +67,7 @@ from digline.core import (
     diff,
     key_of,
 )
-from digline.core.declared import NotPassing
+from digline.core.declared import Declared, NotPassing
 from digline.core.register import RecordedOutcome
 from digline.core.run import CallTotals, Partial
 from digline.report import facts, headline
@@ -702,7 +702,18 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         "explain_json comparison",
         "explain",
         explain_json(
-            facts(now, comparison),
+            # A declared case the run does not carry: the `absent` fact and
+            # its `absent_cases`. (P-1915)
+            facts(
+                now,
+                comparison,
+                declared=Declared(
+                    subject=frozenset(
+                        {*(case.case_id for case in now.results), "not-run"}
+                    ),
+                    watching=frozenset(),
+                ),
+            ),
             reading="comparison",
             exit_code=1,
             run=now,

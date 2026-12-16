@@ -78,7 +78,7 @@ from digline.core import (
     within,
 )
 from digline.core.compare import WIDTH_FIELD, asked_samples, denominator
-from digline.core.declared import NotPassing
+from digline.core.declared import NotPassing, absent_cases
 from digline.core.reviewed import Against
 from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
@@ -129,6 +129,7 @@ __all__ = [
     "suspended_cases",
     "unjudged_cases",
     "unjudged_sentence",
+    "absent_fact",
     "cases_changed_fact",
     "expectations_fact",
     "commits_fact",
@@ -359,6 +360,12 @@ class Headline:
     #: answer awaiting a verdict is in no gate. (ADR 0067 §1 (a); P-1710)
     awaiting: int = 0
     awaiting_unjudged: int = 0
+    #: The cases the suite declares and the run does not carry, sorted. Not
+    #: judged, and not a regression: they move no exit code (ADR 0049 §3, ADR
+    #: 0076), and `promote` refuses the run (ADR 0065 §2). Named so that
+    #: *every case could be judged* is not said over a run that lacks one.
+    #: Empty where no declaration was handed in. (Ruled 2026-12-16, P-1915)
+    absent_cases: tuple[str, ...] = ()
     #: How many run-level checks were measured over a different number of cases
     #: than the reference they are set beside. The fourteenth fact, and the
     #: first one added because a *sentence* was found saying something false
@@ -1203,13 +1210,20 @@ def headline(
     # says *every case was judged*, which is false. So a run that judged nothing
     # does not say it. Its reason is said by the clause after this one, the
     # suspensions, or, where cases are unjudged, by this one's count. (#576)
+    # And not over a run that lacks a case the suite declares: that case was
+    # not judged either, and the clause after this one names it. Where a case
+    # that was run could not be judged, the count with its denominator is
+    # still said, because it is true of the cases the run carries.
+    # (Ruled 2026-12-16, P-1915)
+    absent = absent_cases(run, declared)
     unjudged_text = (
         ""
-        if judged_nothing and unjudged == 0
+        if (judged_nothing or absent) and unjudged == 0
         else unjudged_sentence(
             len(run.results), unjudged, suspended, locale=locale, key="fact.unjudged"
         )
     )
+    absent_text = absent_fact(absent, locale)
 
     if suspended == 0:
         suspended_text = phrase(locale, "fact.suspended.none")
@@ -1440,6 +1454,7 @@ def headline(
         reviewed_failed_yes=_directed(contradictions, "failed_yes"),
         awaiting=waiting,
         awaiting_unjudged=waiting_unjudged,
+        absent_cases=absent,
         denominator_moved=incomparable,
         unreconciled=len(gaps),
         reference_unreconciled=len(reference_gaps),
@@ -1530,6 +1545,9 @@ def headline(
                 # contract. (ADR 0027 §6, amended 2026-09-28)
                 misnamed_text,
                 unjudged_text,
+                # Straight after the unjudged count, which is about the cases
+                # the run carries: these are the ones it does not. (P-1915)
+                absent_text,
                 suspended_text,
                 # Beside the configuration, because it is the other thing
                 # about the system that moved between the two: the code.
@@ -1766,6 +1784,20 @@ def not_passing_said(failing: NotPassing, locale: Locale) -> str:
             locale, "promote.not_passing.run_level", len(failing.run_level)
         ),
         names="; ".join(names),
+    )
+
+
+def absent_fact(absent: Sequence[str], locale: Locale) -> str:
+    """*N cases the suite declares are not in this run*, named to the cap
+    `_named` gives, or nothing where the run carries every declared case.
+    (Ruled 2026-12-16, P-1915)"""
+    if not absent:
+        return ""
+    return phrase(
+        locale,
+        f"fact.absent.{'one' if len(absent) == 1 else 'many'}",
+        count=len(absent),
+        names=_named(absent, locale),
     )
 
 

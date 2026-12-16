@@ -65,11 +65,12 @@ from digline.core import (
     uncertain_cases,
     unreconciled,
 )
-from digline.core.declared import not_passing
+from digline.core.declared import Declared, absent_cases, not_passing
 from digline.core.sampling import said_each_sample
 from digline.report.render import (
     ABSENT,
     SECTIONS,
+    absent_fact,
     accepted_fact,
     added_failing_fact,
     agreement_lines,
@@ -268,6 +269,13 @@ type TallyKind = Literal[
     # run and the run its `rejudged_from` names, which the front end reads and
     # hands in, and only on a re-judge. It gates nothing.
     "rubrics",
+    # The fifteenth amendment, ruled 2026-12-16 (P-1915), and the third made
+    # because a reading was found saying something **false**: *every case
+    # could be judged* over a run that lacks a case the suite declares. How
+    # many such cases, named in `absent_cases`. Read against the declaration
+    # the front end hands in, as the exit code is; not judged, and not a
+    # regression, so it moves no exit code. (ADR 0049 §3, ADR 0076)
+    "absent",
 ]
 
 
@@ -422,6 +430,9 @@ class TallyFact:
     #: Only on `rubrics`: the re-judge against the run it was made from. The
     #: count is the reviewed answers read in both. (ADR 0067 §1 (d))
     rubrics: RubricComparison | None = None
+    #: Only on `absent`: the declared cases the run does not carry, sorted.
+    #: The count is their number. (P-1915)
+    absent_cases: Sequence[str] = ()
 
 
 type Fact = CheckFact | SettingFact | TallyFact
@@ -451,6 +462,7 @@ def facts(
     composites: Sequence[Composite] = (),
     rubrics: RubricComparison | None = None,
     stability: Stability | None = None,
+    declared: Declared | None = None,
 ) -> tuple[Fact, ...]:
     """The reading, as values.
 
@@ -476,8 +488,13 @@ def facts(
     `stability` is `reviewed_stability(run, others)`, read across the suite's
     other stored runs by the front end, as it reads a re-judge's source;
     `None` reads this run's samples alone. (ADR 0067 §3)
+
+    `declared` is the cases the suite declares, as the exit code reads them:
+    a declared case the run does not carry is said as `absent`, and *every
+    case could be judged* is not said beside it. `None` states no such fact.
+    (P-1915)
     """
-    out: list[Fact] = [*_tallies(run, comparison)]
+    out: list[Fact] = [*_tallies(run, comparison, declared)]
     # Last of the counts, and from the run alone: it reads the verdicts above
     # against the person's, and qualifies none of them. (ADR 0067 §1 (c))
     reading = reviewed_agreement(run, composites, stability)
@@ -496,7 +513,9 @@ def facts(
     return tuple(out)
 
 
-def _tallies(run: Run, comparison: Comparison | None) -> list[Fact]:
+def _tallies(
+    run: Run, comparison: Comparison | None, declared: Declared | None = None
+) -> list[Fact]:
     """The frame, before any number in it means anything.
 
     Every suppression here is copied from `headline()`, and copied on purpose:
@@ -517,6 +536,13 @@ def _tallies(run: Run, comparison: Comparison | None) -> list[Fact]:
         # 2026-09-28)
         *([TallyFact("misnamed", count=refused)] if refused else []),
         TallyFact("unjudged", count=tally.unjudged),
+        # Straight after the unjudged count, as in the headline, and silent
+        # where the run carries every declared case. (P-1915)
+        *(
+            [TallyFact("absent", count=len(absent), absent_cases=absent)]
+            if (absent := absent_cases(run, declared))
+            else []
+        ),
         TallyFact("suspended", count=tally.suspended),
     ]
     # Read off this run's own verdicts, so it says the same thing alone and
@@ -1419,6 +1445,10 @@ def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
             judged = counts.get("cases", 0) - counts.get("suspended", 0) - fact.count
             if fact.count == 0 and judged <= 0:
                 return ""
+            # Nor over a run that lacks a declared case, which the next line
+            # names: that case was not judged either. (P-1915)
+            if fact.count == 0 and counts.get("absent", 0):
+                return ""
             return unjudged_sentence(
                 counts.get("cases", 0),
                 fact.count,
@@ -1462,6 +1492,8 @@ def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
                 f"{'one' if fact.count == 1 else 'many'}",
                 count=fact.count,
             )
+        case "absent":
+            return absent_fact(fact.absent_cases, locale)
         case "awaiting":
             return phrase(
                 locale,

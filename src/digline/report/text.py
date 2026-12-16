@@ -513,6 +513,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "hold are compared as before."
         ),
         "fact.cases_changed.added": "{count} added ({names})",
+        # A case the suite declares and the run does not carry: not judged,
+        # and not a regression, so said and never counted. (P-1915)
+        "fact.absent.one": (
+            "1 case the suite declares is not in this run: {names}. It was not "
+            "judged, and it is not counted as worse."
+        ),
+        "fact.absent.many": (
+            "{count} cases the suite declares are not in this run: {names}. "
+            "They were not judged, and they are not counted as worse."
+        ),
         # What the reference itself does not pass: a failure that stays a
         # failure is no movement, so said as a fact on every comparison. The
         # cases named; the run-level checks counted, and named by the report's
@@ -1590,6 +1600,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "per_sample.cost": "cost mean {mean}, median {median}",
         "per_sample.time": "time mean {mean}, median {median}",
+        # The time read from fewer answers than the line counts: those with no
+        # time, or with one that is not a time, are left out. (P-1915)
+        "per_sample.time.of.one": ("time mean {mean}, median {median} from 1 of them"),
+        "per_sample.time.of.many": (
+            "time mean {mean}, median {median} from {timed} of them"
+        ),
+        "per_sample.time.left_out.one": "no time: 1 recorded is not a time",
+        "per_sample.time.left_out.many": (
+            "no time: the {count} recorded are not times"
+        ),
         "per_sample.recorded.one": (
             "Per sample, {label}: {figures}, over 1 recorded answer."
         ),
@@ -3230,6 +3250,15 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "presenti in entrambi sono confrontati come prima."
         ),
         "fact.cases_changed.added": "{count} aggiunti ({names})",
+        "fact.absent.one": (
+            "1 caso che la suite dichiara non è in questa esecuzione: {names}. "
+            "Non è stato giudicato, e non è contato come peggiorato."
+        ),
+        "fact.absent.many": (
+            "{count} casi che la suite dichiara non sono in questa esecuzione: "
+            "{names}. Non sono stati giudicati, e non sono contati come "
+            "peggiorati."
+        ),
         "fact.reference_failing": (
             "Il riferimento stesso non supera {cases} e {run_level}{names}."
         ),
@@ -4284,6 +4313,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "per_sample.cost": "costo medio {mean}, mediano {median}",
         "per_sample.time": "tempo medio {mean}, mediano {median}",
+        "per_sample.time.of.one": ("tempo medio {mean}, mediano {median} da 1 di esse"),
+        "per_sample.time.of.many": (
+            "tempo medio {mean}, mediano {median} da {timed} di esse"
+        ),
+        "per_sample.time.left_out.one": (
+            "nessun tempo: quello registrato non è un tempo"
+        ),
+        "per_sample.time.left_out.many": (
+            "nessun tempo: i {count} registrati non sono tempi"
+        ),
         "per_sample.recorded.one": (
             "Per campione, {label}: {figures}, su 1 risposta registrata."
         ),
