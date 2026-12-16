@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from digline.core.run import Run
 
 __all__ = [
+    "CaseKinds",
     "CasesChanged",
     "Declared",
     "NotPassing",
@@ -66,6 +67,48 @@ class Declared:
         if self.subject and not subject:
             return Declared(subject=frozenset(), watching=frozenset())
         return Declared(subject=subject, watching=self.watching & chosen)
+
+
+@dataclass(frozen=True, slots=True)
+class CaseKinds:
+    """The cases a suite declares, one set per kind: what a program counts
+    them by.
+
+    The four kinds are the ones a case can be, and a case is one of them
+    only: a canary cannot be a calibration case, and a reviewed answer can be
+    neither (`Case` refuses both). `subject` is `Declared.subject`, and the
+    other three together are `Declared.watching`, which `declared` gives.
+    A suspended case is in its kind, as `Declared` holds it.
+
+    **Beside `Declared`, not inside it.** A program builds a `Declared` by
+    hand from the ids it knows, and three more sets on it would read empty on
+    every such value: a count of zero calibration cases where nobody said
+    how many there are. This value is built from a suite and from nothing
+    else. (ADR 0087 §3 would have allowed either.)
+    """
+
+    subject: frozenset[str]
+    canaries: frozenset[str]
+    calibration: frozenset[str]
+    reviewed: frozenset[str]
+
+    @property
+    def declared(self) -> Declared:
+        """The same cases as the two sets the exit code is read with."""
+        return Declared(
+            subject=self.subject,
+            watching=self.canaries | self.calibration | self.reviewed,
+        )
+
+    def counts(self) -> dict[str, int]:
+        """How many cases of each kind, keyed by the field's name, in the
+        fields' order."""
+        return {
+            "subject": len(self.subject),
+            "canaries": len(self.canaries),
+            "calibration": len(self.calibration),
+            "reviewed": len(self.reviewed),
+        }
 
 
 @dataclass(frozen=True, slots=True)

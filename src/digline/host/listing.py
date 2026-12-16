@@ -40,6 +40,7 @@ from digline.store import (
 
 __all__ = [
     "RunKey",
+    "baseline_key",
     "RunKeys",
     "SuiteRuns",
     "left_out",
@@ -500,8 +501,8 @@ def run_keys(store: ResultStore, tenant: str, suite: str) -> RunKeys:
 
     **What it does not say.** Whether each run can be read: a document the
     read would refuse is listed here, and is in `suite_runs`'s `refused`, not
-    its `runs`. Which run is the reference: `suite_runs` reads the baseline
-    for that. And anything a run holds. (ADR 0087)
+    its `runs`. Which run is the reference: `baseline_key` reads that. And
+    anything a run holds. (ADR 0087)
     """
     listing = store.scan_runs(tenant, suite)
     return RunKeys(
@@ -513,3 +514,26 @@ def run_keys(store: ResultStore, tenant: str, suite: str) -> RunKeys:
         unreadable_count=len(listing.unreadable),
         misfiled=len(listing.misfiled),
     )
+
+
+def baseline_key(store: ResultStore, tenant: str, suite: str) -> str | None:
+    """The key of the run the reference of `suite` in `tenant` was promoted
+    from, or `None` where the suite has no reference: the key a `RunKey.key`
+    matches and `suite_runs` marks its row with, read from the reference
+    alone.
+
+    `suite_runs` says the same as `SuiteRuns.baseline_key`, by reading every
+    run as well. This reads one document, the reference, and refuses what
+    `read_baseline` refuses, raising it: a reference this digline cannot read
+    is not *no reference*, and `None` is said only of the second.
+
+    **What it does not say.** Whether that run is stored: a reference is
+    committed and `runs/` is not, so in a clone or in CI the key names a run
+    that is not there. Whether the reference still holds against the suite:
+    `check_reference` asks that. And who promoted it, or when: the register
+    keeps the history, and `Run.promoted_at` the time. (ADR 0087)
+    """
+    reference = store.read_baseline(tenant, suite)
+    if reference is None:
+        return None
+    return key_of(reference.created_at, reference.config_hash)

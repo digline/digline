@@ -20,6 +20,7 @@ from digline.core import (
     Assertion,
     Before,
     CalibrationBand,
+    CaseKinds,
     Composite,
     Declared,
     Disclosure,
@@ -95,6 +96,20 @@ def _watching(case: Case) -> bool:
     §1)"""
     return (
         case.canary or case.calibration is not None or case.reviewed_answer is not None
+    )
+
+
+def case_kinds_of(cases: Iterable[Case]) -> CaseKinds:
+    """The ids of `cases`, one set per kind. The kinds are exclusive, which
+    `Case` holds, so each id is in one set: a canary first, then a
+    calibration case, then a reviewed answer, else the subject. (ADR 0049 §3,
+    ADR 0059 §1)"""
+    listed = list(cases)
+    return CaseKinds(
+        subject=frozenset(c.id for c in listed if not _watching(c)),
+        canaries=frozenset(c.id for c in listed if c.canary),
+        calibration=frozenset(c.id for c in listed if c.calibration is not None),
+        reviewed=frozenset(c.id for c in listed if c.reviewed_answer is not None),
     )
 
 
@@ -1816,6 +1831,13 @@ class Suite:
             subject=frozenset(c.id for c in self.cases if not _watching(c)),
             watching=frozenset(c.id for c in self.cases if _watching(c)),
         )
+
+    def case_kinds(self) -> CaseKinds:
+        """The cases this suite declares, one set per kind: subject, canary,
+        calibration case and reviewed answer. Its `declared` is `declared()`.
+        For a program that counts them; nothing digline decides reads it.
+        """
+        return case_kinds_of(self.cases)
 
     def _refuse_a_count_that_does_not_match(self, assertion: Assertion) -> None:
         """Refuse, at load and naming both numbers, an `at_least` whose n is
