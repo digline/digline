@@ -167,3 +167,125 @@ def test_view_s_comparison_page_says_the_same(grown: tuple[Path, str]) -> None:
         process.wait(timeout=10)
     assert ABSENT in body
     assert EVERY not in body
+
+
+# -- only a case the run would have had to carry (P-1917) ---------------------- #
+
+PARTLY = """\
+from digline.core import Contains
+from digline.run import Case, Response, Suite
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="partly",
+    assertions=[Contains(needle="yes")],
+    cases=[Case(id="a"), Case(id="b"), Case(id="c"), Case(id="probe", canary=True)],
+    samples=2,
+    min_agreement="2/2",
+)
+
+
+def target(case):
+    return Response(output="yes", cost_usd=0.0)
+"""
+
+
+def absent_facts(root: Path, key: str) -> list[dict[str, object]]:
+    as_json = digline(root, "explain", "--suite", "suite.py", "--run", key, "--json")
+    assert as_json.returncode in (0, 1, 2), as_json.stderr
+    facts: list[dict[str, object]] = json.loads(as_json.stdout)["facts"]
+    return [fact for fact in facts if fact.get("kind") == "absent"]
+
+
+def test_a_partial_measurement_never_names_a_case_it_did_not_choose(
+    tmp_path: Path,
+) -> None:
+    """A partial measurement of `a` alone, over a suite that declares `b`,
+    `c` and a canary: none of the three is absent, because the measurement
+    is read against the cases it chose (ADR 0076 §3). `compare` refuses a
+    partial measurement, so `explain` is the reading that could say it."""
+    (tmp_path / "suite.py").write_text(PARTLY, encoding="utf-8")
+    done = digline(tmp_path, "run", "--suite", "suite.py", "--case", "a")
+    assert done.returncode == 0, done.stderr
+    key = done.stdout.strip().splitlines()[-1]
+    assert absent_facts(tmp_path, key) == []
+    explained = digline(tmp_path, "explain", "--suite", "suite.py", "--run", key)
+    assert explained.returncode == 0, explained.stderr
+    assert "the suite declares are not in this run" not in explained.stdout
+    assert "the suite declares is not in this run" not in explained.stdout
+    assert EVERY in explained.stdout
+
+
+REVIEWED = """\
+from digline.core import JudgeReply, LlmRubric
+from digline.run import Case, Response, ReviewedAnswer, Suite
+
+
+def judge(prompt):
+    return JudgeReply(score=1.0 if "judged right" in prompt else 0.0, reason="r")
+
+
+def answer(case_id, output, good):
+    return Case(
+        id=case_id,
+        reviewed_answer=ReviewedAnswer(
+            output=output, check="llm_rubric", good=good, input="How long?"
+        ),
+    )
+
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="support",
+    assertions=[LlmRubric(rubric="strict", judge=judge, threshold=0.7, tolerance=0.05)],
+    cases=[
+        Case(id="by-hand"),
+        answer("yes-good", "Fourteen days. (judged right)", True),
+        answer("no-bad", "A year.", False),
+    ],
+    samples=2,
+    min_agreement="2/2",
+)
+
+
+def target(case):
+    return Response(output="(judged right)", input="How long?")
+"""
+
+
+def test_a_round_on_the_reviewed_answers_names_no_case_absent(tmp_path: Path) -> None:
+    """`rejudge --reviewed` judges its source's reviewed answers and nothing
+    else (ADR 0067 §1 (d)), so `by-hand`, a subject case, is not in it by
+    construction. It named `by-hand` absent before P-1917; a re-judge carries
+    what its source carried (ADR 0015 §6), and names no case absent."""
+    (tmp_path / "suite.py").write_text(REVIEWED, encoding="utf-8")
+    done = digline(tmp_path, "run", "--suite", "suite.py")
+    assert done.returncode == 0, done.stderr
+    source = done.stdout.strip().splitlines()[-1]
+    promoted = digline(
+        tmp_path,
+        "promote",
+        "--suite",
+        "suite.py",
+        "--run",
+        source,
+        "--replacing",
+        "none",
+    )
+    assert promoted.returncode == 0, promoted.stderr
+    again = digline(
+        tmp_path, "rejudge", "--suite", "suite.py", "--run", source, "--reviewed"
+    )
+    assert again.returncode == 0, again.stderr
+    key = again.stdout.strip().splitlines()[-1]
+
+    assert absent_facts(tmp_path, key) == []
+    as_json = digline(
+        tmp_path, "compare", "--suite", "suite.py", "--run", key, "--json"
+    )
+    assert as_json.returncode in (0, 1, 2), as_json.stderr
+    document = json.loads(as_json.stdout)
+    assert document["absent_cases"] == []
+    assert "declares is not in this run" not in document["sentence"]

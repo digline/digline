@@ -195,8 +195,16 @@ def absent_cases(run: Run, declared: Declared | None) -> tuple[str, ...]:
     §3), and it is not a regression (ADR 0076, *Context*, 3): it does not move
     the code, and `promote` refuses the run (ADR 0065 §2). It is named so
     that *every case could be judged* is never said over a run that lacks
-    one. (Ruled 2026-12-16, P-1915)"""
-    if declared is None:
+    one. (Ruled 2026-12-16, P-1915)
+
+    **Only a case the run would have had to carry**, which is the ruling of
+    P-1917: a partial measurement is read against the cases it chose
+    (`Declared.of`, ADR 0076 §3), and **a re-judge has none**. It replays its
+    source's recorded answers (ADR 0015 §6), or, under `--reviewed`, the
+    source's reviewed answers and nothing else (ADR 0067 §1 (d)), so what it
+    carries is fixed by its source and no declared case can be missing from
+    it. A case its source lacked is named where the source is read."""
+    if declared is None or run.rejudged_from is not None:
         return ()
     carried = frozenset(case.case_id for case in run.results)
     return tuple(sorted(declared.of(run).every - carried))
