@@ -230,3 +230,22 @@ def test_the_command_prints_the_reading(recorded: Path) -> None:
     assert json.loads(done.stdout) == json.loads(
         json.dumps(recorder_status_json(record_status(recorded, loaded=loaded)))
     )
+
+
+def test_a_count_that_is_not_a_number_of_calls_is_left_out(recorded: Path) -> None:
+    """A negative count in a process's counts file is not a number of calls:
+    no recorder writes one, and summed it printed *"not recorded: … -7"*. It
+    is left out, as a count that is not an integer already was, and the
+    recorder's own count beside it stays. The file is the one the recorder
+    wrote, edited as a writer of the store could."""
+    (counts_file,) = (recorded / ".digline" / "acme").glob("recordings/*/.counts")
+    document = json.loads(counts_file.read_text(encoding="utf-8"))
+    document["suites"]["triage"]["not_recorded"]["sampled out"] = -7
+    counts_file.write_text(json.dumps(document), encoding="utf-8")
+
+    (tenant,) = record_status(recorded, tenant="acme")
+    (triage,) = tenant.suites
+    assert dict(triage.not_recorded) == {"ceiling": 2}
+    done = digline(recorded, "record", "status", "--tenant", "acme")
+    assert done.returncode == 0, done.stderr
+    assert "-7" not in done.stdout

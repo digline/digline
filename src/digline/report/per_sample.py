@@ -19,6 +19,7 @@ Terminal text only: no `--json` key carries any of it.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from statistics import fmean, median
 
@@ -52,7 +53,16 @@ def per_sample(run: Run) -> PerSample | None:
     bill that does not know every call's cost."""
     answers = [answer for case in run.results for answer in case.responses]
     costs = [a.cost_usd for a in answers if a.cost_usd is not None]
-    times = [a.latency_ms for a in answers if a.latency_ms is not None]
+    # A time that is not a finite, non-negative number is not recorded, as
+    # `case_latency` reads it: a target's clock can step back, and a run
+    # written by 1.8.0 can hold a negative time, which a mean would take in.
+    times = [
+        a.latency_ms
+        for a in answers
+        if a.latency_ms is not None
+        and math.isfinite(a.latency_ms)
+        and a.latency_ms >= 0
+    ]
     billed = _billed(run)
     if costs or times:
         return PerSample(

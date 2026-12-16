@@ -288,3 +288,36 @@ def test_compare_answers_with_its_own_code_on_a_reference_that_carries_answers(
     assert "not anticipated" not in compared.stderr
     assert "Per sample, this run:" in compared.stdout
     assert "The reference:" not in compared.stdout
+
+
+def test_diff_leaves_out_a_time_that_is_not_a_time(tmp_path: Path) -> None:
+    """A recorded time that is negative is not recorded, as `case_latency`
+    reads it: a run written by 1.8.0 can hold one, and the mean took it in,
+    saying *"time mean 3.5 ms"* over -5.0 and 12.0. The runs are a real
+    `digline run`'s, the time edited in the stored file as that release could
+    have written it. A time that is not finite does not reach this reading:
+    the store refuses the document."""
+    (tmp_path / "suite.py").write_text(SUITE, encoding="utf-8")
+    assert cli(tmp_path, "run", "--suite", "suite.py").returncode == 0
+    assert cli(tmp_path, "run", "--suite", "suite.py").returncode == 0
+    first, second = sorted(
+        (tmp_path / ".digline" / "acme" / "runs" / "spend").glob("*.json")
+    )
+    document = json.loads(second.read_text(encoding="utf-8"))
+    times = [-500.0, -1.0]
+    for case in document["results"]:
+        for response in case["responses"]:
+            response["latency_ms"] = times.pop(0)
+    assert times == []
+    second.write_text(json.dumps(document), encoding="utf-8")
+
+    diffed = cli(tmp_path, "diff", "--suite", "suite.py", first.stem, second.stem)
+    assert diffed.returncode == 0, diffed.stderr
+    per_sample_line = diffed.stdout.rstrip("\n").splitlines()[-1]
+    assert per_sample_line.startswith("Per sample, ")
+    # The edited side holds no time left, so it says none; before, its mean
+    # was -250.5 ms.
+    left, right = per_sample_line.split(". Per sample, ", 1)
+    assert "time mean 100.0 ms" in left
+    assert "time mean" not in right.split(". Moved:")[0]
+    assert "-250.5" not in per_sample_line
