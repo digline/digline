@@ -244,12 +244,14 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`_STEPS` has no step keyed on 26"
     ),
     "0088-the-judges-time-and-a-runs-duration": (
-        "proposed and not accepted: no `duration` and no `judge_time` exist on "
-        "a run, a reference or a journal record"
+        "accepted before its code: no `duration` and no `judge_time` exist on "
+        "a run, a reference or a journal record, and they ride schema train 27 "
+        "(ADR 0085)"
     ),
     "0089-a-target-that-declares-it-replays-captured-answers": (
-        "proposed and not accepted: no target member `answers` and no "
-        "`replays_captured` exist, and no run records `answers`"
+        "accepted before its code: no target member `answers` and no "
+        "`replays_captured` exist, no run records `answers`, and it rides "
+        "schema train 27 (ADR 0085)"
     ),
 }
 
