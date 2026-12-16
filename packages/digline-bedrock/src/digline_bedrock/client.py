@@ -143,7 +143,8 @@ NO_REGION = (
     "no AWS region: the environment and the profile gave none. Pass `region=` "
     "to the target, set AWS_DEFAULT_REGION, or pass a `client=` that already "
     "has one — the region is not a detail here, it is what the price list is "
-    "chosen by"
+    "chosen by. A region written in the shared credentials file is not read: "
+    "write it in the config file"
 )
 
 

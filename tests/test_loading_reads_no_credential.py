@@ -414,3 +414,33 @@ def test_the_control_building_the_client_reads_one(
     seen = child(root, suite, env, build=True)
     assert seen["ran"]["built"] == "built", seen
     assert seen["read"] or seen["opened"], seen
+
+
+def test_run_check_still_says_no_region_before_spending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Where nothing gives a region, `run --check` says so, as it did: the
+    region is still read when the target is built. A region written only in
+    the credentials file is no longer read, because that file is not opened,
+    and the sentence says where to write it instead."""
+    env = environment(tmp_path, "profile")
+    (tmp_path / "aws" / "config").write_text("[default]\n", encoding="utf-8")
+    (tmp_path / "aws" / "credentials").write_text(
+        "[default]\nregion = eu-west-1\naws_access_key_id = AKIAEXAMPLE\n",
+        encoding="utf-8",
+    )
+    for key in [key for key in os.environ if key.startswith("AWS_")]:
+        monkeypatch.delenv(key)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(boto3, "DEFAULT_SESSION", None)
+    monkeypatch.setattr(boto3, "client", bedrock_built)
+    (tmp_path / "suite.toml").write_text(suite_toml("bedrock"), encoding="utf-8")
+    (tmp_path / "prompt.md").write_text("Capital of Italy?\n", encoding="utf-8")
+    (tmp_path / "cases.json").write_text('[{"id": "one"}]', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert main(["run", "--suite", "suite.toml", "--check"]) == 64
+    err = capsys.readouterr().err
+    assert "no AWS region" in err
+    assert "write it in the config file" in err
+    assert not (tmp_path / ".digline").exists()
