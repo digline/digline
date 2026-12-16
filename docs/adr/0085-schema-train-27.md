@@ -34,6 +34,11 @@
   here, in §7 step 0 and in §9. Read in the three places that it has not
   left. It still opens no key, so it stays off the train, as *Alternatives
   considered* rules. ADR 0084 takes the same note
+- Noted: 2026-12-16, by Alessandro Prandini's ruling of that day (P-1919),
+  the lines above kept as written. **One more passenger**: a field on the run
+  that says it is a round of `rejudge --reviewed`, and the refusal it carries
+  (§1, noted the same day). It **changes an exit code**, which this record
+  says of no other passenger
 - Assumes: [ADR 0014](0014-what-may-ride-a-schema-bump.md),
   [ADR 0055](0055-a-migration-step-that-renames.md) and
   [ADR 0056](0056-a-migration-step-that-transforms.md), the steps that change
@@ -67,6 +72,35 @@ every place cited is in that tree.
 | `reviewed: [key]` on the target's `SystemConfig`, present only beside `reported: "answer"` | run; reference; journal | ADR 0084 §4 |
 | `judge_usage` on a journal case record: what that case's judge calls consumed, the bill line `usage` is for the target's | journal only | this record, added 2026-12-14 (§3) |
 | `series` on the journal header: the series the run names, absent where it names none | journal only | this record, added 2026-12-14 (§3) |
+
+*Noted 2026-12-16, by Alessandro Prandini's ruling of that day (P-1919), the
+table above kept as written.* **A seventh passenger: the field that says a run
+is a round on the reviewed answers.** His words: *a round of `rejudge
+--reviewed` is not a measurement of the suite: it does not call the target
+and carries only the reviewed answers. `compare` refuses to compare it with
+the reference, with 64 and a sentence that sends to `explain`, as it refuses
+a partial measurement. It is built when the run carries a field that says it
+is such a round, not by deduction: the field and the refusal ride the schema
+train. Until then `compare` does not change its exit code.*
+- **The key.** Its name and shape are decided when it is built. It is
+  written by `rejudge --reviewed` and absent on every other run, so absent
+  is *not such a round*, as `rejudged_from_suite` is absent on a re-judge of
+  the suite's own runs. Promotion already refuses a re-judge (ADR 0015 §7),
+  so it never reaches a reference.
+- **The exit code moves.** `compare` on such a round exits `2`, or `1` where
+  a judge contradicted a person, at the head of this note. With the field it
+  exits `64`. This record names no code another passenger changes; whether
+  their records do was not read for this note. The release that carries it
+  says the code moved.
+- **It asks for an amendment to ADR 0067 §1 (d)** when it is built, which
+  says *"`compare` is unchanged"*.
+- **`explain` of such a round is not ruled here.** The refusal sends to it.
+  What it reads the round against, and the code it returns, are owed a
+  ruling before the passenger is built.
+- **What does not wait for the train.** Of a re-judge beside the reference,
+  `compare` and `explain` no longer say that the cases changed, and no
+  sentence names `promote` for it. That is text, ruled the same day, and
+  ADR 0065 §2 takes the note.
 
 ### 2. `SCHEMA_VERSION` 26 → 27
 
