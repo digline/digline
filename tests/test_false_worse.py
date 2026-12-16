@@ -17,10 +17,12 @@ import json
 import math
 import random
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from statistics import stdev
 from typing import ClassVar
 
 import pytest
+from tests._helpers import cli
 
 from digline.core import (
     AssertionBase,
@@ -35,6 +37,8 @@ from digline.core.compare import AssertionDelta, ExpectedFalseWorse, FalseWorse
 from digline.core.student import upper_tail
 from digline.core.types import at_precision
 from digline.report import render_html
+from digline.report.explain import facts
+from digline.report.pages import compare_page
 from digline.report.render import (
     expected_false_worse_sentence,
     false_alarm_lines,
@@ -42,6 +46,7 @@ from digline.report.render import (
 )
 from digline.report.text import Locale
 from digline.run import Case, Response, Suite, Target, execute
+from digline.wire import explain_json
 from digline.wire.compare import delta_json
 
 CREATED = "2026-01-01T00:00:00+00:00"
@@ -538,3 +543,113 @@ def test_the_wire_row_carries_the_reading() -> None:
     assert row["smallest_reported_drop_from"] == "tolerance"
     assert row["false_worse_reason"] is None
     json.dumps(row)
+
+
+# --------------------------------------------------------------------------- #
+# The other surfaces: explain, the view's comparison page, the command
+# --------------------------------------------------------------------------- #
+
+
+def test_explain_json_carries_the_reading_per_check_and_the_count() -> None:
+    comparison, run, _ = pair(
+        suite(samples=5, width=2.0, cases=2), noisy(0.8, 0.05, 17)
+    )
+    reading = facts(run, comparison)
+    shown = explain_json(
+        reading,
+        reading="comparison",
+        exit_code=0,
+        expected_false_worse=comparison.expected_false_worse,
+    )
+    # Read back through `json` as a program would, which also types it `Any`.
+    document = json.loads(json.dumps(shown))
+    checks = [f for f in document["facts"] if f.get("about") == "check"]
+    rates = [check["noise_false_worse"] for check in checks]
+    assert rates == [at_precision(upper_tail(2.0, 4))] * 2
+    assert shown["expected_false_worse"] == {
+        "count": comparison.expected_false_worse.count,
+        "of": 2,
+        "bounded": 0,
+        "replayed": False,
+    }
+    alone = explain_json(facts(run), reading="run", exit_code=0)
+    assert alone["expected_false_worse"] is None
+
+
+def test_the_views_comparison_page_carries_the_section() -> None:
+    _, run, baseline = pair(suite(samples=5, width=2.0), noisy(0.8, 0.05, 18))
+    page = compare_page(
+        run, baseline, locale="en", suite="noisy", declared=None, register=()
+    )
+    assert 'class="false-alarms"' in page
+    assert "about 6 times in 100" in page
+    _, unsampled, before = pair(suite(samples=1, width=2.0), noisy(0.8, 0.05, 18))
+    plain = compare_page(
+        unsampled, before, locale="en", suite="noisy", declared=None, register=()
+    )
+    assert "false-alarms" not in plain
+
+
+SUITE_PY = """
+import random
+
+from digline.core import JudgeReply, LlmRubric
+from digline.run import Case, Response, Suite
+
+RNG = random.Random(19)
+
+
+def judge(prompt):
+    return JudgeReply(score=min(1.0, max(0.0, RNG.gauss(0.8, 0.05))), reason="noisy")
+
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="noisy",
+    assertions=[
+        LlmRubric(
+            rubric="polite", judge=judge, threshold=0.5, tolerance=None, name="tone",
+            floor_standard_errors=2,
+        )
+    ],
+    cases=[Case(id="one"), Case(id="two")],
+    samples=5,
+    min_agreement="1/5",
+)
+
+
+def target(case):
+    return Response(output="Fourteen days.", input="How long?")
+"""
+
+
+def test_the_explain_command_prints_the_section_and_its_json(tmp_path: Path) -> None:
+    """The whole way through: a suite file, a run, a promotion, a second run,
+    and `explain` reading the second against the first."""
+    (tmp_path / "suite.py").write_text(SUITE_PY, encoding="utf-8")
+    first = cli(tmp_path, "run", "--suite", "suite.py")
+    assert first.returncode in (0, 1), first.stderr
+    runs = tmp_path / ".digline" / "acme" / "runs"
+    reference = sorted(runs.rglob("*.json"))[-1].stem
+    promoted = cli(
+        tmp_path,
+        "promote",
+        "--suite",
+        "suite.py",
+        "--run",
+        reference,
+        "--replacing",
+        "none",
+    )
+    assert promoted.returncode == 0, promoted.stderr
+    second = cli(tmp_path, "run", "--suite", "suite.py")
+    assert second.returncode in (0, 1), second.stderr
+    key = sorted(runs.rglob("*.json"))[-1].stem
+    said = cli(tmp_path, "explain", "--suite", "suite.py", "--run", key)
+    assert said.returncode in (0, 1), said.stderr
+    assert "How often these checks raise a false alarm" in said.stdout
+    assert "expect about 0.12 of the 2 checks with a noise floor" in said.stdout
+    shown = cli(tmp_path, "explain", "--suite", "suite.py", "--run", key, "--json")
+    document = json.loads(shown.stdout)
+    assert document["expected_false_worse"]["of"] == 2
