@@ -269,12 +269,14 @@ type TallyKind = Literal[
     # run and the run its `rejudged_from` names, which the front end reads and
     # hands in, and only on a re-judge. It gates nothing.
     "rubrics",
-    # The fifteenth amendment, ruled 2026-12-16 (P-1915), and the third made
-    # because a reading was found saying something **false**: *every case
-    # could be judged* over a run that lacks a case the suite declares. How
-    # many such cases, named in `absent_cases`. Read against the declaration
-    # the front end hands in, as the exit code is; not judged, and not a
-    # regression, so it moves no exit code. (ADR 0049 §3, ADR 0076)
+    # The fifteenth amendment, of 2026-12-16 (P-1915, ruled in P-1917), and
+    # the third made because a reading was found saying something **false**:
+    # *every case could be judged* over a run that lacks a case the suite
+    # declares. How many such cases, named in `absent_cases`. Read against the
+    # declaration the front end hands in, as the exit code is, and only for a
+    # case the run would have had to carry: none on a re-judge. Not judged,
+    # and not a regression, so it moves no exit code. (ADR 0012 §3, as amended
+    # 2026-12-16; ADR 0049 §3; ADR 0076)
     "absent",
 ]
 

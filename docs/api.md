@@ -3520,7 +3520,10 @@ and the code is `2`, not a pass.
   there are none; `Headline.absent_cases` holds them, which is
   `absent_cases` on `compare --json`, and `explain --json` states them as a
   fact of kind `absent` whose `absent_cases` lists them. None of them moves
-  the code.
+  the code. **Only a case the run would have had to carry** is absent: a
+  partial measurement is read against the cases it chose, and a re-judge,
+  which carries its source's answers, names none
+  ([ADR 0012](adr/0012-the-reading.md) §3, as amended 2026-12-16).
   *Corrected 2026-12-16:* this said *"A declared case the run does not carry
   counts, and counts as not judged"*, which a reader took to mean the code
   becomes `2`. It does not, and it never did.
@@ -3824,6 +3827,61 @@ for tenant in record_status(project_root, loaded=loaded):
 Under ADR 0087 the promise is on the fields, not on the sentences the command
 prints from them
 ([ADR 0087](adr/0087-what-a-program-reading-a-store-may-rely-on.md) §2).
+
+**The document `record status --json` prints.** The same reading, under
+`OUTPUT_VERSION`, and the keys are the promise, as they are for every other
+`--json`. It carries no `exit_code`: the status is not a gate. At the top,
+**`output_version`** and **`tenants`**, one object per tenant, each with
+**`tenant`**, **`switch`** and **`recordings`**.
+
+`switch`, the tenant's switch file and what the recorder will do with it:
+
+| key | type | what it says |
+|---|---|---|
+| `path` | string | where the switch file is, or would be |
+| `state` | string | `absent` (no file), `valid` or `invalid` |
+| `on` | boolean | whether the recorder records for this tenant: `false` for an absent or invalid file |
+| `sample`, `redact`, `ceiling`, `interval` | number, string, integer (bytes), number (seconds), or `null` | the values the recorder will use, a default where the file declares none; `null` unless `state` is `valid` |
+| `declared` | array of strings | which of those the file declares itself |
+| `refusal` | string or `null` | why an invalid file is refused: the sentence the application prints on standard error |
+| `production_refusal` | string or `null` | why a valid file would still be refused in production |
+
+`recordings`, what was written under the tenant:
+
+| key | type | what it says |
+|---|---|---|
+| `path` | string | the tenant's recordings directory |
+| `size` | integer | the bytes of the recordings as written, the measure the ceiling is held against; the disk holds more |
+| `stopped_at_ceiling` | boolean | the recorder stopped at the ceiling and left its marker |
+| `unreadable` | integer | recordings that could not be read |
+| `uncounted` | integer | processes that wrote recordings and keep no counts file, so what they did not record is *not counted*, never *nothing* |
+| `stale_gate_markers` | array of strings or `null` | the run keys of gate markers older than the staleness no writer reads any more; `null` for a marker that could not be read |
+| `suites` | array | one object per suite, below |
+
+Each suite:
+
+| key | type | what it says |
+|---|---|---|
+| `suite` | string | the suite's name |
+| `calls`, `inside_episodes` | integer | the single calls recorded, and how many of them were made inside an episode |
+| `episodes`, `interrupted` | integer | the episodes recorded, and how many the application raised inside |
+| `orphans` | integer | the calls marked orphans |
+| `not_recorded` | object of integers | the calls every process said it did not record, by reason |
+| `noted` | object of integers | the calls recorded with something noted, by note |
+| `imported`, `since_last_import` | boolean or `null`, integer or `null` | whether the suite's draft holds a case from the recordings, and how many recordings came after its last import; `null` for every suite but the one `--suite` names |
+| `from_gate` | integer | the recordings kept apart as the gate's, counted in none of the above |
+| `setups_in_force` | object | per form, `single_calls` and `episodes`, the first eight characters of the setup the import holds, or `null` |
+| `under_earlier_setups`, `earlier_setups` | integer, array of strings | the eligible recordings under another setup, and those setups, eight characters each |
+
+**What `from_gate` counts, for whoever reads the traffic.** While a `digline
+run` is in progress, every call of the application written under the same
+root and tenant is counted apart as the gate's, in `from_gate`, and is in no
+other count and in no import: not only the calls the run itself made. The rule
+errs towards the gate on purpose
+([ADR 0058](adr/0058-the-recorder-a-call-recorded-where-the-application-makes-it.md)
+§4, as amended 2026-11-05), and
+[the recording's format](recording-format.md#a-run-in-progress-the-gates-calls)
+says how a writer reads the marker.
 
 ### Where `run --json` prints no run: the plan, and a run that stopped
 

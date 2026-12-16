@@ -349,6 +349,15 @@ still return `1`, and it outranks this, as it outranks every cause of `2`
 today: it is a fact about which model answered, and the louder fact is the one
 reported.
 
+*Noted 2026-12-16, by Alessandro Prandini's ruling of that day (P-1917), the
+section above kept as written.* **A declared case the run does not carry is
+named, and keeps its code.** It is among the cases that count and it is not
+judged, as above, and it does not make the code `2` where another case that
+counts was judged. Readings said *"Every case could be judged."* beside it,
+which was false. `compare`, `explain` and the pages now name it as a fact of
+its own, `absent`, which ADR 0012 §3's fifteenth amendment adds to the list.
+It moves no exit code.
+
 ### 4. Saying which cause
 
 `AGENTS.md` §6: *"the headline says which"*. So the fact is the headline's.
