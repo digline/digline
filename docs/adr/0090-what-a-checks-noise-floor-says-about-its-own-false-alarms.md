@@ -5,7 +5,7 @@
   at his request (P-1925), in digline#1229, and built in the same pull
   request, which the decisions ask for: *"si costruisce adesso, senza
   aspettare il treno di schema"*
-- Shipped: unreleased
+- Shipped: 1.10.0
 - Date: 2026-12-16
 - Opens: keys added to `compare --json`, `explain --json` and the MCP
   responses built from them, under `OUTPUT_VERSION = 8` (§6). Nothing in the
