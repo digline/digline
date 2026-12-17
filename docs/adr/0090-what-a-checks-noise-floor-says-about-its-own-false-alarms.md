@@ -240,8 +240,12 @@ chance, so neither said anything. Both were removed unreleased.
   32; four, 1 time in 16, so four cases can never reach 5%. Below five the
   sentence does not appear, and the report says there were not enough cases.
 - **The same number of judged samples on both sides,** for every check read.
-  With different numbers, swapping the two sides is no longer neutral. The
-  sentence does not appear, and the report says why.
+  With different numbers, swapping the two sides is no longer neutral. So a
+  check judged a different number of times leaves, alone, whichever side has
+  fewer, and the report says how many did. One unjudged sample is enough for
+  that. If fewer than five cases are left, the sentence does not appear, as
+  above. *Changed the same day, before any release (P-1942):* this first
+  silenced the whole run, so one lost sample in one check did.
 
 **Which checks are read:** those of the system that declare a floor and have at
 least two judged samples on both sides. A check whose samples are all equal on
@@ -253,11 +257,13 @@ with no check left is not read.
 
 **The checks that were still on one side are counted, both ways:** how many
 varied in this run and not in the reference, and how many the other way round.
+A check left out for its number of samples is in neither count, because more
+samples vary more often.
 No probability is attached. On scores that move in steps, a clean run has some
 of each by chance, and the report says so.
 
-**What it assumes.** The cases are independent of each other, and the number of
-judged samples is the same on both sides. It assumes no normal noise.
+**What it assumes.** The cases are independent of each other. It assumes no
+normal noise, and it reads only checks judged as many times on both sides.
 
 **What its silence means:** nothing. It is not evidence that the noise is the
 same.
@@ -278,6 +284,14 @@ with 5%. The two columns on the right are for steps of 0.05 and 0.10, over all
 the runs, those with too few cases included. How much the rule sees depends on
 the suite: more cases and more samples help, and coarse scores with few samples
 leave it almost blind.
+
+**With samples lost, measured the same way:** 3, 5 and 10 samples, the same
+three shapes of suite, steps of 0.05, both judges. Samples were lost at random,
+5% or 15% on both sides or 10% in the run alone, or three times as often where
+the score was far from the middle, on both sides or in the run alone. When
+nothing else changed, the rule said *noisier* in at most 4.6% of runs. What it
+costs is reach. With 10 samples and 5% of them lost on both sides, more than
+half of the checks leave.
 
 **The rule tried first, and why it was dropped.** It summed `ln(s²_run /
 s²_ref)` over the checks, took each term's variance as `2·trigamma((K−1)/2)`,
@@ -355,9 +369,10 @@ the reading is not a comparison.
 
 *Added 2026-12-17 (P-1939):* `run_noise`, on that object, is the reading of §4
 as amended: `{state, reason, cases, varied_only_in_run,
-varied_only_in_reference}`. `state` is `"noisier"`, `"not_detected"` or
-`"not_assessable"`; `reason` is `"too_few_cases"` or `"unequal_samples"` where
-it is `"not_assessable"`, and `null` elsewhere.
+varied_only_in_reference, unequal_samples}`. `state` is `"noisier"`,
+`"not_detected"` or `"not_assessable"`; `reason` is `"too_few_cases"` where it
+is `"not_assessable"`, and `null` elsewhere. `unequal_samples` is how many
+checks were left out for their number of samples.
 
 *Changed from the draft at acceptance.* The draft named five keys. Three were
 added because a program reads what a person reads: `noise_false_worse_bound`

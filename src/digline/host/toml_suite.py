@@ -957,6 +957,10 @@ def read_cases(path: str | Path) -> list[Case]:
 
     A file that does not exist yet is no cases, since the import creates it
     at its first election. (ADR 0023 §7)
+
+    And public for a host tool that reads the cases without the suite: it
+    opens this one file, imports no module of the suite, looks up no provider
+    and calls nothing (`docs/api.md`, *The cases in a file*).
     """
     path = Path(path)
     if not path.exists():

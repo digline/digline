@@ -734,9 +734,10 @@ independent of each other.
 often it sees more noise depends on your suite. In simulated suites of 20
 checks, noise twice as large was seen from almost never to 94% of the time with
 3 samples, from 15% to nearly always with 5, and from 72% up with 10. More
-cases, more samples and finer scores help. It needs at least five cases, and the
-same number of judged samples in the run and in the baseline; where either is
-missing, the report says so.
+cases, more samples and finer scores help. It needs at least five cases it can
+read, and the report says so where there are fewer. A check that was not judged
+the same number of times in the run and in the baseline is left out, and the
+report says how many were.
 
 **Two counts come beside it:** the checks whose samples varied in this run and
 were all equal in the baseline, and the other way round. When scores move in
