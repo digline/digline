@@ -12,6 +12,11 @@
   the code of a disclosure is written, and reviewed there. This record decides
   what the class holds and what it never holds; the code states it field by
   field
+- Amended: 2026-12-17, by Alessandro Prandini's ruling of that day (P-1942), in
+  dated notes, the text around them kept as written. The name of a check may be
+  shown in a recorded disclosure (§4). The answer a person reviewed follows the
+  input's rule (§5). The ruling on the recorded answers and on the judge's
+  `reason` is postponed, and both stay out (§3)
 - Shipped: unreleased
 - Date: 2026-10-08
 - Assumes: [ADR 0046](0046-a-widening-is-a-declared-class.md) §2 (a widening
@@ -295,6 +300,11 @@ which is the trace."* The enumeration field by field is that code (*Status*).
   field of a recorded response, and ADR 0015 §4's `redact()` *"drops every
   recorded response, unconditionally"*.
 
+*Amended 2026-12-17, by Alessandro Prandini's ruling (P-1942).* **The recorded
+answers and the judge's `reason` stay out.** Whether either can ever be shown in
+a recorded disclosure is a ruling postponed, with no date. Until there is one,
+the list above holds.
+
 ### 4. The names: a case's own rows, and never a shared one
 
 A disclosure resolves the rows of the name table that belong to the case
@@ -305,6 +315,20 @@ that carries it (ADR 0036 §4), and a recorded act is never a widening (ADR 0046
 §2). The cost is stated beside the ruling: for verdict names it is close to
 nothing, and for a group label it is real wherever the recipient did not write
 the label.
+
+*Amended 2026-12-17, by Alessandro Prandini's ruling (P-1942), the paragraph
+above kept as written.* **In a recorded disclosure, the name of the check may be
+shown.** A recorded disclosure is ADR 0039's: one case at a time, to a named
+person, with a reason. The ground is that those names were written by the people
+who work the queue: all they lack is which name a token stands for. **A group
+label stays a token.**
+
+- *A reading, marked:* this does not set aside ADR 0046 §2. The class is widened
+  here, in a reviewed record, and the code of §2 will declare it. The disclosure
+  still only selects the case.
+- *What the ruling does not say.* It says the name may be **shown**. It does not
+  say that the row of the name table is handed over, which would resolve that
+  name in every document that carries its token.
 
 ### 5. The captured case: shown at the page, carried by nothing
 
@@ -324,6 +348,19 @@ that lives in the data owner's store, `Case.vars` and `Calibration.input`, not
   elected case, a token and a date, no word of the text (ADR 0037 §5).
 - **The reading is a disclosure** in ADR 0039's sense, with its person, its
   reason and the source of that person's identity.
+
+*Amended 2026-12-17, by Alessandro Prandini's ruling (P-1942).* **The answer a
+person reviewed follows the input's rule:** it may be shown, at the page and
+nowhere else. `Case.reviewed_answer` came after this record, with [ADR
+0059](0059-a-reviewed-answer-a-grouped-listing-a-source-as-data.md) §1, and it
+lives in the cases file, beside the input. It is read from that file, never from
+a run: a recorded answer stays out (§3), even where the same text was first
+recorded. The field also holds what is not the answer, such as the steps of an
+episode or a verdict given after review. The ruling does not name those, and the
+enumeration of §2 classifies them.
+
+A host tool that serves such a page can read the file without loading the suite,
+with `digline.host.read_cases` (`docs/api.md`, *The cases in a file*).
 
 ### 6. The condition: no git at the data owner's side
 
@@ -406,7 +443,8 @@ with that code:
 - no document, no `--json` and no MCP response carries a case's input or the
   answers written beside it;
 - a row whose token is shared with other cases stays a token in a case in
-  clear;
+  clear. *Amended 2026-12-17 (§4):* a group label does; the name of a check may
+  be shown in a recorded disclosure, and only there;
 - the judge's `reason` and the case's metadata are absent from a case in
   clear;
 - the line committed at the software house carries a token and a date, and
