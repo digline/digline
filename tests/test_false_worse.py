@@ -828,6 +828,18 @@ def test_a_check_that_lost_as_many_on_both_sides_is_read() -> None:
     assert found == RunNoise(state="noisier", reason=None, cases=5)
 
 
+def test_one_judged_sample_on_each_side_is_left_out_and_not_counted() -> None:
+    """The counts agree, and one sample has no spread to read: the check goes
+    without a word, and the comparison does not stop on it."""
+    declared = suite(cases=6)
+    baseline = execute(declared, fixed(*QUIET), created_at=CREATED)
+    run = execute(declared, fixed(*LOUD), created_at=LATER)
+    found = compare(
+        shortened(run, {"c0": 1}), shortened(baseline, {"c0": 1})
+    ).expected_false_worse.noise
+    assert found == RunNoise(state="noisier", reason=None, cases=5)
+
+
 def test_a_check_left_out_for_its_count_is_in_no_other_count() -> None:
     """Still in the reference and judged five times, moving in the run and
     judged four: more samples vary more often, so it says nothing of which
