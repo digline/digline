@@ -637,6 +637,17 @@ def test_the_signed_ranks_meet_the_tabulated_critical_values() -> None:
             assert leans_above(values) is significant
 
 
+def test_equal_sizes_share_the_mean_of_their_ranks() -> None:
+    """By hand. Seven sizes ranked 2, 2, 2, 4, 6, 6, 6: the 4 is lost, and 8 of
+    the 128 signings lose 4 or less, 6.25%. Eight ranked 1, 3, 3, 3, 5, 6.5,
+    6.5, 8: the 5 is lost, and 9 of 256 lose 5 or less, 3.5%. Ties given their
+    last rank would speak in the first, and their first rank would be silent in
+    the third, where 1, 1, 3, 3, 5, 5, 7, 7 is not what was ranked."""
+    assert leans_above([1.0, 1.0, 1.0, -2.0, 3.0, 3.0, 3.0]) is False
+    assert leans_above([1.0, 2.0, 2.0, 2.0, -3.0, 4.0, 4.0, 5.0]) is True
+    assert leans_above([1.0, 1.0, 2.0, 2.0, -3.0, 3.0, 4.0, 4.0]) is True
+
+
 def test_a_zero_leaves_the_test_and_four_cases_say_nothing() -> None:
     assert leans_above([1.0, 2.0, 3.0, 4.0]) is None
     assert leans_above([1.0, 2.0, 3.0, 4.0, 0.0]) is None
