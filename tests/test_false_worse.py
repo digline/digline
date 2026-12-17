@@ -16,7 +16,9 @@ from __future__ import annotations
 import json
 import math
 import random
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from itertools import product
 from pathlib import Path
 from statistics import stdev
 from typing import ClassVar
@@ -35,7 +37,13 @@ from digline.core import (
     Verdict,
     compare,
 )
-from digline.core.compare import AssertionDelta, ExpectedFalseWorse, FalseWorse
+from digline.core.compare import (
+    AssertionDelta,
+    ExpectedFalseWorse,
+    FalseWorse,
+    RunNoise,
+)
+from digline.core.signed_ranks import EXACT_CASES, FEWEST_CASES, leans_above
 from digline.core.student import upper_tail
 from digline.core.types import at_precision
 from digline.report import render_html
@@ -49,7 +57,7 @@ from digline.report.render import (
 from digline.report.text import Locale
 from digline.run import Case, Response, Suite, Target, execute
 from digline.wire import explain_json
-from digline.wire.compare import delta_json
+from digline.wire.compare import delta_json, expected_false_worse_json
 
 CREATED = "2026-01-01T00:00:00+00:00"
 LATER = "2026-01-02T00:00:00+00:00"
@@ -573,58 +581,270 @@ def test_explain_json_carries_the_reading_per_check_and_the_count() -> None:
         "of": 2,
         "bounded": 0,
         "replayed": False,
-        "noisier": comparison.expected_false_worse.noisier,
+        "run_noise": {
+            "state": "not_assessable",
+            "reason": "too_few_cases",
+            "cases": 2,
+            "varied_only_in_run": 0,
+            "varied_only_in_reference": 0,
+        },
     }
     alone = explain_json(facts(run), reading="run", exit_code=0)
     assert alone["expected_false_worse"] is None
 
 
 # --------------------------------------------------------------------------- #
-# Two spreads, and no reading about the judge. (ADR 0090, as noted 2026-12-17)
+# The run's noise against the reference's, and no reading about the judge.
+# (ADR 0090 §4, as amended 2026-12-17)
 # --------------------------------------------------------------------------- #
 
 QUIET = (0.80, 0.81, 0.79, 0.80, 0.80)
 LOUD = (0.70, 0.90, 0.75, 0.85, 0.80)
 
 
+@pytest.mark.parametrize("count", range(FEWEST_CASES, 13))
+def test_the_signed_ranks_hold_five_percent_exactly(count: int) -> None:
+    """Over every way of signing the sizes, which is every run as likely as the
+    others where the two sides are equally noisy: at most 5% lean above, ties
+    or none. And not a rule that never speaks: all above is always seen."""
+    for sizes in (
+        [float(i + 1) for i in range(count)],
+        [float(i // 2 + 1) for i in range(count)],
+        [1.0] * count,
+    ):
+        leaning = sum(
+            leans_above([s * g for s, g in zip(sizes, signs, strict=True)]) is True
+            for signs in product((1, -1), repeat=count)
+        )
+        assert 0 < leaning <= 0.05 * 2**count
+        assert leans_above(sizes) is True
+        assert leans_above([-size for size in sizes]) is False
+
+
+def test_the_signed_ranks_meet_the_tabulated_critical_values() -> None:
+    """The one-sided 5% critical values of the rank sum on the losing side, as
+    printed in the standard tables of Wilcoxon's signed-rank test: at 10 cases
+    a sum of 10 is significant and 11 is not; at 20, 60 and 61."""
+    for count, critical in ((10, 10), (20, 60)):
+        for lost, significant in ((critical, True), (critical + 1, False)):
+            left, below = lost, set[int]()
+            for rank in range(count, 0, -1):
+                if rank <= left:
+                    below.add(rank)
+                    left -= rank
+            assert left == 0
+            values = [float(-r if r in below else r) for r in range(1, count + 1)]
+            assert leans_above(values) is significant
+
+
+def test_a_zero_leaves_the_test_and_four_cases_say_nothing() -> None:
+    assert leans_above([1.0, 2.0, 3.0, 4.0]) is None
+    assert leans_above([1.0, 2.0, 3.0, 4.0, 0.0]) is None
+    assert leans_above([1.0, 2.0, 3.0, 4.0, 0.0, 5.0]) is True
+
+
+def test_past_the_exact_count_the_approximation_agrees_with_it() -> None:
+    """The last count done exactly and the first approximated, on the same
+    shape of values: neither speaks at an even split, both at three in four."""
+    for count in (EXACT_CASES, EXACT_CASES + 4):
+        even = [float(i + 1) * (1 if i % 2 else -1) for i in range(count)]
+        most = [float(i + 1) * (-1 if i % 4 == 0 else 1) for i in range(count)]
+        assert leans_above(even) is False
+        assert leans_above(most) is True
+
+
+def by_turns(*cases: Sequence[float]) -> Target:
+    """A target that answers each case with its own samples, in turn."""
+    left = {f"c{i}": iter(values) for i, values in enumerate(cases)}
+
+    def target(case: Case) -> Response:
+        return Response(output=f"{next(left[case.id]):.6f}", input=case.id)
+
+    return target
+
+
+def run_noise(
+    reference: Sequence[Sequence[float]], now: Sequence[Sequence[float]]
+) -> tuple[RunNoise, Comparison]:
+    declared = suite(cases=len(reference), samples=len(reference[0]))
+    comparison, _, _ = pair(declared, by_turns(*reference), by_turns(*now))
+    return comparison.expected_false_worse.noise, comparison
+
+
+NOISIER = {
+    "en": "samples varied more than the reference's, read over",
+    "it": "hanno variato più di quelli del riferimento, letti su",
+}
+
+
 @pytest.mark.parametrize("locale", ["en", "it"])
-def test_a_noisier_run_is_said_beside_the_rate_and_the_count(locale: Locale) -> None:
-    said = {
-        "en": ("varied more than the reference", "varied more in this run"),
-        "it": ("ha variato più del riferimento", "ha variato in questa esecuzione più"),
-    }[locale]
-    comparison, _, _ = pair(suite(), fixed(*QUIET), fixed(*LOUD))
-    found = reading(comparison)
-    assert found.reference_sd == pytest.approx(stdev(QUIET), abs=1e-6)
-    assert found.run_sd == pytest.approx(stdev(LOUD), abs=1e-6)
-    assert found.noisier
-    # The calculation reads the reference alone, as it did.
-    assert found.rate == at_precision(upper_tail(2.0, 4))
-    text = false_worse_sentence(found, locale=locale)
-    assert said[0] in text
-    assert f"{stdev(QUIET):.6f}" in text
-    assert f"{stdev(LOUD):.6f}" in text
+def test_a_noisier_run_is_said_once_for_the_run(locale: Locale) -> None:
+    found, comparison = run_noise([QUIET] * 5, [LOUD] * 5)
+    assert found == RunNoise(state="noisier", reason=None, cases=5)
     expected = comparison.expected_false_worse
-    assert (expected.of, expected.noisier) == (1, 1)
-    assert said[1] in expected_false_worse_sentence(expected, locale=locale)
-    # The control: the same two sides the other way round say both spreads, and
-    # nothing of a rate that understates.
-    comparison, _, _ = pair(suite(), fixed(*LOUD), fixed(*QUIET))
-    found = reading(comparison)
-    assert not found.noisier
-    text = false_worse_sentence(found, locale=locale)
-    assert f"{stdev(LOUD):.6f}" in text
-    assert said[0] not in text
+    said = expected_false_worse_sentence(expected, locale=locale)
+    assert NOISIER[locale] in said
+    lines = false_alarm_lines(comparison, locale=locale)
+    assert sum(NOISIER[locale] in line for line in lines) == 1
+    # Each check keeps its two numbers, and the rate reads the reference alone.
+    each = comparison.deltas[0].false_worse
+    assert each is not None
+    assert each.rate == at_precision(upper_tail(2.0, 4))
+    text = false_worse_sentence(each, locale=locale)
+    assert f"{stdev(QUIET):.6f}" in text and f"{stdev(LOUD):.6f}" in text
+    # The control: the two sides the other way round, and nothing is said.
+    found, comparison = run_noise([LOUD] * 5, [QUIET] * 5)
+    assert found == RunNoise(state="not_detected", reason=None, cases=5)
     expected = comparison.expected_false_worse
-    assert expected.noisier == 0
-    assert said[1] not in expected_false_worse_sentence(expected, locale=locale)
+    assert expected_false_worse_sentence(expected, locale=locale) == (
+        expected_false_worse_sentence(
+            replace(expected, noise=RunNoise(state="not_detected", reason=None)),
+            locale=locale,
+        )
+    )
+    assert NOISIER[locale] not in expected_false_worse_sentence(expected, locale=locale)
 
 
-def test_a_noisier_run_unsettles_an_upper_bound_by_name() -> None:
-    comparison, _, _ = pair(suite(tolerance=0.3), fixed(*QUIET), fixed(*LOUD))
-    found = reading(comparison)
-    assert found.bound
-    assert "is no longer an upper bound" in false_worse_sentence(found, locale="en")
+def test_four_cases_are_not_enough_and_the_report_says_so() -> None:
+    found, comparison = run_noise([QUIET] * 4, [LOUD] * 4)
+    assert found == RunNoise(cases=4)
+    assert (found.state, found.reason) == ("not_assessable", "too_few_cases")
+    said = false_alarm_lines(comparison, locale="en")[0]
+    assert "not enough cases" in said and "4 could be read, and it takes 5" in said
+
+
+def test_a_case_that_moved_by_exactly_nothing_is_not_counted() -> None:
+    found, _ = run_noise([QUIET] * 6, [LOUD] * 5 + [QUIET])
+    assert (found.state, found.cases) == ("noisier", 5)
+    found, _ = run_noise([QUIET] * 5, [LOUD] * 4 + [QUIET])
+    assert (found.reason, found.cases) == ("too_few_cases", 4)
+
+
+def test_the_checks_of_one_case_make_one_number() -> None:
+    """Five checks on one case are one case: not five pieces of evidence. And
+    two checks of a case that moved opposite ways cancel out."""
+
+    def twice(cases: int, checks: int) -> Suite:
+        return replace(
+            suite(cases=cases),
+            assertions=[
+                ReadsScore(name=f"r{i}", floor_standard_errors=2.0)
+                for i in range(checks)
+            ],
+        )
+
+    comparison, _, _ = pair(twice(1, 5), fixed(*QUIET), fixed(*LOUD))
+    assert comparison.expected_false_worse.of == 5
+    assert comparison.expected_false_worse.noise == RunNoise(cases=1)
+    comparison, run, baseline = pair(twice(5, 2), fixed(*QUIET), fixed(*LOUD))
+    assert comparison.expected_false_worse.noise.state == "noisier"
+
+    def crossed(one: Run, other: Run) -> Run:
+        """`one`, with its second check's verdict taken from `other`."""
+        return replace(
+            one,
+            results=tuple(
+                replace(a, verdicts=(a.verdicts[0], b.verdicts[1]))
+                for a, b in zip(one.results, other.results, strict=True)
+            ),
+        )
+
+    found = compare(crossed(run, baseline), crossed(baseline, run))
+    assert found.expected_false_worse.noise == RunNoise(cases=0)
+
+
+def test_samples_judged_a_different_number_of_times_are_not_compared() -> None:
+    declared = suite(cases=5)
+    baseline = execute(declared, fixed(*QUIET), created_at=CREATED)
+    run = execute(declared, fixed(*LOUD), created_at=LATER)
+    case = run.results[0]
+    verdict = case.verdicts[0]
+    short = replace(
+        verdict, score=replace(verdict.score, samples=verdict.score.samples[:4])
+    )
+    lost = replace(run, results=(replace(case, verdicts=(short,)), *run.results[1:]))
+    comparison = compare(lost, baseline)
+    found = comparison.expected_false_worse.noise
+    assert (found.state, found.reason) == ("not_assessable", "unequal_samples")
+    said = false_alarm_lines(comparison, locale="en")[0]
+    assert "not judged the same number of times" in said
+    assert compare(run, baseline).expected_false_worse.noise.state == "noisier"
+
+
+TIED = (0.8, 0.8, 0.8, 0.8, 0.8)
+BINARY = (1.0, 0.0, 1.0, 1.0, 0.0)
+
+
+def test_a_check_still_on_one_side_is_counted_and_left_out() -> None:
+    reference = [QUIET] * 5 + [TIED] * 3 + [LOUD] * 2
+    now = [LOUD] * 5 + [QUIET] * 3 + [TIED] * 2
+    found, comparison = run_noise(reference, now)
+    assert found == RunNoise(
+        state="noisier", reason=None, cases=5, only_in_run=3, only_in_reference=2
+    )
+    said = false_alarm_lines(comparison, locale="en")[0]
+    assert "all equal in the reference: 3; the other way round: 2." in said
+    assert "happens by chance" in said
+    # Still on both sides is in neither count, and where both are zero nothing
+    # is said of it.
+    found, comparison = run_noise([TIED] * 2 + [QUIET], [TIED] * 2 + [LOUD])
+    assert (found.only_in_run, found.only_in_reference) == (0, 0)
+    assert "the other way round" not in false_alarm_lines(comparison, locale="en")[0]
+
+
+@pytest.mark.parametrize("odd", [TIED, BINARY])
+def test_a_check_leaves_for_what_either_side_shows(odd: Sequence[float]) -> None:
+    """The symmetry the 5% rests on: a check with no readable spread on one
+    side is out whichever side that is, so five cases fall to four."""
+    for reference, now in (([odd], [LOUD]), ([QUIET], [odd])):
+        found, _ = run_noise([QUIET] * 4 + reference, [LOUD] * 4 + now)
+        assert (found.reason, found.cases) == ("too_few_cases", 4)
+
+
+def test_the_two_sides_swapped_give_the_same_cases_the_other_way() -> None:
+    """Swapping the run and the reference swaps the two counts and moves no
+    case in or out."""
+    rng = random.Random(1939)
+    grid = [
+        [[round(rng.randint(0, 4) / 4, 2) for _ in range(5)] for _ in range(30)]
+        for _ in range(2)
+    ]
+    there, _ = run_noise(grid[0], grid[1])
+    back, _ = run_noise(grid[1], grid[0])
+    assert there.cases == back.cases > FEWEST_CASES
+    assert (there.only_in_run, there.only_in_reference) == (
+        back.only_in_reference,
+        back.only_in_run,
+    )
+
+
+def test_a_check_with_no_declared_floor_is_not_read() -> None:
+    declared = suite(width=None, cases=5)
+    comparison, _, _ = pair(declared, fixed(*QUIET), fixed(*LOUD))
+    assert comparison.expected_false_worse.noise == RunNoise()
+
+
+@pytest.mark.parametrize("locale", ["en", "it"])
+def test_where_no_check_has_a_floor_only_the_counts_are_said(locale: Locale) -> None:
+    found, comparison = run_noise([TIED] * 2, [LOUD] * 2)
+    assert (found.only_in_run, found.only_in_reference) == (2, 0)
+    said = false_alarm_lines(comparison, locale=locale)[0]
+    assert {"en": "No check in this", "it": "Nessun controllo"}[locale] in said
+    assert {"en": "the reference: 2;", "it": "riferimento: 2;"}[locale] in said
+    assert {"en": "not enough cases", "it": "abbastanza casi"}[locale] not in said
+
+
+def test_the_runs_noise_is_one_key_on_the_wire() -> None:
+    _, comparison = run_noise([QUIET] * 5, [LOUD] * 5)
+    shown = expected_false_worse_json(comparison)
+    assert shown["run_noise"] == {
+        "state": "noisier",
+        "reason": None,
+        "cases": 5,
+        "varied_only_in_run": 0,
+        "varied_only_in_reference": 0,
+    }
+    assert "noisier" not in shown
 
 
 @pytest.mark.parametrize("kind", ["reviewed", "calibration"])

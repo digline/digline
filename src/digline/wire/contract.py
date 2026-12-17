@@ -2717,15 +2717,31 @@ _ADDED: tuple[_AddedKey, ...] = (
         _FALSE_WORSE,
     ),
     # The standard deviation of the reference's judged samples and of the
-    # run's, on the rows that state a rate, and how many of the checks
-    # counted were noisier in the run: the stated figure is then too low.
+    # run's, on the rows that state a rate, and whether the run as a whole was
+    # noisier: the stated figure is then too low.
     # Added keys, so `OUTPUT_VERSION` stays 8. (ADR 0090, as noted 2026-12-17)
     *(
         _AddedKey(shape, key, _NUM_OR_NULL, _SPREADS)
         for shape in ("delta", "fact.check")
         for key in ("false_worse_reference_sd", "false_worse_run_sd")
     ),
-    _AddedKey("expected_false_worse", "noisier", _INT, _SPREADS),
+    _AddedKey(
+        "expected_false_worse",
+        "run_noise",
+        _k(_Obj("expected_false_worse.run_noise")),
+        _SPREADS,
+    ),
+    *_shape_added(
+        "expected_false_worse.run_noise",
+        {
+            "state": _STR,
+            "reason": _STR_OR_NULL,
+            "cases": _INT,
+            "varied_only_in_run": _INT,
+            "varied_only_in_reference": _INT,
+        },
+        _SPREADS,
+    ),
     # Every cause of exit 1 that holds, each named as the key beside it on
     # `compare`, as `unjudged_causes` names those of 2: wherever a document
     # carries a code that can be 1. Optional on `explain`, whose builder a

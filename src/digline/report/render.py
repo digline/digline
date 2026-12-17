@@ -86,6 +86,7 @@ from digline.core.declared import NotPassing, absent_cases
 from digline.core.reviewed import Against
 from digline.core.run import CallTotals
 from digline.core.sampling import IN_FAVOUR_KEY, JUDGEMENTS_KEY, MEAN_SCORE_KEY
+from digline.core.signed_ranks import FEWEST_CASES
 from digline.report.partial import partial_line
 from digline.report.sheet import SHEET
 from digline.report.text import Locale, phrase, strings
@@ -3310,8 +3311,8 @@ def false_worse_sentence(reading: FalseWorse, *, locale: Locale) -> str:
     if reading.replayed:
         text += phrase(locale, "false_worse.replayed")
     # The rate assumes a run as noisy as the reference, so both spreads are
-    # said where it is, and that it is too low where the run's is larger.
-    # (ADR 0090, as noted 2026-12-17)
+    # said where it is. Which is noisier is the run's to say, not one check's.
+    # (ADR 0090 §4, as amended 2026-12-17)
     if reading.reference_sd is not None and reading.run_sd is not None:
         text += phrase(
             locale,
@@ -3319,8 +3320,6 @@ def false_worse_sentence(reading: FalseWorse, *, locale: Locale) -> str:
             reference=fmt_score(reading.reference_sd),
             run=fmt_score(reading.run_sd),
         )
-    if reading.noisier:
-        text += phrase(locale, f"false_worse.noisier{bound}")
     text += phrase(locale, "false_worse.flips")
     text += phrase(
         locale,
@@ -3345,9 +3344,24 @@ def expected_false_worse_sentence(
 ) -> str:
     """How many of the checks with a noise floor a clean run is expected to
     report worse: the sum of their rates. Never the probability that one is,
-    and no bound on it. (ADR 0090, decision d)"""
+    and no bound on it. Then whether the run was noisier than the reference,
+    which the rates assume it was not: said where it was, and where it cannot
+    be told, with why. Nothing where it was not detected, which is not a
+    finding that the noise is the same. (ADR 0090, decision d; §4, as amended
+    2026-12-17)"""
+    noise = expected.noise
+    varied = (
+        phrase(
+            locale,
+            "false_worse.run.varied",
+            run=noise.only_in_run,
+            reference=noise.only_in_reference,
+        )
+        if noise.only_in_run or noise.only_in_reference
+        else ""
+    )
     if expected.of == 0:
-        return phrase(locale, "false_worse.run.none")
+        return phrase(locale, "false_worse.run.none") + varied
     text = phrase(
         locale, "false_worse.run", count=_expected_count(expected.count), of=expected.of
     )
@@ -3355,13 +3369,16 @@ def expected_false_worse_sentence(
         text += phrase(locale, "false_worse.run.bounded", bounded=expected.bounded)
     if expected.replayed:
         text += phrase(locale, "false_worse.run.replayed")
-    if expected.noisier:
+    if noise.state == "noisier":
+        text += phrase(locale, "false_worse.run.noisier", cases=noise.cases)
+    elif noise.reason is not None:
         text += phrase(
             locale,
-            f"false_worse.run.noisier.{_many(expected.noisier)}",
-            noisier=expected.noisier,
+            f"false_worse.run.noise.{noise.reason}",
+            cases=noise.cases,
+            fewest=FEWEST_CASES,
         )
-    return text
+    return text + varied
 
 
 def _noise_interval(delta: AssertionDelta, locale: Locale) -> str:

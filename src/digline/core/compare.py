@@ -34,6 +34,7 @@ from digline.core.run import (
     SystemConfig,
     TimingSummary,
 )
+from digline.core.signed_ranks import leans_above
 from digline.core.student import upper_tail
 from digline.core.types import (
     ConfigValue,
@@ -67,7 +68,10 @@ __all__ = [
     "FalseWorse",
     "FloorAbsence",
     "Noise",
+    "NoiseUnread",
     "Outcome",
+    "RunNoise",
+    "RunNoiseState",
     "Scope",
     "SuiteDelta",
     "artifact_deltas",
@@ -949,7 +953,7 @@ class Comparison:
             of=len(stated),
             bounded=sum(1 for f in stated if f.bound),
             replayed=any(f.replayed for f in stated),
-            noisier=sum(1 for f in stated if f.noisier),
+            noise=_run_noise(self.deltas),
         )
 
 
@@ -1240,9 +1244,9 @@ class FalseWorse:
     `reference_sd` is the standard deviation the floor is computed from, and
     `run_sd` the same of this run's judged samples, `None` where fewer than
     two were. The second enters no number here: the floor is the
-    reference's, never the run's (ADR 0006 §5). It is stated because
-    `rate` assumes a run as noisy as the reference. (ADR 0090, as noted
-    2026-12-17)
+    reference's, never the run's (ADR 0006 §5). One check's two deviations
+    are too few samples to say which side is noisier; `RunNoise` says it
+    for the run. (ADR 0090 §4, as amended 2026-12-17)
     """
 
     rate: float | None = None
@@ -1256,15 +1260,43 @@ class FalseWorse:
     reference_sd: float | None = None
     run_sd: float | None = None
 
-    @property
-    def noisier(self) -> bool:
-        """Whether this run's samples varied more than the reference's, so
-        that `rate` understates."""
-        return (
-            self.run_sd is not None
-            and self.reference_sd is not None
-            and self.run_sd > self.reference_sd
-        )
+
+#: Whether the run varied more than its reference: it did, it was not
+#: detected, or it cannot be assessed. `not_detected` is not *as noisy as*.
+type RunNoiseState = Literal["noisier", "not_detected", "not_assessable"]
+
+#: Why it cannot be: fewer than `signed_ranks.FEWEST_CASES` cases could be
+#: read, or a check was judged a different number of times on the two sides.
+type NoiseUnread = Literal["too_few_cases", "unequal_samples"]
+
+
+@dataclass(frozen=True, slots=True)
+class RunNoise:
+    """Whether this run's samples varied more than the reference's, over the
+    whole run. Every stated rate assumes they did not, so where `state` is
+    `noisier` the rates and the expected count understate.
+
+    One number per case, the sum over its checks of the log of the ratio of
+    the two variances, and a one-sided signed-rank test on the cases
+    (`signed_ranks.leans_above`). Where the two sides are equally noisy and
+    the cases independent, it says `noisier` in at most 5% of runs, however
+    the noise is shaped and however the checks of one case move together.
+    Checks of one case make one number, so they never count as evidence
+    twice. (ADR 0090 §4, as amended 2026-12-17)
+
+    `cases` is how many cases gave a number other than zero. `reason` is set
+    where `state` is `not_assessable`, and only there.
+
+    A check whose samples are all equal on one side has no ratio and is left
+    out of it. `only_in_run` counts those that varied in the run and not in
+    the reference, `only_in_reference` the other way round: facts, with no
+    probability, and chance alone gives a few of each."""
+
+    state: RunNoiseState = "not_assessable"
+    reason: NoiseUnread | None = "too_few_cases"
+    cases: int = 0
+    only_in_run: int = 0
+    only_in_reference: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1275,14 +1307,14 @@ class ExpectedFalseWorse:
     reference's samples came from a replay, and the true count is then higher.
     Flips and checks with no floor are not in it. (ADR 0090, decision d)
 
-    `noisier` of them varied more in this run than in the reference: their
-    rates understate. (ADR 0090, as noted 2026-12-17)"""
+    `noise` is whether the run varied more than the reference, which the
+    rates assume it did not. (ADR 0090 §4, as amended 2026-12-17)"""
 
     count: float = 0.0
     of: int = 0
     bounded: int = 0
     replayed: bool = False
-    noisier: int = 0
+    noise: RunNoise = RunNoise()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1740,6 +1772,71 @@ def false_worse(now: Verdict, before: Verdict, *, replayed: bool) -> FalseWorse 
         flips_at=gap if gap is not None and 0 <= gap < smallest else None,
         reference_sd=_spread(judged),
         run_sd=_spread(now.score.samples) if len(now.score.samples) > 1 else None,
+    )
+
+
+def _run_noise(deltas: Sequence[AssertionDelta]) -> RunNoise:
+    """Whether the run varied more than the reference, over the checks of the
+    system that declare a noise floor and have two judged samples or more on
+    both sides. (ADR 0090 §4, as amended 2026-12-17)
+
+    **Every way a check is left out reads the two sides alike.** The test
+    rests on one property: with equal noise, swapping the run and the
+    reference changes nothing. A check left out for what the reference alone
+    shows would break it, and the run would look noisier by construction.
+    So a check leaves where its samples give no floor **on either side**, by
+    the reference's own rule: all equal, or all 0 or 1, where the variance
+    is the mean's and says nothing of its own. The width is the rule's, not
+    the samples'.
+    """
+    by_case: dict[str, list[float]] = {}
+    only_in_run = only_in_reference = 0
+    unequal = False
+    for delta in deltas:
+        now, before = delta.current, delta.baseline
+        if (
+            delta.scope != "case"
+            or delta.instrument
+            or delta.incomparable
+            or now is None
+            or before is None
+            or now.floor_standard_errors is None
+            or now.score.score is None
+            or before.score.score is None
+            or min(len(now.score.samples), len(before.score.samples)) < 2
+        ):
+            continue
+        run, reference = _spread(now.score.samples), _spread(before.score.samples)
+        only_in_run += run > 0 and reference == 0
+        only_in_reference += reference > 0 and run == 0
+        if _floor_absence(now) is not None or _floor_absence(before) is not None:
+            continue
+        unequal |= len(now.score.samples) != len(before.score.samples)
+        # ln(s²_run / s²_ref), as a difference so that the two sides swapped
+        # give the same number with the other sign, to the last bit.
+        by_case.setdefault(delta.case_id, []).append(
+            2 * (math.log(run) - math.log(reference))
+        )
+    # At storage precision, so a case whose checks cancel out reads as zero
+    # and two cases that moved alike tie, whatever the last bits say.
+    values = [at_precision(math.fsum(logs)) for logs in by_case.values()]
+    leans = leans_above(values)
+    reason: NoiseUnread | None = (
+        "too_few_cases" if leans is None else "unequal_samples" if unequal else None
+    )
+    state: RunNoiseState = (
+        "not_assessable"
+        if reason is not None
+        else "noisier"
+        if leans
+        else "not_detected"
+    )
+    return RunNoise(
+        state=state,
+        reason=reason,
+        cases=sum(1 for value in values if value != 0),
+        only_in_run=only_in_run,
+        only_in_reference=only_in_reference,
     )
 
 
