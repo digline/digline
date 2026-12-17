@@ -722,11 +722,26 @@ In `--json` the same facts are the keys `noise_false_worse`,
 `noise_degrees_of_freedom`, `smallest_reported_drop` and their companions, on
 each row, and `expected_false_worse` for the run.
 
-**The rate assumes a run as noisy as its baseline.** Beside it the reading gives
-the spread of the samples on both sides, and where the run's is the larger it
-says that the rate understates. In a clean run that is so for about half of the
-checks, by chance, so the line is a reason to read the rate as low, not a
-finding.
+**The rate assumes a run as noisy as its baseline.** Each check shows the spread
+of its samples on both sides, as two numbers. Do not compare them check by
+check: in a clean run about half of the checks are the noisier ones, by chance.
+digline compares them over the whole run, and where the run was noisier it says
+so once, and that the rates and the count understate. Where nothing changed,
+that sentence appears in at most about 5 runs in 100, if your cases are
+independent of each other.
+
+**If the sentence is not there, that does not prove the noise is the same.** How
+often it sees more noise depends on your suite. In simulated suites of 20
+checks, noise twice as large was seen from almost never to 94% of the time with
+3 samples, from 15% to nearly always with 5, and from 72% up with 10. More
+cases, more samples and finer scores help. It needs at least five cases, and the
+same number of judged samples in the run and in the baseline; where either is
+missing, the report says so.
+
+**Two counts come beside it:** the checks whose samples varied in this run and
+were all equal in the baseline, and the other way round. When scores move in
+steps, a few of each happen by chance. Look at a large difference between the
+two, not at either number alone.
 
 **The checks of one case are not independent.** They read the same answer, so
 one unusual answer can move several of them together. The expected count stays

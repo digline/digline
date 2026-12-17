@@ -4199,11 +4199,27 @@ read from the reference's samples:
 | `smallest_reported_drop`, `smallest_reported_drop_from` | the smallest drop reported, and whether the `tolerance` or the `floor` sets it |
 | `smallest_reported_drop_flips_at` | the distance to the threshold, where that is nearer |
 | `false_worse_reason` | why no rate is stated: `undeclared`, `fewer_than_two`, `binary` or `tied` |
-| `false_worse_reference_sd`, `false_worse_run_sd` | the standard deviation of the judged samples in the reference and in this run. Where the run's is larger, the stated rate understates. Nothing is computed from the run's |
+| `false_worse_reference_sd`, `false_worse_run_sd` | the standard deviation of the judged samples in the reference and in this run. One check's two are too few samples to say which side is noisier: `run_noise`, below, says it for the run |
 
 `expected_false_worse`, on `compare --json` and on `explain --json`, is the run's
-count: `{count, of, bounded, replayed, noisier}`, where `noisier` is how many of
-the `of` checks varied more in this run than in the reference.
+count: `{count, of, bounded, replayed, run_noise}`.
+
+**Whether the run was noisier than its reference** is `run_noise`. The rates and
+the count assume it was not, so where it was they understate.
+
+| Key | Value |
+|---|---|
+| `state` | `noisier`; `not_detected`, which does not say that the noise is the same; or `not_assessable` |
+| `reason` | why it is `not_assessable`: `too_few_cases`, fewer than five could be read, or `unequal_samples`, a check was judged a different number of times on the two sides. `null` otherwise |
+| `cases` | how many cases were read: those whose spread moved at all |
+| `varied_only_in_run`, `varied_only_in_reference` | the checks whose samples varied on that side and were all equal on the other. A few of each happen by chance, so read the two together |
+
+It reads the checks that declare a noise floor, one number per case, with a
+signed-rank test across the cases. If the cases are independent, a run where
+nothing changed reads `noisier` at most about 5 times in 100
+([ADR 0090](adr/0090-what-a-checks-noise-floor-says-about-its-own-false-alarms.md) §4).
+In Python it is `Comparison.expected_false_worse.noise`, a `RunNoise`. No exit
+code reads it.
 
 **No reading is made on a row about the judge**, a reviewed answer's or a
 calibration case's: `AssertionDelta.false_worse` is `None` there, and on the wire
