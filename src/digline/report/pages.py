@@ -38,6 +38,7 @@ from typing import cast
 from digline.core import (
     DISPOSITIONS,
     NO_BASELINE,
+    CauseOfOne,
     CheckDifference,
     Declared,
     Difference,
@@ -56,6 +57,7 @@ from digline.report.history import CaseEntry, CaseHistory
 from digline.report.render import (
     escape,
     excluded_fact,
+    exit_one_why,
     not_passing_said,
     render_html,
     render_run_html,
@@ -568,6 +570,9 @@ class Against:
     exit_code: int | None
     regressed: int = 0
     said: str = ""
+    #: Why the code is 1, by `digline.core.causes_of_one`: the cell says it
+    #: beside the number. (ADR 0012 §2, as amended 2026-12-17)
+    causes: tuple[CauseOfOne, ...] = ()
 
 
 def runs_page(
@@ -909,6 +914,11 @@ def _against_cell(
         told = phrase(locale, "view.against.worse", count=reading.regressed)
     else:
         told = phrase(locale, "view.against.exit", code=reading.exit_code)
+    # The count above is the check that got worse; what else exits 1 is said
+    # here too, and a 1 with no count is never alone in the cell.
+    why = exit_one_why(reading.causes, locale, worse=not reading.regressed)
+    if why:
+        told = f"{told} · {why}"
     title = f' title="{escape(reading.said)}"' if reading.said else ""
     return f"<td{title}>{escape(told)}</td>"
 

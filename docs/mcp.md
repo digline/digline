@@ -347,9 +347,10 @@ whose form still differs from one document to the next, `modules_unchecked`
 and `promoted_at`, are listed in
 [the API reference](api.md#the-same-fact-in-different-documents).
 
-`compare` carries `exit_code` — `0` proceed, `1` stop and report what got worse,
-`2` stop because the run could not be judged. It is a field because a tool has
-no process to exit.
+`compare` carries `exit_code` — `0` proceed, `1` stop and report why, `2` stop
+because the run could not be judged. It is a field because a tool has no process
+to exit. Beside it, `exit_one_causes` names every cause of a `1`: a check got
+worse, a canary moved, or the judge contradicted a person.
 
 `diff` carries **no `worse` and no `exit_code`**. A verdict exists only against
 an approved reference, and neither side of a diff was approved by anybody.

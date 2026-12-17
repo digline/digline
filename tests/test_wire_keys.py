@@ -764,7 +764,15 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
     yield (
         "explain_json a band left",
         "explain",
-        explain_json(facts(lost), reading="run", exit_code=1, run=lost),
+        explain_json(
+            facts(lost),
+            reading="run",
+            exit_code=1,
+            run=lost,
+            # Why it is 1, absent everywhere a caller passes none. (ADR 0012
+            # §2, as amended 2026-12-17)
+            exit_one_causes=("reviewed_failed_yes",),
+        ),
     )
     # A run whose judged verdicts are not firm: one split and at its threshold,
     # one at its threshold with no samples, so `agreement` is reached as a

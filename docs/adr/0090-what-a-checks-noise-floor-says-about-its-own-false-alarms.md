@@ -202,6 +202,21 @@ The count is taken over the rows `Comparison.counts` counts: a calibration
 case and a reviewed answer measure the judge, and an incomparable row is no
 movement, so neither is in it.
 
+*Noted 2026-12-17 (P-1933).* Three changes to what is shown, none to what is
+computed:
+
+- **Nothing is stated on a row about the judge**, a reviewed answer's or a
+  calibration case's. Being reported worse is a count of the system's checks,
+  and those rows are not in it, so a rate there had no meaning. The reading is
+  absent, never zero.
+- **The run's spread is said beside the reference's.** The rate assumes a run
+  as noisy as the reference (§1.2). Where this run's samples varied more, a
+  line says so, and that the stated value understates; for the run, how many
+  of the checks counted did. The floor stays the reference's (ADR 0006 §5).
+- **In a clean run that line is common:** about half of the checks are
+  noisier than their reference by chance alone. It qualifies the rate, and is
+  not a finding about the system.
+
 ### 5. The t tail, in pure code
 
 `digline.core` imports only the standard library, which in
@@ -250,6 +265,11 @@ were added under `OUTPUT_VERSION = 2` for ADR 0050:
 | `smallest_reported_drop_from` | `"tolerance"`, `"floor"` or `null` | which term won |
 | `smallest_reported_drop_flips_at` | number or `null` | the distance to the threshold, where nearer (§2) |
 | `false_worse_reason` | `"undeclared"`, `"fewer_than_two"`, `"binary"`, `"tied"` or `null` | which reason of §1.4 applies |
+
+*Added 2026-12-17 (P-1933):* `false_worse_reference_sd` and
+`false_worse_run_sd`, a number or `null`, the standard deviation of the judged
+samples on each side, and `noisier`, an integer, on the object below. On a row
+about the judge every key of the table is `null`, and the two booleans `false`.
 
 And `expected_false_worse`, an object `{count, of, bounded, replayed}`, on
 `compare --json` in every shape and on `explain --json`, `null` there where

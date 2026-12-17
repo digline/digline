@@ -26,9 +26,11 @@ from tests._helpers import cli
 
 from digline.core import (
     AssertionBase,
+    CalibrationBand,
     CheckKind,
     Comparison,
     EvaluatorInputs,
+    Reviewed,
     Run,
     Verdict,
     compare,
@@ -571,9 +573,101 @@ def test_explain_json_carries_the_reading_per_check_and_the_count() -> None:
         "of": 2,
         "bounded": 0,
         "replayed": False,
+        "noisier": comparison.expected_false_worse.noisier,
     }
     alone = explain_json(facts(run), reading="run", exit_code=0)
     assert alone["expected_false_worse"] is None
+
+
+# --------------------------------------------------------------------------- #
+# Two spreads, and no reading about the judge. (ADR 0090, as noted 2026-12-17)
+# --------------------------------------------------------------------------- #
+
+QUIET = (0.80, 0.81, 0.79, 0.80, 0.80)
+LOUD = (0.70, 0.90, 0.75, 0.85, 0.80)
+
+
+@pytest.mark.parametrize("locale", ["en", "it"])
+def test_a_noisier_run_is_said_beside_the_rate_and_the_count(locale: Locale) -> None:
+    said = {
+        "en": ("varied more than the reference", "varied more in this run"),
+        "it": ("ha variato più del riferimento", "ha variato in questa esecuzione più"),
+    }[locale]
+    comparison, _, _ = pair(suite(), fixed(*QUIET), fixed(*LOUD))
+    found = reading(comparison)
+    assert found.reference_sd == pytest.approx(stdev(QUIET), abs=1e-6)
+    assert found.run_sd == pytest.approx(stdev(LOUD), abs=1e-6)
+    assert found.noisier
+    # The calculation reads the reference alone, as it did.
+    assert found.rate == at_precision(upper_tail(2.0, 4))
+    text = false_worse_sentence(found, locale=locale)
+    assert said[0] in text
+    assert f"{stdev(QUIET):.6f}" in text
+    assert f"{stdev(LOUD):.6f}" in text
+    expected = comparison.expected_false_worse
+    assert (expected.of, expected.noisier) == (1, 1)
+    assert said[1] in expected_false_worse_sentence(expected, locale=locale)
+    # The control: the same two sides the other way round say both spreads, and
+    # nothing of a rate that understates.
+    comparison, _, _ = pair(suite(), fixed(*LOUD), fixed(*QUIET))
+    found = reading(comparison)
+    assert not found.noisier
+    text = false_worse_sentence(found, locale=locale)
+    assert f"{stdev(LOUD):.6f}" in text
+    assert said[0] not in text
+    expected = comparison.expected_false_worse
+    assert expected.noisier == 0
+    assert said[1] not in expected_false_worse_sentence(expected, locale=locale)
+
+
+def test_a_noisier_run_unsettles_an_upper_bound_by_name() -> None:
+    comparison, _, _ = pair(suite(tolerance=0.3), fixed(*QUIET), fixed(*LOUD))
+    found = reading(comparison)
+    assert found.bound
+    assert "is no longer an upper bound" in false_worse_sentence(found, locale="en")
+
+
+@pytest.mark.parametrize("kind", ["reviewed", "calibration"])
+def test_a_row_about_the_judge_carries_no_reading(kind: str) -> None:
+    """Absent, not zero: the rate is of being reported worse, and no count of
+    what got worse reads these rows. The same runs with the case a subject
+    carry it, which is the control."""
+    comparison, run, baseline = pair(suite(), fixed(*QUIET), fixed(*LOUD))
+    assert only(comparison).false_worse is not None
+    checked = baseline.results[0].verdicts[0]
+    mark = (
+        {
+            "reviewed": Reviewed(
+                check="reads", assertion_id=checked.assertion_id, good=True
+            )
+        }
+        if kind == "reviewed"
+        else {
+            "calibration": CalibrationBand(
+                check="reads", assertion_id=checked.assertion_id, low=0.6, high=0.9
+            )
+        }
+    )
+
+    def about_the_judge(side: Run) -> Run:
+        return replace(side, results=(replace(side.results[0], **mark),))  # type: ignore[arg-type]
+
+    run, baseline = about_the_judge(run), about_the_judge(baseline)
+    judged = compare(run, baseline)
+    delta = only(judged)
+    assert delta.instrument
+    assert delta.false_worse is None
+    shown = delta_json(delta)
+    for key in (
+        "noise_false_worse",
+        "noise_degrees_of_freedom",
+        "smallest_reported_drop",
+        "false_worse_reason",
+        "false_worse_reference_sd",
+        "false_worse_run_sd",
+    ):
+        assert shown[key] is None, key
+    assert judged.expected_false_worse == ExpectedFalseWorse()
 
 
 def test_the_views_comparison_page_carries_the_section() -> None:

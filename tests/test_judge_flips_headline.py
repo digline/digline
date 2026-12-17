@@ -159,6 +159,8 @@ def test_the_report_and_explain_say_the_same(tmp_path: Path) -> None:
     explained = cli(tmp_path, "explain", "--suite", "suite.py", "--run", "latest")
     assert explained.returncode == 1, explained.stderr
     assert NOTHING not in explained.stdout
+    read = cli(tmp_path, "explain", "--suite", "suite.py", "--run", "latest", "--json")
+    assert json.loads(read.stdout)["exit_one_causes"] == ["reviewed_failed_yes"]
 
 
 def test_the_views_comparison_page_says_the_same(tmp_path: Path) -> None:

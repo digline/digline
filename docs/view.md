@@ -41,7 +41,7 @@ suite's name, and the language switch, `en` or `it`.
 | *Code version* | the commit it was made from, with *uncommitted changes* where the tree was dirty, or *no commit recorded* where the run names none: a directory outside git, or a repository with no commit yet |
 | *Cases* | how many cases it holds |
 | one column per aggregate | only where the suite declares an aggregate, such as precision or accuracy: its value, and its change against the reference. A suite that declares none has no such column, and the page says so under the table |
-| *Against the reference* | only where there is a reference: what `digline compare` would answer for this run, *exits 0*, *exits 1 · 2 got worse* or *exits 2*, with `compare`'s sentence when you hold the pointer over it. *reference* on the reference's own row, *—* on a partial measurement, which is not held against it, and *not comparable* where `compare` would refuse the pair, with its reason. A re-judge is compared like any run. Read at each opening, and written nowhere |
+| *Against the reference* | only where there is a reference: what `digline compare` would answer for this run, *exits 0*, *exits 1 · 2 got worse*, *exits 1 · a canary moved, so the measure is not reliable* or *exits 2*, with `compare`'s sentence when you hold the pointer over it. *reference* on the reference's own row, *—* on a partial measurement, which is not held against it, and *not comparable* where `compare` would refuse the pair, with its reason. A re-judge is compared like any run. Read at each opening, and written nowhere |
 | *Actions* | what you can do with this run, below |
 
 **The actions belong to the row**, and there is nothing to select first.
@@ -88,9 +88,14 @@ writes to a file, with the bar on top:
 
 - **the verdict first**: *Did it get worse?*, the answer, the exit code
   `digline compare` returns for the pair and what decides it, the sentence
-  that says why, and a count of the cases by what happened to them: *got
+  that says why, and a count of the system's checks by what happened to them: *got
   worse*, *not compared*, *could not be judged*, *added*, *removed*, *got
-  better*, *stayed the same*. A check under *What got worse* also says
+  better*, *stayed the same*. Where the pair exits 1 because a canary moved or
+  the judge contradicted a person, the reason is said beside the answer, which
+  may then be *No*: a canary that moved says the measure is not reliable, not
+  that the system got worse. One whose score dropped is also counted among the
+  checks that got worse, and the reason says so. The answers where the judge contradicted a person
+  have a count of their own, only where there are any. A check under *What got worse* also says
   whether it passes or fails now. The uncertain verdicts have a section of
   their own, which says they move no exit code
   ([`explain.md`](explain.md#a-verdict-that-is-not-firm));
@@ -218,7 +223,7 @@ loads is said on the page, as the command would say it.
 | *Green without a red* | the newest run exits 0 and no run ever failed a check | a counterexample, as [an agent's proposal](proposing-a-suite.md) adds one |
 | *N answers from a new setup* | the setup in force first answered after the newest run, on cases an earlier setup answered too | the Across setups page |
 | *No reference yet* | the suite has runs, the newest exits 0, and no reference was promoted | read the runs, pick the one at the median ([Promote the median](guide.md#6-promote-the-median-not-the-first-green-run)), and promote it |
-| *Worse than the reference* | the newest run exits 0, a reference stands, and compared with it the newest run exits 1 or 2 | `digline compare --run latest`, which names the checks that got worse |
+| *Worse than the reference*, or *Not green against the reference* where no check got worse | the newest run exits 0, a reference stands, and compared with it the newest run exits 1 or 2 | `digline compare --run latest`, which names the checks that got worse |
 | *Nothing to do* | the newest run exits 0, a reference stands, and compared with it the newest run exits 0 | none: the counts, and the last import |
 | *The newest run exits N* | the newest run exits 1 or 2 for a reason none of the above names | `digline explain` |
 

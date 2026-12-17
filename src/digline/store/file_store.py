@@ -1785,6 +1785,18 @@ def _entry_to_dict(entry: RegisterEntry) -> dict[str, object]:
                 if outcome.not_compared is None
                 else {"not_compared": outcome.not_compared}
             ),
+            # And for the two counts of a judge that contradicted a person,
+            # the one cause of an exit 1 a line did not carry.
+            **(
+                {}
+                if outcome.reviewed_passed_no is None
+                else {"reviewed_passed_no": outcome.reviewed_passed_no}
+            ),
+            **(
+                {}
+                if outcome.reviewed_failed_yes is None
+                else {"reviewed_failed_yes": outcome.reviewed_failed_yes}
+            ),
         },
         "exit_code": entry.exit_code,
     }
@@ -1983,6 +1995,12 @@ def _entry_from_dict(raw: Mapping[str, object]) -> RegisterEntry:
             nothing_judged=_declared_flag(outcome, "nothing_judged", "outcome"),
             unpaired=_declared_whole(outcome, "unpaired", "outcome"),
             not_compared=_declared_whole(outcome, "not_compared", "outcome"),
+            reviewed_passed_no=_declared_whole(
+                outcome, "reviewed_passed_no", "outcome"
+            ),
+            reviewed_failed_yes=_declared_whole(
+                outcome, "reviewed_failed_yes", "outcome"
+            ),
         ),
         exit_code=_whole(raw, "exit_code"),
     )

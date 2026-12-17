@@ -3248,6 +3248,28 @@ it. Then the cases the document carries are what counts.
 | `1` | `EXIT_WORSE` | a check got worse, a canary moved, or the judge contradicted a person about a reviewed answer (`reviewed_passed_no`, `reviewed_failed_yes`, [ADR 0059](adr/0059-a-reviewed-answer-a-grouped-listing-a-source-as-data.md) §1) |
 | `2` | `EXIT_UNJUDGED` | a case could not be judged (`unjudged`), a calibration case left its band (`scale_lost`), a pinned file drifted from the reference (`pinned_drifted`), a pin the reference held lost its path beside a pinned file with no reference (`pinned_lost`, [ADR 0051](adr/0051-a-pinned-path-the-run-no-longer-records.md)), the run judged nothing (`nothing_judged`), or a check could not be paired with its reference, a `missing` and a `new` on one case, scope and name (`unpaired`, #642). Each is named in `unjudged_causes` by that key |
 
+**Why a code is `1` is one function's answer**, `causes_of_one(head)` in
+`digline.core`. It returns every cause that holds, each named as the headline's
+field for it: `worse`, `canary_moved`, `reviewed_passed_no`,
+`reviewed_failed_yes`. `exit_code(head)` is `1` exactly where it is not empty,
+because it calls it. Read it wherever you print a `1`: `head.worse` alone is
+`False` beside a `1` that a canary or the judge caused. It also reads a
+`RecordedOutcome`, a register line's. `causes_of_one_alone(run)` is the same
+for `run_exit_code(run)`, where only a contradiction exits `1`.
+([ADR 0012](adr/0012-the-reading.md) §2, as amended 2026-12-17)
+
+- **In `--json`** it is `exit_one_causes`, a list, beside `exit_code` on
+  `compare`, `explain` and each register line of `log`. On `where` it is
+  `run_exit_one_causes` beside `run_exit_code`, and
+  `compared_exit_one_causes` beside `compared_exit_code`, on the suite and on
+  each item of `suites`. Empty where the code is not `1`. `null` on a register
+  line that exits `1` and was written before the causes were recorded. Added
+  keys, so `output_version` stays 8.
+- **A canary that moved is not a worsening.** The report answers *Did it get
+  worse?* with *No* and says beside it that the measure is not reliable. A
+  canary whose score dropped is counted among the checks that got worse too, so
+  `worse` is `True` there and the answer is *Yes*.
+
 Two more codes are exported beside them, and `exit_code()` never returns
 either, because neither is a verdict on the suite. `EXIT_USAGE` (`64`) is the
 command line refusing the request. `EXIT_INTERNAL` (`70`) is a failure nobody
@@ -4163,6 +4185,31 @@ different ranges, because a check fact carries no order to pair them by. It is o
 flip too, where `noise_min`, `noise_max` and `noise_samples` stay absent: it is the
 scale of the movement, **never** the floor it was judged against, and no verdict reads
 it (ADR 0006 §6, noted 2026-10-24; #1). An added key, so `output_version` does not move.
+
+**How often a check raises a false alarm** is on each delta and on each check of
+`explain --json` too ([ADR 0090](adr/0090-what-a-checks-noise-floor-says-about-its-own-false-alarms.md)),
+read from the reference's samples:
+
+| Key | Value |
+|---|---|
+| `noise_false_worse` | the rate at which an unchanged check is reported worse, or `null` where none is stated |
+| `noise_degrees_of_freedom` | the reference's judged samples less one |
+| `noise_false_worse_bound` | the rate is an upper bound, because the tolerance is wider than the floor |
+| `noise_replayed` | the reference's samples came from a replay, so the real rate is higher |
+| `smallest_reported_drop`, `smallest_reported_drop_from` | the smallest drop reported, and whether the `tolerance` or the `floor` sets it |
+| `smallest_reported_drop_flips_at` | the distance to the threshold, where that is nearer |
+| `false_worse_reason` | why no rate is stated: `undeclared`, `fewer_than_two`, `binary` or `tied` |
+| `false_worse_reference_sd`, `false_worse_run_sd` | the standard deviation of the judged samples in the reference and in this run. Where the run's is larger, the stated rate understates. Nothing is computed from the run's |
+
+`expected_false_worse`, on `compare --json` and on `explain --json`, is the run's
+count: `{count, of, bounded, replayed, noisier}`, where `noisier` is how many of
+the `of` checks varied more in this run than in the reference.
+
+**No reading is made on a row about the judge**, a reviewed answer's or a
+calibration case's: `AssertionDelta.false_worse` is `None` there, and on the wire
+every key of the table is `null`, the two booleans `false`. Absent, not zero: the
+rate is of being reported worse, and those rows are in no count of what got
+worse.
 
 Three more keys are added, so `output_version` does not move for them either.
 Each line of `usage`, wherever an output carries one (`run --json`, and the MCP

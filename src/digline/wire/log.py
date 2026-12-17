@@ -13,7 +13,7 @@ about the system, and has no reason to name a case.
 
 from __future__ import annotations
 
-from digline.core import RegisterEntry
+from digline.core import RegisterEntry, causes_of_one
 from digline.report.log import (
     AggregateSpread,
     IdentityLog,
@@ -138,6 +138,7 @@ def register_entry_json(entry: RegisterEntry) -> dict[str, object]:
     can hold — counts and keys, by type — so there is nothing to leave out.
     """
     outcome = entry.outcome
+    causes = causes_of_one(outcome)
     return {
         "recorded_at": entry.recorded_at,
         "digline_version": entry.digline_version,
@@ -175,6 +176,13 @@ def register_entry_json(entry: RegisterEntry) -> dict[str, object]:
             "rejudged": outcome.rejudged,
         },
         "exit_code": entry.exit_code,
+        # Why it is 1, read from what the line recorded; `null` where the
+        # line exits 1 and recorded no cause, which a digline from before the
+        # two counts of a contradiction did. (ADR 0012 §2, as amended
+        # 2026-12-17)
+        "exit_one_causes": (
+            None if not causes and entry.exit_code == 1 else list(causes)
+        ),
     }
 
 

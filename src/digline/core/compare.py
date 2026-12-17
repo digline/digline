@@ -490,7 +490,10 @@ class AssertionDelta:
     #: reference's verdict was sampled and both sides are present, whatever
     #: the outcome: it is a fact about the check against this reference, not
     #: about what this run did. `None` on an aggregate's row, an unsampled
-    #: check, and a row with one side. (ADR 0090)
+    #: check, and a row with one side. `None` too on a reviewed answer's row
+    #: and a calibration case's: they measure the judge, no count of what got
+    #: worse reads them, and a rate of being counted there has no meaning.
+    #: (ADR 0090, and as noted 2026-12-17)
     false_worse: FalseWorse | None = None
 
     @property
@@ -946,6 +949,7 @@ class Comparison:
             of=len(stated),
             bounded=sum(1 for f in stated if f.bound),
             replayed=any(f.replayed for f in stated),
+            noisier=sum(1 for f in stated if f.noisier),
         )
 
 
@@ -1232,6 +1236,13 @@ class FalseWorse:
 
     Where `absent` names a reason, there is no floor and nothing above is
     stated: every number is `None`. (ADR 0090 §1.4)
+
+    `reference_sd` is the standard deviation the floor is computed from, and
+    `run_sd` the same of this run's judged samples, `None` where fewer than
+    two were. The second enters no number here: the floor is the
+    reference's, never the run's (ADR 0006 §5). It is stated because
+    `rate` assumes a run as noisy as the reference. (ADR 0090, as noted
+    2026-12-17)
     """
 
     rate: float | None = None
@@ -1242,6 +1253,18 @@ class FalseWorse:
     drop_from: DropFrom | None = None
     flips_at: float | None = None
     absent: FloorAbsence | None = None
+    reference_sd: float | None = None
+    run_sd: float | None = None
+
+    @property
+    def noisier(self) -> bool:
+        """Whether this run's samples varied more than the reference's, so
+        that `rate` understates."""
+        return (
+            self.run_sd is not None
+            and self.reference_sd is not None
+            and self.run_sd > self.reference_sd
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1250,12 +1273,16 @@ class ExpectedFalseWorse:
     expected to report worse: `count` of `of`. `bounded` of them state an upper
     bound, so where it is not zero `count` is one too; `replayed` says some
     reference's samples came from a replay, and the true count is then higher.
-    Flips and checks with no floor are not in it. (ADR 0090, decision d)"""
+    Flips and checks with no floor are not in it. (ADR 0090, decision d)
+
+    `noisier` of them varied more in this run than in the reference: their
+    rates understate. (ADR 0090, as noted 2026-12-17)"""
 
     count: float = 0.0
     of: int = 0
     bounded: int = 0
     replayed: bool = False
+    noisier: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1711,6 +1738,8 @@ def false_worse(now: Verdict, before: Verdict, *, replayed: bool) -> FalseWorse 
         smallest_drop=smallest,
         drop_from="tolerance" if bound else "floor",
         flips_at=gap if gap is not None and 0 <= gap < smallest else None,
+        reference_sd=_spread(judged),
+        run_sd=_spread(now.score.samples) if len(now.score.samples) > 1 else None,
     )
 
 
@@ -2177,7 +2206,9 @@ def compare(run: Run, baseline: Run) -> Comparison:
     # case row with both sides, whatever branch decided it: the rate is a fact
     # about the check against this reference, so a flip carries it as well as a
     # row the floor excused. A reference re-judged over stored answers is a
-    # replay, whose samples vary less than a live run's. (ADR 0090)
+    # replay, whose samples vary less than a live run's. Not on a row about
+    # the judge, which no count of the system's reads. (ADR 0090, and as
+    # noted 2026-12-17)
     replayed = baseline.rejudged_from is not None
     deltas = [
         replace(
@@ -2185,6 +2216,7 @@ def compare(run: Run, baseline: Run) -> Comparison:
             false_worse=false_worse(delta.current, delta.baseline, replayed=replayed),
         )
         if delta.scope == "case"
+        and not delta.instrument
         and delta.current is not None
         and delta.baseline is not None
         else delta

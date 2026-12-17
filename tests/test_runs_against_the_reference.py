@@ -28,7 +28,7 @@ from tests.test_page_says_its_exit_code import SUITE_PY
 from tests.test_projection import Table
 from tests.test_view_run import get, view
 
-from digline.core import key_of
+from digline.core import Reviewed, key_of
 from digline.core.projection import project_served
 from digline.core.run import run_from_dict, run_to_dict
 from digline.report.text import phrase
@@ -136,6 +136,33 @@ def listed(tmp_path_factory: pytest.TempPathFactory) -> Listed:
         encoding="utf-8",
     )
 
+    # The reference's own answers, one of them an answer a person said no to
+    # and the judge passes: no check got worse, and the code is 1.
+    stored = root / RUNS / f"{keys['reference']}.json"
+    green = run_from_dict(json.loads(stored.read_text(encoding="utf-8")))
+    contradicts = replace(
+        green,
+        created_at="2030-01-02T00:00:00+00:00",
+        results=tuple(
+            replace(
+                case,
+                reviewed=Reviewed(
+                    check=case.verdicts[0].score.name,
+                    assertion_id=case.verdicts[0].assertion_id,
+                    good=False,
+                ),
+            )
+            if case.case_id == "stays"
+            else case
+            for case in green.results
+        ),
+    )
+    keys["contradicts"] = key_of(contradicts.created_at, contradicts.config_hash)
+    (root / RUNS / f"{keys['contradicts']}.json").write_text(
+        json.dumps(run_to_dict(contradicts), indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+
     before = sorted(p.name for p in (root / ".digline").rglob("*") if p.is_file())
     with view(root) as served:
         status, page = get(served, "/?locale=en")
@@ -149,6 +176,16 @@ def test_the_run_that_got_worse_says_exit_1_and_how_many(listed: Listed) -> None
     code, first = _compare(listed.root, listed.keys["worse"])
     assert code == 1
     assert listed.cell("worse") == ("exits 1 · 1 got worse", first)
+
+
+def test_a_one_that_no_check_got_worse_for_says_its_reason(listed: Listed) -> None:
+    """(ADR 0012 §2, as amended 2026-12-17)"""
+    code, first = _compare(listed.root, listed.keys["contradicts"])
+    assert code == 1
+    assert listed.cell("contradicts") == (
+        "exits 1 · the judge contradicted a person",
+        first,
+    )
 
 
 def test_a_run_that_could_not_be_judged_says_exit_2_with_the_reason(

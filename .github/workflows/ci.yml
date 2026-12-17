@@ -465,6 +465,7 @@ jobs:
           tests/test_one_of.py::test_an_old_reader_refuses_a_run_with_one_of_on_its_version
           tests/test_schema_train_26.py::test_an_old_reader_refuses_a_run_at_26_on_its_version
           tests/test_schema_train_26.py::test_an_old_reader_refuses_a_journal_at_4_on_its_version
+          tests/test_exit_one.py::test_an_old_reader_reads_a_register_line_that_names_the_judge
 
       # The negative half, as `docs` has it: a tag that is certainly missing,
       # because it was just removed, after a fetch that brought the rest. The

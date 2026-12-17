@@ -165,6 +165,10 @@ def test_the_entry_is_a_set_of_counts_and_keys(repo: Path) -> None:
         # from before it reads as not declared. (ADR 0012 §3, as amended
         # 2026-12-07)
         "not_compared",
+        # And the judge's contradictions, the one cause of an exit 1 the
+        # line did not carry. (ADR 0012 §2, as amended 2026-12-17)
+        "reviewed_passed_no",
+        "reviewed_failed_yes",
     }
     text = register_file(repo).read_text(encoding="utf-8")
     # A case id, and the judge's words, are in the run and never in the entry.

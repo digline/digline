@@ -588,6 +588,8 @@ UNRELEASED: dict[tuple[str, str, str], str] = {
     # `explain_json`, read from the comparison the reading kept. (ADR 0090 §4)
     ("digline.core.compare", "Comparison", "expected_false_worse"): "ADR 0090",
     ("digline.host.reading", "Explained", "comparison"): "ADR 0090",
+    # And why the code it returns is 1. (ADR 0012 §2, as amended 2026-12-17)
+    ("digline.host.reading", "Explained", "exit_one_causes"): "ADR 0012 §2",
 }
 
 

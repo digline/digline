@@ -74,6 +74,7 @@ from digline.report.pages import (
 from digline.report.render import (
     accepted_fact,
     excluded_fact,
+    exit_said,
     reference_failing_fact,
 )
 from digline.wire.record_compare import (
@@ -96,6 +97,7 @@ from digline.wire.where import (
     where_said,
     where_suites,
     where_title,
+    where_values,
 )
 
 __all__ = [
@@ -1112,12 +1114,8 @@ def where_page(
     the tenant's: its first sentence speaks of no suite, and the suites the
     store holds are listed, each to be served with its own file."""
     values = {
-        "count": found.count,
+        **where_values(found, locale),
         "suite": found.suite or suite or "",
-        "tenant": found.tenant,
-        "exit_code": found.exit_code,
-        "compared_exit_code": found.compared_exit_code,
-        "last_import": found.last_import or phrase(locale, "view.where.never"),
     }
     heading = phrase(locale, where_title(found), **values)
     said = (
@@ -1615,7 +1613,14 @@ def state_page(
     else:
         key, code = state.newest
         body.append(
-            _p(phrase(locale, "view.state.newest.run", run=key, exit_code=code))
+            _p(
+                phrase(
+                    locale,
+                    "view.state.newest.run",
+                    run=key,
+                    exit_code=exit_said(code, state.newest_causes, locale),
+                )
+            )
         )
         # The series that run names, and what its finished runs spent, in
         # the sentence `where` says. (ADR 0073 §3)
@@ -1662,13 +1667,7 @@ def state_page(
             "</a></p>\n"
         )
     body.append(f"<h2>{escape(phrase(locale, 'view.state.next'))}</h2>\n")
-    values = {
-        "count": state.where.count,
-        "suite": suite,
-        "tenant": tenant,
-        "exit_code": state.where.exit_code,
-        "last_import": state.where.last_import or phrase(locale, "view.where.never"),
-    }
+    values = {**where_values(state.where, locale), "suite": suite, "tenant": tenant}
     body.append(_p(phrase(locale, where_title(state.where), **values)))
     command = where_command(state.where, suite_arg, root)
     if command:

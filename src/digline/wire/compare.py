@@ -20,6 +20,7 @@ from digline.core import (
     TimingSummary,
     Verdict,
     case_latency,
+    causes_of_one,
     key_of,
 )
 from digline.report import Headline, Shape, ShapeSide, shape
@@ -86,7 +87,13 @@ def false_worse_json(reading: FalseWorse | None) -> dict[str, object]:
     upper bound where `noise_false_worse_bound`, and too low where
     `noise_replayed`. `smallest_reported_drop` is what the rule reports, not
     what it detects: a real worsening of about that size is reported about
-    half the time. Flips are in none of it."""
+    half the time. Flips are in none of it.
+
+    `false_worse_reference_sd` and `false_worse_run_sd` are the standard
+    deviations of the judged samples on each side: where the run's is larger
+    the stated rate is too low. Nothing is computed from the second. A row
+    about the judge, a reviewed answer or a calibration case, carries no
+    reading, so all of it is `null`. (ADR 0090, as noted 2026-12-17)"""
     if reading is None:
         reading = FalseWorse()
     return {
@@ -98,6 +105,8 @@ def false_worse_json(reading: FalseWorse | None) -> dict[str, object]:
         "smallest_reported_drop_from": reading.drop_from,
         "smallest_reported_drop_flips_at": reading.flips_at,
         "false_worse_reason": reading.absent,
+        "false_worse_reference_sd": reading.reference_sd,
+        "false_worse_run_sd": reading.run_sd,
     }
 
 
@@ -116,6 +125,7 @@ def expected_json(expected: ExpectedFalseWorse) -> dict[str, object]:
         "of": expected.of,
         "bounded": expected.bounded,
         "replayed": expected.replayed,
+        "noisier": expected.noisier,
     }
 
 
@@ -341,6 +351,9 @@ def compare_json(
     # process to exit, which is why it has to be a field there; it is a field
     # here too so the two surfaces cannot answer differently. (ADR 0011 §4)
     payload["exit_code"] = exit_code(head)
+    # And why, where it is 1: the causes the number was read from. An added
+    # key under 8. (ADR 0012 §2, as amended 2026-12-17)
+    payload["exit_one_causes"] = list(causes_of_one(head))
     # The reference this comparison was made against, by the key a promotion
     # has to name to replace it — in every shape, not only `full`, because the
     # one thing a caller does next with a comparison it accepts is promote.

@@ -23,11 +23,14 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from digline.core import (
+    CauseOfOne,
     Comparison,
     Minter,
     RubricComparison,
     Run,
     Stability,
+    causes_of_one,
+    causes_of_one_alone,
     compare,
     key_of,
     project_declared,
@@ -91,6 +94,9 @@ class Explained:
     #: it, by the function the report says it with. `None` where the run is
     #: read alone. (ADR 0090)
     comparison: Comparison | None = None
+    #: Why `exit_code` is 1, by the one function it is read with; empty
+    #: where it is not. (ADR 0012 §2, as amended 2026-12-17)
+    exit_one_causes: tuple[CauseOfOne, ...] = ()
 
 
 def explained(
@@ -149,6 +155,7 @@ def explained(
             "run",
             run_exit_code(run, declared=declared),
             series,
+            exit_one_causes=causes_of_one_alone(run),
         )
     comparison = compare(run, baseline)
     head = headline(comparison, run, baseline, locale="en", declared=declared)
@@ -167,6 +174,7 @@ def explained(
         exit_code(head),
         series,
         comparison,
+        causes_of_one(head),
     )
 
 

@@ -139,6 +139,33 @@ is a convention: a fact explain derives from a `Run` by re-implementing a
 counter is a fact that can disagree with the report's, and the duplication of
 the suspended count is where it would first happen.
 
+*Amended 2026-12-17, by Alessandro Prandini's ruling of that day (P-1933).*
+**An exit code of 1 never appears without its reason in the same place.** It
+holds for the report's answer and for every other reading that prints the
+code.
+
+- **Why.** Each reading worked the reason out for itself, most of them from
+  `worse` alone, and twice one of them denied the number beside it: the
+  headline's sentence, then the report's answer, said nothing got worse
+  beside a 1 that a canary or the judge had caused.
+- **One function names the reasons.** `causes_of_one(head)`, in
+  `digline.core`: a check got worse (`worse`), a canary moved
+  (`canary_moved`), the judge contradicted a person (`reviewed_passed_no`,
+  `reviewed_failed_yes`). `exit_code()` returns 1 exactly where it is not
+  empty, because it calls it, so the two cannot disagree. It is `causes_of_two`
+  for the other code ([ADR 0053](0053-promote-refuses-a-pin-nobody-named.md)).
+- **A canary that moved still leaves the answer at *No*.**
+  [ADR 0016](0016-the-canary-case.md) §5 does not change: a canary is not in
+  `worse` by having moved. The report's answer is then not the fine one, and
+  beside it the reason says that the measure is not reliable, not that the
+  system got worse. A canary whose score **dropped** is also one of the checks
+  that got worse, because §2 of that record counts a canary's deltas with the
+  others. There the answer reads *Yes*, as before, and the reason says that
+  the canary is in the count.
+- **In `--json`** the reasons are `exit_one_causes`, and on `where`
+  `run_exit_one_causes` and `compared_exit_one_causes`, beside each code that
+  can be 1. Added keys: `OUTPUT_VERSION` stays 8. It moves no exit code.
+
 ### 3. The fact list is the surface; the prose is a render of it
 
 **`explain --json` returns the structured fact list, not the prose.** The prose
