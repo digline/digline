@@ -1056,15 +1056,14 @@ def _cases_payload(path: Path, where: str) -> object:
         return json.loads(raw)
     except json.JSONDecodeError as exc:
         # One like it, without the file: `Written` keeps the exception it
-        # quotes. With no frame to read its author from, it is declared a
-        # builtin's, whose words are never digline's. (ADR 0043 §6)
+        # quotes. This one was never raised, so it has no frame, and a message
+        # with no frame is never read as digline's. (ADR 0043 §1)
         return UsageError(
             Written.of(
                 json.JSONDecodeError(exc.msg, "", 0),
                 f"{path.name} is not valid JSON at line {exc.lineno}, column "
                 f"{exc.colno}: ",
                 message=str(exc),
-                builtin=True,
                 named=False,
             )
         )
