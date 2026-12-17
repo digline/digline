@@ -3533,6 +3533,16 @@ two of those sentences. A declaration and a run
 minted through two tables do not pair. Every case then reads as undeclared,
 and the code is `2`, not a pass.
 
+**A declaration left in clear beside a projected run shows its case ids.**
+Nothing refuses the pair. No declared id is the token of a case the run
+carries, so every case of the declaration counts as absent from the run, and
+`absent_cases`, `Headline.absent_cases`, `compare --json`'s key and the page
+`render_html` writes list the ids as they are in the suite. The code is `2`,
+as above, and the names the projection left out of the run are in the answer
+beside it. So a program that projects a run passes the declaration through
+`project_declared`, with the same table, before it composes anything from the
+two. `digline-mcp` does under `--names project`.
+
 **What it does not say.**
 - **Which suite the declaration belongs to.** It carries no tenant, no suite
   name and no `config_hash`. A declaration held against another suite's run
@@ -3860,15 +3870,37 @@ for case in read_cases("captured.json"):
   A relative `path` is read from the process's working directory.
 
 **A file that is wrong is refused whole, with `UsageError`:** one that cannot be
-read, is not UTF-8, is not JSON, is not an array, or has an entry that is not a
-case. The message names the file, and the entry by its position. It can also
-quote a value of the case, so show it only to somebody who may read the file.
-No case is returned from a file with one bad entry.
+read, is not a regular file, is not UTF-8, is not JSON, nests its values too
+deep or holds an integer too long to be read, is not an array, or has an entry
+that breaks one of the rules below. The message names the file, and the entry by
+its position. It can also quote the case's id or a value of the case, so show it
+only to somebody who may read the file. No case is returned from a file with one
+bad entry.
+
+**What is checked in an entry, and what is not.**
+- **Checked:** the entry is an object with no unknown field and an `id` that is
+  not empty; `expect`, `calibration` and `reviewed_answer` are objects, and the
+  last two have no unknown field; `low` and `high` are numbers that make a band;
+  in the reviewed answer, `input` and `check` are text, and `good` and
+  `held_out` are `true` or `false`; `expected`, `group` and the reason in
+  `suspended` are not empty where they are given; and no two kinds of case are
+  declared at once.
+- **Not checked: the type of `id`, `vars`, `context`, `metadata`, `suspended`,
+  `label`, `group` and `canary`.** Each is returned as the file has it. A `vars`
+  that is a string, a `label` that is text or a `group` that is an array builds
+  a `Case` whose attribute is not of the type `Case` declares. `expected`, and
+  the `output` of a reviewed answer or of a calibration, can be any JSON value
+  by design.
+
+So a program that reads a file it did not write asks for the type before it
+uses a value: `dict(case.vars)` raises on a `vars` that is a string, and an `id`
+that is an array is not a key of a `dict`.
 
 **A file that does not exist is an empty list, and not an error.** The first
 import creates the file, and a suite that loads it has to work before that. A
 tool that was given the path checks for itself that it exists, or a mistyped
-path reads as *no cases*.
+path reads as *no cases*. Only a missing file is: a path the process may not look
+up and a link to a file that is not there are a `UsageError`.
 
 **What it does not say.**
 - **What a run was made with.** It reads the file as it is now. A case edited,

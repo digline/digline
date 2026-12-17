@@ -18,6 +18,8 @@ one, so the fixture also takes the chain's region away: no
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -27,10 +29,28 @@ from botocore.exceptions import (  # pyright: ignore[reportMissingTypeStubs]
 )
 
 from digline_bedrock import BedrockTarget
-from digline_bedrock.client import build_client
+from digline_bedrock.client import NO_REGION, build_client, configured_region
 
 #: `AWS_REGION` as a variable of its own, not as the tail of AWS_DEFAULT_REGION.
 AWS_REGION = re.compile(r"(?<![A-Z_])AWS_REGION\b")
+
+SUITE = """\
+[suite]
+tenant = "acme"
+environment = "dev"
+name = "region"
+cases = "cases.json"
+
+[target]
+type = "provider"
+provider = "bedrock/anthropic.claude-3-haiku-20240307-v1:0"
+prompt_file = "answer.md"
+max_tokens = 50
+
+[[assertions]]
+type = "contains"
+needle = "yes"
+"""
 
 
 @pytest.fixture
@@ -72,6 +92,58 @@ def test_a_target_with_no_region_says_it_at_construction(tmp_path: Path) -> None
     prompt.write_text("Answer this: {question}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="set AWS_DEFAULT_REGION"):
         BedrockTarget(prompt, "anthropic.claude-3-haiku-20240307-v1:0", 64)
+
+
+@pytest.fixture
+def profile_in_credentials(
+    no_region: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A profile the credentials file holds and the config file does not. The
+    keys in it are made up."""
+    (tmp_path / "credentials").write_text(
+        "[only-here]\naws_access_key_id = made-up\naws_secret_access_key = made-up\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "config").write_text(
+        "[profile other]\nregion = eu-west-1\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "credentials"))
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+    monkeypatch.setenv("AWS_PROFILE", "only-here")
+
+
+@pytest.mark.usefixtures("profile_in_credentials")
+def test_a_profile_only_in_the_credentials_file_is_a_region_nobody_gave() -> None:
+    """The credentials file is not opened for a region, so botocore does not
+    find the profile. The sentence is the one that says what fixes it."""
+    with pytest.raises(ValueError) as raised:
+        configured_region(None)
+    assert str(raised.value) == NO_REGION
+
+
+@pytest.mark.usefixtures("profile_in_credentials")
+def test_the_same_profile_with_a_region_in_the_variable_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-central-1")
+    assert configured_region(None) == "eu-central-1"
+
+
+@pytest.mark.usefixtures("profile_in_credentials")
+def test_a_suite_with_that_profile_is_refused_and_not_a_crash(tmp_path: Path) -> None:
+    (tmp_path / "answer.md").write_text("Answer: {question}\n", encoding="utf-8")
+    (tmp_path / "cases.json").write_text('[{"id": "one"}]', encoding="utf-8")
+    (tmp_path / "suite.toml").write_text(SUITE, encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-m", "digline.cli", "run", "--check"]
+        + ["--suite", "suite.toml"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 64, done.stderr
+    assert "no AWS region" in done.stderr and "Traceback" not in done.stderr
 
 
 def test_the_docstring_names_the_variable_the_chain_reads() -> None:

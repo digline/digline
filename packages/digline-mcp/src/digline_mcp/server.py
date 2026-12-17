@@ -164,10 +164,11 @@ MEASURES = ToolAnnotations(
 
 
 #: The core this server reads, by the newest thing it reads that an older core
-#: does not carry: the argument `run` of `digline.wire.run_json`, which `run`
-#: passes for each case's target time, from the core's next minor. It is an
-#: argument and not a name, so the alarm reads the signature. Until
-#: 2026-12-14 it was `count_refusal`, which `digline.host` exports from 1.7.0
+#: does not carry: the arguments `expected_false_worse` and `exit_one_causes`
+#: of `digline.wire.explain_json`, which `explain` passes, from the core's next
+#: minor. They are arguments and not names, so the alarm reads the signature.
+#: Until 2026-12-17 it was the argument `run` of `digline.wire.run_json`, from
+#: 1.9.0; until 2026-12-14 `count_refusal`, which `digline.host` exports from 1.7.0
 #: (ADR 0081 §4); until 2026-12-10 `refuse_partial`, from the same release
 #: (ADR 0076 §5); until 2026-12-09 `slow_import_notes`, which `digline.host`
 #: exports from the release after 1.4.0 (ADR 0071), and before 2026-12-03
@@ -176,10 +177,13 @@ MEASURES = ToolAnnotations(
 #: this is the alarm, for an environment that installed around it, so that
 #: the server says so at start and not in the middle of a call.
 #: (P-1683, P-1762)
-NEEDS_CORE = "1.9.0"
+NEEDS_CORE = "1.10.0"
 
 #: What `core_missing` looks for, as its sentence names it.
-_NEWEST_READ = "the argument run of digline.wire.run_json"
+_NEWEST_READ = (
+    "the arguments expected_false_worse and exit_one_causes of "
+    "digline.wire.explain_json"
+)
 
 
 def core_missing() -> str | None:
@@ -188,7 +192,8 @@ def core_missing() -> str | None:
 
     import digline.wire as wire_module
 
-    if "run" in inspect.signature(wire_module.run_json).parameters:
+    taken = inspect.signature(wire_module.explain_json).parameters
+    if "expected_false_worse" in taken and "exit_one_causes" in taken:
         return None
     try:
         found = _distribution_version("digline")

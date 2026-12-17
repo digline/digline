@@ -261,6 +261,9 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
+        "1.10.0": "NEEDS_CORE, the core's next minor, which first takes the two "
+        "arguments `explain` passes: a floor owed at the cut, not a claim of "
+        "the current release",
         "1.7.0": "the comment on NEEDS_CORE, which names the core that first "
         "exports `count_refusal`, NEEDS_CORE from digline-mcp 0.12.0: history, "
         "not a claim of the current release",
@@ -545,6 +548,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.10.0": (
+            "the core's next minor, named in the table owed at the cut as the "
+            "floor digline-mcp owes for `explain_json(exit_one_causes=)`: a "
+            "promise the cut keeps, not a release, and the row goes with it"
+        ),
         "7.8.4": (
             "not a digline version: the ugrep the delta-pass check was read "
             "with on 2026-12-15"

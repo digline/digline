@@ -174,10 +174,18 @@ def configured_region(region: str | None) -> str:
     in the config file, or in `AWS_DEFAULT_REGION`, or pass `region=`. The
     config file is still opened where no variable names the region, because
     that is where the profile's region is. (#1176)
+
+    **And so a profile written only in the credentials file is not found.**
+    botocore raises `ProfileNotFound` for it, and here it is a region nobody
+    gave, refused with the same sentence. Where a variable names the region,
+    the profile is never looked up.
     """
     if region is not None:
         return region
     import boto3  # pyright: ignore[reportMissingTypeStubs]
+    from botocore.exceptions import (  # pyright: ignore[reportMissingTypeStubs]
+        ProfileNotFound,
+    )
     from botocore.session import (  # pyright: ignore[reportMissingTypeStubs]
         Session,
     )
@@ -192,7 +200,10 @@ def configured_region(region: str | None) -> str:
         for name, value in carried.items():
             session.set_config_variable(name, value)
     session.set_config_variable("credentials_file", NO_CREDENTIALS_FILE)
-    found: object = session.get_config_variable("region")
+    try:
+        found: object = session.get_config_variable("region")
+    except ProfileNotFound as exc:
+        raise ValueError(NO_REGION) from exc
     if not isinstance(found, str) or not found:
         raise ValueError(NO_REGION)
     return found

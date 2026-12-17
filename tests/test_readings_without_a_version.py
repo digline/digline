@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from digline.core import CaseKinds, Declared
+from digline.core import CaseKinds, Declared, Written
 from digline.host import (
     TomlDeclaration,
     baseline_key,
@@ -36,6 +36,7 @@ from digline.host import (
     read_toml_declaration,
     run_keys,
     suite_runs,
+    to_withhold,
 )
 from digline.host.errors import UsageError
 from digline.store import FileResultStore, RunRef
@@ -437,6 +438,152 @@ def test_the_cases_are_read_as_the_file_is_now_and_absent_is_none(
     assert [case.id for case in read_cases(path)] == ["a", "a"]
     path.write_text('[{"id": "b"}]', encoding="utf-8")
     assert [case.id for case in read_cases(str(path))] == ["b"]
+
+
+def test_a_file_in_a_missing_directory_is_no_cases(tmp_path: Path) -> None:
+    """The control for the tests below: the file is missing, and nothing hid it."""
+    assert read_cases(tmp_path / "not-there" / "cases.json") == []
+
+
+@pytest.mark.parametrize("linked", ["file", "directory"])
+def test_a_link_to_nothing_is_refused_and_not_read_as_no_cases(
+    tmp_path: Path, linked: str
+) -> None:
+    (tmp_path / "link").symlink_to(tmp_path / "not-there")
+    path = tmp_path / "link"
+    if linked == "directory":
+        path = path / "cases.json"
+    with pytest.raises(UsageError, match="could not be read"):
+        read_cases(path)
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root reads every directory"
+)
+def test_a_file_behind_a_directory_not_readable_is_refused(tmp_path: Path) -> None:
+    """`Path.exists()` raises here on 3.12 and answers `False` on 3.14."""
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    path = locked / "cases.json"
+    path.write_text('[{"id": "a"}]', encoding="utf-8")
+    locked.chmod(0)
+    try:
+        with pytest.raises(UsageError, match="could not be read"):
+            read_cases(path)
+    finally:
+        locked.chmod(0o700)
+    assert [case.id for case in read_cases(path)] == ["a"]
+
+
+@pytest.mark.parametrize("name", ["a\x00b.json", "n" * 5000, "file/cases.json"])
+def test_a_path_no_file_can_have_is_refused(tmp_path: Path, name: str) -> None:
+    (tmp_path / "file").write_text("", encoding="utf-8")
+    with pytest.raises(UsageError, match="could not be read"):
+        read_cases(tmp_path / name)
+
+
+@pytest.mark.parametrize("kind", ["pipe", "directory"])
+def test_what_is_not_a_regular_file_is_refused_without_being_opened(
+    tmp_path: Path, kind: str
+) -> None:
+    """In a process of its own with a limit: opening a pipe with no writer
+    waits, and this would then wait with it."""
+    path = tmp_path / "cases.json"
+    if kind == "pipe":
+        os.mkfifo(path)
+    else:
+        path.mkdir()
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from digline.host import read_cases; read_cases(sys.argv[1])",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert done.returncode == 1
+    assert "UsageError" in done.stderr and "it is not a regular file" in done.stderr
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("[" * 200_000 + "]" * 200_000, "cases.json nests its values too deep"),
+        (
+            '[{"id": "a", "vars": {"n": ' + "9" * 5000 + "}}]",
+            "cases.json holds a whole number too long",
+        ),
+    ],
+    ids=["nested", "integer"],
+)
+def test_json_python_cannot_hold_is_refused(
+    tmp_path: Path, text: str, said: str
+) -> None:
+    path = tmp_path / "cases.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(UsageError, match=said):
+        read_cases(path)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'[{"id": "a", "expected": "KEPT-BACK"}, ',
+        b'[{"id": "a", "expected": "KEPT-BACK \xff"}]',
+        b'[{"id": "KEPT-BACK", "vars": {"n": ' + b"9" * 5000 + b"}}]",
+    ],
+    ids=["not JSON", "not UTF-8", "integer"],
+)
+def test_a_refused_file_is_not_chained_to_the_refusal(
+    tmp_path: Path, content: bytes
+) -> None:
+    """Nothing the refusal is chained to holds the file, `__context__` included:
+    `raise ... from None` hides that one and keeps it."""
+    path = tmp_path / "cases.json"
+    path.write_bytes(content)
+    with pytest.raises(UsageError) as raised:
+        read_cases(path)
+    assert raised.value.__cause__ is None
+    assert raised.value.__context__ is None
+    assert "KEPT-BACK" not in str(raised.value)
+    # And what the sentence quotes: `Written` keeps that exception in a field.
+    said = raised.value.args[0]
+    if isinstance(said, Written):
+        assert isinstance(said.cause, json.JSONDecodeError)
+        assert (said.cause.doc, said.cause.__traceback__) == ("", None)
+        # Still a decoder's words, so still kept from a front end's reader.
+        assert to_withhold(raised.value)
+        assert "Expecting" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("id", ["a"]),
+        ("vars", "text"),
+        ("context", "text"),
+        ("metadata", "text"),
+        ("suspended", ["why"]),
+        ("label", "text"),
+        ("group", ["g"]),
+        ("canary", "text"),
+    ],
+)
+def test_the_fields_whose_type_is_not_checked_are_the_ones_the_page_names(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    """`docs/api.md` lists them. One that gains a check leaves that list."""
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps([{"id": "a", field: value}]), encoding="utf-8")
+    [case] = read_cases(path)
+    assert getattr(case, field) == value
+    page = (REPO / "docs" / "api.md").read_text(encoding="utf-8")
+    start = page.index("- **Not checked: the type of")
+    assert f"`{field}`" in page[start : page.index("**", start + 4)]
 
 
 # -- installed ---------------------------------------------------------------- #

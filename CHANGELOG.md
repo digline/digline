@@ -142,12 +142,32 @@ notes under them are this file, verbatim.
   with `CasesChangedError`. The page says so now. The behaviour did not
   change.
 
+- **`read_cases` returned no cases where it could not look the file up.** A
+  link to a file that is not there read as *no cases*, and on Python 3.14 so
+  did a file in a directory the process may not read, where 3.12 raised
+  `PermissionError`. Both are a `UsageError` now, on every version, and only a
+  missing file is an empty list. A path that is not a regular file is refused
+  without being opened, so a named pipe no longer waits for a writer. The same
+  reading loads a suite's `cases`.
+- **A cases file nested too deep, or with an integer too long to read, is a
+  `UsageError`** and not a `RecursionError` or a bare `ValueError`. And the
+  refusal of a file that is not JSON or not UTF-8 no longer keeps the decoder's
+  exception, which holds the whole file.
+- **`docs/api.md` says which fields of a case `read_cases` checks**, and that
+  the type of the others is not checked. It said that an entry that is not a
+  case is refused. The behaviour did not change.
+- **`docs/api.md` says what a declaration left in clear beside a projected run
+  shows**: the ids of its cases, as absent ones. `digline-mcp` projects both,
+  and a test holds it.
+
 ## digline-mcp — unreleased
 
 - **`explain` carries `exit_one_causes`**, why its `exit_code` is 1, and the
   descriptions of `compare` and `explain` tell an agent to report that reason,
   not *what got worse*. Needs a digline that has it, so this release's floor
   moves to the next core.
+- **The server refuses to start beside a core older than that**, naming the
+  digline to install, where the floor was installed around.
 
 ## digline-bedrock — unreleased
 
@@ -173,7 +193,8 @@ notes under them are this file, verbatim.
   file, `~/.aws/config` or `AWS_CONFIG_FILE`. Where none gives one, the
   sentence that refuses the suite says so, as before, and now ends *"A region
   written in the shared credentials file is not read: write it in the config
-  file"*. `digline run --check` still says it before any call.
+  file"*. A profile written only in the credentials file is refused with the
+  same sentence where no variable names the region. `digline run --check` still says it before any call.
 
 ## 1.9.0 — 2026-12-15
 

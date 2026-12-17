@@ -6,17 +6,19 @@ a call (P-1683). Since ADR 0071 the server also says a slow import with
 `slow_import_notes`, which 1.4.0 does not carry, and since ADR 0076 its
 `compare` refuses a partial measurement with `refuse_partial`, and since
 ADR 0081 its `run` asks the count with `count_refusal`, neither of which
-1.6.1 carries. Its `run` now passes `run_json(run=)`, which 1.8.0 does not
-take, and the alarm reads that argument, which implies the older names. The
-floor in `pyproject.toml` is the rule that keeps an older core out; this
-is the alarm for an environment that installed around the floor, and it
-sounds before any tool is served.
+1.6.1 carries. Its `run` passes `run_json(run=)`, which 1.8.0 does not take,
+and its `explain` now passes `explain_json` two arguments 1.9.0 does not take:
+the alarm reads those two, which imply the older names. The floor in
+`pyproject.toml` is the rule that keeps an older core out; this is the alarm
+for an environment that installed around the floor, and it sounds before any
+tool is served.
 """
 
 from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -33,13 +35,27 @@ def test_this_workspace_s_core_is_served() -> None:
     assert server.core_missing() is None
 
 
-def test_a_core_without_what_the_server_reads_is_refused_at_start(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    def older(ref: object, plan: object, *, errored_checks: int) -> object:
-        raise AssertionError("never called: the alarm reads the signature")
+def neither(facts: object, *, series: object = None) -> object:
+    """1.9.0's `explain_json`, as far as the alarm reads it."""
+    raise AssertionError("never called: the alarm reads the signature")
 
-    monkeypatch.setattr(wire_module, "run_json", older)
+
+def only_the_count(facts: object, *, expected_false_worse: object) -> object:
+    raise AssertionError("never called: the alarm reads the signature")
+
+
+def only_the_causes(facts: object, *, exit_one_causes: object) -> object:
+    raise AssertionError("never called: the alarm reads the signature")
+
+
+@pytest.mark.parametrize("older", [neither, only_the_count, only_the_causes])
+def test_a_core_without_what_the_server_reads_is_refused_at_start(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    older: Callable[..., object],
+) -> None:
+    monkeypatch.setattr(wire_module, "explain_json", older)
 
     def never(*args: object, **kwargs: object) -> object:
         raise AssertionError("the server was built against a core it cannot read")
@@ -50,9 +66,9 @@ def test_a_core_without_what_the_server_reads_is_refused_at_start(
     # The parser's own refusal, as for every flag this server refuses.
     assert stopped.value.code == 64
     said = capsys.readouterr().err
-    assert "digline-mcp needs digline 1.9.0 or later" in said
-    assert "Install digline>=1.9.0." in said
-    assert "KeyError" not in said
+    assert "digline-mcp needs digline 1.10.0 or later" in said
+    assert "Install digline>=1.10.0." in said
+    assert "KeyError" not in said and "TypeError" not in said
 
 
 def floor_declared() -> str:
