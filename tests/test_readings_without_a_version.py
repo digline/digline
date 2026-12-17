@@ -6,6 +6,8 @@
   from, read from the reference alone.
 - `digline.host.read_toml_declaration`: a `suite.toml`'s tenant, name and
   cases by kind, with no plugin imported and no target or judge built.
+- `digline.host.read_cases`: the cases in a file, without the suite that names
+  it, its modules or its provider.
 - `digline.targets.installed`: the providers this environment declares,
   without importing one.
 
@@ -30,6 +32,7 @@ from digline.host import (
     TomlDeclaration,
     baseline_key,
     load_suite,
+    read_cases,
     read_toml_declaration,
     run_keys,
     suite_runs,
@@ -329,6 +332,111 @@ def test_the_declaration_needs_the_suite_s_three_words(toml_suite: Path) -> None
     toml_suite.write_text(SUITE_TOML.replace('tenant = "acme"\n', ""), encoding="utf-8")
     with pytest.raises(UsageError, match="`tenant`"):
         read_toml_declaration(toml_suite)
+
+
+# -- read_cases --------------------------------------------------------------- #
+
+#: A suite whose import is seen: it leaves a file behind.
+MARKED_PY = """\
+from pathlib import Path
+
+Path(__file__).with_name("imported").touch()
+raise RuntimeError("the suite was imported")
+"""
+
+#: Reads the cases with every socket refused, and prints what the reading, and
+#: not `digline.host`'s own import, brought in. `suite` is the control.
+CASES_PROBE = """\
+import socket
+import sys
+from pathlib import Path
+
+from digline.host import load_suite, read_cases
+
+
+def refused(*args, **kwargs):
+    raise AssertionError("a socket was opened")
+
+
+socket.socket = refused
+here = Path(sys.argv[1])
+before = set(sys.modules)
+if sys.argv[2] == "cases":
+    print(len(read_cases(here / "cases.json")))
+else:
+    try:
+        load_suite(str(here / "suite.py"), root=here)
+    except Exception:
+        print("refused")
+print(sorted(m for m in set(sys.modules) - before if m.startswith("digline_")))
+"""
+
+
+@pytest.mark.parametrize(
+    ("reading", "said", "imported"), [("cases", "5", False), ("suite", "refused", True)]
+)
+def test_the_cases_are_read_without_importing_the_suite(
+    tmp_path: Path, reading: str, said: str, imported: bool
+) -> None:
+    """`suite` is the control that the mark sees an import."""
+    (tmp_path / "suite.py").write_text(MARKED_PY, encoding="utf-8")
+    (tmp_path / "cases.json").write_text(json.dumps(CASES), encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-c", CASES_PROBE, str(tmp_path), reading],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=tmp_path,
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split("\n")[:2] == [said, "[]"]
+    assert (tmp_path / "imported").exists() is imported
+
+
+def test_the_cases_are_read_beside_a_provider_that_is_not_installed(
+    toml_suite: Path,
+) -> None:
+    """The control is the same suite, which does not load."""
+    named = SUITE_TOML.replace("bedrock/", "nowhere/")
+    assert named != SUITE_TOML
+    toml_suite.write_text(named, encoding="utf-8")
+    with pytest.raises(Exception, match="nowhere"):
+        load_suite(str(toml_suite), root=toml_suite.parent)
+    read = read_cases(toml_suite.parent / "cases.json")
+    assert [case.id for case in read] == [case["id"] for case in CASES]
+    (reviewed,) = [c.reviewed_answer for c in read if c.reviewed_answer is not None]
+    assert (reviewed.output, reviewed.input, reviewed.good) == ("yes", "q", True)
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ('[{"id": "a"}, ', "cases.json is not valid JSON at line 1"),
+        ('{"id": "a"}', "cases.json holds a dict"),
+        ('[{"id": "a"}, 3]', "cases.json #2: this entry is not an object"),
+        ('[{"id": "a"}, {"id": "b", "var": {}}]', "cases.json #2"),
+        ('[{"id": "a"}, {"id": ""}]', "cases.json #2"),
+    ],
+    ids=["not JSON", "not an array", "not an object", "unknown field", "not a case"],
+)
+def test_a_malformed_cases_file_is_refused_whole(
+    tmp_path: Path, text: str, said: str
+) -> None:
+    path = tmp_path / "cases.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(UsageError, match=said):
+        read_cases(path)
+
+
+def test_the_cases_are_read_as_the_file_is_now_and_absent_is_none(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "cases.json"
+    assert read_cases(path) == []
+    path.write_text('[{"id": "a"}, {"id": "a"}]', encoding="utf-8")
+    assert [case.id for case in read_cases(path)] == ["a", "a"]
+    path.write_text('[{"id": "b"}]', encoding="utf-8")
+    assert [case.id for case in read_cases(str(path))] == ["b"]
 
 
 # -- installed ---------------------------------------------------------------- #

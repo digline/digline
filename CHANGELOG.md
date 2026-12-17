@@ -16,7 +16,7 @@ notes under them are this file, verbatim.
   both majors call through OkHttp 4, so an application on openai-java 4
   copies the same files. The tests no longer run on 4
   ([`docs/record-java.md`](docs/record-java.md)).
-- **Four readings for a program that reads a store**, in `docs/api.md`,
+- **Five readings for a program that reads a store**, in `docs/api.md`,
   none of which moves a version
   ([ADR 0087](docs/adr/0087-what-a-program-reading-a-store-may-rely-on.md)):
   - `suite.case_kinds()` returns a `CaseKinds`, the declared cases in four
@@ -29,6 +29,9 @@ notes under them are this file, verbatim.
     a `suite.toml`'s tenant, environment, name and cases by kind, with no
     plugin imported and no target or judge built. `not_read` names what only
     loading the suite says.
+  - `digline.host.read_cases(path)`, which a `suite.py` already used, is
+    documented for a host tool: the cases in a file, the answer a person
+    reviewed included, with no suite imported and no provider looked up.
   - The plugin contract is written down: the entry point group
     `digline.providers`, what a `Provider` offers, `resolve`, and
     `digline.targets.installed()`, which names the installed providers
@@ -45,8 +48,10 @@ notes under them are this file, verbatim.
   count. The spread of the samples is given for the reference and for the
   run. Where the whole run was noisier than its reference, one sentence says
   so, and that the rates understate; it needs at least five cases, and its
-  absence does not prove the noise is the same. Nothing is stated on a reviewed answer or a calibration case, which
-  measure the judge. Added keys, listed in `docs/api.md`.
+  absence does not prove the noise is the same. A check that was not judged
+  the same number of times in both is left out of that sentence, and counted.
+  Nothing is stated on a reviewed answer or a calibration case, which measure
+  the judge. Added keys, listed in `docs/api.md`.
 - **The reasons of an exit 1 in `--json`:** `exit_one_causes` on `compare`,
   `explain` and `log`'s register lines, `run_exit_one_causes` and
   `compared_exit_one_causes` on `where`. `digline.core.causes_of_one(head)`
