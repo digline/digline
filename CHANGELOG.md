@@ -37,9 +37,42 @@ notes under them are this file, verbatim.
   `digline.wire`'s**, which is where they are exported from, beside
   `run_check_json` and `run_stopped_json`. The page named them without a
   package.
+- **Each sampled check says how often it raises a false alarm**
+  ([ADR 0090](docs/adr/0090-what-a-checks-noise-floor-says-about-its-own-false-alarms.md)).
+  `compare`, `explain`, the report and `digline view` state, for each check
+  with a noise floor, the rate at which it is reported worse when nothing
+  changed and the smallest drop it reports, and for the run the expected
+  count. The spread of the samples is given for the reference and for the
+  run, and a line says that the rate understates where the run's is larger.
+  Nothing is stated on a reviewed answer or a calibration case, which
+  measure the judge. Added keys, listed in `docs/api.md`.
+- **The reasons of an exit 1 in `--json`:** `exit_one_causes` on `compare`,
+  `explain` and `log`'s register lines, `run_exit_one_causes` and
+  `compared_exit_one_causes` on `where`. `digline.core.causes_of_one(head)`
+  is the function, and `exit_code()` reads it. Added keys, so
+  `OUTPUT_VERSION` stays 8.
+- **A register line records the judge's contradictions**, as
+  `reviewed_passed_no` and `reviewed_failed_yes` in `outcome`, so it carries
+  every cause of an exit 1. `register_version` stays 1: an older digline
+  reads the line and misses the two keys.
 
 ### Fixed
 
+- **An exit 1 is never shown without its reason.** Several readings looked
+  only at whether a check got worse, so a 1 caused by a canary that moved or
+  by a judge that contradicted a person was printed alone, or beside a
+  sentence that denied it ([ADR 0012](docs/adr/0012-the-reading.md) §2, as
+  amended 2026-12-17). The exit codes do not move. Now:
+  - The sentence of `compare` no longer says *Nothing got worse* where only
+    checks that measure the judge went from pass to fail, and after a canary
+    that moved it says the measure is not reliable.
+  - The report's answer still reads *No* for a canary that moved without
+    dropping, as ADR 0016 §5 rules. It is no longer shown as fine, and the reason is in the same box. The
+    counts under it say they are the system's checks, and the judge's
+    contradictions have a count of their own.
+  - `digline view`'s run list, the state of a suite, `digline where` and
+    `digline log` say the reason beside the code. `where` no longer titles
+    *Worse than the reference* a run in which no check got worse.
 - **A command that calls no model reads no credential, tested for the three
   provider plugins.** `tests/test_loading_reads_no_credential.py` runs
   `run --check`, `where`, `reference` and every reading tool of `digline-mcp`
@@ -102,6 +135,13 @@ notes under them are this file, verbatim.
   other subject cases keeps its code, and `promote` is what refuses such a run,
   with `CasesChangedError`. The page says so now. The behaviour did not
   change.
+
+## digline-mcp — unreleased
+
+- **`explain` carries `exit_one_causes`**, why its `exit_code` is 1, and the
+  descriptions of `compare` and `explain` tell an agent to report that reason,
+  not *what got worse*. Needs a digline that has it, so this release's floor
+  moves to the next core.
 
 ## digline-bedrock — unreleased
 

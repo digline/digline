@@ -234,6 +234,7 @@ from digline.wire.where import (
     where_roots_json,
     where_said,
     where_title,
+    where_values,
 )
 
 __all__ = [
@@ -2028,6 +2029,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
                         if read.comparison is None
                         else read.comparison.expected_false_worse
                     ),
+                    exit_one_causes=read.exit_one_causes,
                 ),
                 sort_keys=True,
                 indent=2,
@@ -2737,14 +2739,7 @@ def _where_at(args: argparse.Namespace, root_arg: str) -> int:
         return EXIT_OK
     found, flags = _where_found(args, root_arg)
     suite_named = args.suite is not None
-    values = {
-        "count": found.count,
-        "suite": found.suite or "",
-        "tenant": found.tenant,
-        "exit_code": found.exit_code,
-        "last_import": found.last_import or phrase(args.locale, "view.where.never"),
-    }
-    say(phrase(args.locale, where_title(found), **values))
+    say(phrase(args.locale, where_title(found), **where_values(found, args.locale)))
     # The sentence `--json` carries as `next.say`, from the same function.
     say(where_said(found, suite_named=suite_named, locale=args.locale))
     for shape, count in found.shapes:

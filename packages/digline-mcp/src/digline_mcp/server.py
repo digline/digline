@@ -537,6 +537,9 @@ def build_server(
                 if read.comparison is None
                 else read.comparison.expected_false_worse
             ),
+            # Why the code is 1, as the CLI's `--json` says it. (ADR 0012 §2,
+            # as amended 2026-12-17)
+            exit_one_causes=read.exit_one_causes,
         )
 
     @answered

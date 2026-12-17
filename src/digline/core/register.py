@@ -71,6 +71,15 @@ class RecordedOutcome:
     #: key, and those deltas were then counted under no word. (ADR 0012 §3,
     #: as amended 2026-12-07; ADR 0049 §4)
     not_compared: int | None = None
+    #: How many reviewed answers the judge passed where the person said no,
+    #: and failed where the person said yes: the cause of an exit 1 that
+    #: `worse` and `canary_moved` do not carry, so with these two a line says
+    #: why its `exit_code` is 1 (`digline.core.causes_of_one`). **`None` is
+    #: *not declared*, never `0`**, for `nothing_judged`'s reason. Counts, as
+    #: every field here: which answers they were is in the run. (ADR 0049 §4,
+    #: ADR 0059 §1)
+    reviewed_passed_no: int | None = None
+    reviewed_failed_yes: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

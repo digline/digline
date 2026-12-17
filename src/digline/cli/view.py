@@ -1118,7 +1118,10 @@ class ViewHandler(BaseHTTPRequestHandler):
                 read[key] = pages.Against(None, said=str(exc))
                 continue
             read[key] = pages.Against(
-                reading.exit_code, reading.regressed, reading.sentence
+                reading.exit_code,
+                reading.regressed,
+                reading.sentence,
+                reading.causes,
             )
         return read
 

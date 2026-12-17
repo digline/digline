@@ -12,7 +12,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
-from digline.core import Declared, Outcome, Run, causes_of_two, contradicted
+from digline.core import (
+    Declared,
+    Outcome,
+    Run,
+    causes_of_one,
+    causes_of_one_alone,
+    causes_of_two,
+)
 from digline.report import Headline
 from digline.report.log import EXCLUSIONS, SPREAD_ABSENCES
 
@@ -486,6 +493,11 @@ def exit_code(head: Headline) -> int:
     declares. `0` asserts that something was measured, and there it was not.
     (ADR 0049 §1, §3, §6)
 
+    `1` has three causes, and they are not enumerated here either:
+    `digline.core.causes_of_one` names those that hold, and every reading
+    that says why a run exits 1 says what it named. (ADR 0012 §2, as amended
+    2026-12-17)
+
     `2` has six causes, and since ADR 0053 they are not enumerated here:
     `head.unjudged_causes` is the tuple `digline.core.causes_of_two` returned,
     the function promotion reads them with too, so the number and the refusal
@@ -509,12 +521,7 @@ def exit_code(head: Headline) -> int:
     passing in the reference, 0.65 passing under a lowered bar, *Nothing got
     worse*. (#642)
     """
-    if (
-        head.worse
-        or head.canary_moved
-        or head.reviewed_passed_no
-        or head.reviewed_failed_yes
-    ):
+    if causes_of_one(head):
         # A reviewed answer the judge contradicted joins them: the person's
         # verdict is the expected one, so the case fails, in the gate, and not
         # as a lost scale. (ADR 0059 §1)
@@ -586,7 +593,7 @@ def run_exit_code(run: Run, *, declared: Declared | None) -> int:
     # is a person's, written in the suite, and it needs no reference. It is
     # read first, as `exit_code` reads it before every cause of 2. (ADR 0059
     # §1)
-    if contradicted(run):
+    if causes_of_one_alone(run):
         return EXIT_WORSE
     # No comparison, so the two pin causes cannot hold: they are relations.
     if causes_of_two(run, None, declared=declared):
@@ -2523,6 +2530,9 @@ _RUN_STOPPED = "ADR 0087 §5; a run that stopped before it was written, 2026-12-
 _ABSENT = "ADR 0049 §3, ADR 0076; a declared case the run does not carry, P-1915"
 #: ADR 0090: what a check's noise floor says about its own false alarms.
 _FALSE_WORSE = "ADR 0090; a check's noise floor and its own false alarms, 2026-12-16"
+_SPREADS = "ADR 0090, as noted 2026-12-17; the run's spread beside the reference's"
+#: ADR 0012 §2, as amended 2026-12-17: an exit 1 never without its cause.
+_EXIT_ONE = "ADR 0012 §2, as amended 2026-12-17; the causes of an exit 1"
 _ADDED: tuple[_AddedKey, ...] = (
     # Each case's target time, from the run's recorded answers: the median and
     # the worst of their `latency_ms`, `null` for a case that recorded none.
@@ -2706,6 +2716,42 @@ _ADDED: tuple[_AddedKey, ...] = (
         {"count": _NUM, "of": _INT, "bounded": _INT, "replayed": _BOOL},
         _FALSE_WORSE,
     ),
+    # The standard deviation of the reference's judged samples and of the
+    # run's, on the rows that state a rate, and how many of the checks
+    # counted were noisier in the run: the stated figure is then too low.
+    # Added keys, so `OUTPUT_VERSION` stays 8. (ADR 0090, as noted 2026-12-17)
+    *(
+        _AddedKey(shape, key, _NUM_OR_NULL, _SPREADS)
+        for shape in ("delta", "fact.check")
+        for key in ("false_worse_reference_sd", "false_worse_run_sd")
+    ),
+    _AddedKey("expected_false_worse", "noisier", _INT, _SPREADS),
+    # Every cause of exit 1 that holds, each named as the key beside it on
+    # `compare`, as `unjudged_causes` names those of 2: wherever a document
+    # carries a code that can be 1. Optional on `explain`, whose builder a
+    # published `digline-mcp` calls without it. `null` on a register line
+    # that exits 1 and recorded no cause. Added keys, so `OUTPUT_VERSION`
+    # stays 8.
+    _AddedKey("compare", "exit_one_causes", _STRINGS, _EXIT_ONE),
+    _AddedKey("compare.full", "exit_one_causes", _STRINGS, _EXIT_ONE),
+    _AddedKey(
+        "explain", "exit_one_causes", _k(_arr("string"), optional=True), _EXIT_ONE
+    ),
+    _AddedKey(
+        "register_entry",
+        "exit_one_causes",
+        _k(_arr("string"), "null"),
+        _EXIT_ONE,
+    ),
+    _AddedKey("where", "run_exit_one_causes", _STRINGS, _EXIT_ONE),
+    _AddedKey(
+        "where",
+        "compared_exit_one_causes",
+        _k(_arr("string"), optional=True),
+        _EXIT_ONE,
+    ),
+    _AddedKey("where.suite", "run_exit_one_causes", _STRINGS, _EXIT_ONE),
+    _AddedKey("where.suite", "compared_exit_one_causes", _STRINGS, _EXIT_ONE),
 )
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,

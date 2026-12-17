@@ -16,7 +16,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from digline.core.gate import CauseOfOne
 from digline.core.run import SCHEMA_VERSION
+from digline.report.render import exit_said
 from digline.report.text import Locale, phrase
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.recordings import Shape, shape_json
@@ -39,6 +41,7 @@ __all__ = [
     "where_roots_json",
     "where_said",
     "where_suites",
+    "where_values",
 ]
 
 State = Literal[
@@ -96,6 +99,10 @@ class SuiteState:
     exit_code: int
     reference: bool
     compared_exit_code: int | None
+    #: Why each of the two codes is 1, empty where it is not. (ADR 0012 §2,
+    #: as amended 2026-12-17)
+    causes: tuple[CauseOfOne, ...] = ()
+    compared_causes: tuple[CauseOfOne, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,6 +176,13 @@ class Where:
     #: In `reference_only` alone: the committed reference's key, and the
     #: time it was promoted, `None` where the document records none. (#1175)
     reference: tuple[str, str | None] | None = None
+    #: Why each code this holds is 1, empty where it is not: `exit_code`'s,
+    #: `compared_exit_code`'s and that of the run in `measured`. Every
+    #: sentence that prints one of the three says it beside the number.
+    #: (ADR 0012 §2, as amended 2026-12-17)
+    causes: tuple[CauseOfOne, ...] = ()
+    compared_causes: tuple[CauseOfOne, ...] = ()
+    measured_causes: tuple[CauseOfOne, ...] = ()
 
 
 #: Where the documentation is read, on the site that publishes `docs/`.
@@ -236,20 +250,29 @@ def where_command(
     return ["digline", *words[found.state], *root]
 
 
+def where_values(found: Where, locale: Locale) -> dict[str, object]:
+    """What a state's title and sentence are filled with, for every front end
+    that lays one out: each exit code with why it is 1, so none prints the
+    number alone. (ADR 0012 §2, as amended 2026-12-17)"""
+    return {
+        "count": found.count,
+        "suite": found.suite or "",
+        "tenant": found.tenant,
+        "exit_code": exit_said(found.exit_code, found.causes, locale),
+        "compared_exit_code": exit_said(
+            found.compared_exit_code, found.compared_causes, locale
+        ),
+        "last_import": found.last_import or phrase(locale, "view.where.never"),
+    }
+
+
 def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
     """The state's sentence: what holds, and the next step in words, the one
     `digline where` prints under the title. Every state has one, including
     those whose step is an edit and has no command. digline's own words, from
     counts and names; no recorded word. `suite_named` is whether a suite was
     given: without one, `nothing_recorded` speaks of the tenant."""
-    values = {
-        "count": found.count,
-        "suite": found.suite or "",
-        "tenant": found.tenant,
-        "exit_code": found.exit_code,
-        "compared_exit_code": found.compared_exit_code,
-        "last_import": found.last_import or phrase(locale, "view.where.never"),
-    }
+    values = where_values(found, locale)
     if found.unread:
         return _unread_said(found, locale)
     key = (
@@ -303,9 +326,12 @@ def _unread_said(found: Where, locale: Locale) -> str:
 
 def where_title(found: Where) -> str:
     """The text key of the state's title: `never_run` over runs this version
-    does not read has its own, since *never run* is false of it."""
+    does not read has its own, since *never run* is false of it, and
+    `worse_than_reference` with no check worse, since *worse* is."""
     if found.unread:
         return "view.where.never_run.unread.title"
+    if found.state == "worse_than_reference" and not found.count:
+        return "view.where.worse_than_reference.none.title"
     return f"view.where.{found.state}.title"
 
 
@@ -324,7 +350,7 @@ def where_replay(found: Where, locale: Locale) -> list[str]:
             "view.where.replay.compared" if compared else "view.where.replay",
             source=found.replayed_from,
             measured=key,
-            exit_code=code,
+            exit_code=exit_said(code, found.measured_causes, locale),
         )
     ]
 
@@ -375,8 +401,10 @@ def where_suites(found: Where, locale: Locale) -> list[str]:
         values = {
             "suite": item.name,
             "runs": item.runs,
-            "exit_code": item.exit_code,
-            "compared_exit_code": item.compared_exit_code,
+            "exit_code": exit_said(item.exit_code, item.causes, locale),
+            "compared_exit_code": exit_said(
+                item.compared_exit_code, item.compared_causes, locale
+            ),
         }
         key = (
             "view.where.suites_ran.compared"
@@ -419,6 +447,9 @@ def where_json(
             ],
             "run_key": found.run_key,
             "run_exit_code": found.exit_code,
+            # Why it is 1, empty where it is not; and beside the compared
+            # code below, the same. (ADR 0012 §2, as amended 2026-12-17)
+            "run_exit_one_causes": list(found.causes),
             "last_import": found.last_import,
             "capture": found.capture,
             # Additive, and in the one state that reads it: a proposal written
@@ -443,7 +474,10 @@ def where_json(
             # with the reference: the exit code `digline compare` would return.
             # (A34)
             **(
-                {"compared_exit_code": found.compared_exit_code}
+                {
+                    "compared_exit_code": found.compared_exit_code,
+                    "compared_exit_one_causes": list(found.compared_causes),
+                }
                 if found.state in ("worse_than_reference", "nothing_to_do")
                 and found.compared_exit_code is not None
                 else {}
@@ -469,8 +503,10 @@ def where_json(
                             "runs": item.runs,
                             "run_key": item.run_key,
                             "run_exit_code": item.exit_code,
+                            "run_exit_one_causes": list(item.causes),
                             "reference": item.reference,
                             "compared_exit_code": item.compared_exit_code,
+                            "compared_exit_one_causes": list(item.compared_causes),
                         }
                         for item in found.suites
                     ]

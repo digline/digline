@@ -30,9 +30,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from digline.core import RegisterEntry, Run, SystemConfig, Verdict
+from digline.core import RegisterEntry, Run, SystemConfig, Verdict, causes_of_one
 from digline.core.calibration import scale_lost
-from digline.report.render import fmt_score, unjudged_cases
+from digline.report.render import exit_said, fmt_score, unjudged_cases
 from digline.report.text import Locale, phrase, strings
 
 __all__ = [
@@ -1177,7 +1177,11 @@ def log_text(log: IdentityLog, *, locale: Locale) -> tuple[str, ...]:
                 recorded_at=entry.recorded_at,
                 disposition=phrase(locale, f"log.disposition.{entry.disposition}"),
                 run=entry.run_key,
-                exit_code=entry.exit_code,
+                exit_code=exit_said(
+                    entry.exit_code,
+                    causes_of_one(entry.outcome) or None,
+                    locale,
+                ),
                 regressed=entry.outcome.regressed,
                 improved=entry.outcome.improved,
                 unjudged=entry.outcome.unjudged,

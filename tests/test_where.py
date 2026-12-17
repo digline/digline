@@ -581,8 +581,8 @@ def test_a_replay_newest_says_what_the_newest_measurement_exits(root: Path) -> N
     said = where_said(found, suite_named=True, locale="en")
     assert said.endswith(
         f"The newest run is a replay of {red_key}, which asked the target "
-        f"nothing; the newest run that did, {red_key}, exits 1 compared with "
-        "the reference."
+        f"nothing; the newest run that did, {red_key}, exits 1 (a check got "
+        "worse) compared with the reference."
     )
 
 

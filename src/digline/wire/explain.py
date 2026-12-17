@@ -25,6 +25,7 @@ from typing import assert_never
 from digline.core import (
     AgreementReading,
     AgreementTally,
+    CauseOfOne,
     ExpectedFalseWorse,
     RubricComparison,
     Run,
@@ -350,6 +351,7 @@ def explain_json(
     show_held_out: bool = False,
     series: Series | None = None,
     expected_false_worse: ExpectedFalseWorse | None = None,
+    exit_one_causes: Sequence[CauseOfOne] | None = None,
 ) -> dict[str, object]:
     """The whole reading, for a program.
 
@@ -378,6 +380,10 @@ def explain_json(
     clean run is expected to report worse, the sum of their rates, as
     `compare --json` says it; `null` where the reading is not a comparison.
     An added key. (ADR 0090, decision d)
+
+    `exit_one_causes` is why `exit_code` is 1, as on `compare --json`, and
+    empty where it is not. Absent where it was not passed, which is a caller
+    written before it. An added key. (ADR 0012 §2, as amended 2026-12-17)
     """
     spans = _reference_spans(baseline)
     payload: dict[str, object] = {
@@ -420,6 +426,8 @@ def explain_json(
             else expected_json(expected_false_worse)
         ),
     }
+    if exit_one_causes is not None:
+        payload["exit_one_causes"] = list(exit_one_causes)
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)
     if baseline is not None:

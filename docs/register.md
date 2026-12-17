@@ -104,11 +104,16 @@ has.
 existed, and the reading says *not recorded* there. It is never filled in from
 git.
 
-Three keys of `outcome` are written where the digline that wrote the line
+Five keys of `outcome` are written where the digline that wrote the line
 knew them, and are absent on a line from before: `nothing_judged`, from ADR
 0049; `unpaired`, the checks the comparison could not pair with their
-reference, from #642; and `not_compared`, the deltas whose two sides counted
-different cases. Absent reads as *not declared*,
+reference, from #642; `not_compared`, the deltas whose two sides counted
+different cases; and `reviewed_passed_no` and `reviewed_failed_yes`, how many
+reviewed answers the judge passed where the person said no, and failed where
+the person said yes. With `worse` and `canary_moved` those last two are every
+cause of an `exit_code` of 1, so `digline log` says why beside it; on a line
+from before them that exits 1 for neither of the other two, it says the reason
+was not recorded. Absent reads as *not declared*,
 never as `false` or `0`, and none of them moves `register_version`: a reader
 of format 1 misses a key it does not know, and does not misread it
 ([ADR 0049](adr/0049-a-run-that-judged-nothing-does-not-pass.md) §4).

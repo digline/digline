@@ -165,6 +165,37 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "What decides it: what the sentence below says. Whether a check "
             "passes now, and the verdicts under {uncertain}, move no exit code."
         ),
+        # Under the answer, where a pair exits 1 for something other than a check
+        # that got worse: the answer may read *No*, and the reason is never
+        # elsewhere. The canary's says the measure is in question, not that the
+        # system got worse. (ADR 0016 §5; ADR 0012 §2, as amended 2026-12-17)
+        "answer.cause.canary_moved": (
+            "A canary moved, and that exits 1 whichever way it moved: this "
+            "measure is not reliable, because the model that answered may not be "
+            "the one the reference was measured with. It does not say the system "
+            "got worse."
+        ),
+        "answer.cause.canary_dropped": (
+            " Its score dropped, so it is counted among the checks that got worse."
+        ),
+        "answer.cause.contradicted": (
+            "The judge contradicted a person, and that exits 1: the person's "
+            "verdict is the expected one, so what this judge says is not reliable "
+            "until the disagreement is read."
+        ),
+        # Over the two counts of the answer's block: the system's checks, and,
+        # only where there is one, the judge's disagreements with a person,
+        # which are counted in none of the others.
+        "answer.tally.system": "The checks of the system, canaries included:",
+        "answer.tally.judge": "The judge, counted apart:",
+        "tally.contradicted": "reviewed answers where it contradicted a person",
+        # Why a run exits 1, beside the number wherever a line prints the number
+        # and not the sentence. (`exit_one_why`)
+        "exit_one.said": "{code} ({why})",
+        "exit_one.worse": "a check got worse",
+        "exit_one.canary_moved": "a canary moved, so the measure is not reliable",
+        "exit_one.contradicted": "the judge contradicted a person",
+        "exit_one.unrecorded": "the reason was not recorded",
         # After the sentence of a row of what got worse, in the report only.
         "detail.now.pass": " It passes now.",
         "detail.now.fail": " It fails now.",
@@ -443,6 +474,13 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             ", outside the range of the reference's individual samples ({interval})"
         ),
         "fact.canary.beyond.mean": ", outside the reference's noise floor ({interval})",
+        # After either, and in the terms the report's answer uses: a canary that
+        # moved exits 1, and a reader of a 1 looks for what got worse.
+        # (ADR 0012 §2, as amended 2026-12-17)
+        "fact.canary.unreliable": (
+            " Until that is settled this measure is not reliable; a canary that "
+            "moved does not say the system got worse."
+        ),
         # No *likely*, and the absence is chosen: that word is the canary's,
         # which infers a model from behaviour. Here nothing is inferred — the
         # band was declared and the score was observed. (ADR 0024 §4.6)
@@ -1228,6 +1266,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "false_worse.flips": (
             " A drop from pass to fail is reported whatever this number says."
         ),
+        # The two spreads the rate rests on, and that it is too low where the
+        # run's is the larger. Nothing is computed from the run's. (ADR 0090, as
+        # noted 2026-12-17)
+        "false_worse.spreads": (
+            " The standard deviation of its judged samples is {reference} in the "
+            "reference and {run} in this run."
+        ),
+        "false_worse.noisier": (
+            " This run varied more than the reference, so the rate above understates."
+        ),
+        "false_worse.noisier.bound": (
+            " This run varied more than the reference, so the rate above may "
+            "understate, and is no longer an upper bound."
+        ),
         "false_worse.drop.floor": (
             " The check is reported worse when its score falls more than "
             "{drop} below the reference's (its noise floor). A run's score is noisy "
@@ -1274,6 +1326,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "false_worse.run.replayed": (
             " Some of the reference's samples were judged again over stored "
             "answers, so the real count is higher."
+        ),
+        "false_worse.run.noisier.one": (
+            " 1 of those checks varied more in this run than in the reference, "
+            "so its rate, and its share of this count, understates."
+        ),
+        "false_worse.run.noisier.many": (
+            " {noisier} of those checks varied more in this run than in the "
+            "reference, so their rates, and their share of this count, understate."
         ),
         "false_worse.run.none": (
             "No check in this comparison has a noise floor, so no count of "
@@ -1831,6 +1891,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "In the newest run and no longer declared by the suite: {cases}."
         ),
         "view.where.worse_than_reference.title": "Worse than the reference",
+        # The same state where no check got worse: a canary moved, or the
+        # comparison exits 2.
+        "view.where.worse_than_reference.none.title": (
+            "Not green against the reference"
+        ),
         "view.where.worse_than_reference.say": (
             "The newest run of suite {suite} exits 0, and the newest run, "
             "compared with the reference, exits {compared_exit_code}: {count} "
@@ -3094,6 +3159,30 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "controllo passa adesso, e i verdetti sotto {uncertain}, non "
             "muovono nessun codice di uscita."
         ),
+        "answer.cause.canary_moved": (
+            "Una sentinella si è mossa, e questo fa uscire con 1 in qualunque "
+            "direzione si sia mossa: questa misura non è affidabile, perché il "
+            "modello che ha risposto può non essere quello con cui è stato "
+            "misurato il riferimento. Non dice che il sistema è peggiorato."
+        ),
+        "answer.cause.canary_dropped": (
+            " Il suo punteggio è sceso, quindi è contata fra i controlli peggiorati."
+        ),
+        "answer.cause.contradicted": (
+            "Il giudice ha contraddetto una persona, e questo fa uscire con 1: il "
+            "verdetto della persona è quello atteso, quindi quello che dice questo "
+            "giudice non è affidabile finché il disaccordo non è stato letto."
+        ),
+        "answer.tally.system": "I controlli del sistema, sentinelle comprese:",
+        "answer.tally.judge": "Il giudice, contato a parte:",
+        "tally.contradicted": "risposte riviste in cui ha contraddetto una persona",
+        "exit_one.said": "{code} ({why})",
+        "exit_one.worse": "un controllo è peggiorato",
+        "exit_one.canary_moved": (
+            "una sentinella si è mossa, quindi la misura non è affidabile"
+        ),
+        "exit_one.contradicted": "il giudice ha contraddetto una persona",
+        "exit_one.unrecorded": "il motivo non è stato registrato",
         "detail.now.pass": " Adesso passa.",
         "detail.now.fail": " Adesso fallisce.",
         "detail.also_uncertain": " Il suo verdetto è anche incerto: vedi {section}.",
@@ -3317,6 +3406,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "fact.canary.beyond.mean": (
             ", fuori dal pavimento di rumore del riferimento ({interval})"
+        ),
+        "fact.canary.unreliable": (
+            " Finché non è chiarito questa misura non è affidabile; una sentinella "
+            "che si muove non dice che il sistema è peggiorato."
         ),
         "fact.calibration.one": (
             "Il caso di calibrazione {case} ha ottenuto {score}{across}, fuori "
@@ -4050,6 +4143,18 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             " Un calo da superato a fallito è riportato qualunque cosa dica "
             "questo numero."
         ),
+        "false_worse.spreads": (
+            " La deviazione standard dei suoi campioni giudicati è {reference} "
+            "nel riferimento e {run} in questa esecuzione."
+        ),
+        "false_worse.noisier": (
+            " Questa esecuzione ha variato più del riferimento, quindi il tasso "
+            "qui sopra è sottostimato."
+        ),
+        "false_worse.noisier.bound": (
+            " Questa esecuzione ha variato più del riferimento, quindi il tasso "
+            "qui sopra può essere sottostimato, e non è più un limite superiore."
+        ),
         "false_worse.drop.floor": (
             " Il controllo è riportato peggiorato quando il suo punteggio "
             "scende più di {drop} sotto quello del riferimento (il suo "
@@ -4103,6 +4208,16 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "false_worse.run.replayed": (
             " Alcuni campioni del riferimento sono stati giudicati di nuovo su "
             "risposte salvate: il conteggio vero è più alto."
+        ),
+        "false_worse.run.noisier.one": (
+            " 1 di quei controlli ha variato in questa esecuzione più che nel "
+            "riferimento: il suo tasso, e la sua parte di questo conteggio, sono "
+            "sottostimati."
+        ),
+        "false_worse.run.noisier.many": (
+            " {noisier} di quei controlli hanno variato in questa esecuzione più "
+            "che nel riferimento: i loro tassi, e la loro parte di questo "
+            "conteggio, sono sottostimati."
         ),
         "false_worse.run.none": (
             "Nessun controllo di questo confronto ha un pavimento di rumore, "
@@ -4683,6 +4798,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Nell'esecuzione più recente e non più dichiarati dalla suite: {cases}."
         ),
         "view.where.worse_than_reference.title": "Peggio del riferimento",
+        "view.where.worse_than_reference.none.title": (
+            "Non verde rispetto al riferimento"
+        ),
         "view.where.worse_than_reference.say": (
             "L'esecuzione più recente della suite {suite} esce 0, e "
             "l'esecuzione più recente, confrontata con il riferimento, esce "

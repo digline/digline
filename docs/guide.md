@@ -722,6 +722,18 @@ In `--json` the same facts are the keys `noise_false_worse`,
 `noise_degrees_of_freedom`, `smallest_reported_drop` and their companions, on
 each row, and `expected_false_worse` for the run.
 
+**The rate assumes a run as noisy as its baseline.** Beside it the reading gives
+the spread of the samples on both sides, and where the run's is the larger it
+says that the rate understates. In a clean run that is so for about half of the
+checks, by chance, so the line is a reason to read the rate as low, not a
+finding.
+
+**The checks of one case are not independent.** They read the same answer, so
+one unusual answer can move several of them together. The expected count stays
+right on average, and the reds come in clusters: more runs with none, and more
+runs with several at once, on one case. Several reds on one case are nearer to
+one piece of evidence than to several.
+
 ## 5. The threshold goes where the system is
 
 The tolerance is about movement. The threshold is about level, and it is decided

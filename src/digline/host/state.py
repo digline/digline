@@ -28,6 +28,7 @@ from pathlib import Path
 from types import ModuleType
 
 from digline.core.declared import NotPassing, not_passing
+from digline.core.gate import CauseOfOne, causes_of_one_alone
 from digline.core.run import AcceptedContradiction, Exclusion
 from digline.host.importing import imported_since
 from digline.host.listing import suite_runs
@@ -84,6 +85,9 @@ class SuiteState:
     #: What the reference does not pass, in the sentence `compare` says on
     #: every comparison against it. (ADR 0072 §6)
     reference_failing: NotPassing = NotPassing()
+    #: Why the newest run's own code is 1, empty where it is not: said
+    #: beside the code. (ADR 0012 §2, as amended 2026-12-17)
+    newest_causes: tuple[CauseOfOne, ...] = ()
 
 
 def suite_state(
@@ -134,6 +138,7 @@ def suite_state(
         reviewed=reviewed_counts(suite.cases),
         idle_checks=idle_checks(suite),
         newest=newest,
+        newest_causes=() if not runs else causes_of_one_alone(runs[-1][1]),
         baseline_key=listed.baseline_key,
         baseline_refused=listed.baseline_refused,
         promoted_at=None if reference is None else reference.promoted_at,

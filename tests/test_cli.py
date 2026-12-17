@@ -519,6 +519,8 @@ COMPARE_KEYS = {
     # ADR 0090 §4: the run's expected count of false alarms, the sum of each
     # sampled check's rate. Read, never an exit code.
     "expected_false_worse",
+    # ADR 0012 §2, as amended 2026-12-17: why `exit_code` is 1.
+    "exit_one_causes",
 }
 
 

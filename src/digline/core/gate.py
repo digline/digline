@@ -1,4 +1,4 @@
-"""The causes of exit code 2, written once for every reader of them.
+"""The causes of exit codes 1 and 2, written once for every reader of them.
 
 `2` says the numbers beside it are not what they look like: a case could not be
 judged, a calibration case left its band, a pinned file drifted, a pin lost its
@@ -19,23 +19,35 @@ Here and not beside either reader, because they sit in two layers that cannot
 import each other: `exit_code` is in `wire`, promotion's write step in `store`,
 and `core` is the one layer both may import (`tests/test_layering.py`). Pure,
 like everything here: no I/O, no clock.
+
+**The causes of 1 are here for the same reason, and for one more.** Every
+reading derived by itself why a run exits 1, most of them from `worse` alone,
+and twice one said nothing got worse beside a 1. `causes_of_one` is the one
+answer: `exit_code()` returns 1 where it is not empty, and the report, the
+run list, `where` and `log` say what it names. (ADR 0012 §2, as amended
+2026-12-17)
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from digline.core.calibration import scale_lost
 from digline.core.declared import Declared, nothing_judged
+from digline.core.reviewed import contradicted
 
 if TYPE_CHECKING:
     from digline.core.compare import AssertionDelta, Comparison
     from digline.core.run import CaseResult, Run
 
 __all__ = [
+    "CauseOfOne",
     "CauseOfTwo",
+    "FactsOfOne",
     "awaiting_unjudged",
     "case_judged",
+    "causes_of_one",
+    "causes_of_one_alone",
     "causes_of_two",
     "pins_implicated",
     "unjudged_cases",
@@ -52,6 +64,68 @@ type CauseOfTwo = Literal[
     "nothing_judged",
     "unpaired",
 ]
+
+
+#: A cause of exit code 1, named as the headline's own field for it is named,
+#: by `CauseOfTwo`'s rule: a check got worse, a canary moved, and the judge
+#: contradicted a person about a reviewed answer, in either direction.
+type CauseOfOne = Literal[
+    "worse",
+    "canary_moved",
+    "reviewed_passed_no",
+    "reviewed_failed_yes",
+]
+
+
+class FactsOfOne(Protocol):
+    """The four facts the causes of 1 are read from. `Headline` has them, and
+    so does `RecordedOutcome`, the register's copy of a headline, where the
+    two counts are `None` on a line from before they were recorded.
+
+    Properties and not attributes, because both are frozen."""
+
+    @property
+    def worse(self) -> bool: ...
+    @property
+    def canary_moved(self) -> bool: ...
+    @property
+    def reviewed_passed_no(self) -> int | None: ...
+    @property
+    def reviewed_failed_yes(self) -> int | None: ...
+
+
+def causes_of_one(facts: FactsOfOne) -> tuple[CauseOfOne, ...]:
+    """Every cause of exit code 1 that holds, in the order `exit_code` has
+    always read them. Empty when none does, and `exit_code` returns 1 exactly
+    where it is not: it calls this, so a reading that names these causes
+    cannot disagree with the number. (ADR 0012 §2, as amended 2026-12-17)
+
+    **A moved canary is not a worsening.** Its cause is named apart from
+    `worse`, and what a reading says of it is that the measure is not reliable.
+    (ADR 0016 §5)"""
+    causes: list[CauseOfOne] = []
+    if facts.worse:
+        causes.append("worse")
+    if facts.canary_moved:
+        causes.append("canary_moved")
+    if facts.reviewed_passed_no:
+        causes.append("reviewed_passed_no")
+    if facts.reviewed_failed_yes:
+        causes.append("reviewed_failed_yes")
+    return tuple(causes)
+
+
+def causes_of_one_alone(run: Run) -> tuple[CauseOfOne, ...]:
+    """The causes of 1 a run carries with nothing to compare it against: the
+    judge contradicted a person, whose verdict needs no reference. The other
+    two are relations. What `run_exit_code` reads. (ADR 0059 §1)"""
+    directions = {found.direction for found in contradicted(run)}
+    causes: list[CauseOfOne] = []
+    if "passed_no" in directions:
+        causes.append("reviewed_passed_no")
+    if "failed_yes" in directions:
+        causes.append("reviewed_failed_yes")
+    return tuple(causes)
 
 
 def case_judged(case: CaseResult) -> bool:

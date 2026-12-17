@@ -94,6 +94,7 @@ from digline.core.calibration import scale_lost
 from digline.core.capture import capture_id
 from digline.core.compare import compare
 from digline.core.declared import cases_changed
+from digline.core.gate import CauseOfOne, causes_of_one, causes_of_one_alone
 from digline.core.recording import Recording, instant_of
 from digline.core.reviewed import contradicted
 from digline.core.run import Run, key_of
@@ -212,11 +213,18 @@ def where(
     runs = runs_of(store, tenant, suite)
     newest = runs[-1][1] if runs else None
     replayed_from = None if newest is None else newest.rejudged_from
+    measured = None if replayed_from is None else _newest_measured(store, suite, runs)
     return replace(
         found,
         replayed_from=replayed_from,
-        measured=(
-            None if replayed_from is None else _newest_measured(store, suite, runs)
+        measured=(None if measured is None else measured[:3]),
+        measured_causes=() if measured is None else measured[3],
+        # Beside the code and only where the state read one, so the two are
+        # of one run. (ADR 0012 §2, as amended 2026-12-17)
+        causes=(
+            ()
+            if newest is None or found.exit_code is None
+            else causes_of_one_alone(newest)
         ),
         idle_checks=idle_checks(suite),
         series=series_of_newest(store, tenant, runs[-1][1] if runs else None),
@@ -391,20 +399,20 @@ def _state(
             exit_code=code,
         )
     reference = store.read_baseline(tenant, suite.name)
-    against, worse = (
-        (0, 0)
-        if reference is None
-        else _code_and_count(compared(newest, reference, suite, locale="en"))
+    reading = (
+        None if reference is None else compared(newest, reference, suite, locale="en")
     )
-    if against != 0:
+    against = 0 if reading is None else reading.exit_code
+    if reading is not None and against != 0:
         return Where(
             "worse_than_reference",
             tenant,
-            count=worse,
+            count=reading.regressed,
             suite=suite.name,
             run_key=key,
             exit_code=code,
             compared_exit_code=against,
+            compared_causes=reading.causes,
         )
     return Where(
         "nothing_to_do",
@@ -420,34 +428,35 @@ def _state(
 
 def _newest_measured(
     store: FileResultStore, suite: Suite, runs: list[tuple[str, Run]]
-) -> tuple[str, int, bool] | None:
-    """The newest run that asked the target, its exit code, and whether that
+) -> tuple[str, int, bool, tuple[CauseOfOne, ...]] | None:
+    """The newest run that asked the target, its exit code, whether that
     code is the one compared with the reference, `digline compare`'s, or the
-    run's alone where no reference stands. `None` where every run is a
-    replay."""
+    run's alone where no reference stands, and why it is 1 where it is.
+    `None` where every run is a replay."""
     measured = [(key, run) for key, run in runs if run.rejudged_from is None]
     if not measured:
         return None
     key, run = measured[-1]
     reference = store.read_baseline(suite.tenant, suite.name)
     if reference is None:
-        return key, run_exit_code(run, declared=suite.declared()), False
-    return key, compared(run, reference, suite, locale="en").exit_code, True
+        code = run_exit_code(run, declared=suite.declared())
+        return key, code, False, causes_of_one_alone(run)
+    reading = compared(run, reference, suite, locale="en")
+    return key, reading.exit_code, True, reading.causes
 
 
 @dataclass(frozen=True, slots=True)
 class Compared:
     """`digline compare`'s answer for one run against the reference: its
-    exit code, how many checks got worse, and the sentence it prints first,
-    in the locale asked for."""
+    exit code, how many checks got worse, the sentence it prints first, in the
+    locale asked for, and why the code is 1 where it is: `regressed` alone
+    does not say it, since a canary that moved and a judge that contradicted
+    a person exit 1 with none. (ADR 0012 §2, as amended 2026-12-17)"""
 
     exit_code: int
     regressed: int
     sentence: str
-
-
-def _code_and_count(reading: Compared) -> tuple[int, int]:
-    return reading.exit_code, reading.regressed
+    causes: tuple[CauseOfOne, ...] = ()
 
 
 def compared(
@@ -465,7 +474,12 @@ def compared(
     head = headline(
         compare(run, reference), run, reference, locale=locale, declared=declared
     )
-    return Compared(exit_code(head), head.counts.get("regressed", 0), head.sentence)
+    return Compared(
+        exit_code(head),
+        head.counts.get("regressed", 0),
+        head.sentence,
+        causes_of_one(head),
+    )
 
 
 def _suites_ran(store: FileResultStore, tenant: str) -> tuple[SuiteState, ...]:
@@ -487,6 +501,11 @@ def _suites_ran(store: FileResultStore, tenant: str) -> tuple[SuiteState, ...]:
             continue
         key, newest = runs[-1]
         reference = store.read_baseline(tenant, name)
+        reading = (
+            None
+            if reference is None
+            else compared(newest, reference, None, locale="en")
+        )
         found.append(
             SuiteState(
                 name=name,
@@ -494,11 +513,9 @@ def _suites_ran(store: FileResultStore, tenant: str) -> tuple[SuiteState, ...]:
                 run_key=key,
                 exit_code=run_exit_code(newest, declared=None),
                 reference=reference is not None,
-                compared_exit_code=(
-                    None
-                    if reference is None
-                    else compared(newest, reference, None, locale="en").exit_code
-                ),
+                compared_exit_code=None if reading is None else reading.exit_code,
+                causes=causes_of_one_alone(newest),
+                compared_causes=() if reading is None else reading.causes,
             )
         )
     return tuple(found)

@@ -196,7 +196,9 @@ are separate fields — `worse`, `canary_moved`, and `reviewed_passed_no` and
 `reviewed_failed_yes` — because a canary that *improved* is a changed model
 too, and calling that "worse" would be a sentence nobody could reconcile with
 the number beside it. A contradicted reviewed answer exits `1` with no
-reference at all: the expected verdict is the person's.
+reference at all: the expected verdict is the person's. `--json` names the
+causes that hold in `exit_one_causes`: report those, and for a canary say that
+the measure is not reliable, not that the system got worse.
 
 `2` has six causes: a case could not be judged (`unjudged`), a calibration
 case scored outside its declared band (`scale_lost`), a pinned file drifted

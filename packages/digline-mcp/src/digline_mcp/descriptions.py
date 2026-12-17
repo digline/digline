@@ -77,9 +77,12 @@ that is not an error — it is the first round, and what it needs is a person.""
 COMPARE = """\
 A run against the baseline. Answers: did it get worse?
 
-`exit_code` is the contract. 0 proceed. 1 stop and report what got worse. 2 stop
-— the run could not be judged, and nothing downstream of it is meaningful,
-including any conclusion you were about to draw from the green checks beside it.
+`exit_code` is the contract. 0 proceed. 1 stop and report why: a check got worse,
+a canary moved, or the judge contradicted a person. `exit_one_causes` names
+which. A canary that moved says the measure is not reliable, not that the system
+got worse. 2 stop — the run could not be judged, and nothing downstream of it is
+meaningful, including any conclusion you were about to draw from the green
+checks beside it.
 
 A movement inside the baseline's measured interval is reported as `unchanged`,
 with `within_noise` on the delta. That explains a comparison and excuses
@@ -183,7 +186,8 @@ when there is not — `reading` says which. `run_key` names the run read, and
 `baseline_key` the reference where `reading` is `comparison`.
 
 `exit_code` is the contract, exactly as on `compare`: 0 proceed, 1 stop and
-report what got worse, 2 stop because nothing downstream is meaningful.
+report why, which `exit_one_causes` names, 2 stop because nothing downstream is
+meaningful.
 
 The facts carry no prose and no judge's words. Do not reconstruct a verdict the
 exit code does not state, and do not read a single run as a trend: a reading is

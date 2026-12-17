@@ -27,6 +27,7 @@ from digline.core import (
     AssertionDelta,
     CaseResult,
     CasesChanged,
+    CauseOfOne,
     CauseOfTwo,
     Causes,
     CheckAgreement,
@@ -61,6 +62,7 @@ from digline.core import (
     budget_exceedances,
     case_count,
     case_judged,
+    causes_of_one,
     causes_of_two,
     checked_denominator,
     contradicted,
@@ -1118,13 +1120,62 @@ def _flipped(delta: AssertionDelta) -> bool:
     )
 
 
-def _judge_flips(comparison: Comparison) -> int:
+def _judge_flips(comparison: Comparison, run: Run) -> int:
     """The checks that measure the judge, on a reviewed answer or a calibration
-    case, that passed in the reference and fail now. Counted apart from the
-    system's checks (ADR 0059 §1, ADR 0024 §4.4), and read by the headline's
-    sentence and the report's answer alike, so neither says *nothing got
-    worse* beside them. (P-1929)"""
-    return sum(1 for d in comparison.deltas if d.instrument and _flipped(d))
+    case, that passed in the reference and fail now, where failing is wrong.
+    Counted apart from the system's checks (ADR 0059 §1, ADR 0024 §4.4), and
+    read by the headline's sentence and the report's answer alike, so neither
+    says *nothing got worse* beside them. (P-1929)
+
+    **Where failing is wrong**, because on these rows a failure is not one by
+    itself: a judge that now fails an answer a person said no to has come to
+    agree with the person, and a calibration score may cross its check's
+    threshold inside its declared band. So a reviewed answer counts where the
+    judge contradicts the person, and a calibration case where it left its
+    band, which are the two facts their gates read."""
+    against = {(c.case_id, c.assertion_id) for c in contradicted(run)}
+    lost = {(item.case_id, item.check) for item in scale_lost(run)}
+    return sum(
+        1
+        for d in comparison.deltas
+        if _flipped(d)
+        and d.current is not None
+        and (
+            (d.reviewed and (d.case_id, d.current.assertion_id) in against)
+            or (d.calibration and (d.case_id, d.assertion) in lost)
+        )
+    )
+
+
+def exit_one_why(
+    causes: Sequence[CauseOfOne] | None, locale: Locale, *, worse: bool = True
+) -> str:
+    """Why a run exits 1, in a few words a line can carry beside the number,
+    or nothing where no cause holds. `None` is *not recorded*, which a register
+    line from before the causes were is, and it is said. `worse=False` leaves
+    out the check that got worse, for a line that already counts them.
+
+    Every place that prints the number and not the sentence says this beside
+    it: the run list, `where`, the state of a suite and `log`. (ADR 0012 §2,
+    as amended 2026-12-17)"""
+    if causes is None:
+        return phrase(locale, "exit_one.unrecorded")
+    # The two directions of a contradiction are one reason here: which way it
+    # went is said where the answers are named.
+    keys = dict.fromkeys(
+        "contradicted" if cause.startswith("reviewed") else cause
+        for cause in causes
+        if worse or cause != "worse"
+    )
+    return "; ".join(phrase(locale, f"exit_one.{key}") for key in keys)
+
+
+def exit_said(
+    code: int | None, causes: Sequence[CauseOfOne] | None, locale: Locale
+) -> str:
+    """An exit code as a sentence says it: `0`, `2`, or `1 (why)`."""
+    why = exit_one_why(causes, locale) if code == 1 else ""
+    return phrase(locale, "exit_one.said", code=code, why=why) if why else str(code)
 
 
 def headline(
@@ -1186,7 +1237,7 @@ def headline(
     # from pass to fail did get worse, and *Nothing got worse* beside it is
     # false. A suite of reviewed answers alone has no other check to compare,
     # and said it over a red gate. (P-1929)
-    judge_flips = _judge_flips(comparison)
+    judge_flips = _judge_flips(comparison, run)
     if regressed == 0 and judge_flips:
         worse_text = phrase(
             locale,
@@ -2905,7 +2956,9 @@ def _canary_fact(comparison: Comparison, locale: Locale) -> str:
         before=fmt_score(first.baseline.score.score),
         after=fmt_score(first.current.score.score),
         beyond=beyond,
-    )
+        # And what it means for the numbers around it: it exits 1, and it is
+        # the measure that is in question, not the system that got worse.
+    ) + phrase(locale, "fact.canary.unreliable")
 
 
 def echoed_model(deltas: Sequence[ConfigDelta]) -> str | None:
@@ -3256,6 +3309,18 @@ def false_worse_sentence(reading: FalseWorse, *, locale: Locale) -> str:
     text = phrase(locale, f"false_worse.rate{bound}{rare}", rate=times)
     if reading.replayed:
         text += phrase(locale, "false_worse.replayed")
+    # The rate assumes a run as noisy as the reference, so both spreads are
+    # said where it is, and that it is too low where the run's is larger.
+    # (ADR 0090, as noted 2026-12-17)
+    if reading.reference_sd is not None and reading.run_sd is not None:
+        text += phrase(
+            locale,
+            "false_worse.spreads",
+            reference=fmt_score(reading.reference_sd),
+            run=fmt_score(reading.run_sd),
+        )
+    if reading.noisier:
+        text += phrase(locale, f"false_worse.noisier{bound}")
     text += phrase(locale, "false_worse.flips")
     text += phrase(
         locale,
@@ -3290,6 +3355,12 @@ def expected_false_worse_sentence(
         text += phrase(locale, "false_worse.run.bounded", bounded=expected.bounded)
     if expected.replayed:
         text += phrase(locale, "false_worse.run.replayed")
+    if expected.noisier:
+        text += phrase(
+            locale,
+            f"false_worse.run.noisier.{_many(expected.noisier)}",
+            noisier=expected.noisier,
+        )
     return text
 
 
@@ -4314,8 +4385,15 @@ def render_html(
     # *Did it get worse? No* beside a check that measures the judge and went
     # from pass to fail would deny what the sentence under it says. `worse`
     # stays the system's, as the key is. (P-1929)
-    got_worse = head.worse or _judge_flips(comparison) > 0
+    got_worse = head.worse or _judge_flips(comparison, run) > 0
     answer = phrase(locale, "answer.yes" if got_worse else "answer.no")
+    # A canary that moved leaves the answer *No*: it says the model may have
+    # changed, not that the system got worse (ADR 0016 §5). But the pair exits
+    # 1, so the block is never the fine one: with neither modifier it makes
+    # no claim, and the cause is said in it. (ADR 0012 §2, as amended
+    # 2026-12-17)
+    causes = causes_of_one(head)
+    style = " worse" if got_worse else "" if causes else " fine"
     tally = "".join(
         f"<li>{escape(phrase(locale, f'tally.{outcome}'))} "
         f"<b>{head.counts[outcome]}</b></li>"
@@ -4337,6 +4415,22 @@ def render_html(
         for s in SECTIONS
     )
     code = "" if exit_code is None else _exit_lines(exit_code, head, locale)
+    dropped = any(d.outcome == "regressed" for d in comparison.moved_canaries)
+    why = "".join(
+        f"<p>{escape(line)}</p>\n"
+        for line in _cause_lines(causes, locale, canary_dropped=dropped)
+    )
+    # The judge against a person has a count of its own, and only where
+    # there is one: the tally beside it is the system's checks.
+    disagreed = contradicted_answers(contradicted(run))
+    judge_tally = (
+        f"<p>{escape(phrase(locale, 'answer.tally.judge'))}</p>\n"
+        f'<ul class="tally judge"><li>'
+        f"{escape(phrase(locale, 'tally.contradicted'))} "
+        f"<b>{disagreed}</b></li></ul>\n"
+        if disagreed
+        else ""
+    )
     title = phrase(locale, "document.title", suite=comparison.suite)
     aggregates = _aggregates(
         run, locale, reasons=head.reasons_available, worse=head.worse
@@ -4354,12 +4448,15 @@ def render_html(
         "<body>\n"
         f"<h1>{escape(title)}</h1>\n"
         f'<dl class="meta">{_meta(comparison, run, baseline, locale)}</dl>\n'
-        f'<section class="answer {"worse" if got_worse else "fine"}">\n'
+        f'<section class="answer{style}">\n'
         f'<p class="verdict">{escape(phrase(locale, "answer.question"))} '
         f"{escape(answer)}</p>\n"
         f"{code}"
+        f"{why}"
         f"<p>{escape(head.sentence)}</p>\n"
+        f"<p>{escape(phrase(locale, 'answer.tally.system'))}</p>\n"
         f'<ul class="tally">{tally}</ul>\n'
+        f"{judge_tally}"
         "</section>\n"
         f"{aggregates}\n"
         # Directly under the aggregates, because it is about them: the reader
@@ -4399,7 +4496,8 @@ def _exit_lines(code: int, head: Headline, locale: Locale) -> str:
     worse they are what decides it, and the line names their section; every
     other code is said by the sentence that follows, which is the one
     `compare` prints. Neither a check's pass or fail now nor an uncertain
-    verdict decides it, and the line says so."""
+    verdict decides it, and the line says so. A 1 that no check got worse
+    for has its causes said under it, by `_cause_lines`."""
     worse = head.counts.get("regressed", 0) > 0 and code == 1
     decides = (
         phrase(
@@ -4419,6 +4517,29 @@ def _exit_lines(code: int, head: Headline, locale: Locale) -> str:
         f'<p class="exit">{escape(phrase(locale, "answer.exit", code=code))}</p>\n'
         f"<p>{escape(decides)}</p>\n"
     )
+
+
+def _cause_lines(
+    causes: Sequence[CauseOfOne], locale: Locale, *, canary_dropped: bool
+) -> list[str]:
+    """What exits 1 beside or without a check that got worse, a sentence
+    each, for the report's answer: a canary that moved, and a judge that
+    contradicted a person. Said with or without the code, because the answer
+    above may read *No*. (ADR 0012 §2, as amended 2026-12-17)
+
+    `canary_dropped` is whether a canary's own check is among those that got
+    worse: a canary is counted in the tally (ADR 0016 §2), so one whose score
+    dropped makes the answer *Yes*, and the line says where that comes from."""
+    lines: list[str] = []
+    if "canary_moved" in causes:
+        dropped = phrase(locale, "answer.cause.canary_dropped")
+        lines.append(
+            phrase(locale, "answer.cause.canary_moved")
+            + (dropped if canary_dropped else "")
+        )
+    if "reviewed_passed_no" in causes or "reviewed_failed_yes" in causes:
+        lines.append(phrase(locale, "answer.cause.contradicted"))
+    return lines
 
 
 # --------------------------------------------------------------------------- #
