@@ -43,8 +43,9 @@ notes under them are this file, verbatim.
   with a noise floor, the rate at which it is reported worse when nothing
   changed and the smallest drop it reports, and for the run the expected
   count. The spread of the samples is given for the reference and for the
-  run, and a line says that the rate understates where the run's is larger.
-  Nothing is stated on a reviewed answer or a calibration case, which
+  run. Where the whole run was noisier than its reference, one sentence says
+  so, and that the rates understate; it needs at least five cases, and its
+  absence does not prove the noise is the same. Nothing is stated on a reviewed answer or a calibration case, which
   measure the judge. Added keys, listed in `docs/api.md`.
 - **The reasons of an exit 1 in `--json`:** `exit_one_causes` on `compare`,
   `explain` and `log`'s register lines, `run_exit_one_causes` and

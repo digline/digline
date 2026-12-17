@@ -1266,19 +1266,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "false_worse.flips": (
             " A drop from pass to fail is reported whatever this number says."
         ),
-        # The two spreads the rate rests on, and that it is too low where the
-        # run's is the larger. Nothing is computed from the run's. (ADR 0090, as
-        # noted 2026-12-17)
+        # The two spreads, as numbers. Which side is noisier is said once, for
+        # the run, under `false_worse.run`. (ADR 0090 §4, as amended
+        # 2026-12-17)
         "false_worse.spreads": (
             " The standard deviation of its judged samples is {reference} in the "
             "reference and {run} in this run."
-        ),
-        "false_worse.noisier": (
-            " This run varied more than the reference, so the rate above understates."
-        ),
-        "false_worse.noisier.bound": (
-            " This run varied more than the reference, so the rate above may "
-            "understate, and is no longer an upper bound."
         ),
         "false_worse.drop.floor": (
             " The check is reported worse when its score falls more than "
@@ -1327,13 +1320,25 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             " Some of the reference's samples were judged again over stored "
             "answers, so the real count is higher."
         ),
-        "false_worse.run.noisier.one": (
-            " 1 of those checks varied more in this run than in the reference, "
-            "so its rate, and its share of this count, understates."
+        "false_worse.run.noisier": (
+            " This run's samples varied more than the reference's, read over "
+            "{cases} cases, so this count and the rates below understate. Where "
+            "nothing changed, this sentence appears in at most about 5 runs in "
+            "100."
         ),
-        "false_worse.run.noisier.many": (
-            " {noisier} of those checks varied more in this run than in the "
-            "reference, so their rates, and their share of this count, understate."
+        "false_worse.run.noise.too_few_cases": (
+            " There were not enough cases to say whether this run's samples "
+            "varied more than the reference's: {cases} could be read, and it "
+            "takes {fewest}."
+        ),
+        "false_worse.run.noise.unequal_samples": (
+            " Whether this run's samples varied more than the reference's is not "
+            "said: some checks were not judged the same number of times in both."
+        ),
+        "false_worse.run.varied": (
+            " Checks whose samples varied in this run and were all equal in the "
+            "reference: {run}; the other way round: {reference}. A small "
+            "difference between the two happens by chance."
         ),
         "false_worse.run.none": (
             "No check in this comparison has a noise floor, so no count of "
@@ -4147,14 +4152,6 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             " La deviazione standard dei suoi campioni giudicati è {reference} "
             "nel riferimento e {run} in questa esecuzione."
         ),
-        "false_worse.noisier": (
-            " Questa esecuzione ha variato più del riferimento, quindi il tasso "
-            "qui sopra è sottostimato."
-        ),
-        "false_worse.noisier.bound": (
-            " Questa esecuzione ha variato più del riferimento, quindi il tasso "
-            "qui sopra può essere sottostimato, e non è più un limite superiore."
-        ),
         "false_worse.drop.floor": (
             " Il controllo è riportato peggiorato quando il suo punteggio "
             "scende più di {drop} sotto quello del riferimento (il suo "
@@ -4209,15 +4206,26 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             " Alcuni campioni del riferimento sono stati giudicati di nuovo su "
             "risposte salvate: il conteggio vero è più alto."
         ),
-        "false_worse.run.noisier.one": (
-            " 1 di quei controlli ha variato in questa esecuzione più che nel "
-            "riferimento: il suo tasso, e la sua parte di questo conteggio, sono "
-            "sottostimati."
+        "false_worse.run.noisier": (
+            " I campioni di questa esecuzione hanno variato più di quelli del "
+            "riferimento, letti su {cases} casi: questo conteggio e i tassi qui "
+            "sotto sono sottostimati. Dove non è cambiato niente, questa frase "
+            "compare in al massimo circa 5 esecuzioni su 100."
         ),
-        "false_worse.run.noisier.many": (
-            " {noisier} di quei controlli hanno variato in questa esecuzione più "
-            "che nel riferimento: i loro tassi, e la loro parte di questo "
-            "conteggio, sono sottostimati."
+        "false_worse.run.noise.too_few_cases": (
+            " Non c'erano abbastanza casi per dire se i campioni di questa "
+            "esecuzione hanno variato più di quelli del riferimento: casi "
+            "leggibili {cases}, e ne servono {fewest}."
+        ),
+        "false_worse.run.noise.unequal_samples": (
+            " Non si dice se i campioni di questa esecuzione hanno variato più "
+            "di quelli del riferimento: alcuni controlli non sono stati "
+            "giudicati lo stesso numero di volte nei due."
+        ),
+        "false_worse.run.varied": (
+            " Controlli con campioni che hanno variato in questa esecuzione ed "
+            "erano tutti uguali nel riferimento: {run}; al contrario: "
+            "{reference}. Una piccola differenza fra i due capita per caso."
         ),
         "false_worse.run.none": (
             "Nessun controllo di questo confronto ha un pavimento di rumore, "

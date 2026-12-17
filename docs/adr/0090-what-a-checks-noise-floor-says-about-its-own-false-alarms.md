@@ -209,13 +209,92 @@ computed:
   calibration case's. Being reported worse is a count of the system's checks,
   and those rows are not in it, so a rate there had no meaning. The reading is
   absent, never zero.
-- **The run's spread is said beside the reference's.** The rate assumes a run
-  as noisy as the reference (§1.2). Where this run's samples varied more, a
-  line says so, and that the stated value understates; for the run, how many
-  of the checks counted did. The floor stays the reference's (ADR 0006 §5).
-- **In a clean run that line is common:** about half of the checks are
-  noisier than their reference by chance alone. It qualifies the rate, and is
-  not a finding about the system.
+- **The run's spread is said beside the reference's**, as two numbers on each
+  check. The rate assumes a run as noisy as the reference (§1.2). The floor
+  stays the reference's (ADR 0006 §5). *The words that went with the numbers
+  were replaced before any release by the amendment below.*
+
+*Amended 2026-12-17 (P-1939), accepted by Alessandro with the prompt that asked
+for it.* **Whether the run was noisier than its reference is said once, for the
+run.** The note above first added a line per check, and a count of the checks
+noisier than their reference. About half of the checks of a clean run are, by
+chance, so neither said anything. Both were removed unreleased.
+
+**The rule.**
+
+- **One number per case:** the sum, over its checks, of `ln(s²_run / s²_ref)`,
+  where `s²` is the variance of the judged samples on each side. Read from the
+  two standard deviations as stored, at six decimals. The checks of a case read
+  the same answer and move together, so they make one piece of evidence.
+- **A signed-rank test on the cases,** one-sided, at 5%. If the two sides are
+  equally noisy, swapping them changes nothing, so each number is as likely to
+  be positive as negative, whatever the shape of the noise and however the
+  checks of a case move together. The reference distribution is counted over
+  every way of signing the sizes observed, so ties do not break it.
+- **The normal approximation is used only past 100 cases.** At 100 the exact
+  count takes about a hundredth of a second, and it grows with the cube of the
+  cases. The approximation's level at 101 cases is 5.0%, with no ties or with
+  sizes tied by twos or tens, and 5.5% if every size is the same.
+- **A case whose number is exactly zero leaves the test.**
+- **At least five cases.** Five numbers all positive happen by chance 1 time in
+  32; four, 1 time in 16, so four cases can never reach 5%. Below five the
+  sentence does not appear, and the report says there were not enough cases.
+- **The same number of judged samples on both sides,** for every check read.
+  With different numbers, swapping the two sides is no longer neutral. The
+  sentence does not appear, and the report says why.
+
+**Which checks are read:** those of the system that declare a floor and have at
+least two judged samples on both sides. A check whose samples are all equal on
+one side has no ratio and leaves its case's sum, and so does one whose samples
+are all 0 or 1 on one side, because that variance only restates the mean. Each
+reason is applied **to either side alike**: leaving a check out for what the
+reference alone shows would make the run look noisier by construction. A case
+with no check left is not read.
+
+**The checks that were still on one side are counted, both ways:** how many
+varied in this run and not in the reference, and how many the other way round.
+No probability is attached. On scores that move in steps, a clean run has some
+of each by chance, and the report says so.
+
+**What it assumes.** The cases are independent of each other, and the number of
+judged samples is the same on both sides. It assumes no normal noise.
+
+**What its silence means:** nothing. It is not evidence that the noise is the
+same.
+
+**Measured.** Simulated runs, 8000 per setting, with no model called; 20 checks
+in 20, 10 or 5 cases; scores rounded to steps of 0.05, 0.10, 0.25 or 0.50; a
+judge with regular noise, and one that jumps five times as far on one sample in
+ten; checks of a case independent, half correlated or moving as one.
+
+| Judged samples | Says *noisier* when nothing changed, at most | Sees noise ×1.5 | Sees noise ×2 |
+|---|---|---|---|
+| 3 | 4.0% | 0–59% | 0–94% |
+| 5 | 5.0% | 4–89% | 15–100% |
+| 10 | 5.2% | 34–100% | 72–100% |
+
+The simulation's own error near 5% is about 0.24 points, so 5.2% is compatible
+with 5%. The two columns on the right are for steps of 0.05 and 0.10, over all
+the runs, those with too few cases included. How much the rule sees depends on
+the suite: more cases and more samples help, and coarse scores with few samples
+leave it almost blind.
+
+**The rule tried first, and why it was dropped.** It summed `ln(s²_run /
+s²_ref)` over the checks, took each term's variance as `2·trigamma((K−1)/2)`,
+which is right for normal noise, counted the checks of a case as moving
+together, and spoke above the 95th percentile of a normal. On runs where
+nothing changed it spoke, at most:
+
+| Judged samples | Regular noise | A judge that sometimes jumps |
+|---|---|---|
+| 3 | 0.7% | 2.2% |
+| 5 | 4.2% | 10.0% |
+| 10 | 6.2% | 18.2% |
+
+A judge that sometimes jumps makes the variance of a few samples far less stable
+than that formula says, and with one check per case nothing offsets it. It could
+speak from a single case, where the rule kept needs five. That is what the
+guarantee costs.
 
 ### 5. The t tail, in pure code
 
@@ -268,12 +347,17 @@ were added under `OUTPUT_VERSION = 2` for ADR 0050:
 
 *Added 2026-12-17 (P-1933):* `false_worse_reference_sd` and
 `false_worse_run_sd`, a number or `null`, the standard deviation of the judged
-samples on each side, and `noisier`, an integer, on the object below. On a row
-about the judge every key of the table is `null`, and the two booleans `false`.
+samples on each side. On a row about the judge every key of the table is `null`, and the two booleans `false`.
 
 And `expected_false_worse`, an object `{count, of, bounded, replayed}`, on
 `compare --json` in every shape and on `explain --json`, `null` there where
 the reading is not a comparison.
+
+*Added 2026-12-17 (P-1939):* `run_noise`, on that object, is the reading of §4
+as amended: `{state, reason, cases, varied_only_in_run,
+varied_only_in_reference}`. `state` is `"noisier"`, `"not_detected"` or
+`"not_assessable"`; `reason` is `"too_few_cases"` or `"unequal_samples"` where
+it is `"not_assessable"`, and `null` elsewhere.
 
 *Changed from the draft at acceptance.* The draft named five keys. Three were
 added because a program reads what a person reads: `noise_false_worse_bound`

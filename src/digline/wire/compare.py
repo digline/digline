@@ -90,8 +90,8 @@ def false_worse_json(reading: FalseWorse | None) -> dict[str, object]:
     half the time. Flips are in none of it.
 
     `false_worse_reference_sd` and `false_worse_run_sd` are the standard
-    deviations of the judged samples on each side: where the run's is larger
-    the stated rate is too low. Nothing is computed from the second. A row
+    deviations of the judged samples on each side. One check's two are too few
+    samples to say which is noisier: `run_noise` says it for the run. A row
     about the judge, a reviewed answer or a calibration case, carries no
     reading, so all of it is `null`. (ADR 0090, as noted 2026-12-17)"""
     if reading is None:
@@ -119,13 +119,20 @@ def expected_false_worse_json(comparison: Comparison) -> dict[str, object]:
 
 def expected_json(expected: ExpectedFalseWorse) -> dict[str, object]:
     """`ExpectedFalseWorse` on the wire, one shape for `compare` and
-    `explain`. (ADR 0090, decision d)"""
+    `explain`. `run_noise` is `RunNoise`: where its `state` is `noisier`,
+    `count` is too low. (ADR 0090, decision d; §4, as amended 2026-12-17)"""
     return {
         "count": expected.count,
         "of": expected.of,
         "bounded": expected.bounded,
         "replayed": expected.replayed,
-        "noisier": expected.noisier,
+        "run_noise": {
+            "state": expected.noise.state,
+            "reason": expected.noise.reason,
+            "cases": expected.noise.cases,
+            "varied_only_in_run": expected.noise.only_in_run,
+            "varied_only_in_reference": expected.noise.only_in_reference,
+        },
     }
 
 

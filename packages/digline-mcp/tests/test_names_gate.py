@@ -288,6 +288,10 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.deltas[].smallest_reported_drop_from": ("a", gate.word()),
         "$.facts[].false_worse_reason": ("a", gate.word()),
         "$.facts[].smallest_reported_drop_from": ("a", gate.word()),
+        # Whether the run was noisier than its reference and why that cannot
+        # be told: two of digline's own closed vocabularies. (ADR 0090 §4)
+        "$.expected_false_worse.run_noise.state": ("a", gate.word()),
+        "$.expected_false_worse.run_noise.reason": ("a", gate.word()),
         "$.facts[].outcome": ("a", gate.word()),
         "$.facts[].scope": ("a", gate.word()),
         "$.reading": ("a", gate.word()),
