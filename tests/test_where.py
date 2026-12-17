@@ -449,6 +449,7 @@ def test_a_run_worse_than_the_reference(root: Path) -> None:
     found = read(root)
     assert (found.state, found.exit_code) == ("worse_than_reference", 0)
     assert (found.compared_exit_code, found.count) == (1, 1)
+    assert (found.causes, found.compared_causes) == ((), ("worse",))
     compared = cli(root, "compare", "--suite", "suites/suite.py", "--run", "latest")
     assert compared.returncode == found.compared_exit_code
 

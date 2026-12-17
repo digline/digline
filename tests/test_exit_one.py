@@ -295,7 +295,7 @@ def stored(root: Path, run: Run) -> FileResultStore:
 
 
 @combinations
-def test_where_and_explain_read_the_causes_off_the_store(
+def test_where_reads_the_causes_off_the_store(
     worse: bool, canary: bool, judge: bool, tmp_path: Path
 ) -> None:
     run = side(NOW, worse=worse, canary=canary, judge=judge)
