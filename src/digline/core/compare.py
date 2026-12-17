@@ -1266,8 +1266,8 @@ class FalseWorse:
 type RunNoiseState = Literal["noisier", "not_detected", "not_assessable"]
 
 #: Why it cannot be: fewer than `signed_ranks.FEWEST_CASES` cases could be
-#: read, or a check was judged a different number of times on the two sides.
-type NoiseUnread = Literal["too_few_cases", "unequal_samples"]
+#: read, once the checks that cannot be are left out.
+type NoiseUnread = Literal["too_few_cases"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -1290,13 +1290,19 @@ class RunNoise:
     A check whose samples are all equal on one side has no ratio and is left
     out of it. `only_in_run` counts those that varied in the run and not in
     the reference, `only_in_reference` the other way round: facts, with no
-    probability, and chance alone gives a few of each."""
+    probability, and chance alone gives a few of each.
+
+    `unequal_samples` counts the checks left out because they were not judged
+    the same number of times on the two sides: an unjudged sample on one of
+    them is enough. Such a check is in neither count above, since more samples
+    vary more often."""
 
     state: RunNoiseState = "not_assessable"
     reason: NoiseUnread | None = "too_few_cases"
     cases: int = 0
     only_in_run: int = 0
     only_in_reference: int = 0
+    unequal_samples: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1778,7 +1784,8 @@ def false_worse(now: Verdict, before: Verdict, *, replayed: bool) -> FalseWorse 
 def _run_noise(deltas: Sequence[AssertionDelta]) -> RunNoise:
     """Whether the run varied more than the reference, over the checks of the
     system that declare a noise floor and have two judged samples or more on
-    both sides. (ADR 0090 §4, as amended 2026-12-17)
+    both sides, and as many on one as on the other. (ADR 0090 §4, as amended
+    2026-12-17)
 
     **Every way a check is left out reads the two sides alike.** The test
     rests on one property: with equal noise, swapping the run and the
@@ -1786,12 +1793,12 @@ def _run_noise(deltas: Sequence[AssertionDelta]) -> RunNoise:
     shows would break it, and the run would look noisier by construction.
     So a check leaves where its samples give no floor **on either side**, by
     the reference's own rule: all equal, or all 0 or 1, where the variance
-    is the mean's and says nothing of its own. The width is the rule's, not
-    the samples'.
+    is the mean's and says nothing of its own. And it leaves where the two
+    sides were not judged the same number of times, whichever has fewer. The
+    width is the rule's, not the samples'.
     """
     by_case: dict[str, list[float]] = {}
-    only_in_run = only_in_reference = 0
-    unequal = False
+    only_in_run = only_in_reference = unequal = 0
     for delta in deltas:
         now, before = delta.current, delta.baseline
         if (
@@ -1803,15 +1810,18 @@ def _run_noise(deltas: Sequence[AssertionDelta]) -> RunNoise:
             or now.floor_standard_errors is None
             or now.score.score is None
             or before.score.score is None
-            or min(len(now.score.samples), len(before.score.samples)) < 2
         ):
+            continue
+        if len(now.score.samples) != len(before.score.samples):
+            unequal += 1
+            continue
+        if len(now.score.samples) < 2:
             continue
         run, reference = _spread(now.score.samples), _spread(before.score.samples)
         only_in_run += run > 0 and reference == 0
         only_in_reference += reference > 0 and run == 0
         if _floor_absence(now) is not None or _floor_absence(before) is not None:
             continue
-        unequal |= len(now.score.samples) != len(before.score.samples)
         # ln(s²_run / s²_ref), as a difference so that the two sides swapped
         # give the same number with the other sign, to the last bit.
         by_case.setdefault(delta.case_id, []).append(
@@ -1821,22 +1831,16 @@ def _run_noise(deltas: Sequence[AssertionDelta]) -> RunNoise:
     # and two cases that moved alike tie, whatever the last bits say.
     values = [at_precision(math.fsum(logs)) for logs in by_case.values()]
     leans = leans_above(values)
-    reason: NoiseUnread | None = (
-        "too_few_cases" if leans is None else "unequal_samples" if unequal else None
-    )
     state: RunNoiseState = (
-        "not_assessable"
-        if reason is not None
-        else "noisier"
-        if leans
-        else "not_detected"
+        "not_assessable" if leans is None else "noisier" if leans else "not_detected"
     )
     return RunNoise(
         state=state,
-        reason=reason,
+        reason="too_few_cases" if leans is None else None,
         cases=sum(1 for value in values if value != 0),
         only_in_run=only_in_run,
         only_in_reference=only_in_reference,
+        unequal_samples=unequal,
     )
 
 

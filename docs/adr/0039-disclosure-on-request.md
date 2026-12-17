@@ -299,6 +299,8 @@ software house is shown, **it no longer holds the whole table by default.**
   §4, accepted 2026-10-08. A row whose token is shared with other cases stays
   a token; a disclosure hands over the case's own row. The bullet is kept as
   written.*
+  *Noted 2026-12-17: ADR 0047 §4 is amended that day. The name of a check may
+  be shown in a disclosure; a group label stays a token.*
 
 ### 8. Fixed decision 9 and ADR 0002 §2–§3: payload crosses, and no code declares it
 

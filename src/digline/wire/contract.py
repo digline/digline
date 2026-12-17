@@ -2739,6 +2739,7 @@ _ADDED: tuple[_AddedKey, ...] = (
             "cases": _INT,
             "varied_only_in_run": _INT,
             "varied_only_in_reference": _INT,
+            "unequal_samples": _INT,
         },
         _SPREADS,
     ),

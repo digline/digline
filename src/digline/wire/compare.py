@@ -132,6 +132,7 @@ def expected_json(expected: ExpectedFalseWorse) -> dict[str, object]:
             "cases": expected.noise.cases,
             "varied_only_in_run": expected.noise.only_in_run,
             "varied_only_in_reference": expected.noise.only_in_reference,
+            "unequal_samples": expected.noise.unequal_samples,
         },
     }
 

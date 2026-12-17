@@ -1331,14 +1331,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "varied more than the reference's: {cases} could be read, and it "
             "takes {fewest}."
         ),
-        "false_worse.run.noise.unequal_samples": (
-            " Whether this run's samples varied more than the reference's is not "
-            "said: some checks were not judged the same number of times in both."
-        ),
         "false_worse.run.varied": (
             " Checks whose samples varied in this run and were all equal in the "
             "reference: {run}; the other way round: {reference}. A small "
             "difference between the two happens by chance."
+        ),
+        "false_worse.run.unequal_samples": (
+            " Checks left out of this comparison of the two spreads, because "
+            "they were not judged the same number of times in both: {checks}."
         ),
         "false_worse.run.none": (
             "No check in this comparison has a noise floor, so no count of "
@@ -4217,15 +4217,14 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "esecuzione hanno variato più di quelli del riferimento: casi "
             "leggibili {cases}, e ne servono {fewest}."
         ),
-        "false_worse.run.noise.unequal_samples": (
-            " Non si dice se i campioni di questa esecuzione hanno variato più "
-            "di quelli del riferimento: alcuni controlli non sono stati "
-            "giudicati lo stesso numero di volte nei due."
-        ),
         "false_worse.run.varied": (
             " Controlli con campioni che hanno variato in questa esecuzione ed "
             "erano tutti uguali nel riferimento: {run}; al contrario: "
             "{reference}. Una piccola differenza fra i due capita per caso."
+        ),
+        "false_worse.run.unequal_samples": (
+            " Controlli lasciati fuori da questo confronto, perché non sono "
+            "stati giudicati lo stesso numero di volte nei due: {checks}."
         ),
         "false_worse.run.none": (
             "Nessun controllo di questo confronto ha un pavimento di rumore, "

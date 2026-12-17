@@ -64,12 +64,14 @@ returns an `Unfinished` per run that was started and never written, beside
 [`record_status`](#the-recorder-as-record-status-reads-it-record_status), what
 `digline record status` reads, as `TenantRecorder`s whose `SuiteRecordings`
 carry `SuiteRecordings.not_recorded`, `SuiteRecordings.imported` and
-`SuiteRecordings.since_last_import`. Two more read one file each:
+`SuiteRecordings.since_last_import`. Three more read one file each:
 [`baseline_key`](#the-references-run-baseline_key), the key of the run the
-reference was promoted from, and
+reference was promoted from;
 [`read_toml_declaration`](#a-suitetomls-declaration-read_toml_declaration),
 which returns a `TomlDeclaration` of a suite written as data without
-building its target or its judges.
+building its target or its judges; and
+[`read_cases`](#the-cases-in-a-file-read_cases), the cases in a file, without
+the suite that names it.
 And a series' spend, [read before a run](#runusage-and-what-a-line-means):
 `series_spent`, which returns a `Series` whose `Series.every_cost_known` says
 whether its sum is the whole bill and whose `Series.unfinished` is how many
@@ -3824,6 +3826,67 @@ suite of one sample), is read here without a refusal. The words may grow in
 a minor. Nor does it read a `suite.py`, which is code: importing it is the
 only way to know what it declares.
 
+### The cases in a file: `read_cases`
+
+**`digline.host.read_cases(path)`** returns the cases a cases file holds, a list
+of [`Case`](#case), in the file's order. It is for a host tool that has to show
+or check the cases and has no reason to load the suite. It opens that one file,
+and nothing else: **no module of the suite is imported, no provider is looked
+up, and nothing is called.** So it reads the file beside a suite whose provider
+is not installed, or whose `suite.py` does not import.
+
+```python
+from digline.host import read_cases
+
+for case in read_cases("captured.json"):
+    reviewed = case.reviewed_answer
+    if reviewed is None:
+        print(case.id, dict(case.vars))
+    else:
+        print(case.id, reviewed.input, reviewed.output, reviewed.good)
+```
+
+- **Each case is whole**, as [the cases file](declarative.md) writes it: `vars`,
+  `expected`, `label`, `group`, `context`, `metadata`, `expect` and the rest. A
+  suspended case is there, with its reason.
+- **The answer a person reviewed** is
+  [`Case.reviewed_answer`](#casereviewed_answer-a-persons-yes-or-no-about-an-answer),
+  or `None` where the case has none: `output` the answer, `input` the question
+  it replies to, and `good` the person's yes or no, `None` while it waits for
+  one. Where the person changed their mind, `good` is the first verdict and
+  `revised` the one after it.
+- **A suite that also needs the file** loads it the same way, beside its own
+  cases: [`docs/record.md`](record.md#from-recordings-to-cases-digline-record-import).
+  A relative `path` is read from the process's working directory.
+
+**A file that is wrong is refused whole, with `UsageError`:** one that cannot be
+read, is not UTF-8, is not JSON, is not an array, or has an entry that is not a
+case. The message names the file, and the entry by its position. It can also
+quote a value of the case, so show it only to somebody who may read the file.
+No case is returned from a file with one bad entry.
+
+**A file that does not exist is an empty list, and not an error.** The first
+import creates the file, and a suite that loads it has to work before that. A
+tool that was given the path checks for itself that it exists, or a mistyped
+path reads as *no cases*.
+
+**What it does not say.**
+- **What a run was made with.** It reads the file as it is now. A case edited,
+  added or removed since the run reads as it is today, and the run keeps its
+  own copy of what it recorded. Nothing here tells the two apart.
+- **Which suite the file belongs to**, or whether that suite loads. The rules
+  `Suite` holds across its cases are not applied: two cases with one id are both
+  returned.
+- **That the file is inside the suite's directory.** It reads the path it is
+  given. `load_suite` and `read_toml_declaration` hold the path to the
+  perimeter, and this does not.
+- **Cases written in a `suite.py`**, or built there from anything else. They are
+  code, and only importing the suite gives them. The same is true of the check
+  a case is judged by.
+- **Who may read it.** The cases are payload, and the file holds them in clear.
+  An answer held out to test the rubric is returned like the others, with
+  `held_out` true: shown to whoever tunes the rubric, it no longer tests it.
+
 ### The recorder, as `record status` reads it: `record_status`
 
 **`digline.host.record_status(root, *, tenant=None, loaded=None)`** returns
@@ -4210,9 +4273,10 @@ the count assume it was not, so where it was they understate.
 | Key | Value |
 |---|---|
 | `state` | `noisier`; `not_detected`, which does not say that the noise is the same; or `not_assessable` |
-| `reason` | why it is `not_assessable`: `too_few_cases`, fewer than five could be read, or `unequal_samples`, a check was judged a different number of times on the two sides. `null` otherwise |
+| `reason` | why it is `not_assessable`: `too_few_cases`, fewer than five could be read. `null` otherwise |
 | `cases` | how many cases were read: those whose spread moved at all |
 | `varied_only_in_run`, `varied_only_in_reference` | the checks whose samples varied on that side and were all equal on the other. A few of each happen by chance, so read the two together |
+| `unequal_samples` | the checks left out because they were not judged the same number of times on the two sides. One unjudged sample is enough |
 
 It reads the checks that declare a noise floor, one number per case, with a
 signed-rank test across the cases. If the cases are independent, a run where

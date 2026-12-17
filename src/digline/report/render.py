@@ -3360,6 +3360,10 @@ def expected_false_worse_sentence(
         if noise.only_in_run or noise.only_in_reference
         else ""
     )
+    if noise.unequal_samples:
+        varied += phrase(
+            locale, "false_worse.run.unequal_samples", checks=noise.unequal_samples
+        )
     if expected.of == 0:
         return phrase(locale, "false_worse.run.none") + varied
     text = phrase(

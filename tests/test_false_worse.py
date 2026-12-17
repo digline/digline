@@ -587,6 +587,7 @@ def test_explain_json_carries_the_reading_per_check_and_the_count() -> None:
             "cases": 2,
             "varied_only_in_run": 0,
             "varied_only_in_reference": 0,
+            "unequal_samples": 0,
         },
     }
     alone = explain_json(facts(run), reading="run", exit_code=0)
@@ -764,22 +765,91 @@ def test_the_checks_of_one_case_make_one_number() -> None:
     assert found.expected_false_worse.noise == RunNoise(cases=0)
 
 
-def test_samples_judged_a_different_number_of_times_are_not_compared() -> None:
+def shortened(side: Run, counts: dict[str, int]) -> Run:
+    """`side`, each case named in `counts` keeping that many judged samples of
+    its check: what an unjudged sample leaves behind."""
+
+    def short(verdict: Verdict, count: int) -> Verdict:
+        kept = verdict.score.samples[:count]
+        score = replace(
+            verdict.score, samples=kept, sample_min=min(kept), sample_max=max(kept)
+        )
+        return replace(verdict, score=score)
+
+    return replace(
+        side,
+        results=tuple(
+            replace(
+                case,
+                verdicts=tuple(short(v, counts[case.case_id]) for v in case.verdicts),
+            )
+            if case.case_id in counts
+            else case
+            for case in side.results
+        ),
+    )
+
+
+@pytest.mark.parametrize("locale", ["en", "it"])
+@pytest.mark.parametrize("fewer", ["run", "reference"])
+def test_a_check_judged_a_different_number_of_times_leaves_alone(
+    fewer: str, locale: Locale
+) -> None:
+    """That check goes, whichever side has fewer, and the others are still
+    read: at six cases the sentence stays, at five it is four."""
+    said = {"en": "number of times in both: 1.", "it": "volte nei due: 1."}[locale]
+    for cases, state, reason in (
+        (6, "noisier", None),
+        (5, "not_assessable", "too_few_cases"),
+    ):
+        declared = suite(cases=cases)
+        baseline = execute(declared, fixed(*QUIET), created_at=CREATED)
+        run = execute(declared, fixed(*LOUD), created_at=LATER)
+        if fewer == "run":
+            run = shortened(run, {"c0": 4})
+        else:
+            baseline = shortened(baseline, {"c0": 4})
+        comparison = compare(run, baseline)
+        found = comparison.expected_false_worse.noise
+        assert (found.state, found.reason) == (state, reason)
+        assert (found.cases, found.unequal_samples) == (cases - 1, 1)
+        line = false_alarm_lines(comparison, locale=locale)[0]
+        assert said in line
+        assert (NOISIER[locale] in line) is (state == "noisier")
+
+
+def test_a_check_that_lost_as_many_on_both_sides_is_read() -> None:
     declared = suite(cases=5)
     baseline = execute(declared, fixed(*QUIET), created_at=CREATED)
     run = execute(declared, fixed(*LOUD), created_at=LATER)
-    case = run.results[0]
-    verdict = case.verdicts[0]
-    short = replace(
-        verdict, score=replace(verdict.score, samples=verdict.score.samples[:4])
-    )
-    lost = replace(run, results=(replace(case, verdicts=(short,)), *run.results[1:]))
-    comparison = compare(lost, baseline)
-    found = comparison.expected_false_worse.noise
-    assert (found.state, found.reason) == ("not_assessable", "unequal_samples")
-    said = false_alarm_lines(comparison, locale="en")[0]
-    assert "not judged the same number of times" in said
-    assert compare(run, baseline).expected_false_worse.noise.state == "noisier"
+    found = compare(
+        shortened(run, {"c0": 4}), shortened(baseline, {"c0": 4})
+    ).expected_false_worse.noise
+    assert found == RunNoise(state="noisier", reason=None, cases=5)
+
+
+def test_one_judged_sample_on_each_side_is_left_out_and_not_counted() -> None:
+    """The counts agree, and one sample has no spread to read: the check goes
+    without a word, and the comparison does not stop on it."""
+    declared = suite(cases=6)
+    baseline = execute(declared, fixed(*QUIET), created_at=CREATED)
+    run = execute(declared, fixed(*LOUD), created_at=LATER)
+    found = compare(
+        shortened(run, {"c0": 1}), shortened(baseline, {"c0": 1})
+    ).expected_false_worse.noise
+    assert found == RunNoise(state="noisier", reason=None, cases=5)
+
+
+def test_a_check_left_out_for_its_count_is_in_no_other_count() -> None:
+    """Still in the reference and judged five times, moving in the run and
+    judged four: more samples vary more often, so it says nothing of which
+    side varied. Two samples against one is a different count too."""
+    declared = suite(cases=2)
+    baseline = execute(declared, by_turns(TIED, TIED), created_at=CREATED)
+    run = execute(declared, by_turns(LOUD, LOUD), created_at=LATER)
+    for counts in ({"c0": 4}, {"c0": 1}):
+        found = compare(shortened(run, counts), baseline).expected_false_worse.noise
+        assert found == RunNoise(only_in_run=1, unequal_samples=1)
 
 
 TIED = (0.8, 0.8, 0.8, 0.8, 0.8)
@@ -854,6 +924,7 @@ def test_the_runs_noise_is_one_key_on_the_wire() -> None:
         "cases": 5,
         "varied_only_in_run": 0,
         "varied_only_in_reference": 0,
+        "unequal_samples": 0,
     }
     assert "noisier" not in shown
 
