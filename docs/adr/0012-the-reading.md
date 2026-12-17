@@ -153,7 +153,7 @@ code.
   (`canary_moved`), the judge contradicted a person (`reviewed_passed_no`,
   `reviewed_failed_yes`). `exit_code()` returns 1 exactly where it is not
   empty, because it calls it, so the two cannot disagree. It is `causes_of_two`
-  for the other code ([ADR 0053](0053-the-causes-of-exit-2-are-named.md)).
+  for the other code ([ADR 0053](0053-promote-refuses-a-pin-nobody-named.md)).
 - **A canary that moved still leaves the answer at *No*.**
   [ADR 0016](0016-the-canary-case.md) §5 does not change: a canary is not in
   `worse` by having moved. The report's answer is then not the fine one, and
