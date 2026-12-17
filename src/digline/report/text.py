@@ -172,6 +172,27 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nothing got worse compared with the reference.",
         "fact.worse.one": "1 check got worse compared with the reference.",
         "fact.worse.many": "{count} checks got worse compared with the reference.",
+        # Said in place of *Nothing got worse* where no check of the system got
+        # worse and a check on a reviewed answer or a calibration case went
+        # from pass to fail: that check measures the judge, and is counted
+        # apart, but *nothing* would deny it. `beside` where checks of the
+        # system were compared, `alone` where none was. (P-1929)
+        "fact.worse.judge.beside.one": (
+            "No check of the system got worse compared with the reference, but "
+            "1 check that measures the judge went from pass to fail."
+        ),
+        "fact.worse.judge.beside.many": (
+            "No check of the system got worse compared with the reference, but "
+            "{count} checks that measure the judge went from pass to fail."
+        ),
+        "fact.worse.judge.alone.one": (
+            "1 check that measures the judge went from pass to fail compared "
+            "with the reference; no check of the system was compared."
+        ),
+        "fact.worse.judge.alone.many": (
+            "{count} checks that measure the judge went from pass to fail "
+            "compared with the reference; no check of the system was compared."
+        ),
         "fact.tolerance_fraction": (
             "{check}: tolerance {written} over {counted} counted cases. Written "
             "as a fraction of {cases} cases, it allows {allows} of these "
@@ -3079,6 +3100,26 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.worse.none": "Nulla è peggiorato rispetto al riferimento.",
         "fact.worse.one": "1 controllo è peggiorato rispetto al riferimento.",
         "fact.worse.many": "{count} controlli sono peggiorati rispetto al riferimento.",
+        "fact.worse.judge.beside.one": (
+            "Nessun controllo del sistema è peggiorato rispetto al riferimento, "
+            "ma 1 controllo che misura il giudice è passato da superato a "
+            "fallito."
+        ),
+        "fact.worse.judge.beside.many": (
+            "Nessun controllo del sistema è peggiorato rispetto al riferimento, "
+            "ma {count} controlli che misurano il giudice sono passati da "
+            "superato a fallito."
+        ),
+        "fact.worse.judge.alone.one": (
+            "1 controllo che misura il giudice è passato da superato a fallito "
+            "rispetto al riferimento; nessun controllo del sistema è stato "
+            "confrontato."
+        ),
+        "fact.worse.judge.alone.many": (
+            "{count} controlli che misurano il giudice sono passati da superato "
+            "a fallito rispetto al riferimento; nessun controllo del sistema è "
+            "stato confrontato."
+        ),
         "fact.tolerance_fraction": (
             "{check}: tolleranza {written} su {counted} casi contati. Scritta "
             "come frazione di {cases} casi, ne ammette {allows} di questi "
