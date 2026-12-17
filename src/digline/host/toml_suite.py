@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
+import stat
 import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import MISSING, Field, dataclass, fields
@@ -956,46 +958,44 @@ def read_cases(path: str | Path) -> list[Case]:
         cases = [*mine, *read_cases(CAPTURED)]
 
     A file that does not exist yet is no cases, since the import creates it
-    at its first election. (ADR 0023 §7)
+    at its first election. (ADR 0023 §7) Only that: a path that cannot be
+    looked up, a link to nothing and a path that is not a regular file are
+    each a `UsageError`.
 
     And public for a host tool that reads the cases without the suite: it
     opens this one file, imports no module of the suite, looks up no provider
     and calls nothing (`docs/api.md`, *The cases in a file*).
     """
     path = Path(path)
-    if not path.exists():
+    if _absent(path):
         return []
     return _cases(path, str(path))
 
 
+def _absent(path: Path) -> bool:
+    """Whether there is no file at `path`, and nothing else.
+
+    Not `Path.exists()`: from Python 3.14 it answers `False` for a path it
+    was not allowed to look up, where 3.12 raises, and on both it answers
+    `False` for a link to nothing. Any other failure is left for `_cases`,
+    which asks the same question and says why.
+    """
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return not any(
+            os.path.islink(part) and not os.path.exists(part)
+            for part in (path, *path.parents)
+        )
+    except (OSError, ValueError):
+        return False
+    return False
+
+
 def _cases(path: Path, where: str) -> list[Case]:
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise UsageError(
-            Written.of(
-                exc,
-                f"{where}, [suite]: the cases file {path.name} could not be read "
-                f"at {path}: ",
-                named=False,
-            )
-        ) from exc
-    # The same refusal `read_toml` gives the suite file, and for the same reason:
-    # the decoder is a builtin and quotes the byte, which here is a case's.
-    # (ADR 0041 §4.2, ADR 0043 §6)
-    except UnicodeDecodeError as exc:
-        raise UsageError(f"{path} is not UTF-8 at byte {exc.start}") from None
-    try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise UsageError(
-            Written.of(
-                exc,
-                f"{path.name} is not valid JSON at line {exc.lineno}, column "
-                f"{exc.colno}: ",
-                named=False,
-            )
-        ) from exc
+    payload = _cases_payload(path, where)
+    if isinstance(payload, UsageError):
+        raise payload
     if not isinstance(payload, list):
         raise UsageError(
             f"{path.name} holds a {type(payload).__name__}; the cases file is "
@@ -1025,6 +1025,53 @@ def _cases(path: Path, where: str) -> list[Case]:
         except (TypeError, ValueError) as exc:
             raise UsageError(Written.of(exc, f"{spot}: ", named=False)) from exc
     return built
+
+
+def _cases_payload(path: Path, where: str) -> object:
+    """The JSON a cases file holds, or the refusal of it.
+
+    **Returned, and raised by the caller, outside every `except`.** The
+    decoders' exceptions carry the whole file, `JSONDecodeError.doc` and
+    `UnicodeDecodeError.object`, and an exception raised in an `except` block
+    keeps the one being handled as its `__context__`, `from None` or not. A
+    program that stores what a failure is chained to would store the cases.
+    """
+    unread = (
+        f"{where}, [suite]: the cases file {path.name} could not be read at {path}: "
+    )
+    try:
+        # Before it is opened: opening a named pipe waits for a writer.
+        if not stat.S_ISREG(path.stat().st_mode):
+            return UsageError(f"{unread}it is not a regular file")
+        raw = path.read_text(encoding="utf-8")
+    # The same refusal `read_toml` gives the suite file, and for the same reason:
+    # the decoder is a builtin and quotes the byte, which here is a case's.
+    # (ADR 0041 §4.2, ADR 0043 §6)
+    except UnicodeDecodeError as exc:
+        return UsageError(f"{path} is not UTF-8 at byte {exc.start}")
+    # `ValueError` is a path no file can have, such as one with a NUL in it.
+    except (OSError, ValueError) as exc:
+        return UsageError(Written.of(exc, unread, named=False))
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        # One like it, without the file: `Written` keeps the exception it
+        # quotes. This one was never raised, so it has no frame, and a message
+        # with no frame is never read as digline's. (ADR 0043 §1)
+        return UsageError(
+            Written.of(
+                json.JSONDecodeError(exc.msg, "", 0),
+                f"{path.name} is not valid JSON at line {exc.lineno}, column "
+                f"{exc.colno}: ",
+                message=str(exc),
+                named=False,
+            )
+        )
+    except RecursionError:
+        return UsageError(f"{path.name} nests its values too deep to be read")
+    # What is left is an integer past `sys.get_int_max_str_digits()`.
+    except ValueError:
+        return UsageError(f"{path.name} holds a whole number too long to be read")
 
 
 def _calibration(raw: object, spot: str) -> Calibration:

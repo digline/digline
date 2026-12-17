@@ -218,6 +218,13 @@ dependencies = [
     # was owed at the cut and raised in this package's own release, 0.13.0,
     # after 1.9.0 was on PyPI, because a floor may not name a release that
     # does not exist yet.
+    #
+    # **Owed at the cut:** raise this to 1.10.0. `explain` passes
+    # `explain_json(expected_false_worse=, exit_one_causes=)`, both first in
+    # the core's next minor; against 1.9.0 the call raises `TypeError`, and
+    # `server.core_missing` refuses to start, naming the core to install. A
+    # floor may not name a release that does not exist yet, so it is raised in
+    # this package's own release, after the index serves 1.10.0.
     "digline>=1.9.0,<2",
     # Both halves matter. Unpinned, a resolver could hand somebody 1.x, where
     # `MCPServer` does not exist and `mcp.server.fastmcp` raises on import: the

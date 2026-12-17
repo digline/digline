@@ -190,7 +190,11 @@ client when a suite was loaded, so a command that calls no model resolved the
 AWS credentials, which digline-bedrock 0.11.0 corrects. What that pass did not
 cover: `/promote`, the recorder's switch and an import under real load;
 the extensions, the proposal's page and `digline suggest`; and the plugins
-beyond the point where each is loaded. A pass
+beyond the point where each is loaded. It ran on 1.9.0 before its tag, over
+the surfaces added since 1.8.0, and found nothing that crosses the perimeter,
+so no advisory. It found three errors, each corrected before the tag: a target
+time that is not a finite, non-negative number, a journal's process id too
+large for the system to look up, and one of 0. A pass
 that found something is in the changelog, beside the fix it led to. One that
 found nothing often left no line there, and its report is kept in the
 maintainers' notes, which are not public. The pass
