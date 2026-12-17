@@ -44,7 +44,9 @@ CARRIES: dict[str, tuple[str, ...]] = {
         "Do not run the suite to make the note go away",
     ),
     "compare": (
-        "stop and report what got worse",
+        "stop and report why: a check got worse, a canary moved, or the judge "
+        "contradicted a person",
+        "the measure is not reliable, not that the system got worse",
         "arguing with the instrument",
         "measures your patience rather than the system",
         "Do not run the suite to make the note go away",
