@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.10.0 — unreleased
+## 1.10.0 — 2026-12-18
 
 digline **1.10.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** an exit code changed. `digline record status --suite` on a
@@ -173,6 +173,23 @@ digline-mcp's `digline>=1.9.0,<2`, admits 1.10.0.
   shows**: the ids of its cases, as absent ones. `digline-mcp` projects both,
   and a test holds it.
 
+### Seen working in a browser — not owed
+
+- **None of the three walkthroughs was owed for 1.10.0, and none ran.** Since
+  1.9.0 only the words of the pages changed: no added or removed line touches
+  a form, a button, an input, a script or a cookie. So nothing changed in the
+  launch key, the hand-over or the promote form of `--allow-promote`, in the
+  key, the forms, the lines under the buttons or the script that keeps them
+  equal to the form of `--allow-record`, or in the launch form, the count, the
+  ceiling, the state page at `/run` or the promote form's refusal of a partial
+  measurement of `--allow-run`. Between `v1.9.0` and `d60b5a45`, the code of
+  the pages moves in `cli/view.py`, `cli/recorder_pages.py`, `report/pages.py`,
+  `report/render.py` and `report/text.py`, and `store/promotion.py` and
+  `host/launch.py` do not move. What a person meets moved in words: the reason
+  beside an exit code of 1, on the runs page, the state page and `where`'s; why
+  the recorder page did not read a suite's import; and, on the comparison page
+  and the report, how often each sampled check raises a false alarm.
+
 ## digline-mcp — unreleased
 
 - **`explain` carries `exit_one_causes`**, why its `exit_code` is 1, and the
@@ -182,7 +199,7 @@ digline-mcp's `digline>=1.9.0,<2`, admits 1.10.0.
 - **The server refuses to start beside a core older than that**, naming the
   digline to install, where the floor was installed around.
 
-## digline-bedrock 0.12.0 — unreleased
+## digline-bedrock 0.12.0 — 2026-12-18
 
 Published by `v1.10.0`, beside digline 1.10.0. A minor: a suite whose region is
 written only in the AWS credentials file loaded with 0.11.0, and is refused

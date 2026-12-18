@@ -194,7 +194,12 @@ beyond the point where each is loaded. It ran on 1.9.0 before its tag, over
 the surfaces added since 1.8.0, and found nothing that crosses the perimeter,
 so no advisory. It found three errors, each corrected before the tag: a target
 time that is not a finite, non-negative number, a journal's process id too
-large for the system to look up, and one of 0. A pass
+large for the system to look up, and one of 0. It ran on 1.10.0 before its
+tag, over the surfaces added since 1.9.0, and found nothing that crosses the
+perimeter, so no advisory. What it found was corrected before the tag: a
+Bedrock profile written only in the credentials file stopped `run --check`
+with an internal error, and a cases file that could not be read was taken
+for an empty one or refused with an error that was not digline's. A pass
 that found something is in the changelog, beside the fix it led to. One that
 found nothing often left no line there, and its report is kept in the
 maintainers' notes, which are not public. The pass
