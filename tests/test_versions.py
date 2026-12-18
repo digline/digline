@@ -261,6 +261,8 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
+        "1.10.0": "NEEDS_CORE, the core that first takes the two arguments "
+        "`explain` passes: a floor, not a claim of the current release",
         "1.9.0": "the comment on NEEDS_CORE, which names the core that first "
         "takes `run_json(run=)`, what NEEDS_CORE read until 2026-12-17: "
         "history, not a claim of the current release",
@@ -548,6 +550,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.10.0": (
+            "the release before 1.10.1, told as history: its paragraph in the "
+            "Status block and the delta-pass step's quotation"
+        ),
         "1.9.0": (
             "the release before 1.10.0, told as history: its paragraph in the "
             "Status block, the owed row's account of the core that refuses the "
@@ -1343,6 +1349,10 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.10.0": (
+            "'It ran on 1.10.0 before its tag' — the release whose delta-pass "
+            "found nothing that crosses the perimeter, told as history"
+        ),
         "1.9.0": (
             "'It ran on 1.9.0 before its tag' — the release whose delta-pass "
             "found three errors and nothing that crosses the perimeter, told "

@@ -6,7 +6,17 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.10.1 — unreleased
+
+digline **1.10.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** there are only additions and corrections. `EachStep` and `Step`
+are new public names, and `compare --json` gains keys. No public name is
+removed or renamed, no Python signature changes, and no command, option or exit
+code does. `SCHEMA_VERSION` stays 26, `JOURNAL_VERSION` 4 and `OUTPUT_VERSION`
+8, so a suite, a script and a stored document that worked with 1.10.0 work
+unchanged. This tag publishes digline alone, and the image. Every plugin's
+floor, `digline>=1.5.0,<2` and digline-mcp's `digline>=1.10.0,<2`, admits
+1.10.1.
 
 - **`EachStep`: a rule held at each step, against a state.** A check on an
   agent's steps could ask whether one call came before another, and not
