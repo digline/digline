@@ -6,7 +6,20 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## Unreleased
+## 1.10.0 — unreleased
+
+digline **1.10.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** an exit code changed. `digline record status --suite` on a
+suite that declares no capture source answers with `0`, where 1.9.0 refused it
+with `64`. Everything else is added or repaired: public names, the keys
+`docs/api.md` lists in `compare --json`, `explain --json`, `log --json`,
+`where --json` and `record status --json`, two keys in a register line, and
+sentences that say more. No public name is removed or renamed, no Python
+signature loses or renames a parameter or gains a required one, and each field
+added to a class already public has a default. `SCHEMA_VERSION` stays 26,
+`JOURNAL_VERSION` 4 and `OUTPUT_VERSION` 8. This tag also publishes
+digline-bedrock 0.12.0, below. Every plugin's floor, `digline>=1.5.0,<2` and
+digline-mcp's `digline>=1.9.0,<2`, admits 1.10.0.
 
 - **The Java recorder's tests run on openai-java 5.** They moved from 4.119.0
   to 5.4.0, where a response's required fields come back as `Optional`, so
@@ -169,7 +182,11 @@ notes under them are this file, verbatim.
 - **The server refuses to start beside a core older than that**, naming the
   digline to install, where the floor was installed around.
 
-## digline-bedrock — unreleased
+## digline-bedrock 0.12.0 — unreleased
+
+Published by `v1.10.0`, beside digline 1.10.0. A minor: a suite whose region is
+written only in the AWS credentials file loaded with 0.11.0, and is refused
+now, with exit 64.
 
 ### Security
 
@@ -194,7 +211,8 @@ notes under them are this file, verbatim.
   sentence that refuses the suite says so, as before, and now ends *"A region
   written in the shared credentials file is not read: write it in the config
   file"*. A profile written only in the credentials file is refused with the
-  same sentence where no variable names the region. `digline run --check` still says it before any call.
+  same sentence where no variable names the region. `digline run --check` still
+  says it before any call.
 
 ## 1.9.0 — 2026-12-15
 
