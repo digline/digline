@@ -358,6 +358,12 @@ which was false. `compare`, `explain` and the pages now name it as a fact of
 its own, `absent`, which ADR 0012 §3's fifteenth amendment adds to the list.
 It moves no exit code.
 
+*Noted 2026-12-18 (P-1958), the section above kept as written.* From schema 27
+a check may answer that its rule does not apply
+([ADR 0092](0092-not-applicable-a-third-outcome.md)). That is neither a `pass`
+nor a `fail`, so a run in which no check applied, in any case, judged nothing
+and exits `2`. The definition does not move.
+
 ### 4. Saying which cause
 
 `AGENTS.md` §6: *"the headline says which"*. So the fact is the headline's.

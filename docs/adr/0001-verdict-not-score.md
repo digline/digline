@@ -65,6 +65,15 @@ The adapter translates it into **`status="error"` with a mandatory `reason`**, n
 `pass`. The legitimate skip — "this assertion does not apply to this case" — is a decision
 of the driver, which chooses not to invoke the assertion; it is not a state of the core.
 
+*Amended 2026-12-18, by Alessandro Prandini's ruling of that day (P-1958), the
+section above kept as written:* **it is a state of the core too**, named
+`not_applicable`, decided by
+[ADR 0092](0092-not-applicable-a-third-outcome.md) and not built yet. The
+driver still chooses not to ask where the case says so in advance (ADR 0069
+§2). Where only the trajectory says it, the check alone can know, and it gives
+the answer: no score, a mandatory reason. The rule for an `autoevals` score of
+`None` does not move: it is an `error`.
+
 ### 2. `threshold` is always set
 
 `threshold: float` does not admit `None`. Since the state "not set" does not exist, there

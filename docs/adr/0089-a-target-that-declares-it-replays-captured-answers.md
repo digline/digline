@@ -191,6 +191,9 @@ source cannot be read; a narrowing of a re-judge, present together with
 field would be an enum whose members carry different payloads, and the
 reviewed round would need two of its values at once.
 
+*Noted 2026-12-18 (P-1958):* the reviewed round's field is
+`rejudged_only: "reviewed"`, by ADR 0067 §1 (d) as amended that day.
+
 **The suite with no target** (decision 5). *Measured* at `1762a66e`: a suite
 may declare no target only where every case is a reviewed answer or a
 calibration case (ADR 0059 §1; `no_target`, `src/digline/host/unasked.py`),

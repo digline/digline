@@ -257,6 +257,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "its code is in this tree and in no release: `EachStep` came after "
         "1.10.0, and the cut that carries it writes the version"
     ),
+    "0092-not-applicable-a-third-outcome": (
+        "accepted before its code: `Status` has no `not_applicable`, and it "
+        "rides schema train 27 (ADR 0085)"
+    ),
 }
 
 
