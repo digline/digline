@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.10.1 — unreleased
+## 1.10.1 — 2026-12-18
 
 digline **1.10.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
 the version*:** there are only additions and corrections. `EachStep` and `Step`
@@ -58,6 +58,19 @@ floor, `digline>=1.5.0,<2` and digline-mcp's `digline>=1.10.0,<2`, admits
 - **The page says the `output_version` digline writes, `8`.** It still said `5`,
   and the history of the versions stopped there: 6, 7 and 8 are in it now, and
   a test holds both to the code.
+
+### Seen working in a browser — not owed
+
+- **None of the three walkthroughs was owed for 1.10.1, and none ran.** Since
+  1.10.0 no added or removed line under `src/` touches a form, a button, an
+  input, a script, a cookie, the launch key or one of the three flags, and no
+  file of `digline view` moved. So nothing changed in the launch key, the
+  hand-over or the promote form of `--allow-promote`, in the key, the forms,
+  the lines under the buttons or the script that keeps them equal to the form
+  of `--allow-record`, or in the launch form, the count, the ceiling, the state
+  page at `/run` or the promote form's refusal of a partial measurement of
+  `--allow-run`. What a person meets moved in words: the comparison page and
+  the report say when a rule stopped applying.
 
 ## 1.10.0 — 2026-12-18
 
