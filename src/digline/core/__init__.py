@@ -113,6 +113,7 @@ from digline.core.diff import (
     Favours,
     diff,
 )
+from digline.core.each_step import EachStep, Step
 from digline.core.gate import (
     CauseOfOne,
     CauseOfTwo,
@@ -458,6 +459,8 @@ __all__ = [
     "Levenshtein",
     "LlmRubric",
     "MaxSteps",
+    "EachStep",
+    "Step",
     "Matrix",
     "Message",
     "NOTHING_EXTRA",

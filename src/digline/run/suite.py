@@ -24,6 +24,7 @@ from digline.core import (
     Composite,
     Declared,
     Disclosure,
+    EachStep,
     Faithfulness,
     FromAutoevals,
     Label,
@@ -46,7 +47,12 @@ from digline.core import (
     tolerance_or_zero,
 )
 from digline.core.aggregate import RUN_ASSERTION_MEMBERS
-from digline.core.assertions import ASSERTION_MEMBERS, check_shape, expectation_key
+from digline.core.assertions import (
+    ASSERTION_MEMBERS,
+    AssertionBase,
+    check_shape,
+    expectation_key,
+)
 from digline.core.ratio import Ratio, as_agreement
 from digline.core.refused import NameRef, RefusedError, Written
 from digline.core.run import RecordedStep
@@ -244,12 +250,20 @@ class Calibration:
         _ = CalibrationBand.bounds(self.check, self.low, self.high)
 
 
-#: The checks that read a trajectory, the core's six: what a reviewed answer
+#: The checks that read a trajectory, the core's seven: what a reviewed answer
 #: with steps is asked beside its check, and what a replay refuses where the
 #: steps were not recorded. Named types, because a check of the user's own
 #: that reads `metadata["response"]["steps"]` cannot be told from here.
-#: (ADR 0060 §4; ADR 0059 §1, amended 2026-11-05)
-TRAJECTORY_CHECKS = (ToolsCalled, ToolCalledWith, Subsequence, Before, Never, MaxSteps)
+#: (ADR 0060 §4; ADR 0059 §1, amended 2026-11-05; ADR 0091)
+TRAJECTORY_CHECKS: tuple[type[AssertionBase], ...] = (
+    ToolsCalled,
+    ToolCalledWith,
+    Subsequence,
+    Before,
+    Never,
+    MaxSteps,
+    EachStep,
+)
 
 
 def _names(failing: object) -> tuple[str, ...]:

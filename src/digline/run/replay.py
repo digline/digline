@@ -23,6 +23,7 @@ from dataclasses import replace
 
 from digline.core import (
     Before,
+    EachStep,
     MaxSteps,
     Never,
     RecordedResponse,
@@ -179,8 +180,9 @@ def _serves(check: object, answer: RecordedResponse) -> bool:
     if isinstance(check, ToolCalledWith):
         # The arguments, which only `tool_calls` carries.
         return answer.replayable_trajectory
-    if isinstance(check, MaxSteps):
-        # The steps and nothing else: no fallback counts turns.
+    if isinstance(check, MaxSteps | EachStep):
+        # The steps and nothing else: no fallback counts turns, and no names
+        # give back what a state is computed from.
         return answer.replayable_steps
     if isinstance(check, Subsequence | Before | Never):
         return answer.replayable_steps or answer.replayable_tools
@@ -298,18 +300,27 @@ def _check(suite: Suite, source: Run) -> None:
         # schema 23 records as `tools` and which `tool_calls` can still give,
         # so a target that reported names and no calls is re-judged on them
         # rather than refused. The three on order read the steps or the names;
-        # `MaxSteps` reads the steps alone, which a document before schema 23
-        # never holds. (ADR 0057; ADR 0060 §4, §5)
+        # `MaxSteps` and `EachStep` read the steps alone, which a document
+        # before schema 23 never holds. (ADR 0057; ADR 0060 §4, §5)
         unserved = [
             check
             for check in trajectory_checks
             if not all(_serves(check, r) for r in stored.responses)
         ]
-        counted = [check for check in unserved if isinstance(check, MaxSteps)]
-        if counted:
+        # Both read the steps alone, and say what they do with them.
+        stepless = next(
+            (
+                (check.name, "counts" if isinstance(check, MaxSteps) else "reads")
+                for check in unserved
+                if isinstance(check, MaxSteps | EachStep)
+            ),
+            None,
+        )
+        if stepless is not None:
+            name, does = stepless
             raise ReplayError(
                 f"case {case.id!r} has a recorded answer with no steps, and this "
-                f"suite holds {counted[0].name!r}, which counts them. Steps are "
+                f"suite holds {name!r}, which {does} them. Steps are "
                 "recorded from schema 23, where the target reported them, so a "
                 "run produced before, or by a target that reports none, cannot "
                 "give them back. Re-judge without it, or produce a new run"

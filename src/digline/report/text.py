@@ -642,6 +642,17 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "nothing of what its cases expected."
         ),
         "detail.expectation_changed": " The case's expectation changed.",
+        # An `EachStep`'s rule that applied in the reference and to no step
+        # here: green or not, it checked nothing. (ADR 0091 §5)
+        "fact.stopped_applying.one": (
+            "The rule of 1 check applied to a step in the reference and to none "
+            "in this run: {names}. It checked nothing here."
+        ),
+        "fact.stopped_applying.many": (
+            "The rules of {count} checks applied to a step in the reference and "
+            "to none in this run: {names}. They checked nothing here."
+        ),
+        "detail.stopped_applying": " Its rule applied to no step in this run.",
         "diff.detail.expectation_changed": (
             " The case's expectation changed between the two runs."
         ),
@@ -3549,6 +3560,19 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "i suoi casi attendevano."
         ),
         "detail.expectation_changed": " L'attesa del caso è cambiata.",
+        "fact.stopped_applying.one": (
+            "La regola di 1 controllo si applicava a un passo nel riferimento e "
+            "a nessuno in questa esecuzione: {names}. Qui non ha controllato "
+            "nulla."
+        ),
+        "fact.stopped_applying.many": (
+            "Le regole di {count} controlli si applicavano a un passo nel "
+            "riferimento e a nessuno in questa esecuzione: {names}. Qui non "
+            "hanno controllato nulla."
+        ),
+        "detail.stopped_applying": (
+            " La sua regola non si è applicata a nessun passo in questa esecuzione."
+        ),
         "diff.detail.expectation_changed": (
             " L'attesa del caso è cambiata fra i due run."
         ),

@@ -18,7 +18,11 @@ from dataclasses import dataclass, field, replace
 from statistics import fmean
 from typing import ClassVar, cast
 
-from digline.core.assertions import AssertionBase, dataclass_identity
+from digline.core.assertions import (
+    FIRST_FAILED_STEP,
+    AssertionBase,
+    dataclass_identity,
+)
 from digline.core.protocols import Assertion
 from digline.core.ratio import Ratio, as_agreement, as_count
 from digline.core.refused import RefusedError
@@ -160,7 +164,9 @@ def _folded_metadata(verdicts: Sequence[Verdict]) -> Mapping[str, object]:
     — which leaves a constant like a declared cap untouched and turns a measured
     cost into the mean per call. Anything else is kept when every sample agrees
     on it and dropped when they disagree, because there is no honest way to
-    average two different strings.
+    average two different strings. `first_failed_step` is a number and a
+    position: the mean of steps 2 and 4 names a step nobody failed at, so it is
+    kept only where the samples agree. (ADR 0091 §4)
     """
     if not verdicts:
         return {}
@@ -170,7 +176,7 @@ def _folded_metadata(verdicts: Sequence[Verdict]) -> Mapping[str, object]:
 
     folded: dict[str, object] = {}
     for key in sorted(shared):
-        numbers = _numeric(verdicts, key)
+        numbers = [] if key == FIRST_FAILED_STEP else _numeric(verdicts, key)
         if numbers:
             folded[key] = fmean(numbers)
             continue

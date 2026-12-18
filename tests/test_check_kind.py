@@ -36,6 +36,7 @@ from digline.core import (
     ClaimReply,
     Contains,
     CostBudget,
+    EachStep,
     Equals,
     Faithfulness,
     FromAutoevals,
@@ -111,6 +112,7 @@ ADDED: list[Assertion] = [
     Never(tool="delete"),
     MaxSteps(limit=6, count="model"),
     OneOf(choices=("refund", "shipping")),
+    EachStep("rule", len, lambda step, n: n > 0, lambda step, n: n < 9),
 ]
 
 PER_RUN: list[RunAssertion] = [
@@ -155,6 +157,7 @@ PINNED_IDENTITY = {
     "Never": "c997b0359134fbb1",
     "MaxSteps": "b83ba22bd4f62ef2",
     "OneOf": "605acaea10d3c9fe",
+    "EachStep": "14a18290cee2db66",
     "Precision": "eb1dc4b65364eb3d",
     "Recall": "20c8a5a64464ceec",
     "Accuracy": "ddb968366023a5a1",

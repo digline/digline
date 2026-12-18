@@ -51,6 +51,9 @@ __all__ = ["TYPE_OF_CLASS", "check_type"]
 #: run that carried it. At 26 a reader before it refuses the run on its
 #: version, before any word is read. (ADR 0069 §2, as amended 2026-12-06;
 #: ADR 0080 §1)
+#:
+#: `EachStep` is held out for the same reason `OneOf` was, until the next
+#: schema: its verdicts record no type. (ADR 0091 §6)
 TYPE_OF_CLASS: Mapping[type, CheckType] = {
     Equals: "equals",
     Contains: "contains",

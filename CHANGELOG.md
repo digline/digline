@@ -8,6 +8,25 @@ notes under them are this file, verbatim.
 
 ## digline — unreleased
 
+- **`EachStep`: a rule held at each step, against a state.** A check on an
+  agent's steps could ask whether one call came before another, and not
+  whether what it established still held: an authorisation granted, then
+  expired, then used. `EachStep(name, state, when, rule)` computes the state
+  from the steps before each step, and holds the rule at the steps it applies
+  to. The state is computed from the recorded steps, so `digline rejudge`
+  computes it again. Where the rule applies to no step the check passes and
+  its metadata says `steps_checked: 0`; with `must_apply=True` it fails. It
+  is written in Python, and `Step` is the type its functions are given.
+- **`compare` says when a rule stopped applying.** An `EachStep` that applied
+  in the reference and applies to no step in the run stays green, and the
+  comparison names it, with `rules_stopped_applying` in `--json` and
+  `stopped_applying` on each row of `--json full`. No exit code moves. Both
+  are added keys, so `OUTPUT_VERSION` stays 8, and `SCHEMA_VERSION` stays 26
+  ([ADR 0091](docs/adr/0091-a-rule-held-at-each-step-against-a-state.md)).
+- **How to show that a judge reads the state and not the action** is a section
+  of [`docs/steps.md`](docs/steps.md): two cases that differ in one thing,
+  with opposite verdicts expected.
+
 ### The image
 
 - **Package updates of the base image.** `login.defs` and `passwd` are at

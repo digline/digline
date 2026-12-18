@@ -206,6 +206,10 @@ def delta_json(delta: AssertionDelta) -> dict[str, object]:
         # The case's expectation changed since the reference, read from the
         # two digests and never from a value. An added key. (ADR 0069 §2)
         "expectation_changed": delta.expectation_changed,
+        # An `EachStep`'s rule applied in the reference and to no step in this
+        # run: `outcome` reads `unchanged` and nothing was checked. An added
+        # key. (ADR 0091 §5)
+        "stopped_applying": delta.stopped_applying,
         # The aggregate on the cases both runs judged, where its count moved
         # and both documents let it be recounted; `null` everywhere else. Where
         # it is an object, `outcome` was decided on it. (ADR 0078 §4)

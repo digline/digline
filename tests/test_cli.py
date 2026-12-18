@@ -521,6 +521,9 @@ COMPARE_KEYS = {
     "expected_false_worse",
     # ADR 0012 §2, as amended 2026-12-17: why `exit_code` is 1.
     "exit_one_causes",
+    # ADR 0091 §5: how many rules applied to a step in the reference and to
+    # none in this run. Read, never an exit code.
+    "rules_stopped_applying",
 }
 
 

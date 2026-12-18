@@ -24,7 +24,7 @@ from digline.core.aggregate import (
     RunAssertion,
     split_grouped_name,
 )
-from digline.core.assertions import EXPECT_DIGEST
+from digline.core.assertions import EXPECT_DIGEST, STEPS_CHECKED
 from digline.core.declared import CasesChanged, NotPassing, cases_changed, not_passing
 from digline.core.reconcile import unreconciled
 from digline.core.run import (
@@ -84,6 +84,7 @@ __all__ = [
     "config_deltas",
     "denominator",
     "expectation_changed",
+    "stopped_applying",
     "expectations_unread",
     "index_verdicts",
     "suite_deltas",
@@ -475,6 +476,11 @@ class AssertionDelta:
     #: and moves no exit code. False where either side carries no digest,
     #: which a redacted or projected document never does. (ADR 0069 §2)
     expectation_changed: bool = False
+    #: An `EachStep`'s rule applied to a step in the reference and to none in
+    #: this run: the check is green, or red under `must_apply`, and checked
+    #: nothing. A fact beside the outcome and moves no exit code of its own.
+    #: Read from the two verdicts' `steps_checked`. (ADR 0091 §5)
+    stopped_applying: bool = False
     #: The aggregate recounted on the cases both runs judged, where its two
     #: sides counted different cases and both documents let it be recounted.
     #: Where present it decides `outcome`, and the delta is compared again:
@@ -618,6 +624,12 @@ class Comparison:
         """The rows whose case's expectation changed, in `deltas`' order.
         (ADR 0069 §2)"""
         return tuple(d for d in self.deltas if d.expectation_changed)
+
+    @property
+    def rules_stopped_applying(self) -> tuple[AssertionDelta, ...]:
+        """The rows whose rule applied in the reference and applied to no step
+        in this run, in `deltas`' order. (ADR 0091 §5)"""
+        return tuple(d for d in self.deltas if d.stopped_applying)
 
     @property
     def artifacts_changed(self) -> bool:
@@ -2303,6 +2315,12 @@ def compare(run: Run, baseline: Run) -> Comparison:
         else delta
         for delta in deltas
     ]
+    deltas = [
+        replace(delta, stopped_applying=True)
+        if stopped_applying(delta.current, delta.baseline)
+        else delta
+        for delta in deltas
+    ]
     # And what each check's floor says about its own false alarms, on every
     # case row with both sides, whatever branch decided it: the rate is a fact
     # about the check against this reference, so a flip carries it as well as a
@@ -2406,6 +2424,25 @@ def expectation_changed(one: Verdict | None, other: Verdict | None) -> bool:
     """
     left, right = _read_digest(one), _read_digest(other)
     return left is not None and right is not None and left != right
+
+
+def _applied(verdict: Verdict | None) -> bool | None:
+    """Whether an `EachStep`'s rule applied to a step, or `None` where the
+    verdict does not say. Only from digline's own metadata: a key of the same
+    name in a suite's own check means what the suite says it means."""
+    if verdict is None or verdict.origin != "builtin":
+        return None
+    checked = verdict.score.metadata.get(STEPS_CHECKED)
+    if isinstance(checked, bool) or not isinstance(checked, int | float):
+        return None
+    # A mean where the case was sampled: above zero, one sample applied it.
+    return checked > 0
+
+
+def stopped_applying(now: Verdict | None, before: Verdict | None) -> bool:
+    """Whether a rule that applied in `before` applied to no step in `now`.
+    False where either side does not say. (ADR 0091 §5)"""
+    return _applied(before) is True and _applied(now) is False
 
 
 def _reads_expectations(run: Run) -> bool:
