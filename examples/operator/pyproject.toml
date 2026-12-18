@@ -32,8 +32,10 @@ dependencies = [
     # 1.7.0, which adds none either: `run` takes three parameters more
     # (raised 2026-12-11, with digline-mcp 0.12.0), and 0.13, cut after
     # digline 1.9.0, which adds none either: `run` answers with a key more
-    # (raised 2026-12-15, with digline-mcp 0.13.0).
-    "digline-mcp>=0.7,<0.14",
+    # (raised 2026-12-15, with digline-mcp 0.13.0), and 0.14, cut after
+    # digline 1.10.0, which adds none either: `explain` answers with two keys
+    # more (raised 2026-12-18, with digline-mcp 0.14.0).
+    "digline-mcp>=0.7,<0.15",
     # The client half of the same protocol, for `loop.py`'s probe: it calls
     # `promote` by name on that server each cycle and expects to be told there
     # is no such tool. Named here rather than reached through `digline-mcp`,
