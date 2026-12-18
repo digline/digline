@@ -463,6 +463,9 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.core.compare", "AssertionDelta", "scope"): "0.1.0",
     ("digline.core.compare", "Comparison", "config_changes"): "0.2.0",
     ("digline.core.compare", "Comparison", "deltas"): "0.1.0",
+    # digline-mcp's explain hands the run's expected count of false alarms to
+    # `explain_json`, read from the comparison the reading kept. (ADR 0090 §4)
+    ("digline.core.compare", "Comparison", "expected_false_worse"): "1.10.0",
     ("digline.core.protocols", "Assertion", "name"): "0.1.0",
     # pytest-digline fails a reviewed answer's row by the run's contradictions,
     # and its FAILURES line says the contradiction by check and direction.
@@ -504,7 +507,10 @@ CALLED: dict[tuple[str, str, str], str] = {
     ("digline.host.measure", "Measured", "unpriced"): "0.35.0",
     ("digline.host.measure", "Prepared", "plan"): "0.11.0",
     ("digline.host.reading", "Explained", "baseline"): "0.13.0",
+    ("digline.host.reading", "Explained", "comparison"): "1.10.0",
     ("digline.host.reading", "Explained", "exit_code"): "0.13.0",
+    # And why the code it returns is 1. (ADR 0012 §2, as amended 2026-12-17)
+    ("digline.host.reading", "Explained", "exit_one_causes"): "1.10.0",
     ("digline.host.reading", "Explained", "facts"): "1.0.0",
     # Named `scope` until `OUTPUT_VERSION` 5, when the facts this name held
     # became `facts`. The attribute is as old as its date and its meaning is
@@ -583,14 +589,7 @@ UNDATED: dict[tuple[str, str, str], str] = {}
 #: the release that carries it (RELEASING.md, *Before the tag: moving the
 #: number*). `test_plugin_calls.py` holds that every entry here is in no tag,
 #: so a name the cut forgot to move fails there rather than staying here.
-UNRELEASED: dict[tuple[str, str, str], str] = {
-    # digline-mcp's explain hands the run's expected count of false alarms to
-    # `explain_json`, read from the comparison the reading kept. (ADR 0090 §4)
-    ("digline.core.compare", "Comparison", "expected_false_worse"): "ADR 0090",
-    ("digline.host.reading", "Explained", "comparison"): "ADR 0090",
-    # And why the code it returns is 1. (ADR 0012 §2, as amended 2026-12-17)
-    ("digline.host.reading", "Explained", "exit_one_causes"): "ADR 0012 §2",
-}
+UNRELEASED: dict[tuple[str, str, str], str] = {}
 
 
 def plugins() -> list[Path]:
