@@ -2878,6 +2878,76 @@ tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
 
+- **v1.10.0 — a minor, the core and digline-bedrock on its tag, and the
+  image.** Read by the session that cut the tag, from the APIs and the logs,
+  between 10:42Z and 11:01Z on 2026-12-18. Cut in two pull requests: #1235,
+  the bump, merged at 07:43:52Z as `d60b5a45`; #1236, the release, merged at
+  10:41:47Z as `3c91adc1`. `tools/tag_names.py "digline 1.10.0,
+  digline-bedrock 0.12.0"` on `3c91adc1` named two packages, digline 1.10.0
+  and digline-bedrock 0.12.0, exit 0. The tag object is `6ec5cc2e`, its
+  tagger date 10:42:18Z, and `publish` (`50278490637`) was created at
+  10:42:21Z, attempt 1. It read `success`, every job green, the GitHub
+  Release, the site's rebuild, the MCP registry's job and the four jobs of
+  the provenance among them; the last ended at 10:50:28Z.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 10:46:27Z and the `PyPI` job
+    started at 10:47:34Z, inside the 30 minutes. Release follow-up #1237
+    ticked *the publish run records an approved*.
+  - **The counts.** Twelve files were built, and `twine check` read `PASSED`
+    on each. TestPyPI's selection and PyPI's own, read before the gate, were
+    the same: `publish` for the four files of digline 1.10.0 and
+    digline-bedrock 0.12.0, `skip` for the other eight. The `imported` line
+    named digline, digline_anthropic, digline_bedrock, digline_mcp,
+    digline_openai and pytest_digline, and the quickstart planned and made 3
+    calls to its target.
+  - **The provenance was not verified** by this session: no `slsa-verifier`
+    run. The release carries `v1.10.0.intoto.jsonl` and one signature for
+    each of the four files. Read from PyPI's JSON API: digline 1.10.0
+    requires `jsonschema>=4.21`, and digline-bedrock 0.12.0 requires
+    `digline<2,>=1.5.0`, `digline-anthropic<0.12,>=0.11.0` and
+    `boto3>=1.35`.
+  - **The MCP registry.** The job found digline-mcp 0.13.0 already held and
+    skipped the publish.
+  - **`docker-publish` (`50278490097`, step 2)** read `success` on attempt 1.
+    The quickstart job's runner-side wait served `digline==1.10.0` and
+    `digline-bedrock==0.12.0` after 330s, at 10:48:19Z; inside its build the
+    four pins were `served` after 0s, and `Successfully installed` named
+    digline 1.10.0, digline-anthropic 0.11.1, digline-openai 0.9.0 and
+    digline-bedrock 0.12.0 in the same `RUN`. In the multi-arch build the
+    amd64 leg was `CACHED` from the quickstart's build, so it proves nothing
+    of its own; arm64 ran, its pins `served` after at most 1s and the same
+    install. The smoke test read `quickstart ok`. `1.10.0`, `1.10` and
+    `latest` read one digest from the registry at 11:00:24Z,
+    `sha256:f1e4dadd88f3278f6ee45f551fc37aaebe2ab148d5a9134d828a36916ad06488`,
+    and `1.9.0` read 1.9.0's `ccc7025c`, as the control. This session did
+    not run the image as root for `find` or `dpkg-query`.
+  - **The image's scan**: `docker-publish`'s last job dispatched
+    `image-scan` (`50280475051`, `success`), which read that digest on both
+    architectures. Its counts and alerts were read as step 2 asks and
+    reported to the maintainer; this entry does not repeat them.
+  - **The capture (step 6)**: the capture ran, the pair was present for every
+    pin in both builds, and it had nothing to explain. `wait` and `pip` read
+    the same serial and the same etag for each pin; for digline, 45322670 in
+    the quickstart's build and in the arm64 leg.
+  - **The examples (steps 3 and 5)**: this pull request moves the eight
+    locks to digline 1.10.0 with `--upgrade-package digline`, written by uv
+    0.13.7; no lock holds digline-bedrock, and digline-anthropic stays at
+    0.11.1. `tools/example_locks.py` exited 0, 8 of 8 on Python 3.14. No
+    schema moved, so no floor moved. Eleven reports were rendered against the
+    published 1.10.0, each run made from a clean tree at the locks' commit
+    with no provider key in the environment, each naming that commit and none
+    `-dirty`; `prompt-first` is held by judgement, as a live measurement.
+    `digline compare` exits 0 on ten of them and 1 on `rag`, whose comparison
+    says six checks got worse, as its 1.9.0 report did. With times, commits
+    and keys set aside, two things moved: each report gains the line that
+    introduces the system's checks, and `classifier`, `operator` and
+    `support-agent` gain *How often these checks raise a false alarm*.
+    `support-agent`'s judge replayed its recording: its counts read 0 in and
+    0 out. The dispatch of `ci.yml` waits for this pull request's merge.
+  - **The action (step 7)** follows this pull request's merge. Read on #1237,
+    `main` and `v1` of digline-action both default to 1.9.0.
+  - **The plugins**: digline-bedrock 0.12.0 rode the tag. Every plugin PyPI
+    serves admits digline 1.10.0, the line release-followup ticked on #1237.
 - **v1.9.0 — a minor, the core and digline-anthropic on its tag, and the
   image.** Read by the follow-up's session, from the APIs and the logs,
   after the tag. Cut in two pull requests: #1216, the bump, merged at
