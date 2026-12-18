@@ -536,7 +536,8 @@ tree being tagged, and not the page as a whole:
    by the release it ran on: *"It has run on 0.7.1, on every minor release of
    0.x since, on 1.0.0, and on 1.1.1, after its tag, … It ran on 1.5.0, …
    It ran on 1.6.0 after its tag, … And it ran on 1.8.0 before its tag, …
-   It ran on 1.9.0 before its tag, … It ran on 1.10.0 before its tag"*,
+   It ran on 1.9.0 before its tag, … It ran on 1.10.0 before its tag, …
+   It ran on 1.10.1 before its tag"*,
    then *"A pass that found something
    is in the changelog, beside the fix it led to. One that found nothing
    often left no line there, and its report is kept in the maintainers'
