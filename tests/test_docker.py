@@ -674,7 +674,7 @@ def test_no_file_in_the_image_keeps_a_setuid_or_setgid_bit() -> None:
     clear = "RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +"
     assert clear in text, "the Dockerfile does not clear setuid and setgid bits"
     at = text.index(clear)
-    for install in ("apt-get install", "pip install", "useradd"):
+    for install in ("apt-get install", "apt-get satisfy", "pip install", "useradd"):
         assert text.rindex(install) < at, (
             f"`{install}` comes after the bits are cleared, and may bring one back"
         )
