@@ -243,6 +243,12 @@ def _one_of(cls: str, value: str, key: str, *, both: bool) -> RefusedError:
 #: check read. `compare()` and `diff()` read it by this name. (ADR 0069 §2)
 EXPECT_DIGEST = "expect_digest"
 
+#: The keys of an `EachStep`'s metadata that another module reads by name:
+#: `compare()` reads how many steps the rule applied to, and the fold of a
+#: case's samples must not average a step's index. (ADR 0091 §4, §5)
+STEPS_CHECKED = "steps_checked"
+FIRST_FAILED_STEP = "first_failed_step"
+
 
 def expect_digest(value: ExpectValue) -> str:
     """The digest of the value a check read from a case's `expect`, recorded
@@ -2083,11 +2089,11 @@ class _Trajectory:
     model: int | None
 
 
-def _absent(check: str, *, steps_only: bool) -> str:
+def _absent(check: str, *, steps_only: bool, reads: str) -> str:
     """Why a trajectory check has nothing to read, naming the key it reads,
     how a function fills it, and `wrap()`. (ADR 0060 §3, §4)"""
     read = (
-        "it counts the steps under `steps` in the response's metadata"
+        f"it {reads} the steps under `steps` in the response's metadata"
         if steps_only
         else "it reads the steps under `steps` in the response's metadata, or "
         "else the names under `tools`"
@@ -2103,7 +2109,11 @@ def _absent(check: str, *, steps_only: bool) -> str:
 
 
 def _trajectory(
-    check: AssertionBase, inputs: EvaluatorInputs, *, steps_only: bool
+    check: AssertionBase,
+    inputs: EvaluatorInputs,
+    *,
+    steps_only: bool,
+    reads: str = "counts",
 ) -> _Trajectory | Verdict:
     """The trajectory a check reads, or the `error` that says why it cannot
     be read. (ADR 0060 §4)
@@ -2122,10 +2132,10 @@ def _trajectory(
     steps = reported.get("steps")
     if steps is None:
         if steps_only:
-            return check._error(_absent(check.name, steps_only=True))  # pyright: ignore[reportPrivateUsage]
+            return check._error(_absent(check.name, steps_only=True, reads=reads))  # pyright: ignore[reportPrivateUsage]
         tools = reported.get("tools")
         if tools is None:
-            return check._error(_absent(check.name, steps_only=False))  # pyright: ignore[reportPrivateUsage]
+            return check._error(_absent(check.name, steps_only=False, reads=reads))  # pyright: ignore[reportPrivateUsage]
         listed = _names_of(tools)
         if listed is None:
             return check._error(  # pyright: ignore[reportPrivateUsage]

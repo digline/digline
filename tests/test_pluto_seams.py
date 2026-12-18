@@ -142,13 +142,13 @@ def test_a_check_not_on_the_steps_that_said_one_thing_says_it() -> None:
     assert found == "'done' found in the output"
 
 
-def test_only_the_four_on_the_steps_say_each_sample() -> None:
+def test_only_the_five_on_the_steps_say_each_sample() -> None:
     sayers = {
         cls.__name__
         for cls in (*TRAJECTORY_CHECKS, Contains, LlmRubric)
         if getattr(cls, "SAYS_EACH_SAMPLE", False)
     }
-    assert sayers == {"Subsequence", "Before", "Never", "MaxSteps"}
+    assert sayers == {"Subsequence", "Before", "Never", "MaxSteps", "EachStep"}
 
 
 def test_the_fold_says_nothing_more_unless_asked() -> None:

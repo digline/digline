@@ -426,6 +426,9 @@ class Headline:
     #: check is the same, and its verdict is compared as before. (ADR 0069 §2)
     expectations_changed: int = 0
     expectations_unread: bool = False
+    #: How many rules applied to a step in the reference and to none in this
+    #: run, named in the sentence. It moves no exit code. (ADR 0091 §5)
+    rules_stopped_applying: int = 0
     #: How many cases that measure the system, and how many run-level checks,
     #: the reference itself does not pass: the cases named in the sentence,
     #: both named in `--json full`. A fact about the reference; it moves no
@@ -1472,6 +1475,10 @@ def headline(
         locale=locale,
         against="reference",
     )
+    stopped_text = stopped_fact(
+        [(d.case_id, d.assertion) for d in comparison.rules_stopped_applying],
+        locale,
+    )
     excluded_text = excluded_fact(
         comparison.excluded_at_promotion,
         locale,
@@ -1569,6 +1576,7 @@ def headline(
         cases_excluded=len(comparison.excluded_at_promotion),
         expectations_changed=len(comparison.expectations_changed),
         expectations_unread=comparison.expectations_unread,
+        rules_stopped_applying=len(comparison.rules_stopped_applying),
         reference_failing_cases=len(comparison.reference_failing.cases),
         reference_failing_checks=len(comparison.reference_failing.run_level),
         added_failing=len(comparison.added_failing),
@@ -1670,6 +1678,8 @@ def headline(
                 # what a case expects of a check, which the check reads by its
                 # key and so is compared as the same check. (ADR 0069 §2)
                 expectations_text,
+                # And what a green no longer says: the rule met no step.
+                stopped_text,
                 artifact_text,
                 # Straight after the tally they qualify: *2 files under test
                 # changed* then *1 of them must not have*. The unchecked clause
@@ -1950,6 +1960,22 @@ def expectations_fact(
     if unread:
         parts.append(phrase(locale, f"fact.expectations_unread.{against}"))
     return " ".join(parts)
+
+
+def stopped_fact(stopped: Sequence[tuple[str, str]], locale: Locale) -> str:
+    """The rules that applied in the reference and to no step in this run,
+    each case and check named, or nothing where there is none. A green that
+    checked nothing reads like any other green. (ADR 0091 §5)"""
+    if not stopped:
+        return ""
+    return phrase(
+        locale,
+        f"fact.stopped_applying.{'one' if len(stopped) == 1 else 'many'}",
+        count=len(stopped),
+        names=_named(
+            [f"{case}{SUMMARY_SEPARATOR}{check}" for case, check in stopped], locale
+        ),
+    )
 
 
 def excluded_fact(
@@ -3066,6 +3092,8 @@ def check_line(delta: AssertionDelta, *, locale: Locale, coincides: str = "") ->
     # (ADR 0069 §2)
     if delta.expectation_changed:
         text += phrase(locale, "detail.expectation_changed")
+    if delta.stopped_applying:
+        text += phrase(locale, "detail.stopped_applying")
     # Last, after the coincidence: it qualifies the number the whole sentence
     # is about, where the coincidence qualifies only the drop. This run's side,
     # because that is the figure the sentence ends on.

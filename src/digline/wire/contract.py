@@ -2533,6 +2533,8 @@ _FALSE_WORSE = "ADR 0090; a check's noise floor and its own false alarms, 2026-1
 _SPREADS = "ADR 0090, as noted 2026-12-17; the run's spread beside the reference's"
 #: ADR 0012 §2, as amended 2026-12-17: an exit 1 never without its cause.
 _EXIT_ONE = "ADR 0012 §2, as amended 2026-12-17; the causes of an exit 1"
+#: ADR 0091 §5: a rule that applied in the reference and to no step here.
+_STOPPED = "ADR 0091 §5; a rule that stopped applying, 2026-12-18"
 _ADDED: tuple[_AddedKey, ...] = (
     # Each case's target time, from the run's recorded answers: the median and
     # the worst of their `latency_ms`, `null` for a case that recorded none.
@@ -2769,6 +2771,12 @@ _ADDED: tuple[_AddedKey, ...] = (
     ),
     _AddedKey("where.suite", "run_exit_one_causes", _STRINGS, _EXIT_ONE),
     _AddedKey("where.suite", "compared_exit_one_causes", _STRINGS, _EXIT_ONE),
+    # An `EachStep`'s rule that applied in the reference and to no step in the
+    # run: on each row, and counted on the headline, which is all a reader
+    # without `full` is given. Added keys, so `OUTPUT_VERSION` stays 8.
+    _AddedKey("delta", "stopped_applying", _BOOL, _STOPPED),
+    _AddedKey("compare", "rules_stopped_applying", _INT, _STOPPED),
+    _AddedKey("compare.full", "rules_stopped_applying", _INT, _STOPPED),
 )
 
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,

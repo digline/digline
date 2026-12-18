@@ -190,6 +190,7 @@ AGGREGATES: Mapping[str, type] = {
 #: spelling when what they need to know is that the check is code.
 PYTHON_ONLY: Mapping[str, str] = {
     "from_autoevals": "`from_autoevals` needs a scorer, which is a Python object",
+    "each_step": "`each_step` needs three functions, which are Python",
 }
 
 #: A constructor field whose type no data file can supply, and the sentence
