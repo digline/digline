@@ -200,12 +200,20 @@ digline-mcp's `digline>=1.9.0,<2`, admits 1.10.0.
   the recorder page did not read a suite's import; and, on the comparison page
   and the report, how often each sampled check raises a false alarm.
 
-## digline-mcp — unreleased
+## digline-mcp 0.14.0 — 2026-12-18
+
+A minor: `explain` answers with two keys more, and the floor rises to a new
+minor of the core, `digline>=1.10.0,<2`. No tool is added or removed, and no
+parameter moves. Published by the tag `digline-mcp-v0.14.0`.
 
 - **`explain` carries `exit_one_causes`**, why its `exit_code` is 1, and the
   descriptions of `compare` and `explain` tell an agent to report that reason,
-  not *what got worse*. Needs a digline that has it, so this release's floor
-  moves to the next core.
+  not *what got worse*. The floor rises to the core release that has it,
+  1.10.0.
+- **`explain` carries `expected_false_worse`**, how many checks a run with
+  nothing changed is expected to report as worse, as `digline explain --json`
+  does, and `null` where there is no reference to compare with
+  ([ADR 0090](docs/adr/0090-what-a-checks-noise-floor-says-about-its-own-false-alarms.md)).
 - **The server refuses to start beside a core older than that**, naming the
   digline to install, where the floor was installed around.
 
