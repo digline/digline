@@ -590,6 +590,11 @@ def test_an_advisory_is_said_whatever_the_base_answered(
     assert "1 advisory in the locks not accepted" in done["title"]
 
 
+def test_a_base_nobody_asked_carries_nothing() -> None:
+    """`all` of no answers is true, which would read as *drop the list*."""
+    assert not Base("python:3.12-slim", ("libc6 (>= 2.41)",), {}).carries
+
+
 def test_a_report_with_no_base_says_nothing_of_one(tmp_path: Path) -> None:
     done = _with_base(tmp_path, None)
     assert done["ok"]
