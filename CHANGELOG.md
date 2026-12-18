@@ -6,6 +6,16 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+### The image
+
+- **Package updates of the base image.** `login.defs` and `passwd` are at
+  least at 1:4.17.5-0+deb13u1, from Debian 13's security repository, without
+  moving the base digest: `python:3.12-slim` had no newer one on 2026-12-18.
+  They are asked for by a minimum version and not by an exact one, so a
+  newer base or a newer package does not break the build.
+
 ## 1.10.0 — 2026-12-18
 
 digline **1.10.0**. **A minor, by the enumeration in `RELEASING.md`, *Choosing

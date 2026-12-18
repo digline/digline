@@ -81,6 +81,15 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 # programs, and the image carries setuid binaries (`su`, `passwd`). Neither
 # `python:3.12-slim` nor `debian:trixie-slim` carried the fixed version that
 # day: the tag still resolved to the digest above.
+#
+# *Added 2026-12-18: two package updates of the base, by a minimum and not a
+# pin.* `python:3.12-slim` still resolved to the digest above that day, so
+# there was no newer base to move to. `apt-get satisfy` asks for at least a
+# version. It fails the build where the repository cannot give it, takes a
+# newer one where the repository has moved on, and does nothing on a base that
+# already carries it. An exact pin fails in the last two cases: the version is
+# no longer served, or the install would be a downgrade. So this line needs no
+# removal for a build to pass; drop it when the base carries these versions.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends git \
       libc6=2.41-12+deb13u6 \
@@ -89,6 +98,8 @@ RUN apt-get update \
       openssl=3.5.10-1~deb13u1 \
       openssl-provider-legacy=3.5.10-1~deb13u1 \
       libzstd1=1.5.7+dfsg-1+deb13u1 \
+ && apt-get satisfy --yes --no-install-recommends \
+      "login.defs (>= 1:4.17.5-0+deb13u1), passwd (>= 1:4.17.5-0+deb13u1)" \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
 

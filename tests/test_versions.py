@@ -1584,6 +1584,8 @@ RECORDED: dict[str, dict[str, str]] = {
         "3.5.10-1~deb13u1, not a digline version",
         "1.5.7": "the Debian libzstd1, 1.5.7+dfsg-1 in the base and "
         "1.5.7+dfsg-1+deb13u1 pinned from trixie-security, not a digline version",
+        "4.17.5": "the Debian login.defs and passwd the image asks for at least, "
+        "1:4.17.5-0+deb13u1, not a digline version",
     },
     "src/digline/store/migrate.py": {
         "0.5.0": "'digline-anthropic 0.5.0 or earlier' — the plugin releases "
