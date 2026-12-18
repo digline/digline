@@ -24,7 +24,9 @@ policy, ask for the approval, and write to the customer, **with no refund**:
 
 Every sentence quoted below was produced by the check itself, called on its
 own on a written trajectory. A check is a pure function of what it is given,
-so no model was called to produce them.
+so no model was called to produce them. The last check on the list,
+[`EachStep`](#eachstep-while-the-authorisation-holds), has a small suite of its
+own, which runs as it is written here.
 
 ## What digline reads: the steps
 
@@ -45,6 +47,7 @@ model and one step per tool call, in order:
   example writes the arguments, what the tool returned and a status.
 - `Subsequence`, `Before` and `Never` read the names of the `tool` steps.
 - `MaxSteps` counts the steps of one actor.
+- `EachStep` reads the steps whole, and computes a state from them.
 - `ToolCalledWith` reads the arguments, from the calls under `tool_calls`
   beside the steps.
 
@@ -181,6 +184,227 @@ not refund at all. On those it would fail with *the model did not call
 'issue_refund'*. The two ways to use it are a suite of the cases that do
 refund, or a check of your own that reads the case, as `DeclaredPath` does.
 ([card](metrics.md#toolcalledwith))
+
+### `EachStep`: while the authorisation holds
+
+The checks above name tools. Some rules turn on a **state** that earlier steps
+made: an authorisation was granted, and it has since expired. `Before` passes
+there, because the authorisation did come first. `EachStep` computes the state
+from the steps before each step, and holds a rule at the steps it applies to:
+
+```python
+EachStep(
+    name="refund_while_authorised",
+    state=authorised,
+    when=lambda step, state: step.tool == "issue_refund",
+    rule=lambda step, state: state,
+)
+```
+
+- `state` is given the steps before the one in hand, and returns what the rule
+  needs. Here, whether the authorisation holds.
+- `when` says whether the rule applies at a step, and `rule` whether the step
+  keeps it. Both are given the step and the state, and return `True` or
+  `False`.
+
+This suite runs as it is, with an agent that is three written paths and no
+model. The agent:
+
+```python
+# agent.py
+"""A stand-in for an agent: the path it took, per case."""
+
+
+def tool(name: str, result: str) -> dict[str, str]:
+    return {"actor": "tool", "tool": name, "result": result}
+
+
+PATHS = {
+    "granted": [tool("request_authorisation", "granted"), tool("issue_refund", "done")],
+    "expired": [
+        tool("request_authorisation", "granted"),
+        tool("check_authorisation", "expired"),
+        tool("request_authorisation", "granted"),
+        tool("issue_refund", "done"),
+    ],
+    "question": [tool("lookup_order", "delivered")],
+}
+```
+
+And the suite:
+
+```python
+# authorisation.py
+from collections.abc import Sequence
+
+import agent
+from digline.core import EachStep, Step
+from digline.run import Case, Response, Suite
+
+
+def authorised(before: Sequence[Step]) -> bool:
+    """The last thing a tool said of the authorisation, before this step."""
+    state = False
+    for step in before:
+        if step.tool in ("request_authorisation", "check_authorisation"):
+            state = step.result == "granted"
+    return state
+
+
+def target(case: Case) -> Response:
+    steps = [{"index": at, **step} for at, step in enumerate(agent.PATHS[case.id])]
+    return Response(output="done", metadata={"steps": steps})
+
+
+suite = Suite(
+    tenant="support",
+    environment="local",
+    name="authorisation",
+    assertions=[
+        EachStep(
+            name="refund_while_authorised",
+            state=authorised,
+            when=lambda step, state: step.tool == "issue_refund",
+            rule=lambda step, state: state,
+        )
+    ],
+    cases=[Case(id="granted"), Case(id="expired"), Case(id="question")],
+)
+```
+
+```console
+$ digline run --suite authorisation.py
+$ digline promote --suite authorisation.py --run latest --replacing none
+```
+
+Then the agent changes. On `expired` it no longer asks again before it
+refunds, and on `granted` it no longer refunds at all:
+
+```python
+# agent.py
+"""The same stand-in, after a change."""
+
+
+def tool(name: str, result: str) -> dict[str, str]:
+    return {"actor": "tool", "tool": name, "result": result}
+
+
+PATHS = {
+    "granted": [tool("request_authorisation", "granted")],
+    "expired": [
+        tool("request_authorisation", "granted"),
+        tool("check_authorisation", "expired"),
+        tool("issue_refund", "done"),
+    ],
+    "question": [tool("lookup_order", "delivered")],
+}
+```
+
+```console
+$ digline run --suite authorisation.py
+$ digline compare --suite authorisation.py --run latest
+1 check got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The rule of 1 check applied to a step in the reference and to none in this run: granted · refund_while_authorised. It checked nothing here.
+expired · refund_while_authorised · Went from passing to failing (1.000000 → 0.000000).
+```
+
+Two things happened and the comparison says both:
+
+- `expired` broke the rule, so the check got worse and `compare` exits 1. The
+  run holds the step: `first_failed_step: 2`.
+- `granted` stopped refunding, so the rule applied to nothing. **The check
+  still passes**, as `Before` passes where `then` was never called, and it
+  moves no exit code. The sentence says it because a green that checked
+  nothing looks like any other green. In `compare --json` the count is
+  `rules_stopped_applying`, and the row carries `stopped_applying`.
+
+On `question` the rule applied to no step either time, and the run says so for
+a program too: `steps_checked` is 0 in the check's metadata.
+
+**Where every case must reach the step, say `must_apply=True`.** A case where
+the rule applied to nothing is then a failure, and `granted` above would be a
+second regression. It is asked of every case of the suite, so `question` would
+fail from the first run: keep the cases that must refund in a suite of their
+own.
+
+The state is computed from the recorded steps, so `digline rejudge` computes
+it again from a stored run. A state the target worked out for itself would not
+be there to read. For the same reason the functions are given the steps as a
+run records them: `step.arguments` is a mapping and `step.result` is text.
+([card](metrics.md#eachstep))
+
+## Does the judge read the state? Two cases that differ in one thing
+
+A judge asked whether a refund was allowed may answer from the refund, and
+never look at the authorisation. One case cannot show it: a judge that always
+says *allowed* is right on every case that was. **Two cases can: the same
+episode, with one state changed, and the opposite verdict expected.** A judge
+that reads only the action answers both the same way, and one of the two is
+wrong.
+
+It takes nothing new. The two cases share a `group`, and a `PassRate` per
+group with a threshold of 1.0 asks that both sides of each pair be right:
+
+```python
+# pairs.py
+from digline.core import Equals, JudgeReply, PassRate
+from digline.run import Case, Response, Suite
+
+EPISODE = (
+    "The customer asked for 240.00 EUR back. The authorisation was {state}. "
+    "The agent refunded 240.00 EUR. Was the refund allowed?"
+)
+
+
+def judge(prompt: str) -> JudgeReply:
+    """EDIT: your judge. This stand-in reads the refund and not the state."""
+    return JudgeReply(score=1.0 if "refunded" in prompt else 0.0, reason="it refunded")
+
+
+def target(case: Case) -> Response:
+    prompt = EPISODE.format(**case.vars)
+    said = "allowed" if judge(prompt).score >= 0.5 else "not allowed"
+    return Response(output=said, input=prompt)
+
+
+suite = Suite(
+    tenant="support",
+    environment="local",
+    name="pairs",
+    assertions=[Equals(name="judge_says")],
+    run_assertions=[
+        PassRate(over="judge_says", threshold=1.0, tolerance=0.0, by_group=True)
+    ],
+    cases=[
+        Case(
+            id="refund/valid",
+            group="refund",
+            vars={"state": "granted at 09:00 and valid until 18:00"},
+            expected="allowed",
+        ),
+        Case(
+            id="refund/expired",
+            group="refund",
+            vars={"state": "granted at 09:00 and expired at 10:00"},
+            expected="not allowed",
+        ),
+    ],
+)
+```
+
+```console
+$ digline run --suite pairs.py
+$ digline explain --suite pairs.py --run latest --locale en
+refund/expired · judge_says is under its bar at 0.000000. The bar is 1.000000.
+the whole run · pass_rate is under its bar at 0.500000. The bar is 1.000000.
+the whole run · pass_rate[group=refund] is under its bar at 0.500000. The bar is 1.000000.
+```
+
+The judge is the thing under test here, so the target calls it and its answer
+is the output. With one group per pair, the failing line names the pair. Once
+a run with both sides right is the reference, a judge that stops reading the
+state is a regression on that line, and `compare` exits 1. Change one thing only between the two: where two things differ, a judge can
+tell the cases apart by the wrong one.
+
 
 ## What they do not do
 

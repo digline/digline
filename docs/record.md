@@ -327,8 +327,9 @@ target's calls have no cost, and the run says why.
 that calls `execute()` itself passes
 `around_target=digline.recorder.collecting` to have it.
 
-Four checks read the steps: `Subsequence`, `Before`, `Never` and `MaxSteps`
-([the API](api.md#four-checks-on-the-steps)). They go in the suite's
+Five checks read the steps: `Subsequence`, `Before`, `Never` and `MaxSteps`
+([the API](api.md#four-checks-on-the-steps)), and `EachStep`
+([the API](api.md#eachstep-a-rule-held-against-a-state)). They go in the suite's
 assertions beside the checks on the output, and every case of the suite is
 asked them: no form narrows one to some cases or to a group.
 

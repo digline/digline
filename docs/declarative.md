@@ -865,6 +865,7 @@ able to smuggle past a review.
 | A judge set up beyond `model`, `max_tokens`, `temperature` and `pricing` | a plugin's own parameters are an object's, not the file's |
 | A target that is a function | an agent your own code calls, or anything that is your own code, and an HTTP body that must be computed |
 | A custom assertion, and `from_autoevals` | a scorer is a Python object |
+| `each_step` | its state and its rule are Python functions |
 | Custom `pii_absent` patterns | they carry a checksum function |
 | `disclosure` | see below |
 

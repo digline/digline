@@ -580,7 +580,7 @@ the answer, a sequence of `RecordedStep` in order from 0, and in a cases file
 the run document's form of a step. `digline record import` writes it for an
 answer it took from an episode. With steps, the suite's checks on a trajectory
 (`ToolsCalled`, `ToolCalledWith`, `Subsequence`, `Before`, `Never`,
-`MaxSteps`) run on the case beside the named check, read off the steps as a
+`MaxSteps`, `EachStep`) run on the case beside the named check, read off the steps as a
 target's would be. **On a yes, a red one is a contradiction**, `failed_yes`,
 named by that check; on a no they decide nothing, since a no does not say
 which part of the turn was wrong. Without steps the named check runs alone, as
@@ -743,7 +743,7 @@ plain function fills both keys itself:
 |---|---|---|
 | `tools` | the names of the tools called, in order: a list of strings, with `None` at the position of a call that carried no name | `ToolsCalled` |
 | `tool_calls` | the same calls with their arguments, in order: a list of `{"tool": <name>, "arguments": <mapping>}`. `arguments` may also be a JSON string, which is decoded | `ToolCalledWith` |
-| `steps` | the trajectory as steps: `{"index", "actor": "model", "finish"}` per call to a model, then `{"index", "actor": "tool", "tool", ...}` per tool call it asked for | `Subsequence`, `Before`, `Never`, `MaxSteps` |
+| `steps` | the trajectory as steps: `{"index", "actor": "model", "finish"}` per call to a model, then `{"index", "actor": "tool", "tool", ...}` per tool call it asked for | `Subsequence`, `Before`, `Never`, `MaxSteps`, `EachStep` |
 
 ```python
 def target(case: Case) -> Response:
@@ -869,6 +869,73 @@ assertions = [
   one produced before schema 23, or by a target that reports no steps.
 
 In a TOML suite they are `subsequence`, `before`, `never` and `max_steps`.
+
+### `EachStep`: a rule held against a state
+
+`EachStep` holds a rule at every step it applies to, where whether the step is
+allowed depends on what came before it
+([ADR 0091](adr/0091-a-rule-held-at-each-step-against-a-state.md)):
+
+```python
+from collections.abc import Sequence
+
+from digline.core import EachStep, Step
+
+
+def authorised(before: Sequence[Step]) -> bool:
+    state = False
+    for step in before:
+        if step.tool in ("request_authorisation", "check_authorisation"):
+            state = step.result == "granted"
+    return state
+
+
+EachStep(
+    name="refund_while_authorised",
+    state=authorised,
+    when=lambda step, state: step.tool == "issue_refund",
+    rule=lambda step, state: state,
+)
+```
+
+| Parameter | Type | What it is |
+|---|---|---|
+| `name` | `str` | mandatory, with no default: the identity reads no function, so the name is what tells two rules apart. A rule rewritten under the same name moves neither the identity nor the `config_hash` |
+| `state` | `(Sequence[Step]) -> S` | given the steps before the one in hand, in order, returns whatever the rule needs |
+| `when` | `(Step, S) -> bool` | whether the rule applies at this step |
+| `rule` | `(Step, S) -> bool` | whether this step keeps it; called only where `when` said yes |
+| `must_apply` | `bool`, `False` | a case where the rule applied to no step is a failure |
+
+**`Step`** is a frozen dataclass: `index`, `actor` (`"model"` or `"tool"`),
+`tool`, `arguments` (a mapping, `None` where none were reported or where they
+are not a JSON object), `result` (text, `None` where nobody reported it),
+`status` (`"success"`, `"error"` or `"not_reported"`) and `finish` (a model
+step's). The functions are given the steps **as a run records them**, so a
+re-judge computes the state the live run computed. A result a target reports
+as an object arrives as `str()` of it: report JSON text to read it back. A key
+a target adds to a step and a run does not record is not here.
+
+- **One verdict for the case.** It fails where one step broke the rule.
+  `Score.metadata` holds `steps_checked`, `steps_not_applicable` and, on a
+  failure, `first_failed_step`, the index of the first step that broke it.
+- **Where the rule applied to no step the check passes**, and
+  `steps_checked` is 0. With `must_apply=True` it fails.
+- **`compare` says when a rule stopped applying**: it applied to a step in the
+  reference and to none in the run. The outcome stays `unchanged` and no exit
+  code moves. In `--json`, `rules_stopped_applying` counts them and each row
+  of `--json full` carries `stopped_applying`; in Python,
+  `Comparison.rules_stopped_applying` and `AssertionDelta.stopped_applying`.
+- **An error, never a pass**, where the response reports no steps, where `when`
+  or `rule` returns something other than a `bool` (a function that forgot its
+  `return`), and where a call reported without its tool's name comes before
+  any violation. A function that raises errors the case, as in any check.
+- **Read from the steps alone**, like `MaxSteps`: a replay over a run that
+  recorded none is refused by name.
+- **In Python only.** A `suite.toml` holds no function, and says so when it
+  names `each_step`.
+
+[`steps.md`](steps.md#eachstep-while-the-authorisation-holds) has it in a suite
+that runs.
 
 ### `Mapper`
 
@@ -1668,6 +1735,7 @@ nothing of the case, so they hold for every case. One declared with
 | `Before` | **`first`**, **`then`** | `1.0` | all |
 | `Never` | **`tool`** | `1.0` | all |
 | `MaxSteps` | **`limit`**, **`count`** (`model` or `tool`) | `1.0` | all |
+| `EachStep` | **`name`**, **`state`**, **`when`**, **`rule`** (three functions), `must_apply=False` | `1.0` | all |
 
 In bold what **has no default and must be declared**. `LlmRubric` because an LLM
 judge is not reproducible; the budgets because cost and latency are noisy by
@@ -2437,7 +2505,7 @@ computes. What the declaration decides, read through `Repeated`:
 |---|---|---|
 | the verdict in the run | written with `"judged": true`, read by `explain`'s shape reading | not written as judged |
 | a calibration case, a reviewed answer, a capture source, `criteria` | may name it | refuse it by name, when the suite is built |
-| a reviewed answer about the whole answer | runs it | does not run it, except the trajectory checks (`ToolsCalled`, `ToolCalledWith` and the four on the steps), which every reviewed answer that carries steps runs |
+| a reviewed answer about the whole answer | runs it | does not run it, except the trajectory checks (`ToolsCalled`, `ToolCalledWith` and the five on the steps), which every reviewed answer that carries steps runs |
 | `at_least` | may be declared on it | refused |
 | `rejudge --judge-samples` | calls it that many times per answer, deterministic half included | calls it once |
 

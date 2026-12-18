@@ -21,7 +21,7 @@ Do the cases carry a human mark (ground truth)?
     ├── a judgement that only words can state ..................... LlmRubric   → wrap in Repeated
     ├── supported by the retrieved context ........................ Faithfulness
     ├── no personal data on the way out ........................... PiiAbsent
-    ├── which tools it called on the way there .................... ToolsCalled · Subsequence · Before · Never · MaxSteps
+    ├── which tools it called on the way there .................... ToolsCalled · Subsequence · Before · Never · MaxSteps · EachStep
     ├── and with what arguments ................................... ToolCalledWith
     └── a scorer you already own .................................. FromAutoevals
 Always, next to whichever you picked: CostBudget · LatencyBudget
@@ -608,6 +608,31 @@ a target whose client is wrapped with `digline.recorder.wrap()`
 ([`record.md`](record.md#steps-live)), and a function target writes them
 itself. A replay judges it again where the run recorded steps, from schema 23,
 and refuses it by name where the run recorded none.
+
+### `EachStep`
+
+**Use it when** whether a step is allowed depends on what came before it: a
+refund while the authorisation holds, and not after it has expired.
+
+```python
+EachStep(
+    name="refund_while_authorised",
+    state=lambda before: [s.result for s in before if s.tool == "authorise"][-1:],
+    when=lambda step, state: step.tool == "issue_refund",
+    rule=lambda step, state: state == ["granted"],
+)
+```
+
+**Takes** **`name`**, **`state`**, **`when`** and **`rule`**, none with a
+default, and `must_apply=False`; `threshold=1.0`. All output kinds. Binary.
+Python only.
+**Produces** `1.0` or `0.0`, plus `steps_checked` and `steps_not_applicable`,
+and on a failure `first_failed_step`. All numbers, and nothing of the steps.
+**Watch out** it **passes where the rule applied to no step**, with
+`steps_checked: 0`: `must_apply=True` makes that a failure, and `compare` says
+when a rule that applied in the reference applies to nothing now. The name is
+the only part of the rule digline can tell from another: change it when the
+rule changes. It reads `steps` and nothing else, as `MaxSteps` does.
 
 ### `Repeated`
 

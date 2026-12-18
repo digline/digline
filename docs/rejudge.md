@@ -240,8 +240,9 @@ every replay shares.
 4. **The sample count does not match.** A replay at one count over a run taken
    at another is a different measurement wearing the suite's name.
 5. **The suite judges a trajectory and the run recorded none.** `tools_called`,
-   `tool_called_with`, `subsequence`, `before`, `never` and `max_steps` read
-   the steps taken on the way to the answer, and a run produced before trajectories were recorded — or by a target that
+   `tool_called_with`, `subsequence`, `before`, `never`, `max_steps` and
+   `EachStep` read the steps taken on the way to the answer, and a run produced
+   before trajectories were recorded — or by a target that
    reports none — carries nothing for them to read. This one is a refusal rather
    than an errored check on purpose: an errored check is a declared gate quietly
    becoming a row nobody gated on, which is the thing recording the trajectory
