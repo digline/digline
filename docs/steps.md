@@ -402,9 +402,9 @@ the whole run · pass_rate[group=refund] is under its bar at 0.500000. The bar i
 The judge is the thing under test here, so the target calls it and its answer
 is the output. With one group per pair, the failing line names the pair. Once
 a run with both sides right is the reference, a judge that stops reading the
-state is a regression on that line, and `compare` exits 1. Change one thing only between the two: where two things differ, a judge can
-tell the cases apart by the wrong one.
-
+state is a regression on that line, and `compare` exits 1. Change one thing
+only between the two: where two things differ, a judge can tell the cases apart
+by the wrong one.
 
 ## What they do not do
 
