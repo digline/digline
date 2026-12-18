@@ -171,7 +171,6 @@ API_SAYS = (
     "**Version 5 renames five keys, each to the one thing it holds.**",
     "what moved is the Python field behind it, `Sighting.answered` and "
     "`IdentitySpan.answered`, which is `reported` too.",
-    "key is `output_version`, currently `5`.",
 )
 
 

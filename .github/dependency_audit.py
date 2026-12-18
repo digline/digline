@@ -21,6 +21,16 @@ read something leaves it as it is. The job is red as well, last.
         --accepted .github/accepted_advisories.toml --commit SHA --out report.json
     python3 .github/dependency_audit.py decide --issues open.json --report report.json
 
+**And the base image's minimums.** `docker/Dockerfile` updates a few packages of
+its base by a minimum version, which never fails a build, so nothing would say
+when it has become useless. The workflow asks the base, as its tag is served
+that day, whether it meets that list by itself, on each platform the image is
+published for, and `--base PLATFORM=EXIT` hands the answers here. Where every
+platform does, the issue says the list can go.
+
+    python3 .github/dependency_audit.py base --print tag
+    python3 .github/dependency_audit.py base --print minimums
+
 `report` writes `{ok, undecided, scope, title, body}`. `decide` prints one of
 `leave`, `nothing`, `close N`, `edit N` or `create`. Standard library only:
 this runs under the runner's bare `python3`.
@@ -50,6 +60,69 @@ FIELDS = ("ghsa", "manifest", "date", "reason")
 #: What osv-scanner's exit code means. 0 is no advisory, 1 is at least one;
 #: anything else (127, 128 and the rest) is a scan that did not happen.
 READ = (0, 1)
+
+
+DOCKERFILE = "docker/Dockerfile"
+
+#: What `apt-get satisfy --simulate` exits with inside the base: 0 is that the
+#: base meets every minimum by itself, 100 that it does not. Anything else, such
+#: as `docker run`'s 125 for an image it could not pull, is no answer.
+CARRIES, LACKS = 0, 100
+
+_SATISFY = re.compile(r'apt-get satisfy\b[^"\n]*(?:\\\n[^"\n]*)*"([^"]+)"')
+_FROM = re.compile(r"^FROM (\S+?)@sha256:[0-9a-f]{64}$", re.MULTILINE)
+_MINIMUM = re.compile(r"\A[a-z0-9][a-z0-9.+-]+ \(>= [0-9][^\s()]*\)\Z")
+
+
+@dataclass(frozen=True)
+class Base:
+    """What the base image answered about the Dockerfile's minimums."""
+
+    tag: str
+    minimums: tuple[str, ...]
+    #: The exit code of the question, by platform.
+    exits: Mapping[str, int]
+
+    @property
+    def carries(self) -> bool:
+        return bool(self.exits) and all(e == CARRIES for e in self.exits.values())
+
+    @property
+    def unread(self) -> tuple[str, ...]:
+        return tuple(p for p, e in self.exits.items() if e not in (CARRIES, LACKS))
+
+
+def base_tag(dockerfile: str) -> str:
+    """The tag of the one base the Dockerfile pins by digest."""
+    tags = _FROM.findall(dockerfile)
+    if len(tags) != 1:
+        raise ValueError(f"{DOCKERFILE}: {len(tags)} bases pinned by digest, not one")
+    return str(tags[0])
+
+
+def minimums(dockerfile: str) -> tuple[str, ...]:
+    """The packages the Dockerfile asks for by a minimum; () where it asks none.
+
+    A list that is there and cannot be read is refused: read as empty, it
+    would be a check that stopped without saying so.
+    """
+    code = "\n".join(
+        line for line in dockerfile.splitlines() if not line.lstrip().startswith("#")
+    )
+    listed = _SATISFY.findall(code)
+    if len(listed) != code.count("apt-get satisfy"):
+        raise ValueError(f"{DOCKERFILE}: an `apt-get satisfy` with no list to read")
+    if len(listed) > 1:
+        raise ValueError(f"{DOCKERFILE}: {len(listed)} lists of minimums, not one")
+    found = tuple(
+        " ".join(item.replace("\\\n", " ").split())
+        for text in listed
+        for item in text.split(",")
+    )
+    for item in found:
+        if not _MINIMUM.match(item):
+            raise ValueError(f"{DOCKERFILE}: {item!r} is not `package (>= version)`")
+    return found
 
 
 @dataclass(frozen=True)
@@ -199,8 +272,10 @@ def report(
     read: frozenset[str],
     expected: frozenset[str],
     commit: str,
+    base: Base | None = None,
 ) -> dict[str, Any]:
-    """What the run says: the open findings, the accepted ones, the stale rows."""
+    """What the run says: the open findings, the accepted ones, the stale rows,
+    and whether the base image meets the Dockerfile's minimums by itself."""
     unread = sorted(expected - read)
     if unread:
         return not_judged(
@@ -266,19 +341,46 @@ def report(
             f"- {_link(row.ghsa)} in `{row.manifest}`, accepted {row.date.isoformat()}"
             for row in stale
         ]
+    carries = base is not None and base.carries
+    if base is not None:
+        lines += ["", *_base_said(base)]
     lines += ["", f"Read on `{commit}`: {', '.join(f'`{r}`' for r in sorted(read))}."]
-    title = (
-        f"{SCOPE}: {_count(len(open_))} in the locks not accepted"
-        if open_
-        else f"{SCOPE}: nothing in the locks that is not accepted"
-    )
+    if open_:
+        title = f"{SCOPE}: {_count(len(open_))} in the locks not accepted"
+    elif carries:
+        title = f"{SCOPE}: the base image meets the Dockerfile's minimums by itself"
+    else:
+        title = f"{SCOPE}: nothing in the locks that is not accepted"
     return {
-        "ok": not open_,
-        "undecided": False,
+        "ok": not open_ and not carries,
+        # An advisory is said whatever the base answered. With none, a base
+        # nobody could ask is no reason to call the week clean.
+        "undecided": not open_ and base is not None and bool(base.unread),
         "scope": SCOPE,
         "title": title,
         "body": "\n".join(lines) + "\n",
     }
+
+
+def _base_said(base: Base) -> list[str]:
+    """What the issue says of the base image's minimums."""
+    listed = ", ".join(f"`{m}`" for m in base.minimums)
+    if base.carries:
+        return [
+            f"**`{base.tag}` meets every minimum in `{DOCKERFILE}` by itself**, on "
+            f"{' and '.join(base.exits)}. Owed: move the digest in its `FROM` to "
+            "the one the tag resolves to, and drop the `apt-get satisfy` command.",
+            "",
+            f"The minimums: {listed}.",
+        ]
+    if base.unread:
+        return [
+            f"**Not read:** whether `{base.tag}` meets the minimums in "
+            f"`{DOCKERFILE}`, on {' and '.join(base.unread)}."
+        ]
+    return [
+        f"`{base.tag}` does not meet every minimum in `{DOCKERFILE}` yet, so they stay."
+    ]
 
 
 def not_judged(commit: str, why: str) -> dict[str, Any]:
@@ -304,8 +406,25 @@ def decide(issues: Sequence[Mapping[str, Any]], done: Mapping[str, Any]) -> str:
     return "create" if mine is None else f"edit {mine}"
 
 
+def _asked(text: str) -> tuple[str, int]:
+    platform, _, code = text.rpartition("=")
+    if not platform:
+        raise argparse.ArgumentTypeError(f"{text!r} is not PLATFORM=EXIT")
+    return platform, int(code)
+
+
+def _base_command(args: argparse.Namespace) -> int:
+    text = Path(args.dockerfile).read_text(encoding="utf-8")
+    print(base_tag(text) if args.print == "tag" else ", ".join(minimums(text)))
+    return 0
+
+
 def _report_command(args: argparse.Namespace) -> int:
     root = Path(args.root)
+    base = None
+    if args.base:
+        dockerfile = (root / DOCKERFILE).read_text(encoding="utf-8")
+        base = Base(base_tag(dockerfile), minimums(dockerfile), dict(args.base))
     accepted = read_accepted(Path(args.accepted).read_text(encoding="utf-8"))
     if args.osv_exit not in READ:
         done = not_judged(
@@ -325,6 +444,7 @@ def _report_command(args: argparse.Namespace) -> int:
                 read=read_locks(osv, root),
                 expected=expected_locks(root),
                 commit=args.commit,
+                base=base,
             )
     Path(args.out).write_text(json.dumps(done, indent=2) + "\n", encoding="utf-8")
     print(done["title"])
@@ -348,12 +468,18 @@ def main(argv: list[str]) -> int:
     made.add_argument("--commit", required=True)
     made.add_argument("--root", default=".")
     made.add_argument("--out", required=True)
+    made.add_argument("--base", type=_asked, action="append", default=[])
+    asked = commands.add_parser("base")
+    asked.add_argument("--dockerfile", default=DOCKERFILE)
+    asked.add_argument("--print", choices=("tag", "minimums"), required=True)
     decided = commands.add_parser("decide")
     decided.add_argument("--issues", required=True)
     decided.add_argument("--report", required=True)
     args = parser.parse_args(argv)
     if args.command == "report":
         return _report_command(args)
+    if args.command == "base":
+        return _base_command(args)
     return _decide_command(args)
 
 

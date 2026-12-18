@@ -27,6 +27,8 @@ motion.
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
 | `Partial` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
 | `Declared` `project_declared` `CaseKinds` — [the declaration](#the-declaration-declared-and-project_declared) | |
+| `contradicted` `Contradiction` — [where the judge contradicted a person](#where-the-judge-contradicted-a-person-contradicted) | |
+| `AssertionDelta.false_worse` `FalseWorse` — [how often a check raises a false alarm](#falseworse-what-a-checks-noise-floor-says) | |
 | `Comparison` `Comparison.deltas` `AssertionDelta`, and of each delta `AssertionDelta.case_id` `AssertionDelta.assertion` `AssertionDelta.outcome` `AssertionDelta.scope` `AssertionDelta.canary` — [a comparison's rows](#a-comparisons-rows-for-a-program) | |
 
 The report lives in `digline.report` (`headline`, which returns a `Headline`
@@ -627,6 +629,43 @@ nobody chose. `output` and `input` are payload, in the cases file only.
 Reasoning in
 [ADR 0059](adr/0059-a-reviewed-answer-a-grouped-listing-a-source-as-data.md)
 §1.
+
+### Where the judge contradicted a person: `contradicted`
+
+**`digline.core.contradicted(run)`** returns a tuple of **`Contradiction`**, one
+per check whose verdict on a reviewed answer is not what the person's verdict
+asks for. It reads the run alone: no reference is needed, and no comparison is
+made.
+
+```python
+from digline.core import Run, contradicted
+
+
+def said(run: Run) -> list[str]:
+    return [
+        f"{found.case_id}: {found.check} {found.direction}"
+        for found in contradicted(run)
+    ]
+```
+
+| Field | Type | What it holds |
+|---|---|---|
+| `case_id` | `str` | the case that holds the reviewed answer |
+| `check` | `str` | the name of the check that contradicted the person. Two checks may share a name |
+| `assertion_id` | `str` | that check's identity: the one of the case's `verdicts` with this `assertion_id` is the verdict itself |
+| `good` | `bool` | what was expected of this check: `True` to pass, `False` not to |
+| `score` | `float` or `None` | what the check scored, the mean where it was sampled |
+| `on_the_steps` | `bool` | `True` where a check on the trajectory contradicted a yes, and not the judge |
+| `direction` | `"passed_no"` or `"failed_yes"` | derived from `good`: it passed where the person's verdict asks for a failure, or failed where it asks for a pass |
+
+- **One case can appear more than once**, once per check that contradicted the
+  person. Count the distinct `case_id`s to count answers.
+- **An empty tuple is not *every answer was judged*.** An errored verdict, a
+  suspended case and an answer waiting for a person's verdict are never in it.
+  [`run_exit_code`](#the-exit-code-exit_code-and-run_exit_code) says that a case
+  could not be judged.
+- **The answer and the reason are not in it.** They are the case's, in
+  `Run.results`, and they are payload.
 
 ### `Case`
 
@@ -4156,6 +4195,40 @@ are what a program keys and filters on:
 
 The other fields are described where their reading is, below.
 
+#### `FalseWorse`: what a check's noise floor says
+
+`AssertionDelta.false_worse` is a **`FalseWorse`**, or `None`. It says how often
+this check is reported worse when nothing changed, read from the reference's
+samples
+([ADR 0090](adr/0090-what-a-checks-noise-floor-says-about-its-own-false-alarms.md)).
+It is about the check against this reference, not about what the run did, so it
+does not depend on `outcome`.
+
+**`None` is *no question to ask*:** the reference's verdict was not sampled or
+has no score, the row has one side only, or it is an aggregate's, a reviewed
+answer's or a calibration case's. **A `FalseWorse` whose `absent` is set is
+*asked, and no rate can be stated*:** every number in it is `None`, and `bound`
+and `replayed` are `False` and say nothing.
+
+| Field | Type | What it holds |
+|---|---|---|
+| `rate` | `float` or `None` | how often a run of an unchanged system reports this check worse past its floor, between 0 and 1. It assumes independent, roughly normal samples and a run as noisy as the reference |
+| `bound` | `bool` | `True` where the tolerance is wider than the floor: the real rate is at most `rate` |
+| `replayed` | `bool` | `True` where the reference's samples were judged again over stored answers, which vary less than live ones: the real rate is higher than `rate` |
+| `degrees_of_freedom` | `int` or `None` | the reference's judged samples less one |
+| `smallest_drop` | `float` or `None` | the smallest drop of the score the check reports. A real worsening of about that size is reported about half the time |
+| `drop_from` | `"tolerance"`, `"floor"` or `None` | which of the two sets `smallest_drop` |
+| `flips_at` | `float` or `None` | the distance from the reference's score down to the threshold, where it is nearer than `smallest_drop`; `None` otherwise |
+| `absent` | a word or `None` | why no rate is stated: `undeclared`, the check declares no `floor_standard_errors`; `fewer_than_two` judged samples in the reference; `binary`, they are all 0 or 1; `tied`, they are all equal. `None` where a rate is stated |
+| `reference_sd` | `float` or `None` | the standard deviation of the reference's judged samples |
+| `run_sd` | `float` or `None` | the same of this run's, and `None` also where fewer than two were judged |
+
+Read `absent` before `rate`, and say `bound` and `replayed` beside the rate: a
+rate shown without them claims more than was measured. The words of `absent` may
+grow in a minor, so show one you do not know as it is. The same facts are in
+`--json` under the names in
+[*What `--json` promises*](#what-json-promises).
+
 ### `Loaded`: what `load_suite` returns
 
 `Loaded` is the second value `load_suite` returns, and it is published as an
@@ -4217,7 +4290,7 @@ half of the classification's bookkeeping and stays internal.
 ## What `--json` promises
 
 `digline compare --json` and `digline run --json` print an object whose first
-key is `output_version`, currently `5`. It is bumped when the shape changes and
+key is `output_version`, currently `8`. It is bumped when the shape changes and
 is **not** `SCHEMA_VERSION`: that one versions documents already on disk and
 comes with migrations, because a run file written last month must still be
 readable. This one versions what a pipeline parses on stdout today, where
@@ -4233,6 +4306,31 @@ otherwise go on parsing it and be wrong in silence, with the version unchanged.
 boolean whose meaning moves is a bump as well. The version does not cover a
 word in a vocabulary changing, such as an outcome or a kind a consumer matches
 on: the value is still a string.
+
+**Version 8 changes what `outcome` holds on an aggregate's delta whose count
+moved.** Where both documents record what it needs, such a delta is compared on
+the cases both runs judged and reads `regressed`, `improved` or `unchanged`,
+where version 7 read `not_compared`. `common`, beside it, carries the figures it
+was read on ([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
+No key is renamed or removed.
+
+**Version 7 changes what three values mean, and adds a word.** No key is
+renamed or removed.
+- `nothing_judged` on `compare --json` reads a case as judged only when none of
+  its verdicts is `error`. Under 6 a `pass` beside an `error` was enough, so a
+  run whose judge was down on every case read `false`;
+- `outcome` on a delta whose two sides counted different cases is
+  `not_compared`, where it was `regressed` or `improved`;
+- `kind` on a check fact of `explain --json` follows that `outcome`;
+- `counts` has the word `not_compared` and counts those deltas, which under 6
+  were counted under none.
+
+**Version 6 lets two keys be `null`.** In the `reviewed` object of a run
+document's case, `check` is `null` for an answer reviewed as a whole, about every
+judged check of the suite, and `good` is `null` for an answer that still waits
+for a person's verdict. Before, the first was always a string and the second
+always a boolean
+([ADR 0067](adr/0067-calibrating-the-judge-against-a-person.md)).
 
 **Version 5 renames five keys, each to the one thing it holds.**
 - `sent` is `asked` on each entry of `log --json`'s `rolls`: the one model a
@@ -4518,7 +4616,7 @@ Nothing exits differently: `worse` reads `regressed` alone, as before, and a
 canary over a moved denominator has still moved. A flip from `pass` to `fail`
 is never `not_compared`: it fails against its own threshold and stays
 `regressed`. A program that matches on `Outcome` meets a seventh word, and
-`OUTPUT_VERSION` is 7 for it
+`OUTPUT_VERSION` moved to 7 for it
 ([ADR 0012](adr/0012-the-reading.md) §3, as amended 2026-12-07).
 
 **From 1.7.0 such a delta is compared on the cases both runs judged**, where
@@ -4538,7 +4636,7 @@ whose count moved. Where nothing was recounted, `uncounted` says why:
 and `own` for an aggregate of the suite's own, which is said and never
 recomputed. The delta then reads `not_compared`, as in 1.6.
 `AssertionDelta.incomparable` is true on those alone, and
-`Comparison.incomparable` lists them. `OUTPUT_VERSION` is 8 for it, and
+`Comparison.incomparable` lists them. `OUTPUT_VERSION` moved to 8 for it, and
 `compare --json` and `explain --json` carry `common`
 ([ADR 0078](adr/0078-the-aggregate-over-the-cases-both-runs-judged.md)).
 
