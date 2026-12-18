@@ -2,7 +2,8 @@
 
 - Status: accepted 2026-12-18, by Alessandro Prandini, with the decisions
   listed below (P-1958), before its code. What this record adds to them is
-  marked *decided here*
+  marked *decided here*. Ruled the same day (P-1959): decision 12, and
+  accepted as written, §4, the aggregate's row of §7 and the two keys beside it
 - Shipped: unreleased
 - Date: 2026-12-18
 - Opens: a word in `Status`, so `SCHEMA_VERSION`; two counts (§2, §4); and a
@@ -54,6 +55,8 @@
    rewrites no verdict.
 10. `EachStep` records its `check_type` from here.
 11. The other checks that pass having checked nothing stay off the train.
+12. `pytest-digline` shows a verdict that is not applicable as a skipped test,
+    with the reason. Under `must_apply` it is a failure.
 
 ## Context
 
@@ -236,10 +239,30 @@ older figure.
 schema that can hold the word. A verdict written before records none, and none
 is invented for it.
 
+### 10. What `pytest-digline` shows
+
+A row whose verdict in the run is not applicable is **`SKIPPED`, with the
+verdict's reason**, whatever the reference held. It is not a `PASSED`, for the
+reason the word exists: the rule was not met anywhere. An aggregate that is
+not applicable has a row like any other, and is skipped too.
+
+Under `must_apply` there is nothing to add. The check returns a `fail`, and
+its row is read as any failure is.
+
+**The session's status does not come from the rows.** ADR 0049 §7 stands: a
+session does not end green where digline, for the same runs, does not exit 0.
+So a run in which nothing applied (§5) shows every row skipped, and its
+session ends `1`.
+
+**A `pytest-digline` that does not know the word shows `PASSED`.** Read in its
+source at `04a20fd3`: a row that neither got worse, nor errored, nor is
+missing from the run passes. Its range, `digline<2`, admits the core that
+writes the outcome, so the two can be installed together. The pull request
+that writes the outcome changes the plugin too, and the plugin's release
+follows the core's, with its floor raised to it.
+
 ## Not decided here
 
-- **What `pytest-digline` reports for it.** pytest has a word for a test that
-  did not run and none for one that ran and did not apply.
 - **The other checks that pass having checked nothing.** `Before` passes where
   `then` was never called, and it has company. Each needs its own answer to
   *is this not applicable, or is it kept?*, and each would change what a
@@ -287,5 +310,8 @@ is invented for it.
 - A document of 26 with a pass at `steps_checked: 0`: read as not applicable,
   and byte for byte the same verdict after `migrate`. The control: the same
   metadata on a verdict a suite's own check wrote, read as a pass.
+- `pytest-digline`: a check that does not apply, and an aggregate, `SKIPPED`
+  with the reason under `-rs`; the same check under `must_apply`, `FAILED`; a
+  session in which nothing applied, every row skipped and the status `1`.
 - The released 1.10 refuses a document of 27 on its version.
 - One mutation each.
