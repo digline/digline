@@ -314,6 +314,11 @@ def test_the_first_failed_step_is_never_the_mean_of_two_positions() -> None:
 def test_each_sample_says_what_it_found() -> None:
     folded = only(running(EXPIRED, KEPT))
     assert "1 sample: 1 of the 1 step(s)" in folded.reason
+    # Failed in every sample, each at a step of its own: both are said.
+    both = only(running(EXPIRED, path(call("refund"))))
+    assert both.status == "fail"
+    assert "the first at step 2" in both.reason
+    assert "the first at step 0" in both.reason
 
 
 def test_the_verdict_records_no_type_until_the_schema_moves() -> None:
