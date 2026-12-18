@@ -253,10 +253,6 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`replays_captured` exist, no run records `answers`, and it rides "
         "schema train 27 (ADR 0085)"
     ),
-    "0091-a-rule-held-at-each-step-against-a-state": (
-        "its code is in this tree and in no release: `EachStep` came after "
-        "1.10.0, and the cut that carries it writes the version"
-    ),
 }
 
 
