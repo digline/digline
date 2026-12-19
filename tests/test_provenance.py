@@ -344,8 +344,19 @@ def test_the_driver_metadata_keys_are_the_ones_the_driver_writes() -> None:
     judged = fold_judgements([samples], min_agreement=0.5)
     # And the count of a check that declares `at_least`. (ADR 0067 §7)
     count = counted(folded, (1, 2))
+    # And the two a fold writes where the check did not apply to a sample.
+    # (ADR 0092 §4)
+    unapplied = Verdict(
+        score=Score(name="x", score=None),
+        threshold=0.5,
+        status="not_applicable",
+        reason="r",
+        assertion_id="c" * 16,
+    )
+    partly = combine_samples([samples[1], unapplied], min_agreement=0.5)
     written = (
         set(folded.score.metadata)
+        | set(partly.score.metadata)
         | set(judged.score.metadata)
         | set(count.score.metadata)
     )

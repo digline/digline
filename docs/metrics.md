@@ -628,9 +628,11 @@ default, and `must_apply=False`; `threshold=1.0`. All output kinds. Binary.
 Python only.
 **Produces** `1.0` or `0.0`, plus `steps_checked` and `steps_not_applicable`,
 and on a failure `first_failed_step`. All numbers, and nothing of the steps.
-**Watch out** it **passes where the rule applied to no step**, with
-`steps_checked: 0`: `must_apply=True` makes that a failure, and `compare` says
-when a rule that applied in the reference applies to nothing now. The name is
+**Watch out** where the rule applied to no step it neither passes nor fails:
+it is `not_applicable`, with `steps_checked: 0`, and the case leaves every
+aggregate over it ([`api.md`](api.md#a-check-that-does-not-apply)).
+`must_apply=True` makes that a failure, and `compare` says when a rule that was
+judged in the reference applies to nothing now. The name is
 the only part of the rule digline can tell from another: change it when the
 rule changes. It reads `steps` and nothing else, as `MaxSteps` does.
 
@@ -672,7 +674,8 @@ counted — plus a mandatory `threshold` and `tolerance`, both readable as
 fractions. The four that count a confusion matrix produce the same metadata: its
 four cells, `considered`, and the exclusions of *What is left out of a
 denominator*, below. `PassRate` counts no matrix, and is described on its own
-card. All five are `error`, never `1.0`, on an empty denominator.
+card. All five are `error`, never `1.0`, on an empty denominator, and
+`not_applicable` where it is empty because the check applied to no case.
 
 Every case must carry a `label` the moment one of the four is declared, and
 `Suite` refuses `over` that names no assertion **or** two. Where to put the threshold:
@@ -988,8 +991,10 @@ four cases, the run reads:
   and is dropped otherwise. So a custom aggregate that reads such a flag from
   the metadata finds it missing exactly on the cases that wavered.
 
-There is no status of its own for an abstention. The recipe borrows `error`
-for one, and the first limit is what that costs.
+There is no status of its own for an abstention. `not_applicable` is not one:
+it says the check has nothing to do with the case, and here the question was
+asked and not answered. The recipe borrows `error` for it, and the first limit
+is what that costs.
 
 ---
 
@@ -997,7 +1002,7 @@ for one, and the first limit is what that costs.
 
 ## What is left out of a denominator
 
-Six exclusions, and every one of them is counted in the verdict's metadata so
+Seven exclusions, and every one of them is counted in the verdict's metadata so
 that a number can be reconciled with the case file:
 
 | | |
@@ -1005,6 +1010,7 @@ that a number can be reconciled with the case file:
 | `suspended_excluded` | somebody set the case aside; it never ran |
 | `errored_excluded` | the check could not be judged |
 | `unlabelled_excluded` | the case carries no human mark to count against |
+| `not_applicable_excluded` | the check does not apply to the case, which it found in the answer. Written only where it is not zero — see [`api.md`](api.md#a-check-that-does-not-apply) |
 | `canary_excluded` | the case watches the model rather than measuring it — see [`api.md`](api.md#casecanary-watching-the-model-instead-of-measuring-it) |
 | `calibration_excluded` | the case calibrates the judge on a fixed answer — see [`api.md`](api.md#casecalibration-watching-the-judges-scale) |
 | `reviewed_excluded` | the case is an answer a person said yes or no about, and measures the judge against that person, and on an episode's answer the suite's checks on its steps too — see [`api.md`](api.md#casereviewed_answer-a-persons-yes-or-no-about-an-answer) |

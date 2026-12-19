@@ -406,11 +406,12 @@ def test_the_added_keys_did_not_move_the_output_version() -> None:
     word in `counts` (ADR 0049 §3 and ADR 0012 §3, as amended 2026-12-07).
     The bump to 8 is for a value that changed meaning, a delta's `outcome` on
     an aggregate compared on the cases both runs judged (ADR 0078 §4, ADR 0080
-    §4)."""
+    §4). The bump to 9 is for a third outcome and what existing keys hold
+    because of it (ADR 0092 §8)."""
     from digline.wire import OUTPUT_VERSION
 
-    assert OUTPUT_VERSION == 8
-    assert run_document(instrumented(), Disclosure())["output_version"] == 8
+    assert OUTPUT_VERSION == 9
+    assert run_document(instrumented(), Disclosure())["output_version"] == 9
 
 
 def test_the_instrument_flags_carry_none_of_the_customers_data() -> None:

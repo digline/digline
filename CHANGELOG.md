@@ -16,12 +16,56 @@ run reads as it did. Until it has run, digline refuses an older document and
 names the command. A run interrupted under 1.10 is finished by 1.10 or started
 again: a journal is a work file and nothing migrates it.
 
+**`OUTPUT_VERSION` moves from 8 to 9**, for the outcome below. No key is
+renamed or removed; what changes is what some of them hold, listed in
+[`docs/api.md`](docs/api.md) under *What `--json` promises*.
+
+### Added
+
+- **A check can say it does not apply to a case: `not_applicable`.** It read
+  everything and found nothing its rule is about, so it neither passed nor
+  failed. It has no score and a mandatory reason. An aggregate leaves the case
+  out and says how many, `compare` never reads it as a movement and names the
+  checks that stopped or started applying, and a run in which nothing applied
+  exits 2. A check of your own says it with `self._not_applicable(reason)`
+  ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md)).
+
+### Changed
+
+- **`EachStep` says it where its rule applied to no step**, which was a `pass`
+  with `steps_checked: 0`. `must_apply=True` still makes it a failure. The
+  signature, the identity and the `config_hash` do not move, so a suite keeps
+  its reference. A run already written is read the same way, and `digline
+  migrate` rewrites nothing of it.
+- **A `PassRate`, or any aggregate, over an `EachStep` can change value with no
+  change in the system.** Ten cases, eight of which never reached the rule and
+  one of which broke it, read 0.9 and read 0.5 now: one of two. The comparison
+  with an older reference is made on the cases both runs judged, and says how
+  many the older figure had counted as passed. **If you set the threshold on
+  the older figure, set it again**: it was set on cases the rule did not
+  measure. Run the suite, read the new figure and the cases it counts, and
+  declare the threshold on those.
+- **A suite whose every check is an `EachStep` that applied to nothing exits
+  2**, where it exited 0. It measured nothing. If every case is meant to reach
+  the rule, `must_apply=True` says so and fails.
+
 ### Fixed
 
 - **A journal in an older format says who can finish it.** `digline run
   --resume` refused one with *Upgrade digline to finish this run*, which is
   right for a newer journal and wrong for an older one. It now names the
   digline that wrote it.
+
+## pytest-digline — unreleased
+
+- **A check that does not apply to a case is a skipped row**, with the
+  verdict's own reason under `-rs`, and so is an aggregate over a check that
+  applied to no case. It is not a pass: the check found nothing its rule is
+  about. Under `must_apply=True` the check fails, and its row with it. A
+  session in which nothing applied skips every row and ends `1`. The 0.7.0 on
+  PyPI shows such a row as `PASSED`, beside any core that writes the outcome:
+  take this release with digline 1.11.0
+  ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md) §10).
 
 ## 1.10.1 — 2026-12-18
 
