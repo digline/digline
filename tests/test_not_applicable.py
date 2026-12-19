@@ -39,6 +39,7 @@ from digline.core import (
     Verdict,
     compare,
     contradicted,
+    diff,
     nothing_judged,
     redact,
     reviewed_agreement,
@@ -47,7 +48,8 @@ from digline.core import (
 )
 from digline.core.sampling import Repeated, combine_samples
 from digline.report import Locale, headline, pages
-from digline.report.explain import explain_text, facts
+from digline.report import diff as diff_report
+from digline.report.explain import explain_text, facts, judge_words
 from digline.report.render import (
     check_line,
     render_html,
@@ -143,6 +145,24 @@ def test_the_word_with_a_score_is_refused(score: float) -> None:
     with pytest.raises(ValueError, match="must not carry a score"):
         Verdict(
             score=Score(name="x", score=score),
+            threshold=0.5,
+            status="not_applicable",
+            reason="r",
+            assertion_id="i",
+        )
+
+
+def test_the_word_with_samples_is_refused() -> None:
+    """They are scores: an interval over a rule nobody reached."""
+    with pytest.raises(ValueError, match="must not carry a score"):
+        Verdict(
+            score=Score(
+                name="x",
+                score=None,
+                samples=(1.0, 1.0),
+                sample_min=1.0,
+                sample_max=1.0,
+            ),
             threshold=0.5,
             status="not_applicable",
             reason="r",
@@ -416,6 +436,9 @@ def test_every_pair_reads_as_the_table_says(
     document = compare_json(comparison, head, baseline=reference, full=True)
     assert document["rules_stopped_applying"] == int(delta.stopped_applying)
     assert document["rules_started_applying"] == int(delta.started_applying)
+    [row] = [d for d in cast("Any", document["deltas"]) if d["case_id"] == "c"]
+    assert row["stopped_applying"] is delta.stopped_applying
+    assert row["started_applying"] is delta.started_applying
     for locale in BOTH:
         assert check_line(delta, locale=locale)
         assert render_html(comparison, run, reference, locale=locale, declared=None)
@@ -543,6 +566,21 @@ def test_a_reviewed_answer_it_does_not_apply_to_is_no_answer_to_the_person(
     page = render_run_html(run, locale="en")
     assert "Not applicable." in page
     assert "contradicts the person" not in page
+    # Every sample said the same, so no judge is quoted as having wavered.
+    assert judge_words(run, locale="en") == ()
+
+
+def test_a_diff_says_neither_applied_as_unchanged_and_counts_one_side() -> None:
+    left = running({"a": "pass", "b": "not_applicable", "c": "not_applicable"})
+    right = running({"a": "fail", "b": "not_applicable", "c": "pass"}, created_at=LATER)
+    found = diff(left, right)
+    assert found.not_applicable == 1
+    said = diff_report.sentence(found, locale="en", labels=("L", "R"))
+    assert "1 did not apply in one run" in said and "1 unchanged" in said
+    assert "within tolerance" not in said
+    [row] = [check for check in found.checks if check.case_id == "c"]
+    line = diff_report.detail(row, locale="en", labels=("L", "R"))
+    assert line == "Does not apply in L; R passes it at 1.000000."
 
 
 # -- from the command line
