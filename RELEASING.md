@@ -890,6 +890,39 @@ deviations from it, all on this release.
   owed, and that is declared in v0.32.0's paragraph under *Status: what each
   path has proven*, which *After the tag* step 4 writes.
 
+### A schema train is built on an integration branch
+
+*Added 2026-12-19, by the maintainer's ruling of that day. Schema 27 is the
+first train built this way, and its last two steps have not been taken yet.*
+
+**A schema that takes more than one pull request is built on a branch of its
+own, `schema-train-<n>`, cut from `main`, and reaches `main` once, whole.** The
+bump is the train's first pull request and it moves the public pointers with it:
+the plugin catalogue, the README, the examples' references. On `main` those
+would name a version nobody can install for as long as the train lasts. On the
+branch, `main` stays the last release in every respect, and a patch of it is cut
+from `main` as always.
+
+1. **Each passenger is a pull request into the branch.** `ci.yml` starts on it:
+   its `pull_request:` trigger has no branch filter. Neither the ruleset nor the
+   merge queue covers the branch, so what they do on `main` is done by hand; the
+   rule is in `CLAUDE.md`, under *`main` is protected*.
+2. **It is kept level with `main` by merging `main` into it**, never by a
+   rebase, each time something lands there that the train touches, and before
+   the last step in any case. The merge is made on a branch of its own, and goes
+   in as a pull request like a passenger's. Where the two disagree on a version,
+   the schema, or a file *Before the tag: moving the number* lists, the train's
+   number stays.
+3. **The last step is one pull request from the branch into `main`**, through
+   the queue like any other. It holds the whole train, and each part of it has
+   already been read where it landed: what is read here is the merge, and the
+   four required checks on it. Its body names every issue the train closes,
+   because a closing word in a pull request into the branch closed nothing.
+4. **The release pull request follows at once**: *Before the tag: the release
+   commit is its own landing*. Between the two, `main` names a version the index
+   does not serve and writes a schema no release reads, so nothing else goes in
+   between them.
+
 ## Before the tag: the changelog
 
 `CHANGELOG.md` is updated **on the commit the tag will point at**, not after.
@@ -1977,6 +2010,10 @@ a green run whose job list lacks it is not the same evidence, which is the
 whole reason the instruction existed. Confirmed on the way to 0.21.2, two
 releases after it was owed.
 
+**One exception**, for a security fix cut while `main` is ahead of the released
+schema: *A security fix for a released minor, while `main` is ahead of its
+schema*, below.
+
 ### Re-doing a tag
 
 **Release tags are protected.** The tag ruleset `release-tags` on
@@ -2076,6 +2113,82 @@ file TestPyPI kept. A green on that run would be about the old code. So:
 
 v1.1.0 is the instance. Its follow-up is #971, its `publish` run is
 `42639021156`, and 1.1.1 took the number (#972).
+
+### A security fix for a released minor, while `main` is ahead of its schema
+
+*Added 2026-12-19 (P-1971). No release has taken this road.* Once a schema
+bump is on `main`, a patch of the released minor cannot be cut there: `main`
+writes a schema no release reads. This is how such a patch goes out, for a
+security fix and nothing else. **While a train is on its integration branch it
+is not needed**: `main` is still the released minor, the patch is cut there, and
+`main` is then merged into the train. It is for a bump that is on `main` with
+its release not yet out. Below, `<minor>` is the released line, `<fix>`
+the patch to cut and `<train>` the version `main` already names.
+
+**Only while `<minor>` is the newest release.** On a tag push
+`docker-publish.yml` always moves `latest` to the image it builds, and the
+site's `sync-docs.sh` refuses a tag that is not the latest release. With a newer
+minor out, cut the fix on that one, which is what `SECURITY.md` supports.
+
+**What was tried, and what was not.** On 2026-12-19, in a local clone with a
+local origin: steps 1, 4, 5 and 7, `on_main.py` before and after step 4, and
+the test named below, with one plain commit standing in for the pull requests
+of step 2. Everything GitHub does here was read in the workflows and in the
+rulesets, and not run: a pull request into a branch that is not
+`main`, its merge, and the two publish workflows on such a tag. The first
+release to take this road corrects this section with what it met.
+
+1. **The branch, `release/<minor>`**, from the last commit of `main` that
+   still writes the schema `<minor>` reads: the first parent of the merge that
+   moved it. Check that it holds nothing users would get beside the fix:
+
+   ```sh
+   git diff --stat v<last release> <commit> -- src packages docker pyproject.toml
+   ```
+
+   If that prints anything, start from the tag `v<last release>` instead.
+2. **The fix, the bump and the release, as pull requests into that branch**,
+   in the shape this page already gives them (*The bump and the release are two
+   pull requests*). `ci.yml` starts on them: its `pull_request:` trigger has no
+   branch filter.
+   - **Nothing enforces their checks.** The ruleset that requires them, and the
+     merge queue, cover the default branch only. Read the four checks `main`
+     requires on the head, then merge that head and no other:
+     `gh pr merge <N> --merge --match-head-commit <sha>`.
+   - The `docs` job, which is not one of the four, builds against digline.dev's
+     own `main`. It is red if the nav there already lists a page this branch
+     does not have, and so is the site's build of the tag.
+3. **Do not tag yet.** `publish.yml` and `docker-publish.yml` start with
+   `on-main`, which asks whether the tagged commit is an ancestor of
+   `origin/main`. The merge commit of the release pull request is not one until
+   step 4 has landed, and a tag put on it now is refused.
+4. **Unite it with `main`, on a branch of its own.** Branch from
+   `release/<minor>`, merge `main` into it, resolve, and open that pull request
+   into `main`, through the queue like any other. Not from `release/<minor>`
+   itself: a merged head branch is deleted, and the next fix would not find it.
+   - **Every number stays `main`'s**: `pyproject.toml`, `uv.lock`, the files
+     step 2 of *Before the tag: moving the number* lists, and the schema.
+   - **`CHANGELOG.md` keeps both entries**, `<train>` — unreleased — above
+     `<fix>`, dated.
+   - **The `<fix>` row of `RELEASED` is left out** of
+     `tests/test_example_caps.py`. The required check *The old readers* fails
+     on a row whose tag does not exist, and excuses only the version
+     `pyproject.toml` names, which here is `<train>`.
+   - The fix itself is adapted to `main`, with its test.
+5. **Tag the merge commit of the release pull request on `release/<minor>`**,
+   once step 4 reads `MERGED`. This is the one case where the tag is not on a
+   merge commit of `main`'s own line: that line holds `<train>`, and a tag there
+   would build the wrong version. `on-main` admits it, because step 4 made it
+   an ancestor. `publish` and `docker-publish` run from the tagged commit, and
+   the click on `pypi` is a person's, as always.
+6. **Ask for the follow-up by hand.** `release-followup` reads its version from
+   `main`'s `pyproject.toml`, which names `<train>` and has no tag, so on its
+   own it asks about nothing:
+   `gh workflow run release-followup.yml --ref main -f version=<fix>`.
+   The `ci` run that follows `publish` is on `main`'s tip, and its example legs
+   wait for `<train>` on the index: a red there says nothing about `<fix>`.
+7. **Put the `<fix>` row in `RELEASED` on `main`**, with the follow-up's pull
+   request, now that the tag exists.
 
 ### Plugins ride the core tag, and the annotation names them
 

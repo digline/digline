@@ -600,6 +600,23 @@ artifacts that today exists in none of the audited competitors.
     up-to-date requirement was left as it was: whether the queue makes it
     redundant has not been ruled.
 
+  **A schema train is built on an integration branch, where none of this is
+  enforced.** *Added 2026-12-19, by the maintainer's ruling.* Its pull requests
+  have `schema-train-<n>` as their base, and the ruleset and the queue cover
+  `main` alone, so the guarantee there is a discipline, and the report of each
+  merge says that each step was done:
+  - read CI green on the head that was approved;
+  - check that the branch's tip is the one the pull request was tested on, and
+    where it has moved, merge it in, wait for green again and ask again, since
+    the head is a new one;
+  - merge with `gh pr merge <N> --merge --match-head-commit <sha>`, on the
+    approved head and no other.
+
+  `Closes #N` closes nothing until the branch reaches `main`, so the list of
+  what the train closes is kept, and goes in the pull request that takes it
+  there. How the branch is cut, kept level and landed is in `RELEASING.md`, *A
+  schema train is built on an integration branch*.
+
   The release push order is in [`RELEASING.md`](RELEASING.md) and this rule does
   not change it — it changes only how each of those pushes reaches `main`.
 
