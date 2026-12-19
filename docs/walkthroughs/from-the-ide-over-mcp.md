@@ -119,7 +119,7 @@ with the tenant alone, `{"tenant": "acme"}`, it answered:
 
 ```json
 {
-  "output_version": 8,
+  "output_version": 9,
   "tenant": "acme",
   "suite": "category",
   "state": "no_suite_yet",
@@ -284,7 +284,7 @@ $ diff suite.proposed.toml suite.toml
 
 ```json
 {
-  "output_version": 8,
+  "output_version": 9,
   "tenant": "acme",
   "suite": "category",
   "declaration": {

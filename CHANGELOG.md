@@ -56,6 +56,17 @@ renamed or removed; what changes is what some of them hold, listed in
   right for a newer journal and wrong for an older one. It now names the
   digline that wrote it.
 
+## pytest-digline — unreleased
+
+- **A check that does not apply to a case is a skipped row**, with the
+  verdict's own reason under `-rs`, and so is an aggregate over a check that
+  applied to no case. It is not a pass: the check found nothing its rule is
+  about. Under `must_apply=True` the check fails, and its row with it. A
+  session in which nothing applied skips every row and ends `1`. The 0.7.0 on
+  PyPI shows such a row as `PASSED`, beside any core that writes the outcome:
+  take this release with digline 1.11.0
+  ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md) §10).
+
 ## 1.10.1 — 2026-12-18
 
 digline **1.10.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
