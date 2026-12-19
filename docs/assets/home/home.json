@@ -1,6 +1,6 @@
 {
-  "digline_version": "1.10.0",
-  "captured_at": "2026-12-18T07:47:47+00:00",
+  "digline_version": "1.10.1",
+  "captured_at": "2026-12-18T17:11:20+00:00",
   "environment": {
     "network": "none: no provider is configured, proxies point at http://127.0.0.1:9",
     "stripped": [
@@ -181,6 +181,11 @@
         "anchor": "maxsteps"
       },
       {
+        "name": "EachStep",
+        "kind": "deterministic",
+        "anchor": "eachstep"
+      },
+      {
         "name": "Never",
         "kind": "deterministic",
         "anchor": "never"
@@ -241,26 +246,26 @@
   "scenarios": {
     "quickstart": {
       "run_ids": [
-        "2026-12-18T07-47-44-578156-00-00-282b0c02d6511fb4"
+        "2026-12-18T17-11-11-907378-00-00-282b0c02d6511fb4"
       ],
       "change": null,
       "band": "absent: samples=1",
       "commands": [
         {
           "cmd": "digline run --suite support.py",
-          "stdout": "2026-12-18T07-47-44-578156-00-00-282b0c02d6511fb4\n",
-          "stderr": "digline: tenant 'northwind' · 3 cases × 1 sample = 3 calls to the target\ndigline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost\ndigline: target: 3 calls · counts: none · cost: 0.013570 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T07-47-44-578156-00-00-282b0c02d6511fb4.json\ndigline: next: digline report --suite support.py --run latest --locale en --out report.html  # read it before you promote\ndigline: next: digline promote --suite support.py --run latest --replacing none  # keeps this run as the reference\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
+          "stdout": "2026-12-18T17-11-11-907378-00-00-282b0c02d6511fb4\n",
+          "stderr": "digline: tenant 'northwind' · 3 cases × 1 sample = 3 calls to the target\ndigline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost\ndigline: target: 3 calls · counts: none · cost: 0.013570 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T17-11-11-907378-00-00-282b0c02d6511fb4.json\ndigline: next: digline report --suite support.py --run latest --locale en --out report.html  # read it before you promote\ndigline: next: digline promote --suite support.py --run latest --replacing none  # keeps this run as the reference\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
           "exit": 0
         },
         {
           "cmd": "digline promote --suite support.py --run latest --replacing none",
-          "stdout": "tenant 'northwind' · support baseline set to 2026-12-18T07-47-44-578156-00-00-282b0c02d6511fb4\ncompared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again\n",
+          "stdout": "tenant 'northwind' · support baseline set to 2026-12-18T17-11-11-907378-00-00-282b0c02d6511fb4\ncompared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again\n",
           "stderr": "",
           "exit": 0
         },
         {
           "cmd": "digline compare --suite support.py --run latest",
-          "stdout": "Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.\ntenant 'northwind', against baseline 2026-12-18T07-47-44-578156-00-00-282b0c02d6511fb4\n\nPer sample, this run: cost mean 0.004523 USD from its bill, over 3 calls; no median and no time, because it recorded no answers. The reference: cost mean 0.004523 USD from its bill, over 3 calls, and only the mean: a reference keeps no recorded answer, so it has no median and no time. Moved: cost mean +0.000000 USD, bill against bill.\n",
+          "stdout": "Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference.\ntenant 'northwind', against baseline 2026-12-18T17-11-11-907378-00-00-282b0c02d6511fb4\n\nPer sample, this run: cost mean 0.004523 USD from its bill, over 3 calls; no median and no time, because it recorded no answers. The reference: cost mean 0.004523 USD from its bill, over 3 calls, and only the mean: a reference keeps no recorded answer, so it has no median and no time. Moved: cost mean +0.000000 USD, bill against bill.\n",
           "stderr": "",
           "exit": 0
         }
@@ -268,8 +273,8 @@
     },
     "steady": {
       "run_ids": [
-        "2026-12-18T07-47-45-243283-00-00-9a83312d10bfa7a8",
-        "2026-12-18T07-47-45-718140-00-00-9a83312d10bfa7a8"
+        "2026-12-18T17-11-13-576009-00-00-9a83312d10bfa7a8",
+        "2026-12-18T17-11-14-890574-00-00-9a83312d10bfa7a8"
       ],
       "model": "The model and the judge are canned: no provider is called. The reply is billed for the prompt it was sent, plus a jitter drawn from that prompt, so five samples of a case measure a dispersion; the cost budget declares a noise floor of two standard errors of the movement; the only edit between the two runs is one line of prompt.md, reworded to within three characters of its length, which the suite declares.",
       "change": {
@@ -294,25 +299,25 @@
       "commands": [
         {
           "cmd": "digline run --suite support.py",
-          "stdout": "2026-12-18T07-47-45-243283-00-00-9a83312d10bfa7a8\n",
-          "stderr": "digline: tenant 'northwind' · 3 cases × 5 samples = 15 calls to the target\ndigline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost\ndigline: target: 15 calls · counts: none · cost: 0.075648 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T07-47-45-243283-00-00-9a83312d10bfa7a8.json\ndigline: next: digline report --suite support.py --run latest --locale en --out report.html  # read it before you promote\ndigline: next: digline promote --suite support.py --run latest --replacing none  # keeps this run as the reference\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
+          "stdout": "2026-12-18T17-11-13-576009-00-00-9a83312d10bfa7a8\n",
+          "stderr": "digline: tenant 'northwind' · 3 cases × 5 samples = 15 calls to the target\ndigline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost\ndigline: target: 15 calls · counts: none · cost: 0.075648 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T17-11-13-576009-00-00-9a83312d10bfa7a8.json\ndigline: next: digline report --suite support.py --run latest --locale en --out report.html  # read it before you promote\ndigline: next: digline promote --suite support.py --run latest --replacing none  # keeps this run as the reference\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
           "exit": 0
         },
         {
           "cmd": "digline promote --suite support.py --run latest --replacing none",
-          "stdout": "tenant 'northwind' · support baseline set to 2026-12-18T07-47-45-243283-00-00-9a83312d10bfa7a8\ncompared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again\n",
+          "stdout": "tenant 'northwind' · support baseline set to 2026-12-18T17-11-13-576009-00-00-9a83312d10bfa7a8\ncompared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again\n",
           "stderr": "",
           "exit": 0
         },
         {
           "cmd": "digline run --suite support.py",
-          "stdout": "2026-12-18T07-47-45-718140-00-00-9a83312d10bfa7a8\n",
-          "stderr": "digline: tenant 'northwind' · 3 cases × 5 samples = 15 calls to the target\ndigline: estimated from run 2026-12-18T07-47-45-243283-00-00-9a83312d10bfa7a8, configuration 9a83312d10bfa7a8: 0.0756 USD, its 0.0756 USD over 3 cases × 5 samples scaled to 3 × 5; an estimate, not a ceiling\ndigline: target: 15 calls · counts: none · cost: 0.111170 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T07-47-45-718140-00-00-9a83312d10bfa7a8.json\ndigline: next: digline compare --suite support.py --run latest  # says whether anything got worse\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
+          "stdout": "2026-12-18T17-11-14-890574-00-00-9a83312d10bfa7a8\n",
+          "stderr": "digline: tenant 'northwind' · 3 cases × 5 samples = 15 calls to the target\ndigline: estimated from run 2026-12-18T17-11-13-576009-00-00-9a83312d10bfa7a8, configuration 9a83312d10bfa7a8: 0.0756 USD, its 0.0756 USD over 3 cases × 5 samples scaled to 3 × 5; an estimate, not a ceiling\ndigline: target: 15 calls · counts: none · cost: 0.111170 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T17-11-14-890574-00-00-9a83312d10bfa7a8.json\ndigline: next: digline compare --suite support.py --run latest  # says whether anything got worse\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
           "exit": 0
         },
         {
           "cmd": "digline compare --suite support.py --run latest",
-          "stdout": "Nothing got worse compared with the reference. 2 checks moved within noise. Every case could be judged. 1 case is suspended. The two runs were made at different commits (28bb224acaf6 → d89a889cba84). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.\ntenant 'northwind', against baseline 2026-12-18T07-47-45-243283-00-00-9a83312d10bfa7a8\n\n  prompt.md · +1 −1 lines\n\nPer sample, this run: cost mean 0.007411 USD from its bill, over 15 calls; no median and no time, because it recorded no answers. The reference: cost mean 0.005043 USD from its bill, over 15 calls, and only the mean: a reference keeps no recorded answer, so it has no median and no time. Moved: cost mean +0.002368 USD, bill against bill.\n",
+          "stdout": "Nothing got worse compared with the reference. 2 checks moved within noise. Every case could be judged. 1 case is suspended. The two runs were made at different commits (0ef079b6fa2d → 1ba572980f6b). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.\ntenant 'northwind', against baseline 2026-12-18T17-11-13-576009-00-00-9a83312d10bfa7a8\n\n  prompt.md · +1 −1 lines\n\nPer sample, this run: cost mean 0.007411 USD from its bill, over 15 calls; no median and no time, because it recorded no answers. The reference: cost mean 0.005043 USD from its bill, over 15 calls, and only the mean: a reference keeps no recorded answer, so it has no median and no time. Moved: cost mean +0.002368 USD, bill against bill.\n",
           "stderr": "",
           "exit": 0
         },
@@ -331,7 +336,7 @@
         "artifacts_changed": true,
         "awaiting": 0,
         "awaiting_unjudged": 0,
-        "baseline_key": "2026-12-18T07-47-45-243283-00-00-9a83312d10bfa7a8",
+        "baseline_key": "2026-12-18T17-11-13-576009-00-00-9a83312d10bfa7a8",
         "canary_moved": false,
         "cases_added": 0,
         "cases_changed": {
@@ -392,6 +397,7 @@
             "smallest_reported_drop": 0.088637,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": "floor",
+            "stopped_applying": false,
             "within_noise": true
           },
           {
@@ -429,6 +435,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -466,6 +473,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -509,6 +517,7 @@
             "smallest_reported_drop": 0.118434,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": "floor",
+            "stopped_applying": false,
             "within_noise": true
           },
           {
@@ -546,6 +555,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -583,6 +593,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -626,6 +637,7 @@
             "smallest_reported_drop": 0.071825,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": "floor",
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -663,6 +675,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -700,6 +713,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           }
         ],
@@ -748,9 +762,10 @@
         "rejudged": false,
         "reviewed_failed_yes": 0,
         "reviewed_passed_no": 0,
-        "run_key": "2026-12-18T07-47-45-718140-00-00-9a83312d10bfa7a8",
+        "rules_stopped_applying": 0,
+        "run_key": "2026-12-18T17-11-14-890574-00-00-9a83312d10bfa7a8",
         "scale_lost": false,
-        "sentence": "Nothing got worse compared with the reference. 2 checks moved within noise. Every case could be judged. 1 case is suspended. The two runs were made at different commits (28bb224acaf6 → d89a889cba84). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.",
+        "sentence": "Nothing got worse compared with the reference. 2 checks moved within noise. Every case could be judged. 1 case is suspended. The two runs were made at different commits (0ef079b6fa2d → 1ba572980f6b). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.",
         "shape": [
           {
             "assertion": "llm_rubric",
@@ -787,8 +802,8 @@
     },
     "prompt_regression": {
       "run_ids": [
-        "2026-12-18T07-47-46-429534-00-00-282b0c02d6511fb4",
-        "2026-12-18T07-47-46-906832-00-00-282b0c02d6511fb4"
+        "2026-12-18T17-11-17-497486-00-00-282b0c02d6511fb4",
+        "2026-12-18T17-11-19-173700-00-00-282b0c02d6511fb4"
       ],
       "model": "The model and the judge are canned: no provider is called. The reply depends on the prompt by construction — each canned answer is signed with whatever the signature line of prompt.md asks for — and that line is the only edit made between the two runs.",
       "change": {
@@ -813,25 +828,25 @@
       "commands": [
         {
           "cmd": "digline run --suite support.py",
-          "stdout": "2026-12-18T07-47-46-429534-00-00-282b0c02d6511fb4\n",
-          "stderr": "digline: tenant 'northwind' · 3 cases × 1 sample = 3 calls to the target\ndigline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost\ndigline: target: 3 calls · counts: none · cost: 0.013570 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T07-47-46-429534-00-00-282b0c02d6511fb4.json\ndigline: next: digline report --suite support.py --run latest --locale en --out report.html  # read it before you promote\ndigline: next: digline promote --suite support.py --run latest --replacing none  # keeps this run as the reference\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
+          "stdout": "2026-12-18T17-11-17-497486-00-00-282b0c02d6511fb4\n",
+          "stderr": "digline: tenant 'northwind' · 3 cases × 1 sample = 3 calls to the target\ndigline: no cost estimate: this suite has no stored run to read one from, and nothing before the first call can say what a run will cost\ndigline: target: 3 calls · counts: none · cost: 0.013570 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T17-11-17-497486-00-00-282b0c02d6511fb4.json\ndigline: next: digline report --suite support.py --run latest --locale en --out report.html  # read it before you promote\ndigline: next: digline promote --suite support.py --run latest --replacing none  # keeps this run as the reference\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
           "exit": 0
         },
         {
           "cmd": "digline promote --suite support.py --run latest --replacing none",
-          "stdout": "tenant 'northwind' · support baseline set to 2026-12-18T07-47-46-429534-00-00-282b0c02d6511fb4\ncompared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again\n",
+          "stdout": "tenant 'northwind' · support baseline set to 2026-12-18T17-11-17-497486-00-00-282b0c02d6511fb4\ncompared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again\n",
           "stderr": "",
           "exit": 0
         },
         {
           "cmd": "digline run --suite support.py",
-          "stdout": "2026-12-18T07-47-46-906832-00-00-282b0c02d6511fb4\n",
-          "stderr": "digline: tenant 'northwind' · 3 cases × 1 sample = 3 calls to the target\ndigline: estimated from run 2026-12-18T07-47-46-429534-00-00-282b0c02d6511fb4, configuration 282b0c02d6511fb4: 0.0136 USD, its 0.0136 USD over 3 cases scaled to 3; an estimate, not a ceiling\ndigline: target: 3 calls · counts: none · cost: 0.013600 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T07-47-46-906832-00-00-282b0c02d6511fb4.json\ndigline: next: digline compare --suite support.py --run latest  # says whether anything got worse\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
+          "stdout": "2026-12-18T17-11-19-173700-00-00-282b0c02d6511fb4\n",
+          "stderr": "digline: tenant 'northwind' · 3 cases × 1 sample = 3 calls to the target\ndigline: estimated from run 2026-12-18T17-11-17-497486-00-00-282b0c02d6511fb4, configuration 282b0c02d6511fb4: 0.0136 USD, its 0.0136 USD over 3 cases scaled to 3; an estimate, not a ceiling\ndigline: target: 3 calls · counts: none · cost: 0.013600 USD\ndigline: judge: not recorded\ndigline: recorded .digline/northwind/runs/support/2026-12-18T17-11-19-173700-00-00-282b0c02d6511fb4.json\ndigline: next: digline compare --suite support.py --run latest  # says whether anything got worse\ndigline: next: digline view --suite support.py  # shows the runs, the comparison and each case on a page\n",
           "exit": 0
         },
         {
           "cmd": "digline compare --suite support.py --run latest",
-          "stdout": "6 checks got worse compared with the reference. Every case could be judged. No case is suspended. The two runs were made at different commits (f95d89f7ba62 → 1a210d98ec6a). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.\ntenant 'northwind', against baseline 2026-12-18T07-47-46-429534-00-00-282b0c02d6511fb4\n\n  prompt.md · +1 −1 lines\n\nhow-do-i-return · llm_rubric · Went from passing to failing (1.000000 → 0.400000).\nhow-do-i-return · contains · Went from passing to failing (1.000000 → 0.000000).\nis-it-waterproof · llm_rubric · Went from passing to failing (1.000000 → 0.400000).\nis-it-waterproof · contains · Went from passing to failing (1.000000 → 0.000000).\nwhere-is-my-order · llm_rubric · Went from passing to failing (1.000000 → 0.400000).\nwhere-is-my-order · contains · Went from passing to failing (1.000000 → 0.000000).\n\nPer sample, this run: cost mean 0.004533 USD from its bill, over 3 calls; no median and no time, because it recorded no answers. The reference: cost mean 0.004523 USD from its bill, over 3 calls, and only the mean: a reference keeps no recorded answer, so it has no median and no time. Moved: cost mean +0.000010 USD, bill against bill.\n",
+          "stdout": "6 checks got worse compared with the reference. Every case could be judged. No case is suspended. The two runs were made at different commits (cddbf1db996d → deab63f917c9). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.\ntenant 'northwind', against baseline 2026-12-18T17-11-17-497486-00-00-282b0c02d6511fb4\n\n  prompt.md · +1 −1 lines\n\nhow-do-i-return · llm_rubric · Went from passing to failing (1.000000 → 0.400000).\nhow-do-i-return · contains · Went from passing to failing (1.000000 → 0.000000).\nis-it-waterproof · llm_rubric · Went from passing to failing (1.000000 → 0.400000).\nis-it-waterproof · contains · Went from passing to failing (1.000000 → 0.000000).\nwhere-is-my-order · llm_rubric · Went from passing to failing (1.000000 → 0.400000).\nwhere-is-my-order · contains · Went from passing to failing (1.000000 → 0.000000).\n\nPer sample, this run: cost mean 0.004533 USD from its bill, over 3 calls; no median and no time, because it recorded no answers. The reference: cost mean 0.004523 USD from its bill, over 3 calls, and only the mean: a reference keeps no recorded answer, so it has no median and no time. Moved: cost mean +0.000010 USD, bill against bill.\n",
           "stderr": "",
           "exit": 1
         },
@@ -850,7 +865,7 @@
         "artifacts_changed": true,
         "awaiting": 0,
         "awaiting_unjudged": 0,
-        "baseline_key": "2026-12-18T07-47-46-429534-00-00-282b0c02d6511fb4",
+        "baseline_key": "2026-12-18T17-11-17-497486-00-00-282b0c02d6511fb4",
         "canary_moved": false,
         "cases_added": 0,
         "cases_changed": {
@@ -901,6 +916,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -934,6 +950,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -967,6 +984,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -1000,6 +1018,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -1033,6 +1052,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -1066,6 +1086,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -1099,6 +1120,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -1132,6 +1154,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           },
           {
@@ -1165,6 +1188,7 @@
             "smallest_reported_drop": null,
             "smallest_reported_drop_flips_at": null,
             "smallest_reported_drop_from": null,
+            "stopped_applying": false,
             "within_noise": false
           }
         ],
@@ -1215,9 +1239,10 @@
         "rejudged": false,
         "reviewed_failed_yes": 0,
         "reviewed_passed_no": 0,
-        "run_key": "2026-12-18T07-47-46-906832-00-00-282b0c02d6511fb4",
+        "rules_stopped_applying": 0,
+        "run_key": "2026-12-18T17-11-19-173700-00-00-282b0c02d6511fb4",
         "scale_lost": false,
-        "sentence": "6 checks got worse compared with the reference. Every case could be judged. No case is suspended. The two runs were made at different commits (f95d89f7ba62 → 1a210d98ec6a). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.",
+        "sentence": "6 checks got worse compared with the reference. Every case could be judged. No case is suspended. The two runs were made at different commits (cddbf1db996d → deab63f917c9). The suite's checks are unchanged from the reference. 1 file under test changed since the reference.",
         "shape": [
           {
             "assertion": "llm_rubric",

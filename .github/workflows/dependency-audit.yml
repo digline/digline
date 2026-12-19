@@ -17,6 +17,13 @@ name: dependency-audit
 # red as well, last: the red is for whoever is watching, the issue for whoever
 # is not.
 #
+# **It also asks the image's base whether `docker/Dockerfile` still needs to
+# update it.** The Dockerfile asks for a few packages of its base by a minimum
+# version, and a minimum never fails a build to say it is no longer needed. So
+# the base, as its tag is served that day, is asked whether it meets the list
+# by itself, on both platforms the image is published for. When it does, the
+# same issue says the list can go.
+#
 # The package names and versions in the locks go to osv.dev, which is the
 # scan. They are this public repository's locks, never anything of a user's,
 # the same exception to fixed decision 5 that `scorecard.yml` states.
@@ -86,13 +93,38 @@ jobs:
           ./osv-scanner scan source "${args[@]}" --all-packages --format json > osv.json
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
+      # arm64 is asked under emulation, as `docker-publish.yml` builds it.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      # `apt-get satisfy --simulate` installs nothing and downloads nothing: the
+      # base ships no package lists, so what it is asked is what it carries.
+      # Exit 0 is *met by itself* and 100 *not met*; any other is no answer, and
+      # the report says so. With no minimums left in the Dockerfile nothing is
+      # asked.
+      - name: Ask the base image for the Dockerfile's minimums
+        id: base
+        run: |
+          tag="$(python3 .github/dependency_audit.py base --print tag)"
+          minimums="$(python3 .github/dependency_audit.py base --print minimums)"
+          asked=""
+          if [ -n "$minimums" ]; then
+            for platform in linux/amd64 linux/arm64; do
+              code=0
+              docker run --rm --pull always --platform "$platform" "$tag" \
+                apt-get satisfy --simulate --no-install-recommends "$minimums" || code=$?
+              asked="$asked --base $platform=$code"
+            done
+          fi
+          echo "asked=$asked" >> "$GITHUB_OUTPUT"
+
       - name: What is found, less what is accepted
         env:
           OSV_EXIT: ${{ steps.scan.outputs.exit }}
+          BASE: ${{ steps.base.outputs.asked }}
           COMMIT: ${{ github.sha }}
         run: |
           python3 .github/dependency_audit.py report --osv osv.json \
-            --osv-exit "$OSV_EXIT" --commit "$COMMIT" --out report.json
+            --osv-exit "$OSV_EXIT" --commit "$COMMIT" --out report.json $BASE
           python3 -c 'import json; print(json.load(open("report.json"))["body"])' \
             >> "$GITHUB_STEP_SUMMARY"
 
@@ -133,7 +165,7 @@ jobs:
           fi
           case "$action" in
             leave)
-              echo "::warning::a lock could not be read; the issue is left as it was"
+              echo "::warning::a lock or the base image could not be read; the issue is left as it was"
               ;;
             nothing)
               echo "nothing open, nothing to close"
@@ -142,7 +174,7 @@ jobs:
               number="${action#close }"
               gh issue comment "$number" --body-file body.md
               gh issue close "$number" \
-                --comment "Nothing in the locks that is not accepted; closed by dependency-audit.yml."
+                --comment "Nothing here is owed any more; closed by dependency-audit.yml."
               echo "closed #$number"
               ;;
             edit\ *)
@@ -160,7 +192,7 @@ jobs:
               ;;
           esac
 
-      - name: Fail if an advisory nobody accepted is in a lock
+      - name: Fail if something is owed, or could not be read
         run: |
           ok="$(python3 -c 'import json; d=json.load(open("report.json")); print(d["ok"] and not d["undecided"])')"
           if [ "$ok" != "True" ]; then

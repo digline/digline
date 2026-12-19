@@ -261,6 +261,8 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "packages/digline-mcp/src/digline_mcp/server.py": {
+        "1.10.0": "NEEDS_CORE, the core that first takes the two arguments "
+        "`explain` passes: a floor, not a claim of the current release",
         "1.9.0": "the comment on NEEDS_CORE, which names the core that first "
         "takes `run_json(run=)`, what NEEDS_CORE read until 2026-12-17: "
         "history, not a claim of the current release",
@@ -548,6 +550,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.10.0": (
+            "the release before 1.10.1, told as history: its paragraph in the "
+            "Status block and the delta-pass step's quotation"
+        ),
         "1.9.0": (
             "the release before 1.10.0, told as history: its paragraph in the "
             "Status block, the owed row's account of the core that refuses the "
@@ -1343,6 +1349,10 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.10.0": (
+            "'It ran on 1.10.0 before its tag' — the release whose delta-pass "
+            "found nothing that crosses the perimeter, told as history"
+        ),
         "1.9.0": (
             "'It ran on 1.9.0 before its tag' — the release whose delta-pass "
             "found three errors and nothing that crosses the perimeter, told "
@@ -1572,18 +1582,12 @@ RECORDED: dict[str, dict[str, str]] = {
         "not a digline version",
         "26.2.2": "the pip the image upgrades to, held to an exact version by "
         "tests/test_docker.py and kept by image-scan.yml, not a digline version",
-        "1.5.2": "the release whose published image the Trivy alerts that "
-        "pinned the Debian packages were raised against: history",
-        "1.5.3": "the release the Debian pins were added for, on 2026-12-06, "
-        "in the dated note above them: history",
-        "1.7.0": "the release whose published image the Trivy alerts that "
-        "pinned glibc were raised against, on 2026-12-11: history",
-        "3.5.9": "the Debian openssl the base carried on 2026-12-06, which the "
-        "Trivy alerts name, not a digline version",
-        "3.5.10": "the Debian openssl the image pins from trixie-security, "
+        "1.7.0": "the release whose published image the setuid and setgid "
+        "programs were read in, on 2026-12-11: history",
+        "3.5.10": "the Debian openssl the image asks for at least, "
         "3.5.10-1~deb13u1, not a digline version",
         "1.5.7": "the Debian libzstd1, 1.5.7+dfsg-1 in the base and "
-        "1.5.7+dfsg-1+deb13u1 pinned from trixie-security, not a digline version",
+        "1.5.7+dfsg-1+deb13u1 asked for at least, not a digline version",
         "4.17.5": "the Debian login.defs and passwd the image asks for at least, "
         "1:4.17.5-0+deb13u1, not a digline version",
     },

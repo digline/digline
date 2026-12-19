@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
@@ -27,6 +28,10 @@ from typing import cast
 from release_wiring import jobs
 
 ROOT = Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(ROOT / ".github"))
+from dependency_audit import minimums  # noqa: E402
+
 DOCKERFILE = ROOT / "docker" / "Dockerfile"
 IMAGE_README = ROOT / "docker" / "README.md"
 WORKFLOW = ROOT / ".github" / "workflows" / "docker-publish.yml"
@@ -658,6 +663,21 @@ def test_a_local_build_reports_nothing_as_well_as_waiting_for_nothing() -> None:
     assert gate < step.index('CAPTURE="INDEX_CAPTURE=1') < closed, (
         "pip's half of the capture is turned on outside the timeout gate"
     )
+
+
+def test_the_base_packages_are_asked_for_by_a_minimum_in_one_command() -> None:
+    """No exact version of a Debian package: it breaks the build when the
+    repository or the base moves past it. `dependency-audit.yml` reads this one
+    list and asks the base whether it still needs it."""
+    code = "\n".join(
+        line for line in dockerfile().splitlines() if not line.startswith("#")
+    )
+    assert code.count("apt-get satisfy") == 1
+    [install] = re.findall(r"apt-get install[^&]*", code)
+    assert install.split()[-1] in {"git", "\\"}
+    assert "=" not in install
+    listed = minimums(dockerfile())
+    assert {"libc6", "openssl", "passwd"} <= {m.split()[0] for m in listed}
 
 
 def test_no_file_in_the_image_keeps_a_setuid_or_setgid_bit() -> None:

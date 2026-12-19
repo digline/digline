@@ -2,7 +2,7 @@
 
 - Status: accepted 2026-12-18, by Alessandro Prandini, with the decisions
   below (P-1955), in the pull request that builds them
-- Shipped: unreleased
+- Shipped: 1.10.1
 - Date: 2026-12-18
 - Opens: a count and a flag in `compare --json`, as added keys under
   `OUTPUT_VERSION = 8` (§5). `SCHEMA_VERSION`, `JOURNAL_VERSION` and

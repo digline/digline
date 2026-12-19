@@ -31,7 +31,7 @@ FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0
 # reads the tags back out of this file rather than repeating them — so an image
 # that lags a release fails in the repository, before anything reaches a
 # registry.
-ARG DIGLINE_VERSION=1.10.0
+ARG DIGLINE_VERSION=1.10.1
 ARG DIGLINE_ANTHROPIC_VERSION=0.11.1
 ARG DIGLINE_OPENAI_VERSION=0.9.0
 ARG DIGLINE_BEDROCK_VERSION=0.12.0
@@ -59,47 +59,36 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 # commit", and the run loses the field with nothing said. The scope of the
 # blanket is one container that already has the whole tree mounted into it.
 #
-# *Added 2026-12-06, for digline 1.5.3; remove these pins when the base
-# carries these versions.* The four packages pinned beside `git` come from
-# Debian 13's security repository (`trixie-security`), which the base's
-# sources already list. Trivy's code scanning alerts open on 2026-12-06
-# against the image 1.5.2 published, first raised on 2026-11-30 and
-# 2026-12-04, name them on linux/arm64, forty alerts in all: libssl3t64, openssl and openssl-provider-legacy, of
-# the one `openssl` source, at 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1,
-# and libzstd1 at 1.5.7+dfsg-1, fixed in 1.5.7+dfsg-1+deb13u1. The base
-# digest above still carries the versions the alerts name, read on
-# 2026-12-06 on both platforms, and the repository served the fixed ones.
-# An exact version is installed and no other: when the repository stops
-# serving it the build fails, which says the time has come to move the
-# base digest and drop these pins.
+# **The second command updates packages of the base that the digest above
+# carries older.** Moving the digest is the way to update them, and it is not
+# always there to take: `python:3.12-slim` is rebuilt after Debian 13's security
+# repository serves a version, and that repository is in the base's sources.
 #
-# *Added 2026-12-11, the same way and for the same reason.* libc6 and
-# libc-bin, of the one `glibc` source, at 2.41-12+deb13u5, fixed in
-# 2.41-12+deb13u6 by DSA-6693-1, which Trivy's code scanning alerts of
-# 2026-12-11 against the image 1.7.0 published name on both platforms:
-# eight CVEs, one of them high, a privilege escalation in AT_SECURE
-# programs, and the image carries setuid binaries (`su`, `passwd`). Neither
-# `python:3.12-slim` nor `debian:trixie-slim` carried the fixed version that
-# day: the tag still resolved to the digest above.
+# Each package is asked for by a minimum, never by an exact version. `apt-get
+# satisfy` fails the build where the repository cannot give at least that
+# version, takes a newer one where the repository has moved on, and does
+# nothing on a base that already carries it. An exact version breaks the build
+# in the last two cases, for a reason that is not the change being built. All
+# of them are in one command, so there is one list to read and to drop.
 #
-# *Added 2026-12-18: two package updates of the base, by a minimum and not a
-# pin.* `python:3.12-slim` still resolved to the digest above that day, so
-# there was no newer base to move to. `apt-get satisfy` asks for at least a
-# version. It fails the build where the repository cannot give it, takes a
-# newer one where the repository has moved on, and does nothing on a base that
-# already carries it. An exact pin fails in the last two cases: the version is
-# no longer served, or the install would be a downgrade. So this line needs no
-# removal for a build to pass; drop it when the base carries these versions.
+# **When the list can go.** A minimum never says it has become useless, where
+# an exact version said it by failing. `.github/workflows/dependency-audit.yml`
+# says it instead: every Monday it asks `python:3.12-slim`, as Docker Hub
+# serves it that day, whether it meets this list by itself on both platforms.
+# When it does, the issue that audit keeps says so, and what is owed is to move
+# the digest to that base and drop the command. It reads the list and the tag
+# out of this file, so they are written nowhere else.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends git \
-      libc6=2.41-12+deb13u6 \
-      libc-bin=2.41-12+deb13u6 \
-      libssl3t64=3.5.10-1~deb13u1 \
-      openssl=3.5.10-1~deb13u1 \
-      openssl-provider-legacy=3.5.10-1~deb13u1 \
-      libzstd1=1.5.7+dfsg-1+deb13u1 \
  && apt-get satisfy --yes --no-install-recommends \
-      "login.defs (>= 1:4.17.5-0+deb13u1), passwd (>= 1:4.17.5-0+deb13u1)" \
+      "libc6 (>= 2.41-12+deb13u6), \
+       libc-bin (>= 2.41-12+deb13u6), \
+       libssl3t64 (>= 3.5.10-1~deb13u1), \
+       openssl (>= 3.5.10-1~deb13u1), \
+       openssl-provider-legacy (>= 3.5.10-1~deb13u1), \
+       libzstd1 (>= 1.5.7+dfsg-1+deb13u1), \
+       login.defs (>= 1:4.17.5-0+deb13u1), \
+       passwd (>= 1:4.17.5-0+deb13u1)" \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
 

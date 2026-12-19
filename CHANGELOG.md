@@ -6,7 +6,17 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.10.1 — 2026-12-18
+
+digline **1.10.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing
+the version*:** there are only additions and corrections. `EachStep` and `Step`
+are new public names, and `compare --json` gains keys. No public name is
+removed or renamed, no Python signature changes, and no command, option or exit
+code does. `SCHEMA_VERSION` stays 26, `JOURNAL_VERSION` 4 and `OUTPUT_VERSION`
+8, so a suite, a script and a stored document that worked with 1.10.0 work
+unchanged. This tag publishes digline alone, and the image. Every plugin's
+floor, `digline>=1.5.0,<2` and digline-mcp's `digline>=1.10.0,<2`, admits
+1.10.1.
 
 - **`EachStep`: a rule held at each step, against a state.** A check on an
   agent's steps could ask whether one call came before another, and not
@@ -32,8 +42,35 @@ notes under them are this file, verbatim.
 - **Package updates of the base image.** `login.defs` and `passwd` are at
   least at 1:4.17.5-0+deb13u1, from Debian 13's security repository, without
   moving the base digest: `python:3.12-slim` had no newer one on 2026-12-18.
-  They are asked for by a minimum version and not by an exact one, so a
-  newer base or a newer package does not break the build.
+- **Every package updated over the base is asked for by a minimum version** and
+  not by an exact one, so a newer base or a newer package does not break the
+  build. The weekly dependency audit says when the base meets them by itself
+  and they can be dropped.
+
+### Documentation
+
+- **`FalseWorse` is on [`docs/api.md`](docs/api.md)**, with what each field says
+  and when it is absent: `AssertionDelta.false_worse` was named there and what
+  it holds was not.
+- **So is what `contradicted(run)` returns**, a `Contradiction` per check that
+  contradicts a person's verdict on a reviewed answer, with the case it is
+  about. It is read from the run, with no reference.
+- **The page says the `output_version` digline writes, `8`.** It still said `5`,
+  and the history of the versions stopped there: 6, 7 and 8 are in it now, and
+  a test holds both to the code.
+
+### Seen working in a browser — not owed
+
+- **None of the three walkthroughs was owed for 1.10.1, and none ran.** Since
+  1.10.0 no added or removed line under `src/` touches a form, a button, an
+  input, a script, a cookie, the launch key or one of the three flags, and no
+  file of `digline view` moved. So nothing changed in the launch key, the
+  hand-over or the promote form of `--allow-promote`, in the key, the forms,
+  the lines under the buttons or the script that keeps them equal to the form
+  of `--allow-record`, or in the launch form, the count, the ceiling, the state
+  page at `/run` or the promote form's refusal of a partial measurement of
+  `--allow-run`. What a person meets moved in words: the comparison page and
+  the report say when a rule stopped applying.
 
 ## 1.10.0 — 2026-12-18
 

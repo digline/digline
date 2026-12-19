@@ -39,8 +39,11 @@ sys.path.insert(0, str(ROOT / ".github"))
 from dependency_audit import (  # noqa: E402
     SCOPE,
     Accepted,
+    Base,
+    base_tag,
     decide,
     findings,
+    minimums,
     read_accepted,
     report,
 )
@@ -495,3 +498,134 @@ def test_the_red_comes_last_after_the_issue() -> None:
     steps = _steps()
     assert "exit 1" in str(steps[-1].get("run", ""))
     assert _index("dependency_audit.py decide") == len(steps) - 2
+
+
+# --- the base image's minimums ----------------------------------------------
+
+DOCKERFILE = (ROOT / "docker" / "Dockerfile").read_text(encoding="utf-8")
+BOTH = ("linux/amd64", "linux/arm64")
+AT = "FROM python:3.12-slim@sha256:" + "a" * 64 + "\n"
+
+
+def _base(*exits: int) -> Base:
+    answers: dict[str, int] = dict(zip(BOTH, exits, strict=True))
+    return Base("python:3.12-slim", ("libc6 (>= 2.41)",), answers)
+
+
+def _with_base(tmp_path: Path, base: Base | None, *packages: Any) -> Any:
+    osv = _osv(tmp_path, {"uv.lock": list(packages)})
+    read = frozenset({"uv.lock"})
+    return report(
+        findings(osv, tmp_path), (), read=read, expected=read, commit="abc", base=base
+    )
+
+
+def test_the_dockerfile_is_read_for_its_tag_and_its_minimums() -> None:
+    assert base_tag(DOCKERFILE) == "python:3.12-slim"
+    listed = minimums(DOCKERFILE)
+    assert "libc6 (>= 2.41-12+deb13u6)" in listed
+    assert "passwd (>= 1:4.17.5-0+deb13u1)" in listed
+    assert len(listed) == DOCKERFILE.count(" (>= ")
+
+
+def test_a_dockerfile_with_no_minimums_asks_nothing() -> None:
+    assert minimums(AT + "# apt-get satisfy, in a comment\nRUN true\n") == ()
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        "RUN apt-get satisfy --yes $LIST",
+        'RUN apt-get satisfy "libc6 (= 2.41)"',
+        'RUN apt-get satisfy "libc6"',
+        'RUN apt-get satisfy "a1 (>= 1)" && apt-get satisfy "b1 (>= 1)"',
+    ],
+)
+def test_a_list_that_cannot_be_read_is_refused_and_not_read_as_none(run: str) -> None:
+    with pytest.raises(ValueError, match="docker/Dockerfile"):
+        minimums(AT + run + "\n")
+
+
+def test_a_dockerfile_with_two_bases_is_refused() -> None:
+    with pytest.raises(ValueError, match="2 bases"):
+        base_tag(AT + AT)
+
+
+def test_a_base_that_meets_them_on_both_platforms_is_owed_a_move(
+    tmp_path: Path,
+) -> None:
+    done = _with_base(tmp_path, _base(0, 0))
+    assert (done["ok"], done["undecided"]) == (False, False)
+    assert done["title"].startswith(SCOPE)
+    assert "meets the Dockerfile's minimums by itself" in done["title"]
+    assert "drop the `apt-get satisfy` command" in done["body"]
+    assert decide([], done) == "create"
+
+
+@pytest.mark.parametrize("exits", [(100, 100), (0, 100), (100, 0)])
+def test_a_base_that_does_not_on_one_platform_is_a_clean_week(
+    tmp_path: Path, exits: tuple[int, int]
+) -> None:
+    done = _with_base(tmp_path, _base(*exits))
+    assert (done["ok"], done["undecided"]) == (True, False)
+    assert "so they stay" in done["body"]
+
+
+@pytest.mark.parametrize("exits", [(125, 100), (0, 125)])
+def test_a_base_nobody_could_ask_leaves_the_issue_as_it_is(
+    tmp_path: Path, exits: tuple[int, int]
+) -> None:
+    done = _with_base(tmp_path, _base(*exits))
+    assert done["undecided"]
+    assert "**Not read:**" in done["body"]
+    assert decide([], done) == "leave"
+
+
+@pytest.mark.parametrize("exits", [(0, 0), (125, 125)])
+def test_an_advisory_is_said_whatever_the_base_answered(
+    tmp_path: Path, exits: tuple[int, int]
+) -> None:
+    done = _with_base(tmp_path, _base(*exits), _setuptools())
+    assert (done["ok"], done["undecided"]) == (False, False)
+    assert "1 advisory in the locks not accepted" in done["title"]
+
+
+def test_a_base_nobody_asked_carries_nothing() -> None:
+    """`all` of no answers is true, which would read as *drop the list*."""
+    assert not Base("python:3.12-slim", ("libc6 (>= 2.41)",), {}).carries
+
+
+def test_a_report_with_no_base_says_nothing_of_one(tmp_path: Path) -> None:
+    done = _with_base(tmp_path, None)
+    assert done["ok"]
+    assert "Dockerfile" not in done["body"]
+
+
+def test_the_command_line_takes_the_answers_by_platform(tmp_path: Path) -> None:
+    lock: list[Any] = [{"source": {"path": "uv.lock"}, "packages": []}]
+    (tmp_path / "osv.json").write_text(json.dumps({"results": lock}), encoding="utf-8")
+    (tmp_path / "uv.lock").write_text("", encoding="utf-8")
+    (tmp_path / "docker").mkdir()
+    (tmp_path / "docker" / "Dockerfile").write_text(DOCKERFILE, encoding="utf-8")
+    (tmp_path / "accepted.toml").write_text("", encoding="utf-8")
+    done = _run(
+        *("report", "--osv", "osv.json", "--osv-exit", "0", "--commit", "abc"),
+        *("--accepted", "accepted.toml", "--out", "report.json"),
+        *("--base", "linux/amd64=0", "--base", "linux/arm64=0"),
+        cwd=tmp_path,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "meets the Dockerfile's minimums by itself" in done.stdout
+
+
+def test_the_workflow_asks_both_platforms_the_dockerfiles_own_list() -> None:
+    ask = _steps()[_index("apt-get satisfy --simulate")]
+    run = str(ask["run"])
+    assert "for platform in linux/amd64 linux/arm64" in run
+    assert "base --print minimums" in run
+    assert "base --print tag" in run
+    assert "python:3.12" not in run
+    told = _steps()[_index("dependency_audit.py report")]
+    assert told["env"]["BASE"] == "${{ steps.base.outputs.asked }}"
+    assert str(told["run"]).splitlines()[1].endswith("$BASE")
+    assert _index("apt-get satisfy --simulate") < _index("dependency_audit.py report")
