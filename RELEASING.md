@@ -890,6 +890,39 @@ deviations from it, all on this release.
   owed, and that is declared in v0.32.0's paragraph under *Status: what each
   path has proven*, which *After the tag* step 4 writes.
 
+### A schema train is built on an integration branch
+
+*Added 2026-12-19, by the maintainer's ruling of that day. Schema 27 is the
+first train built this way, and its last two steps have not been taken yet.*
+
+**A schema that takes more than one pull request is built on a branch of its
+own, `schema-train-<n>`, cut from `main`, and reaches `main` once, whole.** The
+bump is the train's first pull request and it moves the public pointers with it:
+the plugin catalogue, the README, the examples' references. On `main` those
+would name a version nobody can install for as long as the train lasts. On the
+branch, `main` stays the last release in every respect, and a patch of it is cut
+from `main` as always.
+
+1. **Each passenger is a pull request into the branch.** `ci.yml` starts on it:
+   its `pull_request:` trigger has no branch filter. Neither the ruleset nor the
+   merge queue covers the branch, so what they do on `main` is done by hand; the
+   rule is in `CLAUDE.md`, under *`main` is protected*.
+2. **It is kept level with `main` by merging `main` into it**, never by a
+   rebase, each time something lands there that the train touches, and before
+   the last step in any case. The merge is made on a branch of its own, and goes
+   in as a pull request like a passenger's. Where the two disagree on a version,
+   the schema, or a file *Before the tag: moving the number* lists, the train's
+   number stays.
+3. **The last step is one pull request from the branch into `main`**, through
+   the queue like any other. It holds the whole train, and each part of it has
+   already been read where it landed: what is read here is the merge, and the
+   four required checks on it. Its body names every issue the train closes,
+   because a closing word in a pull request into the branch closed nothing.
+4. **The release pull request follows at once**: *Before the tag: the release
+   commit is its own landing*. Between the two, `main` names a version the index
+   does not serve and writes a schema no release reads, so nothing else goes in
+   between them.
+
 ## Before the tag: the changelog
 
 `CHANGELOG.md` is updated **on the commit the tag will point at**, not after.
@@ -2086,7 +2119,10 @@ v1.1.0 is the instance. Its follow-up is #971, its `publish` run is
 *Added 2026-12-19 (P-1971). No release has taken this road.* Once a schema
 bump is on `main`, a patch of the released minor cannot be cut there: `main`
 writes a schema no release reads. This is how such a patch goes out, for a
-security fix and nothing else. Below, `<minor>` is the released line, `<fix>`
+security fix and nothing else. **While a train is on its integration branch it
+is not needed**: `main` is still the released minor, the patch is cut there, and
+`main` is then merged into the train. It is for a bump that is on `main` with
+its release not yet out. Below, `<minor>` is the released line, `<fix>`
 the patch to cut and `<train>` the version `main` already names.
 
 **Only while `<minor>` is the newest release.** On a tag push
