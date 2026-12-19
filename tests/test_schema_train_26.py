@@ -1,5 +1,8 @@
 """Schema 26 and journal format 4, the train of ADR 0080, held whole.
 
+The formats have moved since (`tests/test_schema_train_27.py`), so a document
+here is stamped 26, or a journal 4, where the claim is about those numbers.
+
 What a single passenger's file cannot hold: the step from 25 on a real
 document, a migration run twice, and the two old readers refusing the new
 formats on their version. Each passenger's own behaviour is held in its own
@@ -20,6 +23,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from tests._helpers import stamp_journal_format
 from tests._tags import archived_source
 
 from digline.core import (
@@ -35,7 +39,7 @@ from digline.host import measure, prepare
 from digline.report import headline, render_html, render_run_html
 from digline.report.explain import explain_text, facts
 from digline.run import Case, Response, Suite, execute
-from digline.store import JOURNAL_VERSION, FileResultStore, journal_key
+from digline.store import FileResultStore, journal_key
 from digline.store.migrate import NonAdditiveError, migrate_file, upgrade_document
 from digline.wire import compare_json, explain_json
 
@@ -102,7 +106,7 @@ def test_the_step_removes_a_zero_and_keeps_every_other_tolerance() -> None:
     before = at_twenty_five()
     assert 0 in tolerances(before) and 0.05 in tolerances(before)
     after = upgrade_document(before)
-    assert after["schema_version"] == SCHEMA_VERSION == 26
+    assert after["schema_version"] == SCHEMA_VERSION
     assert tolerances(after) == [
         "absent" if tolerance == 0 else tolerance for tolerance in tolerances(before)
     ]
@@ -123,13 +127,13 @@ def test_the_step_refuses_a_verdict_with_no_tolerance_and_leaves_it_as_it_was() 
 def test_a_migrated_file_reads_and_a_second_migration_writes_nothing(
     tmp_path: Path,
 ) -> None:
-    """Idempotent: a document already at 26 is reported current and its bytes
-    do not move."""
+    """Idempotent: a document already migrated is reported current and its
+    bytes do not move."""
     path = tmp_path / "run.json"
     path.write_text(json.dumps(at_twenty_five()), encoding="utf-8")
     assert migrate_file(path) == 25
     first = path.read_bytes()
-    assert json.loads(first)["schema_version"] == 26
+    assert json.loads(first)["schema_version"] == SCHEMA_VERSION
     assert migrate_file(path) is None
     assert path.read_bytes() == first
 
@@ -334,9 +338,8 @@ def test_an_old_reader_refuses_a_run_at_26_on_its_version(
 ) -> None:
     source = archived_source(tag, tmp_path / "old")
     document = tmp_path / "run.json"
-    document.write_text(
-        run_to_json(execute(a_suite(), answering, created_at=CREATED)), encoding="utf-8"
-    )
+    written = run_to_dict(execute(a_suite(), answering, created_at=CREATED))
+    document.write_text(json.dumps({**written, "schema_version": 26}), encoding="utf-8")
     read = run_old(
         source,
         "import sys, digline.core as c; "
@@ -345,9 +348,9 @@ def test_an_old_reader_refuses_a_run_at_26_on_its_version(
     )
     assert read.returncode != 0
     # Both releases wrote 25 (`RELEASED` in tests/test_example_caps.py).
-    assert f"schema_version {SCHEMA_VERSION} is not supported (expected 25)" in (
+    assert "schema_version 26 is not supported (expected 25)" in read.stderr, (
         read.stderr
-    ), read.stderr
+    )
 
 
 @pytest.mark.parametrize("tag", ["v1.5.3", "v1.6.1"])
@@ -374,6 +377,7 @@ def test_an_old_reader_refuses_a_journal_at_4_on_its_version(
     key = journal_key(prepared.header)
     (here,) = store.pending("acme", "qa")
     assert here.key == key and not here.refusal, here.refusal
+    stamp_journal_format(tmp_path, "acme", "qa", key, 4)
     read = run_old(
         source,
         "import sys; from digline.store import FileResultStore; "
@@ -382,14 +386,7 @@ def test_an_old_reader_refuses_a_journal_at_4_on_its_version(
         str(tmp_path),
     )
     assert read.returncode == 0, read.stderr
-    assert (
-        f"was written in journal format {JOURNAL_VERSION} and this digline reads 3"
-        in read.stdout
-    ), read.stdout
+    assert "was written in journal format 4 and this digline reads 3" in read.stdout, (
+        read.stdout
+    )
     assert "DONE: 0" in read.stdout, read.stdout
-
-
-def test_the_two_formats_moved_together_and_for_their_own_reasons() -> None:
-    """The pair this file is about. Read beside `JOURNAL_VERSION`'s comment in
-    `src/digline/store/protocol.py`, which says why the journal moved."""
-    assert (SCHEMA_VERSION, JOURNAL_VERSION) == (26, 4)

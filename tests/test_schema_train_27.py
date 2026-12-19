@@ -1,0 +1,274 @@
+"""Schema 27 and journal format 5, the train of ADR 0085, held whole.
+
+What the bump owes before any passenger lands: the step from 26 on documents
+digline 1.10.1 itself wrote, an archive at 26 refused until it is migrated,
+the old readers refusing the new formats on their version, and a journal at 4
+refused with what to do. Each passenger's own behaviour is held in its own file.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tests._helpers import cli
+from tests._tags import archived_source
+
+from digline.cli.main import EXIT_OK, EXIT_USAGE
+from digline.core.run import SCHEMA_VERSION, run_from_dict
+from digline.store import JOURNAL_VERSION, FileResultStore
+from digline.store.migrate import migrate_file, upgrade_document
+
+#: The last release that writes 26 and journal format 4.
+LAST_AT_26 = "v1.10.1"
+
+#: A suite every digline here can load. `DIE_AT` kills the process at that call,
+#: which is how a journal is left behind. Its answers depend on `WORSE`, so a
+#: comparison has something to say.
+SUITE = """\
+import os
+from digline.core import Contains, Precision
+from digline.run import Case, Response, Suite
+
+calls = 0
+
+def target(case):
+    global calls
+    calls += 1
+    if str(calls) == os.environ.get("DIE_AT"):
+        os._exit(9)
+    worse = os.environ.get("WORSE") and case.id == "two"
+    return Response(output="no" if worse else "ok", cost_usd=0.01)
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="qa",
+    assertions=[Contains(needle="ok"), Contains(needle="o", name="has_o")],
+    run_assertions=[Precision(over="contains", threshold=0.5, tolerance=0.0)],
+    cases=[
+        Case(id="one", label="positive"),
+        Case(id="two", label="negative"),
+        Case(id="three", label="positive"),
+    ],
+)
+"""
+
+
+def digline_of(
+    source: Path, root: Path, *args: str, **env: str
+) -> subprocess.CompletedProcess[str]:
+    """The command line of the digline whose `src` is `source`, run in `root`.
+
+    The file it was imported from is printed on standard error and checked, so
+    this checkout's editable install cannot answer in its place."""
+    done = subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            "-c",
+            "import sys, digline; print(digline.__file__, file=sys.stderr); "
+            "from digline.cli import main; sys.exit(main(sys.argv[1:]))",
+            *args,
+        ],
+        cwd=root,
+        env={**os.environ, "PYTHONPATH": str(source), **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.stderr.startswith(str(source)), done.stdout + done.stderr
+    return done
+
+
+def documents(root: Path) -> list[Path]:
+    """Every run and reference under `root`'s store."""
+    store = root / ".digline" / "acme"
+    found = [*store.glob("runs/qa/*.json"), *store.glob("baselines/*.json")]
+    assert found, f"no document under {store}"
+    return sorted(found)
+
+
+@pytest.fixture
+def old(tmp_path: Path) -> Path:
+    return archived_source(LAST_AT_26, tmp_path / "old")
+
+
+@pytest.fixture
+def archive(old: Path, tmp_path: Path) -> Path:
+    """A store digline 1.10.1 wrote: a run promoted as the reference, and a
+    later one that got worse."""
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "suite.py").write_text(SUITE, encoding="utf-8")
+    first = digline_of(old, root, "run", "--suite", "suite.py")
+    assert first.returncode == EXIT_OK, first.stderr
+    promoted = digline_of(
+        old,
+        root,
+        *("promote", "--suite", "suite.py", "--run", first.stdout.strip()),
+        *("--replacing", "none"),
+    )
+    assert promoted.returncode == EXIT_OK, promoted.stderr
+    second = digline_of(old, root, "run", "--suite", "suite.py", WORSE="1")
+    assert second.stdout.strip(), second.stderr
+    assert [json.loads(p.read_text())["schema_version"] for p in documents(root)] == [
+        26
+    ] * 3
+    return root
+
+
+READINGS = (
+    ("log", "--suite", "suite.py"),
+    ("compare", "--suite", "suite.py", "--run", "latest"),
+    ("explain", "--suite", "suite.py", "--run", "latest"),
+)
+
+
+# --------------------------------------------------------------------------- #
+# The step from 26
+# --------------------------------------------------------------------------- #
+
+
+def test_the_step_writes_the_version_and_nothing_else(archive: Path) -> None:
+    """On real documents of 1.10.1, a run and a reference: no key is added,
+    removed or changed, so each reads as what it was (ADR 0085 §5)."""
+    for path in documents(archive):
+        before: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        assert upgrade_document(before) == {**before, "schema_version": SCHEMA_VERSION}
+        # Read by this reader: what the step leaves is a whole document.
+        assert run_from_dict(upgrade_document(before)).suite == "qa"
+
+
+def test_migrating_twice_writes_once(archive: Path) -> None:
+    for path in documents(archive):
+        assert migrate_file(path) == 26
+        first = path.read_bytes()
+        assert migrate_file(path) is None
+        assert path.read_bytes() == first
+
+
+def test_an_archive_at_26_is_refused_until_it_is_migrated(archive: Path) -> None:
+    """Every reading stops and names `digline migrate`, nothing is called and
+    nothing is written; once migrated the same commands answer."""
+    before = {path: path.read_bytes() for path in documents(archive)}
+    listed = cli(archive, "list", "--suite", "suite.py")
+    assert "at schema 26" in listed.stdout + listed.stderr
+    assert "run `digline migrate`" in listed.stdout + listed.stderr
+
+    run = cli(archive, "run", "--suite", "suite.py")
+    assert run.returncode == EXIT_USAGE, run.stderr
+    assert f"is at schema 26, and this digline reads schema {SCHEMA_VERSION}" in (
+        run.stderr
+    ), run.stderr
+    assert "Run `digline migrate` to bring it up to date" in run.stderr
+
+    key = next((archive / ".digline/acme/runs/qa").glob("*.json")).stem
+    compared = cli(archive, "compare", "--suite", "suite.py", "--run", key)
+    assert compared.returncode == EXIT_USAGE, compared.stderr
+    assert "Run `digline migrate` to bring it up to date" in compared.stderr
+    assert {path: path.read_bytes() for path in documents(archive)} == before
+
+    migrated = cli(archive, "migrate", "--suite", "suite.py")
+    assert migrated.returncode == EXIT_OK, migrated.stderr
+    assert "3 migrated, 0 already current, 0 refused" in migrated.stdout
+    for command in READINGS:
+        read = cli(archive, *command)
+        assert read.returncode in (0, 1), read.stderr
+        assert "schema" not in read.stderr, read.stderr
+
+
+# --------------------------------------------------------------------------- #
+# The old readers, from their tags: refused on the version, never on a key
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("tag", ["v1.7.1", "v1.8.0", LAST_AT_26])
+def test_an_old_reader_refuses_an_archive_at_27_on_its_version(
+    tag: str, archive: Path, tmp_path: Path
+) -> None:
+    """The document carries a status no old reader knows, the word of the
+    passenger that would otherwise be refused as damage (ADR 0092 §1): what is
+    refused is still the version, and the advice is to upgrade."""
+    for path in documents(archive):
+        migrate_file(path)
+        document = json.loads(path.read_text(encoding="utf-8"))
+        assert document["schema_version"] == 27
+        document["results"][0]["verdicts"][0]["status"] = "not_applicable"
+        path.write_text(json.dumps(document), encoding="utf-8")
+    source = archived_source(tag, tmp_path / tag)
+    key = next((archive / ".digline/acme/runs/qa").glob("*.json")).stem
+    read = digline_of(source, archive, "compare", "--suite", "suite.py", "--run", key)
+    assert read.returncode == EXIT_USAGE, read.stdout + read.stderr
+    assert "schema_version 27 is not supported (expected 26)" in read.stderr, (
+        read.stderr
+    )
+    assert "Upgrade digline to one that reads it" in read.stderr, read.stderr
+    assert "not_applicable" not in read.stderr, read.stderr
+
+
+def interrupted(source: Path | None, root: Path) -> Path:
+    """A project whose one run was killed at its second call: by the digline at
+    `source`, or by this one. Returns the journal it left."""
+    root.mkdir()
+    (root / "suite.py").write_text(SUITE, encoding="utf-8")
+    if source is None:
+        source = Path(__file__).resolve().parents[1] / "src"
+    killed = digline_of(source, root, "run", "--suite", "suite.py", DIE_AT="2")
+    assert killed.returncode == 9, killed.stdout + killed.stderr
+    (journal,) = FileResultStore(root).journal_dir("acme", "qa").glob("*.jsonl")
+    return journal
+
+
+@pytest.mark.parametrize("tag", ["v1.7.1", "v1.8.0", LAST_AT_26])
+def test_an_old_reader_refuses_a_journal_at_5_on_its_version(
+    tag: str, tmp_path: Path
+) -> None:
+    source = archived_source(tag, tmp_path / tag)
+    journal = interrupted(None, tmp_path / "project")
+    kept = journal.read_bytes()
+    read = digline_of(
+        source, tmp_path / "project", "run", "--suite", "suite.py", "--resume"
+    )
+    assert read.returncode == EXIT_USAGE, read.stdout + read.stderr
+    assert "was written in journal format 5 and this digline reads 4" in read.stderr, (
+        read.stderr
+    )
+    assert journal.read_bytes() == kept
+
+
+def test_a_run_interrupted_at_4_is_not_resumed_and_is_told_what_to_do(
+    old: Path, tmp_path: Path
+) -> None:
+    """Refused by name, with the digline that can finish it, and left on disk:
+    the advice is then followed, and it works. It said *upgrade digline*, which
+    nobody holding a newer one can do."""
+    root = tmp_path / "project"
+    journal = interrupted(old, root)
+    kept = journal.read_bytes()
+    wrote = json.loads(kept.splitlines()[0])["digline_version"]
+    refused = cli(root, "run", "--suite", "suite.py", "--resume")
+    assert refused.returncode == EXIT_USAGE, refused.stdout + refused.stderr
+    assert (
+        f"was written in journal format 4 and this digline reads {JOURNAL_VERSION}"
+    ) in refused.stderr, refused.stderr
+    assert (
+        f"Finish this run with digline {wrote!r}, which wrote it, or start it again"
+    ) in refused.stderr, refused.stderr
+    assert "Upgrade" not in refused.stderr, refused.stderr
+    assert journal.read_bytes() == kept
+
+    finished = digline_of(old, root, "run", "--suite", "suite.py", "--resume")
+    assert finished.returncode == EXIT_OK, finished.stderr
+    (written,) = (root / ".digline/acme/runs/qa").glob("*.json")
+    assert len(json.loads(written.read_text(encoding="utf-8"))["results"]) == 3
+
+
+def test_the_two_formats_moved_together_and_for_their_own_reasons() -> None:
+    """The pair this file is about. Read beside `JOURNAL_VERSION`'s comment in
+    `src/digline/store/protocol.py`, which says why the journal moved."""
+    assert (SCHEMA_VERSION, JOURNAL_VERSION) == (27, 5)

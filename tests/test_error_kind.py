@@ -246,7 +246,8 @@ def test_migrating_a_schema_20_case_writes_no_kind() -> None:
     # (ADR 0080 §2, §5). This suite's judge declares `0`, which this tree
     # writes and 25 wrote too; the step cannot tell it from none, and takes it
     # away, so the migrated document is the current one without its zeros.
-    assert SCHEMA_VERSION == 26
+    # 26 -> 27 writes nothing: the train of ADR 0085, each key absent.
+    assert SCHEMA_VERSION == 27
     run, _ = measured(suite(), raising)
     current = run_to_dict(run)
     for case in cases_of(current):

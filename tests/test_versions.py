@@ -550,6 +550,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.10.1": (
+            "the release before 1.11.0, told as history: its paragraph in the "
+            "Status block and the delta-pass step's quotation"
+        ),
         "1.10.0": (
             "the release before 1.10.1, told as history: its paragraph in the "
             "Status block and the delta-pass step's quotation"
@@ -1349,6 +1353,10 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.10.1": (
+            "'It ran on 1.10.1 before its tag' — the patch whose delta-pass "
+            "read what had been added since 1.10.0, told as history"
+        ),
         "1.10.0": (
             "'It ran on 1.10.0 before its tag' — the release whose delta-pass "
             "found nothing that crosses the perimeter, told as history"

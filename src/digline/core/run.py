@@ -349,7 +349,13 @@ __all__ = [
 #    omits `tolerance` where none was declared; before 26 it wrote one always,
 #    so a `0` did not say whether it was declared (#1062). Each key of the
 #    train is written by the commit that brings its passenger.
-SCHEMA_VERSION = 26
+#
+# 27: the schema train of ADR 0085, which lists its passengers and the
+#    records that decide them. The step writes nothing: absent is *not
+#    recorded*, for every key the train adds. Each key is written by the pull
+#    request that brings its passenger, and until the first of them lands
+#    nothing this tree writes differs from 26 but the number.
+SCHEMA_VERSION = 27
 
 
 class DocumentRefusedError(ValueError):

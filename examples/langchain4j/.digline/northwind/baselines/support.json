@@ -346,7 +346,7 @@
       ]
     }
   ],
-  "schema_version": 26,
+  "schema_version": 27,
   "suite": "support",
   "target_config": {
     "values": {

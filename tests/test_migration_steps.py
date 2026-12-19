@@ -435,9 +435,10 @@ def _before(version: int, step: Step) -> Document:
 
 
 def test_every_entry_declares_a_nature_and_the_counts_are_fixed() -> None:
-    """22 entries, 7 that add, 14 that write nothing and 1 that removes: the
-    twenty-second is 25 -> 26, which removes a per-case `"tolerance": 0` and
-    writes nothing for the rest of its train (ADR 0080 §5). Before it, 21;
+    """23 entries, 7 that add, 15 that write nothing and 1 that removes: the
+    twenty-third is 26 -> 27, which writes nothing for its train (ADR 0085 §5),
+    and the one before it 25 -> 26, which removes a per-case `"tolerance": 0` and
+    writes nothing for the rest of its own (ADR 0080 §5). Before them, 21;
     the twelfth is 22 -> 23, `finish`, `tools` and `steps` on a recorded response
     (ADR 0057, ADR 0060 §5): three passengers on one step, so the count does not
     move. The thirteenth is 23 -> 24, `excluded_at_promotion` on a reference (ADR
@@ -449,7 +450,7 @@ def test_every_entry_declares_a_nature_and_the_counts_are_fixed() -> None:
     faults = {version: _faults(step) for version, step in _STEPS.items()}
     assert {v: f for v, f in faults.items() if f} == {}
     natures = Counter(type(step.nature).__name__ for step in _STEPS.values())
-    assert natures == {"Adds": 7, "WritesNothing": 14, "Removes": 1}
+    assert natures == {"Adds": 7, "WritesNothing": 15, "Removes": 1}
 
 
 @pytest.mark.parametrize("version", sorted(_STEPS))

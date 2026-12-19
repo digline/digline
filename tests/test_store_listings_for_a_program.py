@@ -298,4 +298,7 @@ def test_a_count_that_is_not_a_number_of_calls_is_left_out(recorded: Path) -> No
     assert dict(triage.not_recorded) == {"ceiling": 2}
     done = digline(recorded, "record", "status", "--tenant", "acme")
     assert done.returncode == 0, done.stderr
-    assert "-7" not in done.stdout
+    # The line, and not `"-7"` anywhere: the output also says where the recorder
+    # writes, and a temporary directory's name can hold it.
+    (line,) = [x for x in done.stdout.splitlines() if "not recorded" in x]
+    assert "ceiling" in line and "sampled out" not in line, line
