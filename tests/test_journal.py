@@ -688,6 +688,8 @@ def test_an_unknown_journal_format_is_named_and_left_on_disk(tmp_path: Path) -> 
 
     pending = FileResultStore(tmp_path).pending(TENANT, SUITE)[0]
     assert "journal format" in pending.refusal
+    # Newer than this digline reads, so the way through is an upgrade.
+    assert "Upgrade digline to finish this run, or start it again" in pending.refusal
     assert path.exists()
     with pytest.raises(JournalRefusedError, match="journal format"):
         prepare(
@@ -791,8 +793,10 @@ def test_the_schema_did_not_move(tmp_path: Path) -> None:
     # where it says nothing, as at 23. At 26 both move, and the journal's for
     # its own reason, not the schema's: a reader at 3 that ignored `partial` in
     # a header would resume a partial measurement as a whole one (ADR 0076 §2,
-    # ADR 0080 §5). That is a coincidence of one train again, as at 14.
-    assert (SCHEMA_VERSION, JOURNAL_VERSION) == (26, 4)
+    # ADR 0080 §5). That is a coincidence of one train again, as at 14. And at
+    # 27: a reader at 4 that ignored `judge_usage` on a case would write a
+    # judges' bill short of the earlier legs (ADR 0085 §3).
+    assert (SCHEMA_VERSION, JOURNAL_VERSION) == (27, 5)
     key = killed(tmp_path, a_suite(), Counting(die_at=3))
     store, prepared = launch(tmp_path, a_suite(), Counting(), resume_key=key)
     resumed = measure(

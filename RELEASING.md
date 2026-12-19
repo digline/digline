@@ -2901,10 +2901,13 @@ is the one a quiet log cannot supply.
     line named digline, digline_anthropic, digline_bedrock, digline_mcp,
     digline_openai and pytest_digline, and the quickstart planned and made 3
     calls to its target.
-  - **The provenance was not verified** by this session: no `slsa-verifier`
-    run. The release carries `v1.10.1.intoto.jsonl` and one signature for
-    each of the two files. Read from PyPI's JSON API, digline 1.10.1 requires
-    `jsonschema>=4.21`.
+  - **The provenance was verified**, after the rest of this entry was
+    written: at 18:17:02Z `slsa-verifier` v2.7.1 read `PASSED`, exit 0, on the
+    wheel and on the sdist downloaded from PyPI, built at
+    `8559264395018bbbc5c8be3699a58034d46d1c15`. The control, the same check
+    with `--source-tag v1.10.0`, failed with exit 1. The release carries
+    `v1.10.1.intoto.jsonl` and one signature for each of the two files. Read
+    from PyPI's JSON API, digline 1.10.1 requires `jsonschema>=4.21`.
   - **The MCP registry.** The job found digline-mcp 0.14.0 already held and
     skipped the publish.
   - **`docker-publish` (`50352197314`, step 2)** read `success` on attempt 1.

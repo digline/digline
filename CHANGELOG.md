@@ -6,6 +6,23 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## 1.11.0 — unreleased
+
+digline **1.11.0**. **`SCHEMA_VERSION` moves from 26 to 27 and the journal's
+format from 4 to 5**, the schema train of
+[ADR 0085](docs/adr/0085-schema-train-27.md). Run `digline migrate` on every
+stored run and reference: it writes the version and nothing else, so a migrated
+run reads as it did. Until it has run, digline refuses an older document and
+names the command. A run interrupted under 1.10 is finished by 1.10 or started
+again: a journal is a work file and nothing migrates it.
+
+### Fixed
+
+- **A journal in an older format says who can finish it.** `digline run
+  --resume` refused one with *Upgrade digline to finish this run*, which is
+  right for a newer journal and wrong for an older one. It now names the
+  digline that wrote it.
+
 ## 1.10.1 — 2026-12-18
 
 digline **1.10.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

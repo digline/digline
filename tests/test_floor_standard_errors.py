@@ -369,7 +369,8 @@ def test_migrating_a_schema_19_document_writes_nothing() -> None:
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
     # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
     # (#1062): the migrated document is the current one.
-    assert SCHEMA_VERSION == 26
+    # 26 -> 27 writes nothing: the train of ADR 0085, each key absent.
+    assert SCHEMA_VERSION == 27
     current = json.loads(run_to_json(make_run([judged(Contains(needle="hello"))])))
     at_nineteen = {**as_written_before_26(current), "schema_version": 19}
     upgraded = upgrade_document(at_nineteen)

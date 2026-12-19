@@ -84,7 +84,13 @@ __all__ = [
 #: that reader refuses by name. It moves with schema 26, the train ADR 0080
 #: lists, and before the header carries the key: a version that moves later
 #: would leave a release whose journals a 1.6 reader resumes wrongly.
-JOURNAL_VERSION = 4
+#: **5 — what a resume restates, and what a partial measurement measured**
+#: (ADR 0085 §3). A reader at 4 that ignored `judge_usage` on a case would
+#: write a judges' bill short of the earlier legs, and one that ignored
+#: `partial.proposal` would resume a measurement of a proposal as one of the
+#: suite's checks: misreadings again, so that reader refuses by name. It moves
+#: with schema 27 and before either key is written, for the reason 4 gives.
+JOURNAL_VERSION = 5
 
 #: The register's own format version, independent of `SCHEMA_VERSION` and of
 #: the journal's. A register is a **format** and not a document: nothing

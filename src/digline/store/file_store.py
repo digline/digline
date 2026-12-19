@@ -1605,13 +1605,22 @@ class FileResultStore:
                     if kind == "header":
                         parsed = _header_from_dict(raw)
                         if parsed.journal_version != JOURNAL_VERSION:
+                            # In the direction the format differs: a newer
+                            # digline cannot finish an older journal, so
+                            # *upgrade* is the advice for a newer one alone.
+                            # `!r`, because the header is a file's word.
+                            finish = (
+                                "Upgrade digline to finish this run"
+                                if parsed.journal_version > JOURNAL_VERSION
+                                else "Finish this run with digline "
+                                f"{parsed.digline_version!r}, which wrote it"
+                            )
                             return refused(
                                 f"{key} was written in journal format "
                                 f"{parsed.journal_version} and this digline "
                                 f"reads {JOURNAL_VERSION}: a journal is a work "
                                 "file, not a document, so nothing migrates it. "
-                                "Upgrade digline to finish this run, or start "
-                                "it again"
+                                f"{finish}, or start it again"
                             )
                         # The newest leg's process, read past every leg: the
                         # one that may still be running. (#478)
