@@ -18,7 +18,7 @@ again: a journal is a work file and nothing migrates it.
 
 **`OUTPUT_VERSION` moves from 8 to 9**, for the outcome below. No key is
 renamed or removed; what changes is what some of them hold, listed in
-[`docs/api.md`](docs/api.md#what---json-promises).
+[`docs/api.md`](docs/api.md) under *What `--json` promises*.
 
 ### Added
 
