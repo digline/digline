@@ -229,6 +229,11 @@ samples it applied.
 **`migrate` rewrites no verdict** (ADR 0055, ADR 0056). What a run recorded is
 what it found, and the reading is the reader's.
 
+*Noted 2026-12-19, as built.* The document is read into the new outcome once,
+where it is parsed, so no reader after that knows the old form. `Verdict`
+keeps that it was a pass in `recorded_pass`, and writing the verdict back
+writes the pass.
+
 **A `PassRate` over the check can change value**, with no change in the
 system: cases it counted as passed are left out. The comparison with an older
 reference is made on the cases both judged, read by the rule above. The

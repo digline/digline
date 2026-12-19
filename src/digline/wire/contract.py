@@ -420,6 +420,29 @@ __all__ = [
 #:    `REGISTER_VERSION` 1; `log`'s `register_entry` carries no such key, as
 #:    it carries neither `nothing_judged` nor `unpaired`.
 #:
+#: 8 is written beside `_AT_8`, below.
+#:
+#: 9: **a bump for a third outcome, and what existing keys hold because of it**
+#:    (ADR 0092 §8). A check may answer that it does not apply to a case. No
+#:    key is renamed or removed and no type changes.
+#:    - **`status`**, in a run document, may hold `not_applicable`, with a
+#:      `null` score that is not an error. Under 8 a `null` score was one.
+#:    - **A delta's `outcome`**, on `compare.full`, reads `unchanged` on a pair
+#:      of which one side does not apply, with `delta` `null`, unless the check
+#:      started applying and fails, which is `regressed`.
+#:    - **A delta's `stopped_applying`**, and the headline's
+#:      `rules_stopped_applying`, read the outcome: true for a failure in the
+#:      reference as for a pass, and for any check, where 8 read an
+#:      `EachStep`'s pass alone.
+#:    - **An aggregate's `considered`** leaves out the cases the check did not
+#:      apply to, which an `EachStep`'s pass under 8 was counted among.
+#:
+#:    It adds `started_applying`, `rules_started_applying`, `not_applicable` on
+#:    a check's agreement row and `not_applicable` on `diff`'s counts, in
+#:    `_AT_9`. The bump folds `_ADDED` into `_BASE` as the bumps to 6 and 7
+#:    did: the keys added under 8 are `_ADDED_UNDER_8`, with the provenance
+#:    written beside each, and `_ADDED` and `_ADDED_WORDS` are empty.
+#:
 #: **This record grows by an added key. No count of the keys is written, and no
 #: enumeration of a set that can be found by looking — but the criterion is
 #: narrower than either, and most counts in this repository are fine.**
@@ -452,7 +475,7 @@ __all__ = [
 #: *Since 2026-10-02 (#312), the paragraph above kept as written:* when you add
 #: a key, the record is an entry in `_ADDED` at the end of this module, and a
 #: test refuses the key until it is there. A paragraph here may still say why.
-OUTPUT_VERSION = 8
+OUTPUT_VERSION = 9
 
 EXIT_OK = 0
 EXIT_WORSE = 1
@@ -804,7 +827,7 @@ class _AddedWord:
     ref: str
 
 
-#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 8`, with
+#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 9`, with
 #: the issue or ADR that added it. Appended to, never edited, like `_ADDED`. The
 #: word added under 2, `projected` on `log.spread_absence`, is in `_BASE`'s
 #: vocabulary (#669). None was added under 3, none under 5, none under 6 and
@@ -2501,17 +2524,6 @@ _PARTIAL: tuple[_AddedKey, ...] = (
     ),
 )
 
-#: The shape of every document under `OUTPUT_VERSION = 8`: 5's base, what 5
-#: added after it was pinned, what 6 moved, what 6 added after it was pinned,
-#: and what 8 moved and added. 7 moved meaning and one word `Outcome` owns, so
-#: it adds no table here, and nothing was added under it. **It does not move**
-#: under `OUTPUT_VERSION = 8` once a release has written 8: an added key then
-#: goes in `_ADDED`, and anything else is a bump.
-_BASE: Mapping[str, Mapping[str, _Key]] = _derive(
-    _BASE_AT_5,
-    (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8, *_TIMINGS, *_PARTIAL),
-)
-
 #: Each case's target time on the surfaces, from the recorded answers.
 _CASE_TIME = "the target's time for each case, from its recorded answers"
 
@@ -2522,11 +2534,6 @@ _REFERENCE = "ADR 0086; a reference checked without its run, 2026-12-12"
 _RUN_CHECK = "ADR 0087 §4; the plan run --check says, 2026-12-14"
 _RUN_STOPPED = "ADR 0087 §5; a run that stopped before it was written, 2026-12-14"
 
-#: Every key added under `OUTPUT_VERSION = 8` since its `_BASE` was pinned, one
-#: entry each, with the issue or ADR that added it. Appended to, never edited:
-#: changing an entry's types is a change a consumer can see, and the rule for
-#: that is a bump. Empty until a release has written 8
-#: (`test_a_bump_since_the_last_release_leaves_added_empty`).
 _ABSENT = "ADR 0049 §3, ADR 0076; a declared case the run does not carry, P-1915"
 #: ADR 0090: what a check's noise floor says about its own false alarms.
 _FALSE_WORSE = "ADR 0090; a check's noise floor and its own false alarms, 2026-12-16"
@@ -2535,7 +2542,10 @@ _SPREADS = "ADR 0090, as noted 2026-12-17; the run's spread beside the reference
 _EXIT_ONE = "ADR 0012 §2, as amended 2026-12-17; the causes of an exit 1"
 #: ADR 0091 §5: a rule that applied in the reference and to no step here.
 _STOPPED = "ADR 0091 §5; a rule that stopped applying, 2026-12-18"
-_ADDED: tuple[_AddedKey, ...] = (
+#: Every key added under `OUTPUT_VERSION = 8` after its base was pinned, one
+#: entry each, with the issue or ADR that added it, as `_ADDED` held them when
+#: the bump to 9 folded them. Kept as written, like `_ADDED_UNDER_6`.
+_ADDED_UNDER_8: tuple[_AddedKey, ...] = (
     # Each case's target time, from the run's recorded answers: the median and
     # the worst of their `latency_ms`, `null` for a case that recorded none.
     # On `explain`, `null` as a whole where no run was passed; on `run`,
@@ -2779,6 +2789,43 @@ _ADDED: tuple[_AddedKey, ...] = (
     _AddedKey("compare.full", "rules_stopped_applying", _INT, _STOPPED),
 )
 
+#: What `OUTPUT_VERSION = 9` added, with a third outcome: what it moved is
+#: meaning, and is in the record above.
+_NOT_APPLICABLE = "ADR 0092 §8; a check that does not apply, 2026-12-19"
+_AT_9: tuple[_AddedKey, ...] = (
+    _AddedKey("delta", "started_applying", _BOOL, _NOT_APPLICABLE),
+    _AddedKey("compare", "rules_started_applying", _INT, _NOT_APPLICABLE),
+    _AddedKey("compare.full", "rules_started_applying", _INT, _NOT_APPLICABLE),
+    _AddedKey("fact.tally.agreement.check", "not_applicable", _INT, _NOT_APPLICABLE),
+    _AddedKey("diff.counts", "not_applicable", _INT, _NOT_APPLICABLE),
+)
+
+#: The shape of every document under `OUTPUT_VERSION = 9`: 5's base, and what
+#: each version since moved and added. 7 moved meaning and one word `Outcome`
+#: owns, so it adds no table here, and nothing was added under it. **It does
+#: not move** under `OUTPUT_VERSION = 9` once a release has written 9: an added
+#: key then goes in `_ADDED`, and anything else is a bump.
+_BASE: Mapping[str, Mapping[str, _Key]] = _derive(
+    _BASE_AT_5,
+    (
+        *_ADDED_UNDER_5,
+        *_AT_6,
+        *_ADDED_UNDER_6,
+        *_AT_8,
+        *_TIMINGS,
+        *_PARTIAL,
+        *_ADDED_UNDER_8,
+        *_AT_9,
+    ),
+)
+
+#: Every key added under `OUTPUT_VERSION = 9` since its `_BASE` was pinned, one
+#: entry each, with the issue or ADR that added it. Appended to, never edited:
+#: changing an entry's types is a change a consumer can see, and the rule for
+#: that is a bump. Empty until a release has written 9
+#: (`test_a_bump_since_the_last_release_leaves_added_empty`).
+_ADDED: tuple[_AddedKey, ...] = ()
+
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,
 #: so the two parts above are the only places a key is written.
 _SHAPES: Mapping[str, Mapping[str, _Key]] = _derive(_BASE, _ADDED, _ADDED_WORDS)
@@ -2824,6 +2871,6 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: both: a `_BASE` that moved under the same version is a rename, a removal or
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
-    8,
-    "f2c10da02eb12c7bd3d3890f5efc33bbb7852ee93067d7636e9aa5a248c24a8a",
+    9,
+    "a72640c8316195abbbad0ea9e5ef15da532a4ef2a4e64f4e05e5fbaa3ba806fc",
 )

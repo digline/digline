@@ -37,6 +37,7 @@ from digline.core.assertions import (
     ToolCalledWith,
     ToolsCalled,
 )
+from digline.core.each_step import EachStep
 from digline.core.sampling import Repeated
 from digline.core.types import CheckType
 
@@ -52,8 +53,8 @@ __all__ = ["TYPE_OF_CLASS", "check_type"]
 #: version, before any word is read. (ADR 0069 §2, as amended 2026-12-06;
 #: ADR 0080 §1)
 #:
-#: `EachStep` is held out for the same reason `OneOf` was, until the next
-#: schema: its verdicts record no type. (ADR 0091 §6)
+#: `EachStep` joined at schema 27, held out until then for the same reason.
+#: (ADR 0091 §6, ADR 0092 §9)
 TYPE_OF_CLASS: Mapping[type, CheckType] = {
     Equals: "equals",
     Contains: "contains",
@@ -71,6 +72,7 @@ TYPE_OF_CLASS: Mapping[type, CheckType] = {
     Before: "before",
     Never: "never",
     MaxSteps: "max_steps",
+    EachStep: "each_step",
     LlmRubric: "llm_rubric",
     Faithfulness: "faithfulness",
     PiiAbsent: "pii_absent",

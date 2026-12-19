@@ -25,6 +25,7 @@ __all__ = [
     "NO_USAGE",
     "OMITTED_WHILE_NONE",
     "REDACTED",
+    "RecordedPass",
     "STORAGE_STEP",
     "Cause",
     "CHECK_TYPES",
@@ -139,7 +140,12 @@ NOTHING_EXTRA = Disclosure()
 
 # `type` (PEP 695, Python 3.12+) declares a lazy type alias: no `TypeAlias`
 # needed, and the right-hand side is not evaluated until something inspects it.
-type Status = Literal["pass", "fail", "error"]
+#: `not_applicable` is the fourth word, and an answer: the check read everything
+#: it needed and found nothing its rule is about. It has no score and a reason.
+#: Only the check says it, never the driver, a judge or an adapter, because only
+#: the check has read the answer. A check that could not read what it needs is
+#: an `error`, as before. (ADR 0092 §1)
+type Status = Literal["pass", "fail", "error", "not_applicable"]
 type OutputKind = Literal["text", "structured", "conversation"]
 
 #: Which layer produced a case's error, or `""` for a case that did not error.
@@ -197,6 +203,7 @@ type CheckType = Literal[
     "before",
     "never",
     "max_steps",
+    "each_step",
     "llm_rubric",
     "faithfulness",
     "pii_absent",
@@ -238,6 +245,11 @@ DRIVER_METADATA_KEYS: frozenset[str] = frozenset(
         # fold rests on and how many passed, counts summed through each fold.
         "judgements",
         "in_favour",
+        # `sampling.APPLIED_KEY` and `NOT_APPLICABLE_KEY`, only where the check
+        # did not apply to some sample: how many it applied to, and how many
+        # judgements said it does not, summed through each fold. (ADR 0092 §4)
+        "applied_samples",
+        "not_applicable_judgements",
         # `sampling.counted`, on a check that declares `at_least` (ADR 0067
         # §7): k and n, the mean the count replaced, and each judgement's bar.
         "at_least",
@@ -597,7 +609,8 @@ class Score:
     adapter a handful of lines (see `digline.core.adapters`).
 
     `score is None` means "no score". It does not mean "passed": that case
-    always translates to a `Verdict` with `status="error"`.
+    translates to a `Verdict` with `status="error"`, or `"not_applicable"` where
+    the check itself says so, and never to a pass.
 
     `samples`, `sample_min` and `sample_max` say how far the score moves. They
     are **absent when there is one sample** — an unsampled check records
@@ -640,16 +653,30 @@ class Score:
     #: `explain` decides from it which recorded answer it shows. Empty on a
     #: run written before schema 26, where nothing recorded it. (ADR 0080 §3)
     errored_at: tuple[int, ...] = ()
+    #: The indices of the samples the check did not apply to, beside
+    #: `errored_at` and for its reason: they are the other way a sample is left
+    #: out of `samples`, and a score is put against its sample by knowing both.
+    #: Written by `combine_samples` alone, where the rule applied in some
+    #: sample and not in another. (ADR 0092 §4)
+    not_applicable_at: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("Score.name must not be empty")
-        if any(i < 0 for i in self.errored_at) or any(
-            a >= b for a, b in zip(self.errored_at, self.errored_at[1:], strict=False)
-        ):
+        for where in ("errored_at", "not_applicable_at"):
+            at: tuple[int, ...] = getattr(self, where)
+            if any(i < 0 for i in at) or any(
+                a >= b for a, b in zip(at, at[1:], strict=False)
+            ):
+                raise ValueError(
+                    f"Score.{where} must be sample indices, ascending and distinct, "
+                    f"got {list(at)}"
+                )
+        if set(self.errored_at) & set(self.not_applicable_at):
             raise ValueError(
-                "Score.errored_at must be sample indices, ascending and distinct, "
-                f"got {list(self.errored_at)}"
+                "Score names one sample in errored_at and in not_applicable_at: "
+                "a sample that could not be judged did not answer that the "
+                "check does not apply"
             )
         if self.sample_means and not self.samples:
             raise ValueError(
@@ -770,6 +797,18 @@ def declared_floor(check: object) -> float | None:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordedPass:
+    """What a pass read as `not_applicable` held beside its status, and the
+    verdict does not: the samples its score of 1 was the mean of. Two facts are
+    enough to write it back, because such a pass scored 1 in every sample.
+    (ADR 0092 §9)"""
+
+    #: How many samples the `Score` carried, 0 where the check was not sampled.
+    samples: int = 0
+    sample_means: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Verdict:
     """What an assertion produces and what a driver consumes. Never a bare
     `Score`: a number without a threshold is not an outcome.
@@ -847,6 +886,13 @@ class Verdict:
     #: what lets `compare()` recount the aggregate over the cases both runs
     #: judged, and a digest, so a projection crosses it in clear. (ADR 0078 §1)
     over: str | None = field(default=None, kw_only=True)
+    #: Set where the document holds a pass and this is read as another word:
+    #: before schema 27 an `EachStep` whose rule applied to no step recorded a
+    #: pass with `steps_checked: 0`, and that is read as `not_applicable`. Kept
+    #: so that writing the run again writes what was recorded, because
+    #: `migrate` and `promote` rewrite no verdict. `None` everywhere else, and
+    #: never set by an assertion. (ADR 0092 §9)
+    recorded_pass: RecordedPass | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.assertion_id:
@@ -921,6 +967,7 @@ class Verdict:
                         sample_max=self.score.sample_max,
                         sample_means=self.score.sample_means,
                         errored_at=self.score.errored_at,
+                        not_applicable_at=self.score.not_applicable_at,
                     ),
                 )
 
@@ -945,13 +992,25 @@ class Verdict:
             raise ValueError(
                 f"Verdict.tolerance must be a finite number, got {self.tolerance}"
             )
+        if self.recorded_pass is not None and self.status != "not_applicable":
+            raise ValueError(
+                "Verdict.recorded_pass is the pass a document holds where it is "
+                "read as not_applicable, and nothing else"
+            )
         if self.status == "error":
             if self.score.score is not None:
                 raise ValueError("a Verdict in error must not carry a score")
             return
+        if self.status == "not_applicable":
+            # Samples too: they are scores, and an interval over them would be
+            # a measurement of a rule that was not reached. (ADR 0092 §1)
+            if self.score.score is not None or self.score.samples:
+                raise ValueError("a Verdict not applicable must not carry a score")
+            return
         if self.score.score is None:
             raise ValueError(
-                "a missing score must produce status='error', never 'pass' or 'fail'"
+                "a missing score must produce status='error', or "
+                "'not_applicable' where the check says so, never 'pass' or 'fail'"
             )
         # One fact, one source. `status` and `score >= threshold` are the same
         # statement, so a Verdict that disagrees with itself must not exist:
@@ -967,7 +1026,8 @@ class Verdict:
     @property
     def passed(self) -> bool:
         """Derived, not stored: two sources of truth for one fact always drift
-        apart eventually."""
+        apart eventually. False for a check that did not apply: it did not
+        pass, and it did not fail either, so `not passed` is no failure."""
         return self.status == "pass"
 
     @property

@@ -57,6 +57,7 @@ from digline.core import (
     Uncertain,
     Verdict,
     all_awaiting,
+    all_not_applicable,
     awaiting_cases,
     awaiting_unjudged,
     budget_exceedances,
@@ -426,9 +427,14 @@ class Headline:
     #: check is the same, and its verdict is compared as before. (ADR 0069 §2)
     expectations_changed: int = 0
     expectations_unread: bool = False
-    #: How many rules applied to a step in the reference and to none in this
-    #: run, named in the sentence. It moves no exit code. (ADR 0091 §5)
+    #: How many checks were judged in the reference and do not apply in this
+    #: run, named in the sentence. It moves no exit code. (ADR 0091 §5, ADR
+    #: 0092 §7)
     rules_stopped_applying: int = 0
+    #: How many checks did not apply in the reference and are judged in this
+    #: run, named in the sentence. It moves no exit code; one that fails here is
+    #: a regression, counted there. (ADR 0092 §7)
+    rules_started_applying: int = 0
     #: How many cases that measure the system, and how many run-level checks,
     #: the reference itself does not pass: the cases named in the sentence,
     #: both named in `--json full`. A fact about the reference; it moves no
@@ -779,6 +785,9 @@ class RunTally:
     unjudged: int
     suspended: int
     asked_nothing: int = 0
+    #: The checks that do not apply to their case: among `checks`, and in no
+    #: count of what passed or failed. (ADR 0092)
+    not_applicable: int = 0
 
 
 def run_tally(run: Run) -> RunTally:
@@ -790,6 +799,12 @@ def run_tally(run: Run) -> RunTally:
         suspended=suspended_cases(run),
         asked_nothing=sum(
             1 for case in run.results if case_judged(case) and not case.verdicts
+        ),
+        not_applicable=sum(
+            1
+            for case in run.results
+            for verdict in case.verdicts
+            if verdict.status == "not_applicable"
         ),
     )
 
@@ -1234,6 +1249,9 @@ def headline(
     compared = any(
         d.outcome in ("regressed", "improved", "unchanged", "not_compared")
         and not d.instrument
+        # A check that does not apply on a side was not compared there.
+        # (ADR 0092 §7)
+        and not _unapplied(d)
         for d in comparison.deltas
     )
     # A check on a reviewed answer or a calibration case measures the judge
@@ -1476,7 +1494,14 @@ def headline(
         against="reference",
     )
     stopped_text = stopped_fact(
-        [(d.case_id, d.assertion) for d in comparison.rules_stopped_applying],
+        [
+            (d.case_id, d.assertion, _failed_before(d))
+            for d in comparison.rules_stopped_applying
+        ],
+        locale,
+    )
+    started_text = started_fact(
+        [(d.case_id, d.assertion) for d in comparison.rules_started_applying],
         locale,
     )
     excluded_text = excluded_fact(
@@ -1577,6 +1602,7 @@ def headline(
         expectations_changed=len(comparison.expectations_changed),
         expectations_unread=comparison.expectations_unread,
         rules_stopped_applying=len(comparison.rules_stopped_applying),
+        rules_started_applying=len(comparison.rules_started_applying),
         reference_failing_cases=len(comparison.reference_failing.cases),
         reference_failing_checks=len(comparison.reference_failing.run_level),
         added_failing=len(comparison.added_failing),
@@ -1680,6 +1706,7 @@ def headline(
                 expectations_text,
                 # And what a green no longer says: the rule met no step.
                 stopped_text,
+                started_text,
                 artifact_text,
                 # Straight after the tally they qualify: *2 files under test
                 # changed* then *1 of them must not have*. The unchecked clause
@@ -1962,19 +1989,67 @@ def expectations_fact(
     return " ".join(parts)
 
 
-def stopped_fact(stopped: Sequence[tuple[str, str]], locale: Locale) -> str:
-    """The rules that applied in the reference and to no step in this run,
-    each case and check named, or nothing where there is none. A green that
-    checked nothing reads like any other green. (ADR 0091 §5)"""
+def stopped_fact(stopped: Sequence[tuple[str, str, bool]], locale: Locale) -> str:
+    """The checks judged in the reference that do not apply in this run, each
+    case and check named, or nothing where there is none. The third value is
+    whether it failed in the reference, and is said beside the name: that
+    failure is gone because the rule was not reached, and an `unchanged` row
+    would say nothing of it. (ADR 0091 §5, ADR 0092 §7)"""
     if not stopped:
         return ""
+    names = [
+        f"{case}{SUMMARY_SEPARATOR}{check}"
+        if not failed
+        else phrase(
+            locale,
+            "fact.stopped_applying.failed",
+            name=f"{case}{SUMMARY_SEPARATOR}{check}",
+        )
+        for case, check, failed in stopped
+    ]
     return phrase(
         locale,
         f"fact.stopped_applying.{'one' if len(stopped) == 1 else 'many'}",
         count=len(stopped),
+        names=_named(names, locale),
+    )
+
+
+def started_fact(started: Sequence[tuple[str, str]], locale: Locale) -> str:
+    """The inverse: the checks that did not apply in the reference and are
+    judged in this run, named, or nothing. (ADR 0092 §7)"""
+    if not started:
+        return ""
+    return phrase(
+        locale,
+        f"fact.started_applying.{'one' if len(started) == 1 else 'many'}",
+        count=len(started),
         names=_named(
-            [f"{case}{SUMMARY_SEPARATOR}{check}" for case, check in stopped], locale
+            [f"{case}{SUMMARY_SEPARATOR}{check}" for case, check in started], locale
         ),
+    )
+
+
+def _failed_before(delta: AssertionDelta) -> bool:
+    return delta.baseline is not None and delta.baseline.status == "fail"
+
+
+def _unapplied(delta: AssertionDelta) -> bool:
+    """Whether the check does not apply on at least one side of this row."""
+    return any(
+        side is not None and side.status == "not_applicable"
+        for side in (delta.current, delta.baseline)
+    )
+
+
+def unscored_text(verdict: Verdict, locale: Locale) -> str:
+    """What stands in the place of a score a verdict does not have: that the
+    check could not run, or that it does not apply. (ADR 0092)"""
+    return phrase(
+        locale,
+        "detail.not_applicable"
+        if verdict.status == "not_applicable"
+        else "detail.errored",
     )
 
 
@@ -2182,6 +2257,8 @@ def nothing_judged_text(run: Run, declared: Declared | None, locale: Locale) -> 
     P-1710)"""
     if all_awaiting(run, declared):
         return phrase(locale, "fact.nothing_judged.awaiting")
+    if all_not_applicable(run, declared):
+        return phrase(locale, "fact.nothing_judged.not_applicable")
     return phrase(locale, "fact.nothing_judged")
 
 
@@ -2255,7 +2332,7 @@ def reviewed_section(run: Run, locale: Locale, *, reasons: bool) -> str:
             # sentence still names it. (ADR 0067 §1 (e), as noted 2026-11-22)
             held_out += 1
             against += any(
-                verdict.status != "error"
+                verdict.status in ("pass", "fail")
                 and (expected := reviewed.expects_pass(verdict.assertion_id))
                 is not None
                 and (verdict.status == "pass") != expected
@@ -2270,8 +2347,9 @@ def reviewed_section(run: Run, locale: Locale, *, reasons: bool) -> str:
             if expected is None:
                 continue
             said = phrase(locale, f"reviewed.{'yes' if expected else 'no'}")
-            if verdict.status == "error":
-                result, agreement = phrase(locale, "detail.errored"), ""
+            if verdict.status not in ("pass", "fail"):
+                # Neither agrees nor contradicts. (ADR 0059 §1, ADR 0092 §6)
+                result, agreement = unscored_text(verdict, locale), ""
             else:
                 agrees = (verdict.status == "pass") == expected
                 against += 0 if agrees else 1
@@ -2485,6 +2563,12 @@ def _agreement_row(row: CheckAgreement, locale: Locale) -> str:
         said += phrase(
             locale, f"agreement.unjudged.{_many(row.unjudged)}", count=row.unjudged
         )
+    if row.not_applicable:
+        said += phrase(
+            locale,
+            f"agreement.not_applicable.{_many(row.not_applicable)}",
+            count=row.not_applicable,
+        )
     return said
 
 
@@ -2575,6 +2659,11 @@ def rubric_lines(comparison: RubricComparison, locale: Locale) -> tuple[str, ...
         )
     for change in comparison.changes:
         way = {True: "toward", False: "away", None: "neither"}[change.toward]
+        if "not_applicable" in (change.before, change.after) and "error" not in (
+            change.before,
+            change.after,
+        ):
+            way += ".not_applicable"
         lines.append(
             phrase(
                 locale,
@@ -2640,7 +2729,7 @@ def calibration_section(run: Run, locale: Locale, *, reasons: bool) -> str:
                 continue
             score = verdict.score.score
             if score is None:
-                result, where = phrase(locale, "detail.errored"), ""
+                result, where = unscored_text(verdict, locale), ""
             else:
                 held = band.holds(score)
                 outside += 0 if held else 1
@@ -2812,10 +2901,15 @@ def _samples_passed(case: CaseResult) -> tuple[int, bool]:
     """How many samples `case` asked for, and whether every check passed in
     every one of them: a folded verdict that passed with every sample
     agreeing and none errored. A pass whose samples split passed on the
-    mean, and some sample failed."""
+    mean, and some sample failed. A check that does not apply to the case says
+    nothing either way, and one that applied to some samples only passed in
+    fewer than the case asked for, so it is not evidence over all of them.
+    (ADR 0092 §4)"""
     samples = 1
     every = True
     for verdict in case.verdicts:
+        if verdict.status == "not_applicable":
+            continue
         asked = verdict.score.metadata.get("samples")
         several = False
         if isinstance(asked, int) and not isinstance(asked, bool) and asked >= 2:
@@ -2824,6 +2918,7 @@ def _samples_passed(case: CaseResult) -> tuple[int, bool]:
         split = several and (
             verdict.score.metadata.get("agreement") != 1
             or bool(verdict.score.metadata.get("errored_samples"))
+            or bool(verdict.score.not_applicable_at)
         )
         if verdict.status != "pass" or split:
             every = False
@@ -2836,7 +2931,8 @@ def unfailed_lines(run: Run, locale: Locale) -> tuple[str, ...]:
     sentence states the rate it does not exclude at 95 % (`failure_bound`).
     The run's line where every measured case passed in every sample, then
     one line per sample count for the cases that did, named. Empty where no
-    measured case did. A measured case is one that measured the system: not
+    measured case did, and a case whose every check does not apply passed
+    nothing. (ADR 0092) A measured case is one that measured the system: not
     suspended, not a canary, a calibration case or a reviewed answer, as the
     aggregates count them. (P-1790)"""
     measured = [
@@ -2846,7 +2942,7 @@ def unfailed_lines(run: Run, locale: Locale) -> tuple[str, ...]:
         and not case.canary
         and case.calibration is None
         and case.reviewed is None
-        and case.verdicts
+        and any(verdict.status != "not_applicable" for verdict in case.verdicts)
     ]
     read = [(case.case_id, *_samples_passed(case)) for case in measured]
     passed = [(case_id, samples) for case_id, samples, every in read if every]
@@ -2948,6 +3044,16 @@ def _incomparable_block(
     return f"{section}\n" if section else ""
 
 
+def _canary_side(verdict: Verdict, locale: Locale) -> str:
+    """The score, or that the check did not apply: a canary whose check did not
+    apply in the reference and fails here has moved, and from no number.
+    (ADR 0092 §7)"""
+    score = verdict.score.score
+    if score is None:
+        return phrase(locale, f"rubric.status.{verdict.status}")
+    return fmt_score(score)
+
+
 def _canary_fact(comparison: Comparison, locale: Locale) -> str:
     """The clause a moved canary earns, or nothing at all.
 
@@ -2964,8 +3070,6 @@ def _canary_fact(comparison: Comparison, locale: Locale) -> str:
         return ""
     first = moved[0]
     assert first.current is not None and first.baseline is not None
-    assert first.current.score.score is not None
-    assert first.baseline.score.score is not None
     interval = _noise_interval(first, locale)
     canary_key = (
         "fact.canary.beyond.mean"
@@ -2980,8 +3084,8 @@ def _canary_fact(comparison: Comparison, locale: Locale) -> str:
         key,
         count=len(moved),
         case=where,
-        before=fmt_score(first.baseline.score.score),
-        after=fmt_score(first.current.score.score),
+        before=_canary_side(first.baseline, locale),
+        after=_canary_side(first.current, locale),
         beyond=beyond,
         # And what it means for the numbers around it: it exits 1, and it is
         # the measure that is in question, not the system that got worse.
@@ -3092,8 +3196,6 @@ def check_line(delta: AssertionDelta, *, locale: Locale, coincides: str = "") ->
     # (ADR 0069 §2)
     if delta.expectation_changed:
         text += phrase(locale, "detail.expectation_changed")
-    if delta.stopped_applying:
-        text += phrase(locale, "detail.stopped_applying")
     # Last, after the coincidence: it qualifies the number the whole sentence
     # is about, where the coincidence qualifies only the drop. This run's side,
     # because that is the figure the sentence ends on.
@@ -3116,6 +3218,8 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
         # by rule 1 of `compare()`, which classifies an absent counterpart
         # before rule 2 can call it `errored`. Saying only "new" would hide the
         # part that needs fixing.
+        if now is not None and now.status == "not_applicable":
+            return phrase(locale, "detail.new.not_applicable")
         return phrase(locale, "detail.new.errored" if errored_now else "detail.new")
     if delta.outcome == "missing":
         return phrase(locale, "detail.missing")
@@ -3123,6 +3227,8 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
         return phrase(locale, "detail.errored") + _three_way(now, locale)
 
     assert now is not None and before is not None
+    if _unapplied(delta):
+        return _unapplied_text(delta, now, before, locale)
     assert now.score.score is not None and before.score.score is not None
     was, is_now = fmt_score(before.score.score), fmt_score(now.score.score)
 
@@ -3218,6 +3324,25 @@ def _detail_text(delta: AssertionDelta, locale: Locale) -> str:
         key = f"detail.rose.beyond_noise{mean}" if noise else "detail.rose"
         return phrase(locale, key, before=was, now=is_now, noise=noise) + over_budget
     return phrase(locale, "detail.unchanged", now=is_now) + over_budget
+
+
+def _unapplied_text(
+    delta: AssertionDelta, now: Verdict, before: Verdict, locale: Locale
+) -> str:
+    """A row whose check does not apply on at least one side: the table of ADR
+    0092 §7, in words. No verb of movement in any of them."""
+    if now.status == before.status:
+        return phrase(locale, "detail.not_applicable.both")
+    was = None if before.score.score is None else fmt_score(before.score.score)
+    is_now = None if now.score.score is None else fmt_score(now.score.score)
+    if delta.scope == "run":
+        side = "run" if now.status == "not_applicable" else "reference"
+        return phrase(
+            locale, f"detail.not_compared.not_applicable.{side}", before=was, now=is_now
+        ) + causes_text(delta.causes, locale)
+    if now.status == "not_applicable":
+        return phrase(locale, f"detail.stopped_applying.{before.status}", before=was)
+    return phrase(locale, f"detail.started_applying.{now.status}", now=is_now)
 
 
 def _three_way(verdict: Verdict | None, locale: Locale) -> str:
@@ -3888,7 +4013,7 @@ def _aggregates(
     cases = case_count(run)
     for verdict in run.aggregate:
         score = verdict.score.score
-        result = phrase(locale, "detail.errored") if score is None else fmt_score(score)
+        result = unscored_text(verdict, locale) if score is None else fmt_score(score)
         # A sentence, not three counts: the old cell printed "0 suspended · 0
         # not judged" on every clean figure and still left the canary and the
         # calibration case out of the sum. A verdict with no recorded matrix
@@ -4604,6 +4729,9 @@ RUN_SECTIONS: Sequence[tuple[str, bool, Status | None]] = (
     ("failed", True, "fail"),
     ("unjudged", True, "error"),
     ("suspended", True, None),
+    # Closed, like what passed, and only in a document that has one.
+    # (ADR 0092)
+    ("not_applicable", False, "not_applicable"),
     ("passed", False, "pass"),
 )
 
@@ -4663,6 +4791,11 @@ def _run_answer(run: Run, locale: Locale) -> str:
         *(
             (("runtally.asked_nothing", tally_of.asked_nothing),)
             if tally_of.asked_nothing
+            else ()
+        ),
+        *(
+            (("runtally.not_applicable", tally_of.not_applicable),)
+            if tally_of.not_applicable
             else ()
         ),
     )
@@ -4801,7 +4934,7 @@ def _run_verdict_row(
 ) -> str:
     case_id = case.case_id
     score = verdict.score.score
-    result = phrase(locale, "detail.errored") if score is None else fmt_score(score)
+    result = unscored_text(verdict, locale) if score is None else fmt_score(score)
     counted = judgements_said(verdict, locale)
     why = (
         verdict.reason
@@ -4892,6 +5025,9 @@ def _run_section(
             )
         )
         count = len(rows)
+        if status == "not_applicable" and not rows:
+            # A document with none reads as it always did. (ADR 0092)
+            return ""
 
     return f"<details{open_attr}><summary>{title} ({count})</summary>{body}</details>"
 
@@ -5093,10 +5229,15 @@ def common_text(delta: AssertionDelta, locale: Locale) -> str:
 
 
 def causes_text(causes: Causes | None, locale: Locale) -> str:
-    """What moved the count, or `""` where it did not move. (ADR 0078 §5)"""
+    """What moved the count, or `""` where it did not move. (ADR 0078 §5)
+
+    The cases left out because the check did not apply are said only where
+    there are some, and so are the cases a figure written before schema 27
+    counted as passed where it did not: that is what moves a pass rate with no
+    change in the system. (ADR 0092 §2, §9)"""
     if causes is None:
         return ""
-    return phrase(
+    said = phrase(
         locale,
         "detail.causes",
         added=causes.added,
@@ -5104,6 +5245,22 @@ def causes_text(causes: Causes | None, locale: Locale) -> str:
         errored_now=causes.errored_now,
         errored_before=causes.errored_before,
     )
+    if causes.not_applicable_now or causes.not_applicable_before:
+        said += phrase(
+            locale,
+            "detail.causes.not_applicable",
+            now=causes.not_applicable_now,
+            before=causes.not_applicable_before,
+        )
+    for side, count in (
+        ("reference", causes.unapplied_before),
+        ("run", causes.unapplied_now),
+    ):
+        if count:
+            said += phrase(
+                locale, f"detail.causes.unapplied.{side}.{_many(count)}", count=count
+            )
+    return said
 
 
 def uncounted_text(uncounted: str | None, locale: Locale) -> str:

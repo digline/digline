@@ -42,6 +42,7 @@ from digline.core.compare import (
     recount_common,
     suite_deltas,
     timing_lines,
+    unapplied_passes,
 )
 from digline.core.refused import RefusedError
 from digline.core.run import Partial, Run, key_of
@@ -309,6 +310,21 @@ class Difference:
         return sum(1 for c in self.checks if c.outcome == "errored")
 
     @property
+    def not_applicable(self) -> int:
+        """Differing checks that were judged on one side and did not apply on
+        the other: they favour nobody, like an errored one, and are counted
+        apart from it because nothing failed to run. (ADR 0092 §7)"""
+        return sum(
+            1
+            for c in self.checks
+            if c.differs
+            and c.left is not None
+            and c.right is not None
+            and "not_applicable" in (c.left.status, c.right.status)
+            and c.outcome != "errored"
+        )
+
+    @property
     def interval_pairs(self) -> int:
         """How many differing checks were measured on both sides.
 
@@ -531,6 +547,8 @@ def diff(left: Run, right: Run) -> Difference:
 
     1. present on one side only -> `only_left` / `only_right`
     2. either side in error -> `errored`
+    2a. not applicable on both sides -> `same`; on one -> `differs`, favouring
+       neither
     3. the outcomes flip (pass on one side, fail on the other) -> `differs`,
        **regardless of tolerance**
     4. otherwise numeric, against `max` of the two declared tolerances
@@ -556,10 +574,17 @@ def diff(left: Run, right: Run) -> Difference:
         # cases both runs judged, by `compare`'s rule. (ADR 0078 §6)
         if (
             scope == "run"
-            and (left.partial is not None or right.partial is not None)
             and one is not None
             and other is not None
             and row.outcome != "errored"
+            and (
+                left.partial is not None
+                or right.partial is not None
+                # Or a figure that counted as passed cases the check did not
+                # apply to, as `compare` reads it. (ADR 0092 §9)
+                or unapplied_passes(left, one)
+                or unapplied_passes(right, other)
+            )
         ):
             common = recount_common(right, left, other, one)
             if common is not None:
@@ -645,6 +670,21 @@ def _check(
         # nobody and is counted apart from both.
         return CheckDifference(
             case_id, assertion, scope, "errored", left, right, "neither"
+        )
+
+    if "not_applicable" in (left.status, right.status):
+        # The check does not apply on one side, or on both. The two runs differ
+        # where one was judged, and it favours nobody: there is no figure to
+        # set beside the other, and a rule that was not reached is neither
+        # kept nor broken. (ADR 0092 §7)
+        return CheckDifference(
+            case_id,
+            assertion,
+            scope,
+            "same" if left.status == right.status else "differs",
+            left,
+            right,
+            "neither",
         )
 
     # Past this point both statuses are pass or fail, so both scores are

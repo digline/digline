@@ -524,6 +524,7 @@ COMPARE_KEYS = {
     # ADR 0091 §5: how many rules applied to a step in the reference and to
     # none in this run. Read, never an exit code.
     "rules_stopped_applying",
+    "rules_started_applying",
 }
 
 

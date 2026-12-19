@@ -42,7 +42,7 @@ def verdict(status: Status) -> Verdict:
     return Verdict(
         score=Score(
             name=f"check-{status}",
-            score={"pass": 1.0, "fail": 0.0, "error": None}[status],
+            score={"pass": 1.0, "fail": 0.0}.get(status),
         ),
         threshold=0.5,
         status=status,
@@ -87,6 +87,9 @@ def awaiting(status: Status) -> Reviewed:
         # `unjudged_cases` counted it as not.
         (("pass", "error"), False),
         (("fail", "error"), False),
+        # Answered, and not applicable: not an error. (ADR 0092 §5)
+        (("not_applicable",), True),
+        (("not_applicable", "error"), False),
         # Holds no verdict: asked no check, judged with an empty outcome.
         ((), True),
     ],
@@ -100,7 +103,12 @@ def test_a_case_is_judged_when_none_of_its_verdicts_is_an_error(
 def test_every_status_is_asked_about() -> None:
     """The parametrisation above names every status a verdict may hold, so a
     status added to `Status` is a decision this file has to take."""
-    assert set(get_args(Status.__value__)) == {"pass", "fail", "error"}
+    assert set(get_args(Status.__value__)) == {
+        "pass",
+        "fail",
+        "error",
+        "not_applicable",
+    }
 
 
 def test_a_suspended_case_and_an_answer_awaiting_a_verdict_are_not_judged() -> None:

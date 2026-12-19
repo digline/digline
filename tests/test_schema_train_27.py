@@ -183,6 +183,152 @@ def test_an_archive_at_26_is_refused_until_it_is_migrated(archive: Path) -> None
 
 
 # --------------------------------------------------------------------------- #
+# A pass 1.10.1 recorded where an `EachStep`'s rule applied to no step
+# --------------------------------------------------------------------------- #
+
+#: Two of the four cases never reach the rule, and `mine` is a suite's own check
+#: that writes the same key with the same 0.
+STEPS = """\
+import os
+from dataclasses import dataclass
+
+from digline.core import AssertionBase, EachStep, OutputKind, PassRate, TEXT_ONLY
+from digline.run import Case, Response, Suite
+
+
+@dataclass(frozen=True, slots=True)
+class Mine(AssertionBase):
+    name: str = "mine"
+    threshold: float = 1.0
+    tolerance: float | None = None
+    accepts: frozenset[OutputKind] = TEXT_ONLY
+
+    def __call__(self, inputs):
+        return self._graded(1.0, "a count of its own", metadata={"steps_checked": 0})
+
+
+def authorised(before):
+    return any(step.tool == "ask" for step in before)
+
+
+def refunds(step, state):
+    return step.tool == "refund"
+
+
+def holds(step, state):
+    return state
+
+
+ASK = {"actor": "tool", "tool": "ask", "result": "granted"}
+REFUND = {"actor": "tool", "tool": "refund", "result": "done"}
+PATHS = {"kept": [ASK, REFUND], "broken": [REFUND], "question": [ASK], "other": [ASK]}
+
+
+def target(case):
+    steps = [{"index": at, **step} for at, step in enumerate(PATHS[case.id])]
+    return Response(output="done", metadata={"steps": steps})
+
+
+SAMPLES = int(os.environ.get("SAMPLES", "1"))
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="qa",
+    assertions=[
+        EachStep("rule", authorised, refunds, holds),
+        Mine(),
+    ],
+    run_assertions=[PassRate(over="rule", threshold=0.4, tolerance=0.0)],
+    cases=[Case(id=key) for key in PATHS],
+    samples=SAMPLES,
+    min_agreement=None if SAMPLES == 1 else "2/3",
+)
+"""
+
+
+def verdicts_on_disk(path: Path) -> Any:
+    document = json.loads(path.read_text(encoding="utf-8"))
+    return [case["verdicts"] for case in document["results"]]
+
+
+@pytest.mark.parametrize("samples", ["1", "3"])
+def test_a_pass_that_checked_nothing_is_read_as_not_applicable_and_not_rewritten(
+    old: Path, tmp_path: Path, samples: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0092 §9, on a run and a reference digline 1.10.1 wrote: read under
+    the new outcome, and on disk the verdict it was, after `migrate` and after a
+    promotion that writes the run again. The control is the same key on a check
+    of the suite's own, which stays a pass."""
+    monkeypatch.setenv("SAMPLES", samples)
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "suite.py").write_text(STEPS, encoding="utf-8")
+    wrote = digline_of(old, root, "run", "--suite", "suite.py")
+    assert wrote.returncode == EXIT_OK, wrote.stderr
+    at = ("--suite", "suite.py", "--run", wrote.stdout.strip())
+    promoted = digline_of(old, root, "promote", *at, "--replacing", "none")
+    assert promoted.returncode == EXIT_OK, promoted.stderr
+    before = {path: verdicts_on_disk(path) for path in documents(root)}
+    migrated = cli(root, "migrate", "--suite", "suite.py")
+    assert migrated.returncode == EXIT_OK, migrated.stderr
+    assert {path: verdicts_on_disk(path) for path in documents(root)} == before
+
+    for path in documents(root):
+        run = run_from_dict(json.loads(path.read_text(encoding="utf-8")))
+        read = {
+            (case.case_id, verdict.score.name): verdict.status
+            for case in run.results
+            for verdict in case.verdicts
+        }
+        assert {k[0]: v for k, v in read.items() if k[1] == "rule"} == {
+            "kept": "pass",
+            "broken": "fail",
+            "question": "not_applicable",
+            "other": "not_applicable",
+        }
+        assert {v for k, v in read.items() if k[1] == "mine"} == {"pass"}
+    # Written again by this digline: the same verdicts.
+    again = cli(root, "promote", *at, "--replacing", wrote.stdout.strip())
+    assert again.returncode == EXIT_OK, again.stderr
+    assert {path: verdicts_on_disk(path) for path in documents(root)} == before
+
+
+def test_a_pass_rate_that_changes_value_says_why(old: Path, tmp_path: Path) -> None:
+    """Nothing in the system moved: 3 of 4 read 0.75 and is 1 of 2. The
+    comparison is made on the cases both judged, and names what moved the
+    figure, in both locales."""
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "suite.py").write_text(STEPS, encoding="utf-8")
+    wrote = digline_of(old, root, "run", "--suite", "suite.py")
+    at = ("--suite", "suite.py", "--run", wrote.stdout.strip())
+    promoted = digline_of(old, root, "promote", *at, "--replacing", "none")
+    assert promoted.returncode == EXIT_OK, promoted.stderr
+    assert cli(root, "migrate", "--suite", "suite.py").returncode == EXIT_OK
+    assert cli(root, "run", "--suite", "suite.py").returncode == EXIT_OK
+    said = {
+        "en": (
+            "On the 2 cases both runs judged: 0.500000 → 0.500000 (whole runs: "
+            "0.750000 over 4 → 0.500000 over 2).",
+            "The reference's figure counted as passed 2 cases the check did not "
+            "apply to, as digline recorded them before 1.11.",
+        ),
+        "it": (
+            "La cifra del riferimento contava come passati 2 casi a cui il "
+            "controllo non si applica, come digline li registrava prima della 1.11.",
+        ),
+    }
+    for locale, sentences in said.items():
+        read = cli(
+            root,
+            *("compare", "--suite", "suite.py", "--run", "latest", "--locale", locale),
+        )
+        assert read.returncode == EXIT_OK, read.stdout + read.stderr
+        for sentence in sentences:
+            assert sentence in read.stdout, read.stdout
+
+
+# --------------------------------------------------------------------------- #
 # The old readers, from their tags: refused on the version, never on a key
 # --------------------------------------------------------------------------- #
 

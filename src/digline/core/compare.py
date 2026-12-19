@@ -24,7 +24,7 @@ from digline.core.aggregate import (
     RunAssertion,
     split_grouped_name,
 )
-from digline.core.assertions import EXPECT_DIGEST, STEPS_CHECKED
+from digline.core.assertions import EXPECT_DIGEST
 from digline.core.declared import CasesChanged, NotPassing, cases_changed, not_passing
 from digline.core.reconcile import unreconciled
 from digline.core.run import (
@@ -84,7 +84,9 @@ __all__ = [
     "config_deltas",
     "denominator",
     "expectation_changed",
+    "started_applying",
     "stopped_applying",
+    "unapplied_passes",
     "expectations_unread",
     "index_verdicts",
     "suite_deltas",
@@ -347,6 +349,17 @@ class Causes:
     removed: int
     errored_now: int
     errored_before: int
+    #: The cases each side left out because its check did not apply to them.
+    #: (ADR 0092 §2)
+    not_applicable_now: int = 0
+    not_applicable_before: int = 0
+    #: The cases each side **counted** as passed that are read as not
+    #: applicable: a run written before schema 27, whose figure is over them
+    #: and whose verdicts are not. Where either is above zero the two whole-run
+    #: figures count two different things, so they are compared on the common
+    #: cases even where they counted as many. (ADR 0092 §9)
+    unapplied_now: int = 0
+    unapplied_before: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -476,11 +489,15 @@ class AssertionDelta:
     #: and moves no exit code. False where either side carries no digest,
     #: which a redacted or projected document never does. (ADR 0069 §2)
     expectation_changed: bool = False
-    #: An `EachStep`'s rule applied to a step in the reference and to none in
-    #: this run: the check is green, or red under `must_apply`, and checked
-    #: nothing. A fact beside the outcome and moves no exit code of its own.
-    #: Read from the two verdicts' `steps_checked`. (ADR 0091 §5)
+    #: On a case's row, the check was judged in the reference and does not
+    #: apply in this run: `outcome` reads `unchanged`, whatever the reference
+    #: held. A fact beside the outcome and moves no exit code. (ADR 0091 §5,
+    #: read from the outcome since ADR 0092 §7)
     stopped_applying: bool = False
+    #: Its inverse: the check did not apply in the reference and is judged in
+    #: this run. `outcome` reads `unchanged` where it passes and `regressed`
+    #: where it fails. (ADR 0092 §7)
+    started_applying: bool = False
     #: The aggregate recounted on the cases both runs judged, where its two
     #: sides counted different cases and both documents let it be recounted.
     #: Where present it decides `outcome`, and the delta is compared again:
@@ -627,9 +644,15 @@ class Comparison:
 
     @property
     def rules_stopped_applying(self) -> tuple[AssertionDelta, ...]:
-        """The rows whose rule applied in the reference and applied to no step
-        in this run, in `deltas`' order. (ADR 0091 §5)"""
+        """The rows whose check was judged in the reference and does not apply
+        in this run, in `deltas`' order. (ADR 0091 §5, ADR 0092 §7)"""
         return tuple(d for d in self.deltas if d.stopped_applying)
+
+    @property
+    def rules_started_applying(self) -> tuple[AssertionDelta, ...]:
+        """The rows whose check did not apply in the reference and is judged in
+        this run, in `deltas`' order. (ADR 0092 §7)"""
+        return tuple(d for d in self.deltas if d.started_applying)
 
     @property
     def artifacts_changed(self) -> bool:
@@ -1204,6 +1227,7 @@ _EXCLUSIONS = (
     "calibration_excluded",
     "reviewed_excluded",
     "not_asked_excluded",
+    "not_applicable_excluded",
 )
 
 
@@ -1516,8 +1540,9 @@ def _judged_outcomes(
         ):
             continue
         judged = next((v for v in case.verdicts if v.assertion_id == over), None)
-        # Absent is a case not asked the check; in error, one not judged.
-        if judged is None or judged.status == "error":
+        # Absent is a case not asked the check; in error, one not judged; not
+        # applicable, one the aggregate leaves out. (ADR 0092 §2)
+        if judged is None or judged.status not in ("pass", "fail"):
             continue
         counted[case.case_id] = CaseOutcome(case.case_id, case.label, judged)
     return counted
@@ -1554,6 +1579,28 @@ def _recount(
     return (
         Common(len(shared), recounted_now.score.score, recounted_before.score.score),
         None,
+    )
+
+
+def unapplied_passes(run: Run, verdict: Verdict) -> int:
+    """How many cases `verdict`'s aggregate counted as passed that are read as
+    not applicable: those of a run written before schema 27, whose `EachStep`
+    recorded a pass where its rule applied to no step. Zero for an aggregate a
+    digline that knows the word computed. (ADR 0092 §9)"""
+    if verdict.over is None or verdict.score.score is None:
+        return 0
+    _, group = split_grouped_name(verdict.score.name)
+    return sum(
+        1
+        for case in run.results
+        if not case.canary
+        and case.calibration is None
+        and case.reviewed is None
+        and (group is None or case.group == group)
+        and any(
+            v.assertion_id == verdict.over and v.recorded_pass is not None
+            for v in case.verdicts
+        )
     )
 
 
@@ -1623,11 +1670,19 @@ def _causes(run: Run, baseline: Run, now: Verdict, before: Verdict) -> Causes:
         removed=len(there - here),
         errored_now=_errored_excluded(now),
         errored_before=_errored_excluded(before),
+        not_applicable_now=_left_out(now, "not_applicable_excluded"),
+        not_applicable_before=_left_out(before, "not_applicable_excluded"),
+        unapplied_now=unapplied_passes(run, now),
+        unapplied_before=unapplied_passes(baseline, before),
     )
 
 
 def _errored_excluded(verdict: Verdict) -> int:
-    value = verdict.score.metadata.get("errored_excluded", 0)
+    return _left_out(verdict, "errored_excluded")
+
+
+def _left_out(verdict: Verdict, key: str) -> int:
+    value = verdict.score.metadata.get(key, 0)
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return 0
     return value
@@ -1673,7 +1728,7 @@ def _counted_moved(now: Verdict, before: Verdict) -> bool:
     return here is not None and there is not None and here != there
 
 
-def _incomparable_clause(now: Verdict, before: Verdict) -> str:
+def _incomparable_clause(now: Verdict, before: Verdict, unapplied: int = 0) -> str:
     """The clause a reason earns once `_denominator_moved` is true, appended to
     whatever said what the two scores did.
 
@@ -1681,7 +1736,18 @@ def _incomparable_clause(now: Verdict, before: Verdict) -> str:
     flipped from `fail` to `pass` — and one fact said in two wordings is a fact
     the reader has to reconcile before believing either. `Noise.beyond` is the
     same shape for the same reason. (the delta-pass over 0.15.2)
+
+    `unapplied` is how many of the cases the two figures counted are passes
+    recorded before schema 27 where the check did not apply. The counts can
+    then be equal and the measurements still two, so it says those instead.
+    (ADR 0092 §9)
     """
+    if unapplied and counted_cases(now) == counted_cases(before):
+        return (
+            f", but {unapplied} of the cases they counted as passed "
+            f"{'is one' if unapplied == 1 else 'are ones'} the check did not "
+            "apply to: the two are not the same measurement"
+        )
     return (
         f", but it was measured over {counted_cases(now)} cases against "
         f"{counted_cases(before)} in the reference: the two are not the same "
@@ -1939,6 +2005,9 @@ def compare(run: Run, baseline: Run) -> Comparison:
 
     1. present on one side only -> `new` / `missing`
     2. either side in error -> `errored`
+    2a. either side not applicable -> `unchanged`, and `regressed` where the
+       check did not apply in the baseline and fails here. An aggregate on one
+       side only -> `not_compared` (ADR 0092 §7)
     3. the outcome flipped (pass <-> fail) -> `regressed` / `improved`,
        **regardless of tolerance**: a flipped outcome is never noise
     4. otherwise a numeric comparison against the tolerance
@@ -2082,9 +2151,43 @@ def compare(run: Run, baseline: Run) -> Comparison:
             )
             continue
 
+        if "not_applicable" in (now.status, before.status):
+            both = now.status == before.status
+            outcome, why = _not_applicable(scope, now, before)
+            deltas.append(
+                AssertionDelta(
+                    case_id,
+                    assertion,
+                    outcome,
+                    scope,
+                    now,
+                    before,
+                    None,
+                    why,
+                    # An aggregate with a figure on one side alone counted from
+                    # nothing on the other: the two are not compared, and the
+                    # row is in the block that says so. (ADR 0078)
+                    denominator_moved=scope == "run" and not both,
+                    stopped_applying=scope == "case" and _stopped(now, before),
+                    started_applying=scope == "case" and _stopped(before, now),
+                    canary=case_id in canaries,
+                    calibration=case_id in calibrated,
+                    reviewed=case_id in reviewed,
+                )
+            )
+            continue
+
         # Past this point both statuses are pass or fail, so both scores are
         # numeric: Verdict.__post_init__ guarantees it.
         assert now.score.score is not None and before.score.score is not None
+        # Cases one of the two figures counted as passed and that are read as
+        # not applicable: the figures then count two different things, however
+        # many each counted. (ADR 0092 §9)
+        unapplied = (
+            unapplied_passes(run, now) + unapplied_passes(baseline, before)
+            if scope == "run"
+            else 0
+        )
         # Rounded where it is computed, not where it is tested (ADR 0009 §4).
         # `AssertionDelta.delta` is a public field: a delta that compared as
         # 0.047619 and serialized as 0.04761900000000008 would have moved the
@@ -2128,7 +2231,7 @@ def compare(run: Run, baseline: Run) -> Comparison:
             # it, and nothing that did not. The wire puts the range of the
             # reference's samples beside it as `before_interval` (#1), read off
             # the reference's verdict: the scale of the movement, not this.
-            outcome: Outcome = "regressed" if before.status == "pass" else "improved"
+            outcome = "regressed" if before.status == "pass" else "improved"
             # Read in whichever direction the denominator moved: a reference
             # that counted *fewer* cases is the same incomparability as one that
             # counted more, because what is unequal is what the two sides
@@ -2137,7 +2240,9 @@ def compare(run: Run, baseline: Run) -> Comparison:
             # A flip up is a rise, so the cases counted without a label are
             # asked about too. (ADR 0012 §3, amended 2026-10-26)
             flipped_incomparably = before.status == "fail" and (
-                _denominator_moved(now, before) or _counted_moved(now, before)
+                _denominator_moved(now, before)
+                or _counted_moved(now, before)
+                or unapplied > 0
             )
             # A flip caused by a moved threshold reads exactly like a flip
             # caused by a worse model. Saying so is the difference between a
@@ -2157,14 +2262,16 @@ def compare(run: Run, baseline: Run) -> Comparison:
             common: Common | None = None
             uncounted: Uncounted | None = None
             if scope == "run" and (
-                _denominator_moved(now, before) or _counted_moved(now, before)
+                _denominator_moved(now, before)
+                or _counted_moved(now, before)
+                or unapplied
             ):
                 common, uncounted = _recount(run, baseline, now, before)
             if flipped_incomparably and common is not None:
                 outcome, on_common = _on_common(common, now, before)
                 why += f", but {on_common}"
             elif flipped_incomparably:
-                why += _incomparable_clause(now, before)
+                why += _incomparable_clause(now, before, unapplied)
                 # A claim of improvement about a pair that counted different
                 # cases is no claim. (ADR 0012 §3, as amended 2026-12-07)
                 outcome = "not_compared"
@@ -2209,8 +2316,10 @@ def compare(run: Run, baseline: Run) -> Comparison:
         # The cases counted without a label are asked about for a rise only:
         # a moved denominator may withdraw a claim of improvement, never one
         # of getting worse. (ADR 0012 §3, amended 2026-10-26)
-        denominator_moved = _denominator_moved(now, before) or (
-            delta > 0 and _counted_moved(now, before)
+        denominator_moved = (
+            _denominator_moved(now, before)
+            or (delta > 0 and _counted_moved(now, before))
+            or unapplied > 0
         )
 
         common = uncounted = None
@@ -2230,7 +2339,7 @@ def compare(run: Run, baseline: Run) -> Comparison:
             # (ADR 0012 §3, as amended 2026-12-07)
             moved_to: Outcome = "not_compared"
             why = f"score moved from {was} to {is_now}" + _incomparable_clause(
-                now, before
+                now, before, unapplied
             )
         elif within(abs(delta), tolerance_or_zero(now.tolerance)):
             # Declared before measured, and the reason says which one spoke. A
@@ -2303,7 +2412,11 @@ def compare(run: Run, baseline: Run) -> Comparison:
         and delta.baseline is not None
         and counted_cases(delta.current) is not None
         and counted_cases(delta.baseline) is not None
-        and counted_cases(delta.current) != counted_cases(delta.baseline)
+        and (
+            counted_cases(delta.current) != counted_cases(delta.baseline)
+            or unapplied_passes(run, delta.current)
+            or unapplied_passes(baseline, delta.baseline)
+        )
         else delta
         for delta in deltas
     ]
@@ -2312,12 +2425,6 @@ def compare(run: Run, baseline: Run) -> Comparison:
     deltas = [
         replace(delta, expectation_changed=True)
         if expectation_changed(delta.current, delta.baseline)
-        else delta
-        for delta in deltas
-    ]
-    deltas = [
-        replace(delta, stopped_applying=True)
-        if stopped_applying(delta.current, delta.baseline)
         else delta
         for delta in deltas
     ]
@@ -2426,23 +2533,51 @@ def expectation_changed(one: Verdict | None, other: Verdict | None) -> bool:
     return left is not None and right is not None and left != right
 
 
-def _applied(verdict: Verdict | None) -> bool | None:
-    """Whether an `EachStep`'s rule applied to a step, or `None` where the
-    verdict does not say. Only from digline's own metadata: a key of the same
-    name in a suite's own check means what the suite says it means."""
-    if verdict is None or verdict.origin != "builtin":
-        return None
-    checked = verdict.score.metadata.get(STEPS_CHECKED)
-    if isinstance(checked, bool) or not isinstance(checked, int | float):
-        return None
-    # A mean where the case was sampled: above zero, one sample applied it.
-    return checked > 0
+def _not_applicable(scope: Scope, now: Verdict, before: Verdict) -> tuple[Outcome, str]:
+    """The outcome and the reason of a row where the check does not apply on at
+    least one side, and neither side is in error: the table of ADR 0092 §7.
+
+    Never `improved`. A failure that is gone because the case no longer reaches
+    the rule is not a check that got better, so the reason names the failure
+    the baseline held.
+    """
+    if now.status == before.status:
+        return "unchanged", "the check does not apply, here or in the baseline"
+    if scope == "run":
+        side = "in this run" if now.status == "not_applicable" else "in the baseline"
+        return (
+            "not_compared",
+            f"the check does not apply {side}, where it applied to no case: "
+            "there is no figure to compare the other with",
+        )
+    if now.status == "not_applicable":
+        return (
+            "unchanged",
+            f"the check stopped applying: '{before.status}' in the baseline, and "
+            f"it does not apply here: {now.reason}",
+        )
+    outcome: Outcome = "unchanged" if now.status == "pass" else "regressed"
+    return (
+        outcome,
+        f"the check started applying: it did not apply in the baseline, and "
+        f"here it is '{now.status}'",
+    )
+
+
+def _stopped(now: Verdict, before: Verdict) -> bool:
+    return now.status == "not_applicable" and before.status in ("pass", "fail")
 
 
 def stopped_applying(now: Verdict | None, before: Verdict | None) -> bool:
-    """Whether a rule that applied in `before` applied to no step in `now`.
-    False where either side does not say. (ADR 0091 §5)"""
-    return _applied(before) is True and _applied(now) is False
+    """Whether a check judged in `before` does not apply in `now`. False where
+    either side is absent or in error. (ADR 0092 §7)"""
+    return now is not None and before is not None and _stopped(now, before)
+
+
+def started_applying(now: Verdict | None, before: Verdict | None) -> bool:
+    """Whether a check that did not apply in `before` is judged in `now`: the
+    inverse. (ADR 0092 §7)"""
+    return now is not None and before is not None and _stopped(before, now)
 
 
 def _reads_expectations(run: Run) -> bool:
