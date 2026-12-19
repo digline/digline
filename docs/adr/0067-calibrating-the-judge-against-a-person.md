@@ -258,6 +258,49 @@ paragraph above kept as written.*
   run it writes declares `rejudged_from`, and ADR 0015 §7 refuses its
   promotion as written.
 
+*Amended 2026-12-18, by Alessandro Prandini's ruling of that day (P-1958), (d)
+above kept as written. Not built: it rides schema train 27
+([ADR 0085](0085-schema-train-27.md)).*
+- **The run says it is such a round**, with
+  **`rejudged_only: "reviewed"`**, beside `rejudged_from`. `rejudge --reviewed`
+  writes it and nothing else does. Absent is *not such a round*, or *not
+  recorded* on a run written before the key (ADR 0014 §2).
+  The name and the form, and why:
+  - it is a narrowing of a re-judge, so it is named after one and sits beside
+    the key that says there was one, as `rejudged_from_suite` does. It is never
+    there without `rejudged_from`, and a document that holds it alone is
+    refused;
+  - it is a word and not a `true`, as `answers: "captured"` is
+    ([ADR 0089](0089-a-target-that-declares-it-replays-captured-answers.md)
+    §2). A reader of the document reads what was judged again without knowing
+    the key, and another narrowing would be another word and not another key;
+  - `reviewed` alone is taken: it is the key of a case that holds a reviewed
+    answer, and of a configuration somebody reviewed (ADR 0084 §4).
+- **Three readers.** `measured_the_system` (ADR 0089 §5) names it among the facts
+  that say the system was not asked. `compare` refuses such a run against a
+  reference with `64` and sends to `explain`, so *"`compare` is unchanged"*,
+  above, holds until then. The exit code of `explain`, below, is the third.
+- **`explain` reads the round alone**, with no reference, whether or not the
+  suite has one: what it measures is the judge against a person, and a
+  reference holds neither. The comparison with the run it was re-judged from,
+  described above, stays where it is.
+- **Its exit code**: `1` where the judge contradicts a person, `2` where it
+  could not judge, `0` otherwise. Where both hold it is `1`, the precedence
+  every reading has.
+- **The cases that count in a round are the reviewed answers it holds**, and
+  not the ones the suite declares. This is the one thing the code owes beyond
+  the field. `run_exit_code` gives the three codes already, but reads *judged
+  nothing* against the suite's declaration (ADR 0049 §3), and a round holds
+  none of the subject cases. Measured at `04a20fd3`, on a suite with one
+  subject case and one reviewed answer: a round whose judge agrees with the
+  person exits `2` read against the declaration, and `0` read against what it
+  holds. A partial measurement is already read against the cases it chose
+  (ADR 0076 §3), by `Declared.of`; a round is read there the same way, from its
+  field. A round whose every answer awaits a person's verdict, or whose every
+  check did not apply
+  ([ADR 0092](0092-not-applicable-a-third-outcome.md) §6), still judged
+  nothing and is a `2`.
+
 **(e) Held-in and held-out, and the readiness that reads only the second.**
 Every reviewed answer is **held-in** or **held-out**. *Decided here:* the
 role is chosen when the answer is chosen, `--choose ID --held-out`, and

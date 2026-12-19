@@ -72,6 +72,12 @@ A `when` or a `rule` that returns something other than a `bool` is an `error`.
 A function that forgot its `return` gives `None`, and read as false that would
 be a rule that never applies, and passes.
 
+*Noted 2026-12-18 (P-1958), the section kept as written:* from schema 27 the
+case where the rule applies to no step is an outcome of its own, and a pass
+recorded with `steps_checked: 0` is read as it
+([ADR 0092](0092-not-applicable-a-third-outcome.md) §9). `must_apply` does not
+move.
+
 ### 4. One verdict per case
 
 The verdict is one for the case, and it fails where one step broke the rule.
@@ -103,6 +109,10 @@ wrote the metadata.
   26 refuses a run that holds one it does not know. An `EachStep` verdict
   records none until the schema moves, as `OneOf`'s did at 25
   ([ADR 0069](0069-an-expectation-per-case.md) §2, as amended 2026-12-06).
+
+*Noted 2026-12-18 (P-1958), the two items kept as written:* both are decided by
+[ADR 0092](0092-not-applicable-a-third-outcome.md), the first as
+`not_applicable`, and ride schema train 27.
 
 ## Alternatives
 

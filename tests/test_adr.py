@@ -253,6 +253,10 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "`replays_captured` exist, no run records `answers`, and it rides "
         "schema train 27 (ADR 0085)"
     ),
+    "0092-not-applicable-a-third-outcome": (
+        "accepted before its code: `Status` has no `not_applicable`, and it "
+        "rides schema train 27 (ADR 0085)"
+    ),
 }
 
 

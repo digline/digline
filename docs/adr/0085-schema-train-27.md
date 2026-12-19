@@ -49,6 +49,15 @@
   revised in §7. *Noted again the same day (P-1922):* ADR 0088's decision 3
   is ruled, so the train also begins to write `Run.resumed_at`, a key of
   schema 11 that nothing wrote (§1, §7)
+- Amended: 2026-12-18, by Alessandro Prandini's ruling of that day (P-1958),
+  the lines above kept as written. **One more passenger**,
+  [ADR 0092](0092-not-applicable-a-third-outcome.md), a third outcome, which
+  **changes an exit code** too (§1). **`OUTPUT_VERSION` moves in that
+  passenger's pull request and not in the bump** (§4, §7). `judge_usage` and
+  `series` have a pull request, the durations' (§7). The order of the code is
+  §7's, as amended that day. The reviewed round's field has a name and
+  `explain` of it a ruling (§1). **1.10.1 is cut before the bump**, as §6 asks
+  of the last release that writes 26. ADR 0084 §2 stays off the train
 - Assumes: [ADR 0014](0014-what-may-ride-a-schema-bump.md),
   [ADR 0055](0055-a-migration-step-that-renames.md) and
   [ADR 0056](0056-a-migration-step-that-transforms.md), the steps that change
@@ -151,6 +160,36 @@ passenger**, each decided by its record:
   **ADR 0015 §7** one for ADR 0089 (done), and, each with the change that
   builds it, ADR 0012 §3 for both and ADR 0002 §8, item 4, for ADR 0089.
 
+*Noted 2026-12-18, by Alessandro Prandini's ruling of that day (P-1958), the
+tables and the notes above kept as written.* **An eighth passenger, the third
+outcome.** Eighth counting by decision, as the ruling does: ADR 0081 Part B,
+ADR 0083, ADR 0084, this record's two journal keys, the reviewed round, ADR
+0088, ADR 0089, and this one. The notes above number the rows of the tables
+instead, and by that count it is the tenth.
+
+| Key | Documents | Decided by |
+|---|---|---|
+| `not_applicable`, a word of a verdict's `status` | run; reference; journal case records; `--json` of every reading | ADR 0092 §1 |
+| `not_applicable_excluded` among an aggregate's counts, and `not_applicable_at` on a score | run; reference; `--json`, added | ADR 0092 §2, §4 |
+| `check_type` on an `EachStep` verdict, a word the key did not hold | run; reference | ADR 0092 §9 |
+
+- **It is the one passenger that is not an absent key.** A word in an existing
+  key is what a reader of 26 would misread or refuse, which is why it waited
+  for the number. §2 holds of a schema-26 document all the same: it holds
+  none of the three.
+- **The step of §5 still writes nothing.** A pass recorded with
+  `steps_checked: 0` is read as not applicable and not rewritten (ADR 0092 §9).
+- **The exit code moves.** A pass that becomes not applicable exits `0` as it
+  did. What was not applicable and now fails exits `1`, as a pass that fails
+  did. A run in which no check applied exits `2`, where its passes exited `0`.
+  The release that carries it says so.
+- **§8's *a migrated document reads as before* has one exception**, and it is
+  this one: a document that holds such a pass reads as not applicable.
+- **The reviewed round's field has a name and a form**,
+  `rejudged_only: "reviewed"`, and **`explain` of such a round is ruled**: both
+  in ADR 0067 §1 (d), as amended the same day. Its passenger owes nothing
+  before it is built.
+
 ### 2. `SCHEMA_VERSION` 26 → 27
 
 Each key above is one whose absence means *not recorded* on a document
@@ -217,6 +256,12 @@ to `_ADDED` and are folded by this bump. Whether ADR 0084's `reported` and
 in the pull request that writes each.
 
 A bump of `OUTPUT_VERSION` is a minor, so the train leaves with 1.9.0.
+
+*Noted 2026-12-18 (P-1958), the section above kept as written.* **A second
+reason, and it is the one that lands first**: what a count of passed checks
+holds (ADR 0092 §8). The version moves, and `_ADDED` is folded, in the pull
+request of the third outcome. ADR 0083's change of meaning rides the same 9,
+because no release has written it by then.
 
 ### 5. Migration
 
@@ -363,6 +408,39 @@ decision 3 ruled the way (a), so the ½ for the legs is counted. Writing
 `resumed_at` opens no key and reuses a time the host already passes in, so
 it stays ½. **Sixteen and a half sessions** for the minor that carries the
 train, estimated rather than measured.
+
+*Amended 2026-12-18, by Alessandro Prandini's ruling of that day (P-1958), the
+orders and the estimates above kept as written.* **The order of the code, in
+nine pull requests**, which replaces the two lists above. What each step holds
+is as they say, except where this says otherwise.
+
+0. **The records.** ADR 0092, and the notes of this date here and in the
+   records it touches. Before the next step, **1.10.1** is tagged (§6).
+1. **The bump.** `SCHEMA_VERSION` 27, `JOURNAL_VERSION` 5, `_STEPS[26]`, and
+   both halves of the ritual. **`OUTPUT_VERSION` does not move here**: step 1
+   of the first list says that the three versions move, and its step 3 that
+   `OUTPUT_VERSION` moves there, and both are replaced.
+2. **The third outcome** (ADR 0092), with `OUTPUT_VERSION` 9 and `_ADDED`
+   folded.
+3. **`reported` and `reviewed`** (ADR 0084 §3 and §4).
+4. **`rejudged_from_suite`** (ADR 0083).
+5. **The reviewed round's field, and `answers`** (ADR 0067 §1 (d), ADR 0089),
+   with the two refusals.
+6. **The durations** (ADR 0088), `resumed_at`, and **`judge_usage` and
+   `series`** (§3), which no step above had. They go together because they are
+   the journal's: the same case record and the same header, written and read by
+   the same code, and the resumed run whose sums both restate.
+7. **`partial.proposal`** and the page (ADR 0081 Part B).
+8. **The cut.**
+
+- **2 goes first after the bump** because every reader the later steps touch
+  asks what a verdict's status is, and they are then written against the
+  outcomes there will be.
+- **3 goes before 4**, for the reason given above, and **5 after 4**, because
+  the reviewed round is a narrowing of the re-judge that 4 extends.
+- **The estimate above counts neither the third outcome nor the two journal
+  keys**, and is not revised here.
+- **ADR 0084 §2 is in none of them.** It opens no key and stays off the train.
 
 ### 8. The train's test plan
 
