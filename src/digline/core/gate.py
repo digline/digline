@@ -142,7 +142,9 @@ def case_judged(case: CaseResult) -> bool:
     reads its value from a key of `expect` the case does not declare (ADR 0069
     §2). No check was there to fail to answer, so it is not a case that could
     not be judged. Whether a run of such cases only judged anything is
-    `nothing_judged`'s question, and it says no.
+    `nothing_judged`'s question, and it says no. **A case whose check does not
+    apply is judged** the same way: the check read the answer and said so.
+    (ADR 0092 §1)
 
     Until 2026-12-07 there were two definitions: `nothing_judged` called a
     case judged when one of its verdicts was `pass` or `fail`, and

@@ -42,6 +42,7 @@ from digline.core.types import (
 )
 
 __all__ = [
+    "APPLIED_KEY",
     "AT_LEAST_KEY",
     "AT_LEAST_OF_KEY",
     "COST_KEY",
@@ -49,6 +50,7 @@ __all__ = [
     "JUDGEMENTS_KEY",
     "JUDGEMENT_THRESHOLD_KEY",
     "MEAN_SCORE_KEY",
+    "NOT_APPLICABLE_KEY",
     "TOTAL_COST_KEY",
     "Repeated",
     "budget_exceedances",
@@ -79,6 +81,13 @@ TOTAL_COST_KEY = "total_cost_usd"
 #: inner one counted; its `scores` are the inner means and could not say it.
 JUDGEMENTS_KEY = "judgements"
 IN_FAVOUR_KEY = "in_favour"
+
+#: Where the check did not apply to some sample, and only there: how many of
+#: `samples` it did apply to, which is what the mean, the interval and the
+#: agreement are over, and how many single judgements said it does not, summed
+#: through every fold as the two counts above are. (ADR 0092 §4)
+APPLIED_KEY = "applied_samples"
+NOT_APPLICABLE_KEY = "not_applicable_judgements"
 
 #: What a check that declares `at_least = "k/n"` records beside its count
 #: (ADR 0067 §7, by the ruling of 2026-11-23, P-1719): k and n, as two numbers
@@ -112,11 +121,15 @@ def _agreement(statuses: Sequence[Status]) -> float:
     until ADR 0006 §12, and which no decision had ever chosen. With no errored
     sample the two definitions are the same number.
 
+    **A sample the check did not apply to is no vote**, for or against, and is
+    in neither the numerator nor the denominator. (ADR 0092 §4)
+
     Only the size of the majority matters, not which side it is, so a tie needs
     no breaking.
     """
-    judged = Counter(status for status in statuses if status != "error")
-    return max(judged.values(), default=0) / len(statuses)
+    votes = [status for status in statuses if status != "not_applicable"]
+    judged = Counter(status for status in votes if status != "error")
+    return max(judged.values(), default=0) / len(votes)
 
 
 def _numeric(verdicts: Sequence[Verdict], key: str) -> list[float]:
@@ -136,8 +149,9 @@ def _judgement_counts(verdicts: Sequence[Verdict]) -> dict[str, int]:
     """`judgements` and `in_favour` over `verdicts`: a sample that is itself a
     fold brings its own two counts, and any other sample is one judgement if it
     returned a pass or a fail, in favour if it passed. An errored leaf sample
-    judged nothing and counts in neither."""
-    judged = in_favour = 0
+    judged nothing and counts in neither. One that said the check does not
+    apply counts in a third, written only where there is one. (ADR 0092 §4)"""
+    judged = in_favour = not_applicable = 0
     for verdict in verdicts:
         inner = (
             verdict.score.metadata.get(JUDGEMENTS_KEY),
@@ -146,10 +160,17 @@ def _judgement_counts(verdicts: Sequence[Verdict]) -> dict[str, int]:
         if all(isinstance(n, int) and not isinstance(n, bool) for n in inner):
             judged += cast(int, inner[0])
             in_favour += cast(int, inner[1])
+            not_applicable += _count(verdict, NOT_APPLICABLE_KEY)
+        elif verdict.status == "not_applicable":
+            not_applicable += 1
         elif verdict.status != "error":
             judged += 1
             in_favour += verdict.status == "pass"
-    return {JUDGEMENTS_KEY: judged, IN_FAVOUR_KEY: in_favour}
+    return {
+        JUDGEMENTS_KEY: judged,
+        IN_FAVOUR_KEY: in_favour,
+        **({NOT_APPLICABLE_KEY: not_applicable} if not_applicable else {}),
+    }
 
 
 def _folded_metadata(verdicts: Sequence[Verdict]) -> Mapping[str, object]:
@@ -228,7 +249,7 @@ def _causes(verdicts: Sequence[Verdict]) -> str:
     """
     attempts = len(verdicts)
     causes = Counter(
-        v.reason.strip() for v in verdicts if v.score.score is None and v.reason.strip()
+        v.reason.strip() for v in verdicts if v.status == "error" and v.reason.strip()
     )
     if not causes:
         return ""
@@ -245,7 +266,7 @@ def _errored_clause(verdicts: Sequence[Verdict]) -> str:
     could not be judged, then what they said. Free text last, so nothing the
     samples wrote ever sits inside digline's own sentence. Empty when every
     sample was judged, so such a fold keeps the reason it always had."""
-    errored = sum(1 for v in verdicts if v.score.score is None)
+    errored = sum(1 for v in verdicts if v.status == "error")
     if not errored:
         return ""
     return f"; {errored} of {len(verdicts)} could not be judged{_causes(verdicts)}"
@@ -254,6 +275,48 @@ def _errored_clause(verdicts: Sequence[Verdict]) -> str:
 def _rendered(verdicts: Sequence[Verdict]) -> str:
     return ", ".join(
         "error" if v.score.score is None else f"{v.score.score:.6f}" for v in verdicts
+    )
+
+
+#: How the reason of a fold opens where the check did not apply to some sample.
+#: What follows it is about the samples it did apply to. (ADR 0092 §4)
+APPLIED_OPENING = "the check applied to {applied} of {samples} samples: "
+
+
+def _none_applied(verdicts: Sequence[Verdict]) -> Verdict:
+    """The fold of samples none of which was judged, at least one because the
+    check did not apply to it.
+
+    Not applicable, unless a sample errored: that one might have been the one
+    the rule was about, so the answer is still owed, and it is an error.
+    (ADR 0092 §4)
+    """
+    first = verdicts[0]
+    errored = sum(1 for v in verdicts if v.status == "error")
+    reasons = {v.reason for v in verdicts}
+    return replace(
+        first,
+        score=Score(
+            name=first.score.name,
+            score=None,
+            metadata={
+                **_folded_metadata([v for v in verdicts if v.status != "error"]),
+                "samples": len(verdicts),
+                "errored_samples": errored,
+                APPLIED_KEY: errored,
+                **_judgement_counts(verdicts),
+            },
+        ),
+        status="error" if errored else "not_applicable",
+        reason=(
+            f"the check applied to none of the {len(verdicts) - errored} samples "
+            f"that could be read{_errored_clause(verdicts)}"
+            if errored
+            else next(iter(reasons))
+            if len(reasons) == 1
+            else f"the check applied to none of the {len(verdicts)} samples"
+            f"{_each_said(verdicts)}"
+        ),
     )
 
 
@@ -284,7 +347,11 @@ def combine_samples(
       `_all_errored`. Folding must not cost the reader the diagnosis it folded;
     - with **some** samples judged and some errored, the mean's reason and the
       did-not-agree reason both close with how many could not be judged and what
-      they said, in the same form — see `_causes` (#655).
+      they said, in the same form — see `_causes` (#655);
+    - a sample the check **did not apply to** is no answer to the question and
+      is left out: the mean, the interval and the agreement are over the
+      others, and the metadata and the reason say how many those were. With no
+      sample it applied to, see `_none_applied`. (ADR 0092 §4)
 
     Metadata carries `samples`, `agreement`, `spread`, `errored_samples` and the
     raw `scores`. All numbers, so all of it crosses a boundary: the software
@@ -315,15 +382,28 @@ def combine_samples(
 
     first = verdicts[0]
     scores = [v.score.score for v in verdicts if v.score.score is not None]
+    applied = [v for v in verdicts if v.status != "not_applicable"]
+    if not scores and len(applied) < len(verdicts):
+        return _none_applied(verdicts)
     agreement = _agreement([v.status for v in verdicts])
     # Which samples the scores leave out, in sample order, so a reader can put
     # each score against its sample. Recorded only where some were judged: with
     # none, there is nothing to align. (ADR 0080 §3)
     errored_at = (
-        tuple(i for i, v in enumerate(verdicts) if v.score.score is None)
+        tuple(i for i, v in enumerate(verdicts) if v.status == "error")
         if scores
         else ()
     )
+    not_applicable_at = tuple(
+        i for i, v in enumerate(verdicts) if v.status == "not_applicable"
+    )
+    # How many the fold is over, said in the metadata and at the head of the
+    # reason, and only where it is not all of them. (ADR 0092 §4)
+    over: dict[str, object] = {}
+    opening = ""
+    if not_applicable_at:
+        over = {APPLIED_KEY: len(applied)}
+        opening = APPLIED_OPENING.format(applied=len(applied), samples=len(verdicts))
 
     def failed(reason: str, metadata: Mapping[str, object] | None = None) -> Verdict:
         return Verdict(
@@ -332,6 +412,7 @@ def combine_samples(
                 score=None,
                 metadata=dict(metadata or {}),
                 errored_at=errored_at,
+                not_applicable_at=not_applicable_at,
             ),
             threshold=first.threshold,
             tolerance=first.tolerance,
@@ -355,18 +436,18 @@ def combine_samples(
         # needs: four errors in the scores and "0.20 agree" read as a bug
         # unless something says which side an error counts on. The rule comes
         # before the count, so the samples' own words close the sentence. (#655)
-        errored = len(verdicts) - len(scores)
+        errored = len(applied) - len(scores)
         against = (
             "; an errored sample counts against agreement, never for it"
-            f"{_errored_clause(verdicts)}"
+            f"{_errored_clause(applied)}"
             if errored
             else ""
         )
         return failed(
-            f"the samples did not agree: {agreement:.2f} of them share the "
-            f"majority verdict, below the required {min_agreement:.2f} "
-            f"(scores: {_rendered(verdicts)}){against}"
-            f"{_said(verdicts, each=each)}",
+            f"{opening}the samples did not agree: {agreement:.2f} of them share "
+            f"the majority verdict, below the required {min_agreement:.2f} "
+            f"(scores: {_rendered(applied)}){against}"
+            f"{_said(applied, each=each)}",
             # The counts the fold has just computed, carried onto the verdict
             # that refuses. Without them the one check a reader most needs
             # explained — the one that errored *because* the samples disagreed —
@@ -379,6 +460,7 @@ def combine_samples(
                 "errored_samples": errored,
                 "scores": list(scores),
                 **_judgement_counts(verdicts),
+                **over,
             },
         )
 
@@ -389,18 +471,27 @@ def combine_samples(
     # after — and the Verdict refuses to exist, so a check that passes on its
     # own becomes an `error` the moment it is wrapped. (friction 31)
     mean = at_precision(fmean(scores))
-    metadata: dict[str, object] = dict(_folded_metadata(verdicts))
+    metadata: dict[str, object] = dict(_folded_metadata(applied))
     metadata.update(
         {
             "samples": len(verdicts),
             "agreement": agreement,
             "spread": max(scores) - min(scores),
-            "errored_samples": len(verdicts) - len(scores),
+            "errored_samples": len(applied) - len(scores),
             "scores": list(scores),
             **_judgement_counts(verdicts),
+            **over,
         }
     )
-    costs = _numeric(verdicts, COST_KEY)
+    # What was spent on a sample the check did not apply to was spent.
+    costs = _numeric(
+        [
+            v
+            for v in verdicts
+            if v.status != "not_applicable" or COST_KEY in v.score.metadata
+        ],
+        COST_KEY,
+    )
     if costs:
         metadata[TOTAL_COST_KEY] = sum(costs)
 
@@ -424,11 +515,12 @@ def combine_samples(
             # three times before it was measured. (ADR 0024 §6.5)
             sample_means=any(v.score.sampled or v.score.sample_means for v in verdicts),
             errored_at=errored_at,
+            not_applicable_at=not_applicable_at,
         ),
         threshold=first.threshold,
         tolerance=first.tolerance,
         status="pass" if meets(mean, first.threshold) else "fail",
-        reason=_folded_reason(verdicts, each=each),
+        reason=f"{opening}{_folded_reason(applied, each=each)}",
         assertion_id=first.assertion_id,
         floor_standard_errors=first.floor_standard_errors,
     )
@@ -445,12 +537,17 @@ def said_each_sample(verdict: Verdict) -> bool:
     reasons. Where they gave one reason the fold kept that reason alone, and
     it opens with no mean. (P-1795)"""
     samples = verdict.score.metadata.get("samples")
-    return (
-        verdict.status == "fail"
-        and isinstance(samples, int)
-        and samples >= 2
-        and verdict.reason.startswith(MEAN_OPENING.format(samples=samples))
-    )
+    if verdict.status != "fail" or not isinstance(samples, int) or samples < 2:
+        return False
+    opening = MEAN_OPENING.format(samples=samples)
+    applied = verdict.score.metadata.get(APPLIED_KEY)
+    if isinstance(applied, int):
+        # The check did not apply to every sample, and the mean is over those
+        # it did apply to. (ADR 0092 §4)
+        opening = APPLIED_OPENING.format(
+            applied=applied, samples=samples
+        ) + MEAN_OPENING.format(samples=applied)
+    return verdict.reason.startswith(opening)
 
 
 def _folded_reason(verdicts: Sequence[Verdict], *, each: bool) -> str:
@@ -740,6 +837,7 @@ class Repeated(AssertionBase):
                 # document would forget it. (ADR 0024 §6.5)
                 sample_means=combined.score.sample_means,
                 errored_at=combined.score.errored_at,
+                not_applicable_at=combined.score.not_applicable_at,
             ),
             threshold=combined.threshold,
             tolerance=combined.tolerance,
@@ -850,7 +948,9 @@ def fold_judgements(
     Averaging all M would produce a document that looks like a replay, carries
     the same field names, and measures something else. Where no judgement of an
     answer returned a score, that answer is unjudged and contributes its first
-    errored verdict, which is the existing rule. (ADR 0024 §5.5)
+    errored verdict, which is the existing rule. (ADR 0024 §5.5) A judge never
+    says a check does not apply; a check of somebody else's that is asked here
+    may, and an answer none of whose judgements errored is then that.
 
     **Metadata, never the `Score` fields.** `compare()` reads `sample_min` and
     `sample_max` as the baseline's noise floor; the judge's range must not reach
@@ -875,7 +975,10 @@ def fold_judgements(
     if not judgements or any(not answer for answer in judgements):
         raise ValueError("fold_judgements needs at least one judgement per answer")
     chosen = [
-        next((v for v in answer if v.score.score is not None), answer[0])
+        next(
+            (v for v in answer if v.score.score is not None),
+            next((v for v in answer if v.status == "error"), answer[0]),
+        )
         for answer in judgements
     ]
     folded = combine_samples(chosen, min_agreement=min_agreement)
@@ -884,7 +987,7 @@ def fold_judgements(
     metadata: dict[str, object] = dict(folded.score.metadata)
     metadata["judge_samples"] = count
     metadata["judge_errored"] = sum(
-        1 for answer in judgements for v in answer if v.score.score is None
+        1 for answer in judgements for v in answer if v.status == "error"
     )
     widest: tuple[float, float, int] | None = None
     for position, answer in enumerate(judgements, start=1):
@@ -946,7 +1049,9 @@ def counted(verdict: Verdict, at_least: tuple[int, int]) -> Verdict:
     `Score`'s interval is left empty: its samples are means on another scale,
     and `compare` would read them as the count's noise floor. They stay in
     `scores`. A judgement that could not judge is not in favour, and the
-    share is over n all the same.
+    share is over n all the same. One that said the check does not apply is no
+    vote, so the share is over n without it, against the same k/n: the verdict
+    is judged where the rule applied, as any fold is. (ADR 0092 §4)
 
     A verdict in error stays in error, with k/n as its threshold and the
     same keys, so a reader of the document sees what it would have been held
@@ -995,8 +1100,9 @@ def counted(verdict: Verdict, at_least: tuple[int, int]) -> Verdict:
                 "repeats"
             ),
         )
-    share = at_precision(favour / n)
-    unjudged = n - judgements
+    asked = n - _count(verdict, NOT_APPLICABLE_KEY)
+    share = at_precision(favour / asked)
+    unjudged = asked - judgements
     return replace(
         verdict,
         score=Score(
@@ -1011,8 +1117,8 @@ def counted(verdict: Verdict, at_least: tuple[int, int]) -> Verdict:
         threshold=threshold,
         status="pass" if meets(share, threshold) else "fail",
         reason=(
-            f"{favour} of {n} judgements reached {verdict.threshold:g}, at "
-            f"least {k} needed"
+            f"{favour} of {asked} judgements reached {verdict.threshold:g}, at "
+            f"least {k}{f' of {n}' if asked != n else ''} needed"
             + (f", {unjudged} could not be judged" if unjudged else "")
             + f"; {verdict.reason}"
         ),

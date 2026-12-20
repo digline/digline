@@ -42,7 +42,7 @@ the planned call count before the first call, and it **refuses under
 `--collect-only`**: a command whose job is to list test names must never be able
 to spend a hundred model calls.
 
-## The four states
+## The five states
 
 | digline | pytest |
 |---|---|
@@ -50,6 +50,7 @@ to spend a hundred model calls.
 | got worse | **FAILED** |
 | could not be judged | **ERROR** — an error is neither green nor a regression |
 | suspended | **SKIPPED**, with the reason the suite declared |
+| does not apply to the case | **SKIPPED**, with the verdict's own reason |
 
 The suspension is the one digline state an exit code cannot express: it never
 fails, so it disappears into `0`. pytest has had a state for *a decision rather
@@ -60,7 +61,8 @@ comparison would make `digline compare` exit `1` or `2` and the session would
 otherwise end `0`, it ends `1`, and the summary says why, one line per suite:
 `eval/suite.py: digline exits 2, so this session does not end green.` That
 covers what fails no row: a pinned file that drifted, and a run that judged
-nothing because every case it measures is suspended. There is no flag. A
+nothing because every case it measures is suspended, or because no check
+applied to any. There is no flag. A
 status that is already not `0` is left as it is. pytest's own summary line at
 the bottom can stay green, because it counts the rows' outcomes and not the
 exit status: read the exit code, and the digline line above it says why.

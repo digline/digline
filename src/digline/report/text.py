@@ -146,6 +146,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "runtally.unjudged": "cases not judged",
         "runtally.suspended": "cases set aside",
         "runtally.asked_nothing": "cases asked no check",
+        "runtally.not_applicable": "checks that did not apply",
         "answer.question": "Did it get worse?",
         "answer.yes": "Yes",
         "answer.no": "No",
@@ -281,6 +282,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.unpaired.state.pass.unscored": "passing with no score",
         "fact.unpaired.state.fail.unscored": "failing with no score",
         "fact.unpaired.state.error.unscored": "in error with no score",
+        "fact.unpaired.state.not_applicable.unscored": "not applicable",
         # Straight after the `worse` clauses, because it qualifies them: a
         # gate measured over a different number of cases was not compared at
         # all, so "Nothing got worse" is an answer about the checks that
@@ -308,6 +310,13 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Every case this suite measures is an answer awaiting a person's "
             "verdict, and none of those is in a gate, so nothing was judged and "
             "this run cannot say whether anything got worse."
+        ),
+        # And where it is that no check applied: each one read its answer and
+        # found nothing its rule is about. (ADR 0092 §5)
+        "fact.nothing_judged.not_applicable": (
+            "No check applied to any of the cases this suite measures, so "
+            "nothing was judged and this run cannot say whether anything got "
+            "worse."
         ),
         # The line a pytest session prints for a suite digline did not say green
         # for, named the way the session names that suite's rows. The code is
@@ -642,17 +651,55 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "nothing of what its cases expected."
         ),
         "detail.expectation_changed": " The case's expectation changed.",
-        # An `EachStep`'s rule that applied in the reference and to no step
-        # here: green or not, it checked nothing. (ADR 0091 §5)
+        # A check judged in the reference that does not apply in this run: it
+        # checked nothing here, and where it failed in the reference the
+        # failure is gone and not mended, so the name says it failed. And the
+        # inverse. (ADR 0091 §5, ADR 0092 §7)
         "fact.stopped_applying.one": (
-            "The rule of 1 check applied to a step in the reference and to none "
-            "in this run: {names}. It checked nothing here."
+            "1 check stopped applying: {names}. It was judged in the reference, "
+            "and checked nothing in this run."
         ),
         "fact.stopped_applying.many": (
-            "The rules of {count} checks applied to a step in the reference and "
-            "to none in this run: {names}. They checked nothing here."
+            "{count} checks stopped applying: {names}. They were judged in the "
+            "reference, and checked nothing in this run."
         ),
-        "detail.stopped_applying": " Its rule applied to no step in this run.",
+        "fact.stopped_applying.failed": "{name} (failed in the reference)",
+        "fact.started_applying.one": (
+            "1 check started applying: {names}. It did not apply in the reference."
+        ),
+        "fact.started_applying.many": (
+            "{count} checks started applying: {names}. They did not apply in the "
+            "reference."
+        ),
+        "detail.not_applicable": "Not applicable.",
+        "detail.not_applicable.both": "Does not apply, here or in the reference.",
+        "detail.stopped_applying.pass": (
+            "Stopped applying: it passed in the reference at {before}, and does "
+            "not apply here."
+        ),
+        "detail.stopped_applying.fail": (
+            "Stopped applying: it failed in the reference at {before}, and does "
+            "not apply here. The failure is gone because the case no longer "
+            "reaches the rule, not because the rule is kept."
+        ),
+        "detail.started_applying.pass": (
+            "Started applying: it did not apply in the reference, and passes "
+            "here at {now}."
+        ),
+        "detail.started_applying.fail": (
+            "Started applying: it did not apply in the reference, and fails here "
+            "at {now}."
+        ),
+        "detail.new.not_applicable": "New here, and it does not apply.",
+        # An aggregate with a figure on one side alone. (ADR 0092 §7)
+        "detail.not_compared.not_applicable.run": (
+            "Not compared: the check it counts applied to no case in this run, "
+            "and the reference's figure is {before}."
+        ),
+        "detail.not_compared.not_applicable.reference": (
+            "Not compared: the check it counts applied to no case in the "
+            "reference, and this run's figure is {now}."
+        ),
         "diff.detail.expectation_changed": (
             " The case's expectation changed between the two runs."
         ),
@@ -954,6 +1001,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "denominator.reviewed_excluded.many": "{count} reviewed answers",
         "denominator.not_asked_excluded.one": "1 case not asked this check",
         "denominator.not_asked_excluded.many": "{count} cases not asked this check",
+        "denominator.not_applicable_excluded.one": "1 not applicable",
+        "denominator.not_applicable_excluded.many": "{count} not applicable",
         "denominator.errored_counted.one": (
             "1 could not be judged and counts as not passed."
         ),
@@ -968,6 +1017,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         # shared: they mean the same thing with or without a reference.
         "section.failed": "What did not meet its threshold",
         "section.passed": "What met its threshold",
+        "section.not_applicable": "What did not apply",
         "section.regressions": "What got worse",
         "section.unjudged": "What could not be judged",
         "section.suspended": "What is set aside",
@@ -1009,6 +1059,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "agreement.revised.many": " {count} answers were revised between the two.",
         "agreement.unjudged.one": " 1 answer could not be judged on it.",
         "agreement.unjudged.many": " {count} answers could not be judged on it.",
+        "agreement.not_applicable.one": " It did not apply to 1 answer.",
+        "agreement.not_applicable.many": " It did not apply to {count} answers.",
         "agreement.ready.one": (
             "Held out: {agree} of {judged} verdicts agree after review, check by "
             "check; 1 held-in answer served the tuning and is not counted here."
@@ -1161,6 +1213,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{case} · {check}: {before} → {after}, toward neither: one side could "
             "not be judged."
         ),
+        "rubric.change.neither.not_applicable": (
+            "{case} · {check}: {before} → {after}, toward neither: on one side "
+            "the check did not apply."
+        ),
+        "rubric.status.not_applicable": "not applicable",
         "rubric.status.pass": "passed",
         "rubric.status.fail": "failed",
         "rubric.status.error": "could not be judged",
@@ -1205,6 +1262,27 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "detail.causes": (
             " Cases: {added} added, {removed} removed, {errored_now} not judged "
             "in this run, {errored_before} not judged in the reference."
+        ),
+        "detail.causes.not_applicable": (
+            " Not applicable: {now} in this run, {before} in the reference."
+        ),
+        # A pass a run before 1.11 recorded where the rule applied to no step:
+        # its figure counted it, and it is read as not applicable. (ADR 0092 §9)
+        "detail.causes.unapplied.reference.one": (
+            " The reference's figure counted as passed 1 case the check did not "
+            "apply to, as digline recorded it before 1.11."
+        ),
+        "detail.causes.unapplied.reference.many": (
+            " The reference's figure counted as passed {count} cases the check "
+            "did not apply to, as digline recorded them before 1.11."
+        ),
+        "detail.causes.unapplied.run.one": (
+            " This run's figure counted as passed 1 case the check did not apply "
+            "to, as digline recorded it before 1.11."
+        ),
+        "detail.causes.unapplied.run.many": (
+            " This run's figure counted as passed {count} cases the check did "
+            "not apply to, as digline recorded them before 1.11."
         ),
         # Why a moved count was not recounted. (ADR 0078 §3)
         "detail.uncounted.unlabelled_reference": (
@@ -1498,6 +1576,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "diff.breakdown.one_side.many": "{count} present in only one run",
         "diff.breakdown.errored.one": "1 could not be judged",
         "diff.breakdown.errored.many": "{count} could not be judged",
+        "diff.breakdown.not_applicable.one": "1 did not apply in one run",
+        "diff.breakdown.not_applicable.many": "{count} did not apply in one run",
         "diff.overlap.one": (
             "1 difference sits inside both runs' observed intervals, so no "
             "claim can be made about it."
@@ -1543,6 +1623,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "diff.detail.only": "Checked in {run} only.",
         "diff.detail.errored": "The check could not run in {run}.",
         "diff.detail.errored.both": "The check could not run in either run.",
+        "diff.detail.not_applicable": (
+            "Does not apply in {run}; {other_run} {word} it at {score}."
+        ),
+        "diff.detail.not_applicable.both": "Does not apply in either run.",
+        "diff.detail.word.pass": "passes",
+        "diff.detail.word.fail": "fails",
         "diff.section.differ": "What the two runs answered differently",
         "diff.section.same": "What the two runs agree on",
         "view.title.runs": "Runs — {suite}",
@@ -2533,6 +2619,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "judged.calibration.unjudged": (
             "; the calibration case {case} could not be judged"
         ),
+        "judged.calibration.not_applicable": (
+            "; the check does not apply to the calibration case {case}"
+        ),
         "judged.calibration.none": (
             "; this suite declares no calibration case, and a judge that has "
             "lost its scale reads as perfectly repeatable"
@@ -2847,6 +2936,44 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{where} is in the reference and was not checked here."
         ),
         "explain.check.errored": "{where} could not be judged.",
+        "explain.check.not_applicable": (
+            "{where} does not apply, so it checked nothing there."
+        ),
+        "explain.check.stopped_applying.pass": (
+            "{where} stopped applying: it passed in the reference at {before}, "
+            "and does not apply here."
+        ),
+        "explain.check.stopped_applying.fail": (
+            "{where} stopped applying: it failed in the reference at {before}, "
+            "and does not apply here. The failure is gone because the case no "
+            "longer reaches the rule, not because the rule is kept."
+        ),
+        "explain.check.started_applying.pass": (
+            "{where} started applying: it did not apply in the reference, and "
+            "passes here at {now}."
+        ),
+        "explain.check.started_applying.fail": (
+            "{where} got worse: it did not apply in the reference, and fails "
+            "here at {now}."
+        ),
+        "explain.check.not_compared.run": (
+            "{where} was not compared: the check it counts applied to no case in "
+            "this run, and the reference's figure is {before}."
+        ),
+        "explain.check.not_compared.reference": (
+            "{where} was not compared: the check it counts applied to no case in "
+            "the reference, and this run's figure is {now}."
+        ),
+        "explain.tally.not_applicable.one": (
+            "1 check did not apply to its case. It neither passed nor failed."
+        ),
+        "explain.tally.not_applicable.many": (
+            "{count} checks did not apply to their cases. They neither passed "
+            "nor failed."
+        ),
+        "explain.tally.not_applicable.all": (
+            "No check applied to any case, so nothing was judged."
+        ),
         "explain.check.failing": "{where} is under its bar at {now}.",
         "explain.check.contradicted.no": (
             "{where} passed at {now}, and a person said no to the answer: the "
@@ -3158,6 +3285,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "runtally.unjudged": "casi non giudicati",
         "runtally.suspended": "casi messi da parte",
         "runtally.asked_nothing": "casi a cui nessun controllo è posto",
+        "runtally.not_applicable": "controlli che non si applicano",
         "answer.question": "È peggiorato?",
         "answer.yes": "Sì",
         "answer.no": "No",
@@ -3272,6 +3400,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "fact.unpaired.state.pass.unscored": "superato senza punteggio",
         "fact.unpaired.state.fail.unscored": "non superato senza punteggio",
         "fact.unpaired.state.error.unscored": "in errore senza punteggio",
+        "fact.unpaired.state.not_applicable.unscored": "non applicabile",
         "fact.denominator_moved.one": (
             "1 controllo di run è stato misurato su un numero di casi diverso "
             "dal riferimento: non è un confronto."
@@ -3290,6 +3419,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Ogni caso che questa suite misura è una risposta in attesa del "
             "verdetto di una persona, e nessuna è in un gate: nulla è stato "
             "giudicato e questa run non può dire se qualcosa è peggiorato."
+        ),
+        "fact.nothing_judged.not_applicable": (
+            "Nessun controllo si applica ai casi che questa suite misura: nulla "
+            "è stato giudicato e questa run non può dire se qualcosa è "
+            "peggiorato."
         ),
         "fact.session_not_green": (
             "{suite}: digline esce con {code}, quindi questa sessione non "
@@ -3561,17 +3695,50 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "detail.expectation_changed": " L'attesa del caso è cambiata.",
         "fact.stopped_applying.one": (
-            "La regola di 1 controllo si applicava a un passo nel riferimento e "
-            "a nessuno in questa esecuzione: {names}. Qui non ha controllato "
-            "nulla."
+            "1 controllo ha smesso di applicarsi: {names}. Nel riferimento era "
+            "giudicato, e in questa esecuzione non ha controllato nulla."
         ),
         "fact.stopped_applying.many": (
-            "Le regole di {count} controlli si applicavano a un passo nel "
-            "riferimento e a nessuno in questa esecuzione: {names}. Qui non "
-            "hanno controllato nulla."
+            "{count} controlli hanno smesso di applicarsi: {names}. Nel "
+            "riferimento erano giudicati, e in questa esecuzione non hanno "
+            "controllato nulla."
         ),
-        "detail.stopped_applying": (
-            " La sua regola non si è applicata a nessun passo in questa esecuzione."
+        "fact.stopped_applying.failed": "{name} (fallito nel riferimento)",
+        "fact.started_applying.one": (
+            "1 controllo ha cominciato ad applicarsi: {names}. Nel riferimento "
+            "non si applicava."
+        ),
+        "fact.started_applying.many": (
+            "{count} controlli hanno cominciato ad applicarsi: {names}. Nel "
+            "riferimento non si applicavano."
+        ),
+        "detail.not_applicable": "Non applicabile.",
+        "detail.not_applicable.both": "Non si applica, né qui né nel riferimento.",
+        "detail.stopped_applying.pass": (
+            "Ha smesso di applicarsi: nel riferimento passava a {before}, e qui "
+            "non si applica."
+        ),
+        "detail.stopped_applying.fail": (
+            "Ha smesso di applicarsi: nel riferimento falliva a {before}, e qui "
+            "non si applica. Il fallimento non c'è più perché il caso non "
+            "raggiunge più la regola, non perché la regola sia rispettata."
+        ),
+        "detail.started_applying.pass": (
+            "Ha cominciato ad applicarsi: nel riferimento non si applicava, e "
+            "qui passa a {now}."
+        ),
+        "detail.started_applying.fail": (
+            "Ha cominciato ad applicarsi: nel riferimento non si applicava, e "
+            "qui fallisce a {now}."
+        ),
+        "detail.new.not_applicable": "Nuovo qui, e non si applica.",
+        "detail.not_compared.not_applicable.run": (
+            "Non confrontato: il controllo che conta non si applica a nessun "
+            "caso in questa esecuzione, e la cifra del riferimento è {before}."
+        ),
+        "detail.not_compared.not_applicable.reference": (
+            "Non confrontato: il controllo che conta non si applicava a nessun "
+            "caso nel riferimento, e la cifra di questa esecuzione è {now}."
         ),
         "diff.detail.expectation_changed": (
             " L'attesa del caso è cambiata fra i due run."
@@ -3842,6 +4009,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "denominator.not_asked_excluded.many": (
             "{count} casi a cui il controllo non è posto"
         ),
+        "denominator.not_applicable_excluded.one": "1 non applicabile",
+        "denominator.not_applicable_excluded.many": "{count} non applicabili",
         "denominator.errored_counted.one": (
             "1 non giudicabile, contato come non passato."
         ),
@@ -3853,6 +4022,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "scope.run": "intera esecuzione",
         "section.failed": "Che cosa non ha raggiunto la soglia",
         "section.passed": "Che cosa ha raggiunto la soglia",
+        "section.not_applicable": "Che cosa non si applica",
         "section.regressions": "Che cosa è peggiorato",
         "section.unjudged": "Che cosa non è stato possibile giudicare",
         "section.suspended": "Che cosa è messo da parte",
@@ -3897,6 +4067,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "agreement.unjudged.many": (
             " {count} risposte non hanno potuto essere giudicate."
         ),
+        "agreement.not_applicable.one": " Non si applica a 1 risposta.",
+        "agreement.not_applicable.many": " Non si applica a {count} risposte.",
         "agreement.ready.one": (
             "Tenute da parte: {agree} verdetti su {judged} d'accordo dopo la "
             "revisione, controllo per controllo; 1 risposta usata per la messa a "
@@ -4059,6 +4231,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{case} · {check}: {before} → {after}, verso nessuna delle due: un "
             "lato non ha potuto essere giudicato."
         ),
+        "rubric.change.neither.not_applicable": (
+            "{case} · {check}: {before} → {after}, verso nessuna delle due: su un "
+            "lato il controllo non si applica."
+        ),
+        "rubric.status.not_applicable": "non applicabile",
         "rubric.status.pass": "passato",
         "rubric.status.fail": "fallito",
         "rubric.status.error": "non giudicato",
@@ -4100,6 +4277,26 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             " Casi: {added} aggiunti, {removed} tolti, {errored_now} non "
             "giudicati in questa esecuzione, {errored_before} non giudicati nel "
             "riferimento."
+        ),
+        "detail.causes.not_applicable": (
+            " Non applicabili: {now} in questa esecuzione, {before} nel riferimento."
+        ),
+        "detail.causes.unapplied.reference.one": (
+            " La cifra del riferimento contava come passato 1 caso a cui il "
+            "controllo non si applica, come digline lo registrava prima della 1.11."
+        ),
+        "detail.causes.unapplied.reference.many": (
+            " La cifra del riferimento contava come passati {count} casi a cui il "
+            "controllo non si applica, come digline li registrava prima della 1.11."
+        ),
+        "detail.causes.unapplied.run.one": (
+            " La cifra di questa esecuzione contava come passato 1 caso a cui il "
+            "controllo non si applica, come digline lo registrava prima della 1.11."
+        ),
+        "detail.causes.unapplied.run.many": (
+            " La cifra di questa esecuzione contava come passati {count} casi a "
+            "cui il controllo non si applica, come digline li registrava prima "
+            "della 1.11."
         ),
         "detail.uncounted.unlabelled_reference": (
             " Il riferimento non registra etichette, quindi i casi giudicati da "
@@ -4390,6 +4587,10 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "diff.breakdown.one_side.many": ("{count} presenti in una sola esecuzione"),
         "diff.breakdown.errored.one": "1 non è stato possibile giudicarlo",
         "diff.breakdown.errored.many": ("{count} non è stato possibile giudicarli"),
+        "diff.breakdown.not_applicable.one": "1 non si applica in una delle due",
+        "diff.breakdown.not_applicable.many": (
+            "{count} non si applicano in una delle due"
+        ),
         "diff.overlap.one": (
             "1 differenza ricade dentro gli intervalli osservati di entrambe "
             "le esecuzioni: non se ne può affermare nulla."
@@ -4443,6 +4644,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "diff.detail.errored.both": (
             "Il controllo non ha potuto essere eseguito in nessuna delle due."
         ),
+        "diff.detail.not_applicable": (
+            "Non si applica in {run}; in {other_run} {word} a {score}."
+        ),
+        "diff.detail.not_applicable.both": "Non si applica in nessuna delle due.",
+        "diff.detail.word.pass": "passa",
+        "diff.detail.word.fail": "fallisce",
         "diff.section.differ": (
             "Che cosa le due esecuzioni hanno risposto in modo diverso"
         ),
@@ -5462,6 +5669,9 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "judged.calibration.unjudged": (
             "; il caso di calibrazione {case} non è stato possibile giudicarlo"
         ),
+        "judged.calibration.not_applicable": (
+            "; il controllo non si applica al caso di calibrazione {case}"
+        ),
         "judged.calibration.none": (
             "; questa suite non dichiara un caso di calibrazione, e un giudice "
             "che ha perso la sua scala risulta perfettamente ripetibile"
@@ -5764,6 +5974,47 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{where} è nel riferimento e qui non è stato controllato."
         ),
         "explain.check.errored": "{where} non è stato valutato.",
+        "explain.check.not_applicable": (
+            "{where} non si applica, quindi lì non ha controllato nulla."
+        ),
+        "explain.check.stopped_applying.pass": (
+            "{where} ha smesso di applicarsi: nel riferimento passava a "
+            "{before}, e qui non si applica."
+        ),
+        "explain.check.stopped_applying.fail": (
+            "{where} ha smesso di applicarsi: nel riferimento falliva a "
+            "{before}, e qui non si applica. Il fallimento non c'è più perché il "
+            "caso non raggiunge più la regola, non perché la regola sia "
+            "rispettata."
+        ),
+        "explain.check.started_applying.pass": (
+            "{where} ha cominciato ad applicarsi: nel riferimento non si "
+            "applicava, e qui passa a {now}."
+        ),
+        "explain.check.started_applying.fail": (
+            "{where} è peggiorato: nel riferimento non si applicava, e qui "
+            "fallisce a {now}."
+        ),
+        "explain.check.not_compared.run": (
+            "{where} non è stato confrontato: il controllo che conta non si "
+            "applica a nessun caso in questa esecuzione, e la cifra del "
+            "riferimento è {before}."
+        ),
+        "explain.check.not_compared.reference": (
+            "{where} non è stato confrontato: il controllo che conta non si "
+            "applicava a nessun caso nel riferimento, e la cifra di questa "
+            "esecuzione è {now}."
+        ),
+        "explain.tally.not_applicable.one": (
+            "1 controllo non si applica al suo caso. Non è passato e non è fallito."
+        ),
+        "explain.tally.not_applicable.many": (
+            "{count} controlli non si applicano ai loro casi. Non sono passati e "
+            "non sono falliti."
+        ),
+        "explain.tally.not_applicable.all": (
+            "Nessun controllo si applica a nessun caso: nulla è stato giudicato."
+        ),
         "explain.check.failing": "{where} è sotto la sua soglia, a {now}.",
         "explain.check.contradicted.no": (
             "{where} è promosso a {now}, e una persona ha detto no alla "

@@ -109,10 +109,10 @@ class EachStep[S](AssertionBase):
     metadata counts `steps_checked` and `steps_not_applicable`, and a failure
     names `first_failed_step`, the index of the first step that broke it.
 
-    **A rule that applied to no step passes, and `steps_checked` is 0**: it
-    fails on a step that breaks it, and here there was none to break it. With
-    `must_apply=True` the same case is a failure, for a suite whose every case
-    has to reach the step the rule is about.
+    **A rule that applied to no step is `not_applicable`**: it was neither kept
+    nor broken, so the case is in no count of what passed, and `steps_checked`
+    is 0. With `must_apply=True` the same case is a failure, for a suite whose
+    every case has to reach the step the rule is about. (ADR 0092)
 
     `name` is **mandatory and has no default**, unlike the other checks on the
     steps. A function has no content an identity can read, so two rules under
@@ -121,7 +121,7 @@ class EachStep[S](AssertionBase):
 
     `when` and `rule` return a `bool` and nothing else. A function that forgot
     its `return` gives `None`, and read as false it would be a rule that never
-    applies, which passes: it is an `error` instead.
+    applies, which no reader would question: it is an `error` instead.
 
     Read from the response's `steps` alone, as `MaxSteps` is. A call reported
     without its tool's name stops the reading there: a violation before it
@@ -207,12 +207,15 @@ class EachStep[S](AssertionBase):
                 "is decided by a name nobody reported"
             )
         if not checked:
-            return self._graded(
-                0.0 if self.must_apply else 1.0,
-                f"the rule applied to none of the {len(steps)} step(s)"
-                + (", and must_apply asks that it apply" if self.must_apply else "")
-                + ": nothing was checked",
-                metadata=metadata,
+            none = f"the rule applied to none of the {len(steps)} step(s)"
+            if self.must_apply:
+                return self._graded(
+                    0.0,
+                    f"{none}, and must_apply asks that it apply: nothing was checked",
+                    metadata=metadata,
+                )
+            return self._not_applicable(
+                f"{none}: nothing was checked", metadata=metadata
             )
         return self._graded(
             1.0,

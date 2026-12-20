@@ -957,13 +957,10 @@ a target adds to a step and a run does not record is not here.
 - **One verdict for the case.** It fails where one step broke the rule.
   `Score.metadata` holds `steps_checked`, `steps_not_applicable` and, on a
   failure, `first_failed_step`, the index of the first step that broke it.
-- **Where the rule applied to no step the check passes**, and
-  `steps_checked` is 0. With `must_apply=True` it fails.
-- **`compare` says when a rule stopped applying**: it applied to a step in the
-  reference and to none in the run. The outcome stays `unchanged` and no exit
-  code moves. In `--json`, `rules_stopped_applying` counts them and each row
-  of `--json full` carries `stopped_applying`; in Python,
-  `Comparison.rules_stopped_applying` and `AssertionDelta.stopped_applying`.
+- **Where the rule applied to no step the check is
+  [`not_applicable`](#a-check-that-does-not-apply)**, and `steps_checked` is 0.
+  With `must_apply=True` it fails. Before 1.11 it passed, and a run written
+  then is read as this one is.
 - **An error, never a pass**, where the response reports no steps, where `when`
   or `rule` returns something other than a `bool` (a function that forgot its
   `return`), and where a call reported without its tool's name comes before
@@ -2214,7 +2211,8 @@ Suite(
   not pass, and a rate that rose because a case stopped being judged would be a figure
   improved by doing less. The reason says how many.
 - **Left out, as for `Accuracy`**, and named beside the figure: a suspended case, a
-  canary, a calibration case and a reviewed answer.
+  canary, a calibration case and a reviewed answer. And a case the check
+  [does not apply](#a-check-that-does-not-apply) to, which neither passed nor failed.
 - **The count is `considered`**, with `passed`, `not_passed` and `errored_counted`
   beside it and no matrix cells. A reference counted over another number of cases is
   not compared with it, in either direction: *measured over 12 cases here and 10 in the
@@ -2465,7 +2463,8 @@ class MaxWords(AssertionBase):
         return self._binary(words <= self.limit, f"{words} words (limit {self.limit})")
 ```
 
-`AssertionBase` gives three exits: `_error(reason)`, `_binary(ok, reason)`,
+`AssertionBase` gives four exits: `_error(reason)`,
+`_not_applicable(reason, metadata=...)`, `_binary(ok, reason)` and
 `_graded(value, reason, metadata=...)`, plus `_accept(output)` which applies
 `accepts`. **Threshold and tolerance are excluded from the identity**: they are
 *how* you judge, not *what* you check, so raising a threshold leaves the
@@ -3406,7 +3405,8 @@ that is not a verdict on the suite.
   `nothing_judged` and `unjudged_cases` both read. A case asked no check,
   as when every check reads a key of `expect` the case does not declare,
   holds no verdict: it is judged, and it is not one that could not be, but
-  a run of such cases only still judged nothing. Before
+  a run of such cases only still judged nothing. So is a case whose every check
+  does not apply, and a run of nothing else judged nothing either. Before
   1.6.0, a `pass` beside an `error` made a case judged for
   `nothing_judged` and unjudged for `unjudged_cases`, so a run whose judge
   was down on every case exited `0` from `digline run` while its headline
@@ -4290,7 +4290,7 @@ half of the classification's bookkeeping and stays internal.
 ## What `--json` promises
 
 `digline compare --json` and `digline run --json` print an object whose first
-key is `output_version`, currently `8`. It is bumped when the shape changes and
+key is `output_version`, currently `9`. It is bumped when the shape changes and
 is **not** `SCHEMA_VERSION`: that one versions documents already on disk and
 comes with migrations, because a run file written last month must still be
 readable. This one versions what a pipeline parses on stdout today, where
@@ -4306,6 +4306,26 @@ otherwise go on parsing it and be wrong in silence, with the version unchanged.
 boolean whose meaning moves is a bump as well. The version does not cover a
 word in a vocabulary changing, such as an outcome or a kind a consumer matches
 on: the value is still a string.
+
+**Version 9 comes with a third outcome**, a check that
+[does not apply](#a-check-that-does-not-apply) to its case, and changes what
+existing keys hold because of it. No key is renamed or removed.
+- `status` in a run document may be `not_applicable`, and its `score` is then
+  `null`. Under 8 a `null` score was always an `error`;
+- `outcome` on a delta of which one side does not apply is `unchanged`, with
+  `delta` `null`, or `regressed` where the check started applying and fails;
+- `stopped_applying`, and `rules_stopped_applying` on the headline, are read
+  from that outcome. They are true for any check, and for one that failed in
+  the reference as for one that passed. Under 8 they read an `EachStep`'s pass
+  alone;
+- an aggregate's `considered`, and the rate over it, leave out the cases the
+  check did not apply to. Under 8 an `EachStep` that applied to no step was
+  counted as passed.
+
+It adds `started_applying` and `rules_started_applying`, the inverse, and
+`not_applicable` on a check's agreement row in `explain --json` and on `diff
+--json`'s `counts`
+([ADR 0092](adr/0092-not-applicable-a-third-outcome.md) §8).
 
 **Version 8 changes what `outcome` holds on an aggregate's delta whose count
 moved.** Where both documents record what it needs, such a delta is compared on
@@ -4538,7 +4558,8 @@ what each tool returns.
 ## Verdicts and comparison
 
 `Verdict(score, threshold, status, reason, tolerance, *, assertion_id)` with
-`status` in `"pass" | "fail" | "error"`. `passed` is derived. It is not possible
+`status` in `"pass" | "fail" | "error" | "not_applicable"`. `passed` is
+derived, and true for a `pass` alone. It is not possible
 to build one that contradicts itself: a `status` disagreeing with
 `score >= threshold` is refused. `assertion_id` is keyword-only and has no
 default. An empty one is refused with `UnidentifiedVerdictError`, which is in
@@ -4574,13 +4595,20 @@ arguments, a **`Verdict`** has three fields more:
   name whose types differ or are not recorded
   ([rejudge](rejudge.md#a-round-on-the-reviewed-answers-alone-reviewed);
   ADR 0067 §1 (d)).
+- `recorded_pass`: `None`, except on a verdict read from a document that an
+  earlier digline wrote as a `pass` and that is read as `not_applicable`
+  ([below](#a-check-that-does-not-apply)). It is a `RecordedPass`, with the
+  two fields of the pass that a `not_applicable` verdict cannot hold:
+  `samples`, how many, and `sample_means`. Writing the verdict back writes the
+  pass it was read from, byte for byte. Nothing compares on it.
 
 A verdict's **`Score`**, `verdict.score`, carries:
 
 - `name`: the check's name, never empty. It is what a table of results heads
   a column with. On a projected run it is a token.
 - `score`: the number, between 0 and 1, or `None` when there is no score. A
-  `None` is never a pass: the verdict that carries it is `error`.
+  `None` is never a pass: the verdict that carries it is `error` or
+  `not_applicable`.
 - `metadata`: what the assertion measured
   ([the keys sampling adds](#what-the-numbers-mean)).
 - `samples`, `sample_min` and `sample_max`: the per-sample scores and the
@@ -4589,6 +4617,54 @@ A verdict's **`Score`**, `verdict.score`, carries:
 - `sample_means`: `True` when each of `samples` is itself a mean of
   judgements, as when a sampled suite runs a `Repeated` check. Never declared:
   the fold stamps it, and only together with `samples`.
+- `errored_at` and `not_applicable_at`: the samples the scores leave out,
+  counted from 0, because they could not be judged or because the check did not
+  apply to them. Empty with one sample.
+
+### A check that does not apply
+
+A check may answer that it **does not apply** to a case: it read everything it
+needs and found nothing its rule is about. Its status is `not_applicable`, with
+no score and a mandatory reason. It did not pass and it did not fail, and it is
+not an `error`: nothing went wrong. Of the checks digline ships, `EachStep`
+says it. A check of yours says it with
+[`_not_applicable(reason)`](#custom-assertions). From 1.11.0
+([ADR 0092](adr/0092-not-applicable-a-third-outcome.md)).
+
+- **An aggregate leaves the case out**, under `not_applicable_excluded`. Where
+  the check applied to no case at all, the aggregate is `not_applicable` too
+  and moves no exit code. Where it had no case to count and one of them could
+  not be judged, or has no label, it is the `error` it always was.
+- **In a case sampled several times** the verdict is judged on the samples the
+  check applied to. `applied_samples` in the metadata says how many they were,
+  beside `samples`, and so does the reason. Where it applied to none the
+  verdict is `not_applicable`, or an `error` if one of them errored.
+- **A run in which nothing applied exits 2**, and `promote` refuses it: it
+  judged nothing.
+- **On a reviewed answer** it neither agrees with the person nor contradicts
+  them.
+
+`compare` never reads it as a movement:
+
+| Reference | Run | `outcome` | Exit |
+|---|---|---|---|
+| `pass` | `not_applicable` | `unchanged`, and the headline names the check that stopped applying | 0 |
+| `fail` | `not_applicable` | `unchanged`, never `improved`, and the headline says it failed in the reference | 0 |
+| `not_applicable` | `pass` | `unchanged`, and the headline names the check that started applying | 0 |
+| `not_applicable` | `fail` | `regressed` | 1 |
+| `not_applicable` | `not_applicable` | `unchanged` | 0 |
+
+An `error` on either side is `errored`, as always. An aggregate that is
+`not_applicable` on one side alone is `not_compared`. In Python the two facts
+are `AssertionDelta.stopped_applying` and `started_applying`, and
+`Comparison.rules_stopped_applying` and `rules_started_applying` list the rows.
+`--json` carries them under the same names.
+
+**A run written before 1.11** recorded an `EachStep` that applied to no step as
+a `pass` with `steps_checked: 0`. It is read as `not_applicable`, and
+`digline migrate` rewrites nothing of it. So a `PassRate` over the check can
+change value with no change in the system, and the comparison says how many
+cases the older figure had counted as passed.
 
 `compare(run, baseline) -> Comparison` returns one `AssertionDelta` per verdict,
 with outcome `regressed`, `improved`, `unchanged`, `new`, `missing`, `errored`
@@ -4630,8 +4706,11 @@ decides `outcome` as any delta's score does: a flip on each side's threshold,
 then the tolerance, then the sign. So a drop there reads `regressed` and
 exits 1. A flip from `pass` to `fail` over the whole runs still reads
 `regressed`, with `common` beside it. `causes`, a `Causes(added, removed,
-errored_now, errored_before)`, says what moved the count, on every aggregate
-whose count moved. Where nothing was recounted, `uncounted` says why:
+errored_now, errored_before, …)`, says what moved the count, on every aggregate
+whose count moved. From 1.11.0 it holds `not_applicable_now` and
+`not_applicable_before` too, the cases the check did not apply to, and
+`unapplied_now` and `unapplied_before`, those among them that an older figure
+counted as passed. Where nothing was recounted, `uncounted` says why:
 `unlabelled_reference` or `unlabelled_run` for a document written before 26,
 and `own` for an aggregate of the suite's own, which is said and never
 recomputed. The delta then reads `not_compared`, as in 1.6.

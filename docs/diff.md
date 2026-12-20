@@ -210,10 +210,11 @@ a key typed by hand. Two arguments, so there can be two notes.
   "counts": {
     "differing": 2, "favours_left": 2, "favours_right": 0,
     "within_tolerance": 0, "only_left": 0, "only_right": 0, "errored": 0,
+    "not_applicable": 0,
     "interval_pairs": 2, "left_exceeds": 2, "right_exceeds": 0, "total": 2
   },
   "judges": [],
-  "output_version": 8,
+  "output_version": 9,
   "systems_differ": true,
   "suite": "support",
   "tenant": "northwind"

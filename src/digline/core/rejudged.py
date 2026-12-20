@@ -77,7 +77,7 @@ class VerdictChange:
 
     `toward` is `True` where the new verdict is the person's and the old one
     was not, `False` where it moved away from hers, and `None` where either
-    side could not be judged, which is toward nothing."""
+    side could not be judged or did not apply, which is toward nothing."""
 
     case_id: str
     check: str
@@ -232,6 +232,8 @@ def _one(types: set[CheckType | None]) -> CheckType | None:
 
 
 def _toward(before: Status, after: Status, expected: bool) -> bool | None:
-    if "error" in (before, after):
+    if before not in ("pass", "fail") or after not in ("pass", "fail"):
+        # Could not be judged, or did not apply: neither is the person's
+        # verdict, nor the other one. (ADR 0092 §6)
         return None
     return (after == "pass") == expected

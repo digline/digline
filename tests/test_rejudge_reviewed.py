@@ -34,6 +34,7 @@ from digline.core import (
     TYPE_OF_CLASS,
     CaseResult,
     Contains,
+    EachStep,
     FromAutoevals,
     JudgeReply,
     LlmRubric,
@@ -161,13 +162,15 @@ def test_a_repeated_check_is_the_type_it_wraps_and_a_suites_own_class_has_none()
 def test_the_words_are_the_tokens_a_suite_toml_builds_each_class_from() -> None:
     """One vocabulary, two places: the run's word for a type is the token a
     `suite.toml` writes, `repeated` excepted, which is read through, and
-    `from_autoevals`, which no data file builds and is still digline's.
+    `from_autoevals` and `each_step`, which no data file builds and are still
+    digline's, the second from schema 27 (ADR 0092 §9).
     `one_of` was held out at 25, because a 1.5 reader refuses a word it does
     not know, and joined at 26. (ADR 0069 §2, as noted 2026-12-06; ADR 0080
     §1)"""
     tokens = {**ASSERTIONS, **AGGREGATES}
     expected = {cls: token for token, cls in tokens.items() if token != "repeated"}
     expected[FromAutoevals] = "from_autoevals"
+    expected[EachStep] = "each_step"
     assert dict(TYPE_OF_CLASS) == expected
     assert set(TYPE_OF_CLASS.values()) == CHECK_TYPES
 

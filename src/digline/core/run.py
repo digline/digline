@@ -16,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal, cast, get_args
 
 from digline.core.aggregate import Label, RunAssertion, split_grouped_name
+from digline.core.assertions import STEPS_CHECKED
 from digline.core.calibration import CalibrationBand
 from digline.core.protocols import Assertion
 from digline.core.refused import NameRef, RefusedError, Said, Withheld, Written
@@ -38,6 +39,7 @@ from digline.core.types import (
     Origin,
     Output,
     OutputKind,
+    RecordedPass,
     ResultAbsence,
     Score,
     Status,
@@ -3054,6 +3056,8 @@ def _redact_verdict(verdict: Verdict, disclosure: Disclosure) -> Verdict:
             # Indices, a fact about the fold and never about the case: they
             # cross where the samples do. (ADR 0080 §3)
             errored_at=verdict.score.errored_at,
+            # And the samples the check did not apply to. (ADR 0092 §4)
+            not_applicable_at=verdict.score.not_applicable_at,
         ),
         threshold=verdict.threshold,
         status=verdict.status,
@@ -3073,6 +3077,9 @@ def _redact_verdict(verdict: Verdict, disclosure: Disclosure) -> Verdict:
         check_type=verdict.check_type,
         # An identity, which crosses as `assertion_id` does. (ADR 0078 §1)
         over=verdict.over,
+        # Two numbers about the fold, so a redacted copy writes the pass its
+        # source recorded. (ADR 0092 §9)
+        recorded_pass=verdict.recorded_pass,
     )
 
 
@@ -3351,6 +3358,7 @@ def without_responses(run: Run) -> Run:
 
 
 def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
+    verdict = _as_recorded(verdict)
     payload: dict[str, object] = {
         "assertion": verdict.score.name,
         "assertion_id": verdict.assertion_id,
@@ -3382,6 +3390,9 @@ def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
     # disagreement, beside `metadata["scores"]`. (ADR 0080 §3)
     if verdict.score.errored_at:
         payload["errored_at"] = list(verdict.score.errored_at)
+    # The same, for the samples the check did not apply to. (ADR 0092 §4)
+    if verdict.score.not_applicable_at:
+        payload["not_applicable_at"] = list(verdict.score.not_applicable_at)
     # Omitted, not emptied: a redacted document must carry nothing from which
     # the reason could be guessed, not even its length.
     if not redacted:
@@ -3464,7 +3475,7 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
     # derivable, and a noise floor quietly built from one end would admit
     # movement in a direction nobody measured.
     samples = _declared_samples(raw, where)
-    return Verdict(
+    verdict = Verdict(
         score=Score(
             name=str(_required(raw, "assertion", where)),
             # `null` is how an errored verdict writes no score; anything else
@@ -3477,7 +3488,8 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
             sample_min=_optional_number(raw, "sample_min", where),
             sample_max=_optional_number(raw, "sample_max", where),
             sample_means=_sample_means(raw),
-            errored_at=_errored_at(raw, where),
+            errored_at=_sample_indices(raw, "errored_at", where),
+            not_applicable_at=_sample_indices(raw, "not_applicable_at", where),
         ),
         threshold=declared_number(raw, "threshold", where),
         # Absent is *none declared*, `None`, which the step from 25 makes of
@@ -3497,6 +3509,66 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
         origin=_origin_from(raw, where),
         check_type=_check_type_from(raw, where),
         over=_over_from(raw, where),
+    )
+    return _read_as_not_applicable(verdict) if _checked_nothing(verdict) else verdict
+
+
+def _checked_nothing(verdict: Verdict) -> bool:
+    """Whether this is the pass an `EachStep` recorded before schema 27 where
+    its rule applied to no step.
+
+    Only where digline wrote the metadata: a key of the same name on a suite's
+    own check means what the suite says it means. Over several samples the
+    count is a mean, so only a zero says the rule applied in none of them.
+    (ADR 0092 §9)
+    """
+    checked = verdict.score.metadata.get(STEPS_CHECKED)
+    return (
+        verdict.status == "pass"
+        and verdict.origin == "builtin"
+        and isinstance(checked, int | float)
+        and not isinstance(checked, bool)
+        and checked == 0
+        and all(score == 1.0 for score in (verdict.score.score, *verdict.score.samples))
+    )
+
+
+def _read_as_not_applicable(verdict: Verdict) -> Verdict:
+    """That pass, as the word it would be recorded under now. What it held is
+    kept beside it, so `_as_recorded` can write it back. (ADR 0092 §9)"""
+    score = verdict.score
+    return replace(
+        verdict,
+        status="not_applicable",
+        score=Score(
+            name=score.name,
+            score=None,
+            metadata=score.metadata,
+            errored_at=score.errored_at,
+        ),
+        recorded_pass=RecordedPass(len(score.samples), score.sample_means),
+    )
+
+
+def _as_recorded(verdict: Verdict) -> Verdict:
+    """`verdict` as its document held it: the inverse of the reading above, and
+    the verdict itself everywhere else. (ADR 0092 §9)"""
+    was = verdict.recorded_pass
+    if was is None:
+        return verdict
+    bound = 1.0 if was.samples else None
+    return replace(
+        verdict,
+        status="pass",
+        score=replace(
+            verdict.score,
+            score=1.0,
+            samples=(1.0,) * was.samples,
+            sample_min=bound,
+            sample_max=bound,
+            sample_means=was.sample_means,
+        ),
+        recorded_pass=None,
     )
 
 
@@ -3554,7 +3626,7 @@ _STATUSES: frozenset[str] = frozenset(get_args(Status.__value__))
 
 
 def _status_from(raw: Mapping[str, Any], where: str) -> Status:
-    """One of digline's three words, and anything else refused by name. Left
+    """One of digline's four words, and anything else refused by name. Left
     to `Verdict`, a word it does not know was repeated in the refusal, and a
     refusal names the field, never what the file holds. (#350)"""
     word = _required(raw, "status", where)
@@ -3604,13 +3676,15 @@ def _sample_means(raw: Mapping[str, Any]) -> bool:
     return True
 
 
-def _errored_at(raw: Mapping[str, Any], where: str) -> tuple[int, ...]:
-    """The samples that errored, or `()` where the key is absent: none did, or
-    the document was written before 26, where nothing recorded it. Anything
-    but a non-empty list of integers is refused by name. (ADR 0080 §3)"""
-    if "errored_at" not in raw:
+def _sample_indices(raw: Mapping[str, Any], key: str, where: str) -> tuple[int, ...]:
+    """The samples a score leaves out, under `errored_at` or
+    `not_applicable_at`, or `()` where the key is absent: none was, or the
+    document was written before the schema that records it, 26 for the first
+    and 27 for the second. Anything but a non-empty list of integers is refused
+    by name. (ADR 0080 §3, ADR 0092 §4)"""
+    if key not in raw:
         return ()
-    value = raw["errored_at"]
+    value = raw[key]
     if (
         not isinstance(value, list)
         or not value
@@ -3620,8 +3694,7 @@ def _errored_at(raw: Mapping[str, Any], where: str) -> tuple[int, ...]:
         )
     ):
         raise ValueError(
-            f"{where}: 'errored_at' is a non-empty list of sample indices, "
-            f"got {value!r}"
+            f"{where}: {key!r} is a non-empty list of sample indices, got {value!r}"
         )
     return tuple(cast(list[int], value))
 

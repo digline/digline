@@ -165,9 +165,13 @@ def reviewed_stability(
         for case in other.results:
             for verdict in case.verdicts:
                 key = (case.case_id, verdict.assertion_id)
-                if key in wanted:
+                if key not in wanted:
+                    continue
+                matched = True
+                # One that did not apply there said nothing about the answer:
+                # no judgement, and no change of mind. (ADR 0092 §6)
+                if verdict.status != "not_applicable":
                     seen[key].append(verdict)
-                    matched = True
         read += matched
 
     unstable: list[Instability] = []
@@ -180,9 +184,10 @@ def reviewed_stability(
             against += failed if expected else passed
             of += passed + failed + errored
         judgements.append((case_id, identity, Judgements(against, of)))
-        if verdict.status == "error":
+        if verdict.status in ("error", "not_applicable"):
             # Unjudged in this run, and counted there: a judge that could not
-            # answer here is not read as one that changed its mind.
+            # answer here is not read as one that changed its mind. Nor is a
+            # check that did not apply, counted there too. (ADR 0092 §6)
             continue
         why = _why(verdicts)
         if why is not None:
@@ -205,6 +210,8 @@ def _judgements(verdict: Verdict) -> tuple[int, int, int]:
         return 1, 0, 0
     if verdict.status == "fail":
         return 0, 1, 0
+    if verdict.status == "not_applicable":
+        return 0, 0, 0
     return 0, 0, 1
 
 

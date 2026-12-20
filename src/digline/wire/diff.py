@@ -110,6 +110,7 @@ def diff_json(
             "only_left": difference.only_left,
             "only_right": difference.only_right,
             "errored": difference.errored,
+            "not_applicable": difference.not_applicable,
             "interval_pairs": difference.interval_pairs,
             "left_exceeds": difference.left_exceeds,
             "right_exceeds": difference.right_exceeds,

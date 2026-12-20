@@ -121,6 +121,9 @@ def _calibration(run: Run, locale: Locale) -> str:
             "low": fmt_score(band.low),
             "high": fmt_score(band.high),
         }
+        if verdict is not None and verdict.status == "not_applicable":
+            found.append(("judged.calibration.not_applicable", values))
+            continue
         if verdict is None or verdict.score.score is None:
             found.append(("judged.calibration.unjudged", values))
             continue

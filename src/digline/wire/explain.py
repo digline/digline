@@ -271,6 +271,7 @@ def agreement_json(
                 "after": _tally_json(row.after),
                 "revised": row.revised,
                 "unjudged": row.unjudged,
+                "not_applicable": row.not_applicable,
                 "unstable": row.unstable,
             }
             for row in reading.rows

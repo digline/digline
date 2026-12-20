@@ -217,7 +217,9 @@ check. A case is judged when none of its verdicts is `error`, so a case
 with an `error` beside a `pass` is errored. Before
 1.6.0, that case counted as judged for this cause, and `digline run` exited
 `0` on a run whose judge was down on every case. A case asked no check holds
-no verdict: it is judged, and measured nothing. A suite of
+no verdict: it is judged, and measured nothing. So is a case whose every
+check is `not_applicable`: such a check neither passed nor failed, and a run
+of nothing else judged nothing. A suite of
 canaries and calibration cases only is judged by them. An unpaired check is
 what a bar moved inside `Repeated` looks like, and also a check edited, or one
 replaced beside another of the same name: neither side was counted, so a fall

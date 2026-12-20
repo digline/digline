@@ -123,7 +123,8 @@ def _identical(difference: Difference) -> int:
     return sum(
         1
         for check in difference.checks
-        if check.outcome == "same" and check.delta is not None and check.delta == 0
+        # Nor a score on either side: the check applies in neither. (ADR 0092)
+        if check.outcome == "same" and (check.delta is None or check.delta == 0)
     )
 
 
@@ -163,6 +164,12 @@ def sentence(difference: Difference, *, locale: Locale, labels: tuple[str, str])
             parts.append(_plural(locale, "diff.breakdown.one_side", one_side))
         if difference.errored:
             parts.append(_plural(locale, "diff.breakdown.errored", difference.errored))
+        if difference.not_applicable:
+            parts.append(
+                _plural(
+                    locale, "diff.breakdown.not_applicable", difference.not_applicable
+                )
+            )
         # Last, and silent at zero like every other clause in this product. "58
         # within tolerance" is what tells a reader the other 58 were looked at;
         # "0 within tolerance" beside "2 of 2 checks differ" tells them nothing
@@ -386,6 +393,21 @@ def _detail_text(
         return phrase(locale, "diff.detail.errored", run=bad[0])
 
     assert check.left is not None and check.right is not None
+    if "not_applicable" in (check.left.status, check.right.status):
+        # One side has a figure, or neither has. (ADR 0092 §7)
+        if check.left.status == check.right.status:
+            return phrase(locale, "diff.detail.not_applicable.both")
+        none_at_left = check.left.status == "not_applicable"
+        held = check.right if none_at_left else check.left
+        assert held.score.score is not None
+        return phrase(
+            locale,
+            "diff.detail.not_applicable",
+            run=left if none_at_left else right,
+            other_run=right if none_at_left else left,
+            word=phrase(locale, f"diff.detail.word.{held.status}"),
+            score=fmt_score(held.score.score),
+        )
     assert check.left.score.score is not None
     assert check.right.score.score is not None
     text = phrase(
