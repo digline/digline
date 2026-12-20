@@ -376,7 +376,7 @@ def explain_json(
     `show_held_out` is `explain --show-held-out`: the agreement reading names
     its held-out cases, never their reasons. (ADR 0067 §1 (e))
 
-    `series` is the series the run names and what its finished runs spent,
+    `series` is the series the run names and what its runs spent,
     `null` where it names none. An added key. (ADR 0073 §3)
 
     `expected_false_worse` is how many of the checks with a noise floor a

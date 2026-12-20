@@ -79,7 +79,7 @@ def series_said(series: Series, locale: Locale) -> str:
 
 def series_json(series: Series | None) -> dict[str, object] | None:
     """The series for a program, `None` where the run read names none: its
-    name, its finished runs, the spend, whether every call was priced, how many
+    name, its runs, the spend, whether every call was priced, how many
     runs of the suite did not finish, how many of those are in the sum, and how
     many journals could not be read."""
     if series is None:

@@ -204,7 +204,7 @@ def where(
 
     Beside the state, whichever it is, the suite's checks that no case is
     asked (`idle_checks`), and the series the newest run names with what its
-    finished runs spent (ADR 0073 §3)."""
+    runs spent (ADR 0073 §3)."""
     found = _state(
         root, tenant, suite=suite, module=module, suite_file=suite_file, cwd=cwd
     )

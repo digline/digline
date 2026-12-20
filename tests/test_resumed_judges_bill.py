@@ -247,6 +247,18 @@ def test_a_resume_under_the_series_ceiling_does_not_count_itself_twice(
     assert spent(repo).usd == pytest.approx(0.09)
 
 
+def test_a_run_moved_into_a_series_brings_its_whole_bill(repo: Path) -> None:
+    """0.06 spent in another series, then resumed into `s` under 0.08: what it
+    spent is in no sum of `s`, so nothing is added back and the run may reach
+    0.08 whole, not 0.14. Its last case takes it to 0.09 and it is stopped or
+    written there, with the ceiling named as it is."""
+    stopped = run(repo, "--json", "--series", "other", "--max-cost", "0.05")
+    key = json.loads(stopped.stdout)["journal"]
+    done = run(repo, "--resume", key, "--series", "s", "--max-cost-series", "0.08")
+    assert "which leaves 0.0800 USD" in done.stderr
+    assert "spent before the resume" not in done.stderr
+
+
 def test_a_journal_that_cannot_be_read_is_said_and_never_resumed_into(
     repo: Path,
 ) -> None:

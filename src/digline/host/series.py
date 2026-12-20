@@ -69,7 +69,7 @@ def series_named(metadata: Mapping[str, object]) -> str | None:
 
 
 def series_spent(store: ResultStore, tenant: str, suite: str, name: str) -> Series:
-    """The series `name` of `suite`, read from the store: its finished runs and
+    """The series `name` of `suite`, read from the store: its runs and
     the ones that did not finish, their bills added up."""
     listing = store.scan_runs(tenant, suite)
     runs: list[Run] = [

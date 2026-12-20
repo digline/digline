@@ -525,7 +525,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # bound, and never compared with --max-cost. (ADR 0064 §1)
     say(f"digline: {planned.estimate.sentence()}", err=True)
     # The series this run belongs to, and its ceiling where one is given: the
-    # finished runs that name the series added up, read before the first
+    # runs that name the series added up, read before the first
     # call. Spent, the run is refused with 64, a request never acted on;
     # otherwise the remainder is this run's --max-cost, or the --max-cost
     # given where that is lower, and the stop during the run is ADR 0064's,
@@ -2176,7 +2176,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
         say(phrase(args.locale, "false_worse.title"))
         for line in alarms:
             say(f"  {line}")
-    # The series the run names, and what its finished runs spent, after the
+    # The series the run names, and what its runs spent, after the
     # facts: a sum over runs, not a fact about this one. (ADR 0073 §3)
     if read.series is not None:
         say()
@@ -2858,7 +2858,7 @@ def _where_at(args: argparse.Namespace, root_arg: str) -> int:
                 checks=", ".join(found.idle_checks),
             )
         )
-    # And the newest run's series, with what its finished runs spent: a fact
+    # And the newest run's series, with what its runs spent: a fact
     # beside the state, as the check above is. (ADR 0073 §3)
     if found.series is not None:
         say(series_said(found.series, args.locale))
@@ -3392,7 +3392,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         metavar="USD",
         help=(
-            "with --series: refuse the run if the series' finished runs have "
+            "with --series: refuse the run if the series' runs have "
             "spent USD or more, otherwise give the run what is left as its "
             "--max-cost, or --max-cost where that is lower"
         ),

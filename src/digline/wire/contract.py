@@ -2440,7 +2440,7 @@ _ADDED_UNDER_6: tuple[_AddedKey, ...] = (
         _REFERENCE_FAILING,
     ),
     _AddedKey("compare.full", "added_failing_cases", _STRINGS, _REFERENCE_FAILING),
-    # The series the run read names and what its finished runs spent, on
+    # The series the run read names and what its runs spent, on
     # `where` and `explain`; `null` where it names none. (ADR 0073 §3)
     *(
         _AddedKey(shape, "series", _k(_Obj("series"), "null"), _SERIES)

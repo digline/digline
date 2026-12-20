@@ -290,6 +290,11 @@ def test_how_long_a_run_of_1_10_1_took_is_not_recorded(archive: Path) -> None:
     assert ran.returncode == EXIT_OK, ran.stderr
     compared = cli(archive, "compare", *at, "--run", ran.stdout.strip())
     assert "; the reference records no duration" in compared.stdout
+    sides = json.loads(cli(archive, "compare", *at, "--run", "latest", "--json").stdout)
+    assert sides["duration"]["now"]["wall_ms"] > 0
+    assert sides["duration"]["before"] is None
+    assert {one["judges"] is None for one in sides["judge_time"]["now"]} == {False}
+    assert {one["judges"] is None for one in sides["judge_time"]["before"]} == {True}
 
 
 def test_a_journal_of_1_10_1_is_finished_by_it_or_started_again(

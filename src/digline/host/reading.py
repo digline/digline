@@ -87,7 +87,7 @@ class Explained:
     facts: tuple[Fact, ...]
     reading: Literal["comparison", "run"]
     exit_code: int
-    #: The series the run names, and what its finished runs spent; `None`
+    #: The series the run names, and what its runs spent; `None`
     #: where it names none, and under a projection, which names no series:
     #: the reading is the store's owner's. (ADR 0073 §3)
     series: Series | None = None

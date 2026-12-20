@@ -9,7 +9,7 @@ and a whole run 0.24.
 - `--series NAME` writes the name in `Run.metadata` under `series`, which is
   what `--meta series=NAME` writes; the two naming different series are
   refused, and so is a name that is not one.
-- `--max-cost-series USD` adds up the series' finished runs before the first
+- `--max-cost-series USD` adds up the series' runs before the first
   call. At or above the ceiling the run is refused, 64, with what was spent,
   the ceiling and what is left, and nothing is called. Otherwise what is left
   is the run's own ceiling, or `--max-cost` where that is lower, said either

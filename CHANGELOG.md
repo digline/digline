@@ -136,6 +136,12 @@ renamed or removed; what changes is what some of them hold, listed in
   right for a newer journal and wrong for an older one. It now names the
   digline that wrote it.
 
+## digline-mcp — unreleased
+
+- **`run` tells an agent to read whether a series' sum holds the runs that did
+  not finish**, where it said that they were in no sum. From digline 1.11 they
+  are (#1208).
+
 ## pytest-digline — unreleased
 
 - **A check that does not apply to a case is a skipped row**, with the

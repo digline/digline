@@ -152,7 +152,7 @@ class Where:
     compared_exit_code: int | None = None
     #: In `suites_ran` alone: each suite with runs, by name. (#1063)
     suites: tuple[SuiteState, ...] = ()
-    #: The series the newest run names, and what its finished runs spent,
+    #: The series the newest run names, and what its runs spent,
     #: beside whichever state holds; `None` where there is no run, or it
     #: names no series. (ADR 0073 §3)
     series: Series | None = None

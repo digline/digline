@@ -140,6 +140,39 @@ def test_two_judges_and_a_shared_one_are_each_timed_once() -> None:
     assert case.judge_time is not None and case.judge_time.samples == 3
 
 
+class HalfTimed(Judge):
+    """Bills each call and keeps the time of every other one."""
+
+    def __call__(self, prompt: str) -> JudgeReply:
+        reply = super().__call__(prompt)
+        if self.calls % 2 == 0:
+            self.call_ms.pop()
+        return reply
+
+
+def test_times_short_of_the_calls_are_no_record_of_them() -> None:
+    """A sum over half of the calls would read as whole."""
+    run = ran(a_suite(rubric(HalfTimed()), samples=2, min_agreement="2/2", cases=1))
+    [case] = run.results
+    assert case.judge_time is None
+    assert took(run).judges_ms is None
+
+
+def test_two_runs_that_differ_in_their_times_alone_are_equal() -> None:
+    """No two runs take the same time. The times are in the document, and no
+    part of what a run measured. (ADR 0088 §8)"""
+    run = ran(a_suite())
+    slower = replace(
+        run,
+        duration=DURATION,
+        results=tuple(
+            replace(case, judge_time=JudgeTime(1, 999.0, 999.0)) for case in run.results
+        ),
+    )
+    assert slower == run
+    assert run_to_json(slower) != run_to_json(run)
+
+
 def test_a_case_that_called_no_judge_is_a_zero_declared() -> None:
     """Not the same as a time nobody recorded, in the document and in a line."""
     run = ran(a_suite(Contains(needle="yes")))
@@ -250,6 +283,11 @@ def test_the_value_refuses_what_is_not_a_duration(wrong: dict[str, Any]) -> None
 def test_the_value_refuses_what_is_not_a_judge_time(wrong: tuple[Any, ...]) -> None:
     with pytest.raises(ValueError):
         JudgeTime(*wrong)
+
+
+def test_a_negative_count_of_calls_is_named() -> None:
+    with pytest.raises(ValueError, match="samples must not be negative"):
+        JudgeTime(-1)
 
 
 # -- the document ------------------------------------------------------------ #
@@ -513,6 +551,8 @@ def test_a_line_per_case_where_the_cases_differ() -> None:
         "left_out": 0,
     }
     assert duration_json(handed(None, duration=None)) is None
+    short = duration_json(handed(None, resumed_at=(LATER,)))
+    assert short is not None and (short["legs"], short["legs_timed"]) == (2, 1)
 
 
 def test_the_report_carries_the_sections_in_both_languages() -> None:
