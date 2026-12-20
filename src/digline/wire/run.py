@@ -355,6 +355,10 @@ def run_json(
     # answers that were. An added key under 8.
     if run is not None and mint is None:
         payload["case_latency"] = case_latency_json(run)
+    # What the target declared of its answers, under projection too: the word
+    # is digline's. Absent where it declared nothing. (ADR 0089 §3)
+    if run is not None and run.answers is not None:
+        payload["answers"] = run.answers
     if unpriced is not None:
         payload["unpriced"] = [
             Withheld("cost_reason", sentence, quoted=False).rendered(mint)
@@ -649,6 +653,15 @@ def run_document(
             # boolean; a caller reading one run had nothing.
             # (ADR 0011 §5, amended 2026-09-19)
             "rejudged_from": run.rejudged_from or "",
+            # What the re-judge narrowed itself to, and what the target declared
+            # of its answers, each absent where there is nothing to say.
+            # (ADR 0067 §1 (d); ADR 0089 §3)
+            **(
+                {}
+                if run.rejudged_only is None
+                else {"rejudged_only": run.rejudged_only}
+            ),
+            **({} if run.answers is None else {"answers": run.answers}),
             # Which suite that key is of, where it is another's, and what was
             # checked of the target. Absent, the key is of this suite, as it
             # always was. (ADR 0083 §4, §9)

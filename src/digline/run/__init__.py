@@ -20,6 +20,7 @@ from digline.run.driver import (
     judges,
     price_digest_of,
     refuse_cost_ceiling,
+    replays_captured,
     target_config,
 )
 from digline.run.replay import (
@@ -56,6 +57,7 @@ __all__ = [
     "CallPlan",
     "Case",
     "HasArtifacts",
+    "replays_captured",
     "HasConfig",
     "Mapper",
     "Preflight",

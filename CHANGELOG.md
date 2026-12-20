@@ -45,11 +45,33 @@ renamed or removed; what changes is what some of them hold, listed in
   suite its answers came from, and so do `compare`, `explain`, `log`, `where`,
   the report and the pages
   ([rejudge](docs/rejudge.md), [ADR 0083](docs/adr/0083-rejudging-another-suites-recorded-answers.md)).
+- **A target can say that it reads captured answers back**:
+  `replays_captured(fn)` around a function, or `answers = "captured"` on a
+  class. The run records it, can be promoted, and `run`, `compare`, `explain`
+  and the report say that it measures the checks and the judge, not the system.
+  A suite no case of which asks a target says the same, with nothing to declare
+  ([ADR 0089](docs/adr/0089-a-target-that-declares-it-replays-captured-answers.md)).
+- **`measured_the_system(run)`** in `digline.core`, for a tool that reads runs:
+  whether this one asked the system, and what says that it did not
+  ([api](docs/api.md#whether-a-run-measured-the-system)).
 - **`LearnsConfig`**: a target of your own that learns its `config` from the
   application's answers says so, and which keys it held them to.
 
 ### Changed
 
+- **`compare` exits 64 where it gave a verdict, in two cases.** A round of
+  `rejudge --reviewed`, which measures the judge and not the suite; and two runs
+  one of which asked the system while the other judged answers given before it.
+  The message says which, and sends to `digline explain`. **If your CI compares
+  a suite that moved from a target to reviewed answers alone, or back, promote a
+  run of the new kind.** `digline-mcp` and `pytest-digline` carry the same
+  refusal.
+- **`explain` on a round of `rejudge --reviewed` exits 0 where the judge agrees
+  with the person.** It exited 2 whenever the suite had another case. It is 1
+  where the judge contradicts a person and 2 where it could not judge. A round
+  written before 1.11 does not record that it is one: `explain` exits on it as
+  it did, and `compare` refuses it all the same, against a reference that asked
+  the system, because none of its cases did.
 - **`rejudged_from` may name a run of another suite**, where
   `rejudged_from_suite` is beside it. A program that looks for the key in the
   document's own suite finds nothing, or another run: read the two together

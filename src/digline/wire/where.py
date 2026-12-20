@@ -16,9 +16,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from digline.core.asked import Unpairable
 from digline.core.gate import CauseOfOne
 from digline.core.run import SCHEMA_VERSION
-from digline.report.render import exit_said, source_said
+from digline.report.render import exit_said, source_said, unpaired_said
 from digline.report.text import Locale, phrase
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.recordings import Shape, shape_json
@@ -171,6 +172,10 @@ class Where:
     replayed_from: str | None = None
     #: The suite that run is of, where it is another's. (ADR 0083 §5)
     replayed_suite: str | None = None
+    #: In `nothing_to_do` alone: why the newest run is not compared with the
+    #: reference there is, and `compared_exit_code` is then `None`. Off the
+    #: wire: `next.say` carries it. (ADR 0089 §4)
+    unpaired: Unpairable | None = None
     #: The newest run that measured: its key, its exit code, and whether
     #: that code is `digline compare`'s against the reference (`True`) or
     #: the run's alone, where none stands.
@@ -293,6 +298,7 @@ def where_said(found: Where, *, suite_named: bool, locale: Locale) -> str:
             *where_cases(found, locale),
             *where_suites(found, locale),
             *where_replay(found, locale),
+            *where_unpaired(found, locale),
         ]
     )
     if found.state == "no_suite_yet" and found.proposal is not None:
@@ -358,6 +364,13 @@ def where_replay(found: Where, locale: Locale) -> list[str]:
     ]
 
 
+def where_unpaired(found: Where, locale: Locale) -> list[str]:
+    """Why the newest run is not compared with the reference, where there is
+    one `compare` does not pair it with. Empty otherwise. `where_said` and the
+    view's page both say it. (ADR 0089 §4)"""
+    return [] if found.unpaired is None else [unpaired_said(found.unpaired, locale)]
+
+
 def where_reference(found: Where, locale: Locale) -> list[str]:
     """In `reference_only`: the committed reference, by its key and, where
     the document records it, the time it was promoted. Empty in every other
@@ -412,6 +425,8 @@ def where_suites(found: Where, locale: Locale) -> list[str]:
         key = (
             "view.where.suites_ran.compared"
             if item.compared_exit_code is not None
+            else "view.where.suites_ran.unpaired"
+            if item.reference
             else "view.where.suites_ran.unreferenced"
         )
         said.append(phrase(locale, key, **values))

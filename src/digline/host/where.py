@@ -90,6 +90,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
 
+from digline.core.asked import measured_the_system, unpairable
 from digline.core.calibration import scale_lost
 from digline.core.capture import capture_id
 from digline.core.compare import compare
@@ -329,7 +330,10 @@ def _state(
     key, newest = runs[-1]
     code = run_exit_code(newest, declared=suite.declared())
     moved = cases_changed(
-        frozenset(case.case_id for case in newest.results), suite.declared().every
+        frozenset(case.case_id for case in newest.results),
+        # A round on the reviewed answers is about the ones it holds, so no case
+        # is missing from it.
+        suite.declared().of(newest).every,
     )
     # A case the run holds and the suite dropped, always; a case the suite
     # added and the run lacks, unless it came from answers under a new setup,
@@ -404,8 +408,13 @@ def _state(
             exit_code=code,
         )
     reference = store.read_baseline(tenant, suite.name)
+    # Not compared where `compare` would refuse the pair: the state is read from
+    # the run alone, and the sentence says why. (ADR 0089 §4)
+    unpaired = None if reference is None else unpairable(newest, reference)
     reading = (
-        None if reference is None else compared(newest, reference, suite, locale="en")
+        None
+        if reference is None or unpaired is not None
+        else compared(newest, reference, suite, locale="en")
     )
     against = 0 if reading is None else reading.exit_code
     if reading is not None and against != 0:
@@ -427,7 +436,8 @@ def _state(
         last_import=_last_import(suite),
         run_key=key,
         exit_code=code,
-        compared_exit_code=against,
+        compared_exit_code=None if unpaired is not None else against,
+        unpaired=unpaired,
     )
 
 
@@ -438,12 +448,16 @@ def _newest_measured(
     code is the one compared with the reference, `digline compare`'s, or the
     run's alone where no reference stands, and why it is 1 where it is.
     `None` where every run is a replay."""
-    measured = [(key, run) for key, run in runs if run.rejudged_from is None]
+    measured = [
+        (key, run)
+        for key, run in runs
+        if "rejudged" not in measured_the_system(run).facts
+    ]
     if not measured:
         return None
     key, run = measured[-1]
     reference = store.read_baseline(suite.tenant, suite.name)
-    if reference is None:
+    if reference is None or unpairable(run, reference) is not None:
         code = run_exit_code(run, declared=suite.declared())
         return key, code, False, causes_of_one_alone(run)
     reading = compared(run, reference, suite, locale="en")
@@ -508,7 +522,7 @@ def _suites_ran(store: FileResultStore, tenant: str) -> tuple[SuiteState, ...]:
         reference = store.read_baseline(tenant, name)
         reading = (
             None
-            if reference is None
+            if reference is None or unpairable(newest, reference) is not None
             else compared(newest, reference, None, locale="en")
         )
         found.append(

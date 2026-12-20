@@ -99,13 +99,25 @@ first run, who has no baseline and does not yet know what one is.
 could not be judged. It is reading the same comparison, against the same
 approved reference, that `compare` gates on.
 
-With no baseline it can never exit `1` — "worse" is a relation and there is
-nothing here to be worse than — but `2` survives, because a case the suite
+With no baseline it exits `1` in one case, a reviewed answer the judge
+contradicted: what a person said needs no reference. Every other `1` is a
+relation, and there is nothing here to be worse than. `2` survives, because a case the suite
 could not judge is a fact about the harness rather than about a reference.
 
 This is the opposite of [`digline diff`](diff.md), which always exits 0, and
 the difference is the reference: a verdict exists only against one that a
 person approved.
+
+**Three runs are read alone although the suite has a reference**, and the
+reading says why before anything else. `compare` refuses each of them with `64`:
+
+- a partial measurement ([ADR 0076](adr/0076-a-partial-measurement.md));
+- a round of `rejudge --reviewed`, whose exit code is about the reviewed answers
+  it holds and nothing else
+  ([rejudge](rejudge.md#a-round-on-the-reviewed-answers-alone-reviewed));
+- a run that asked the system nothing, against a reference that did, or the
+  other way round
+  ([calibration](calibration.md#a-run-that-asks-the-system-nothing)).
 
 ## A run that does not reconcile
 
@@ -346,7 +358,10 @@ made of can be kept back, which is why this is the one part of the reading that
 is complete at a boundary.
 
 `reading` is `"comparison"` or `"run"` and is stated rather than left to be
-inferred: a run whose comparison found nothing and a run with no reference at
+inferred. `answers` is `"captured"` where the target declared that it read its
+answers back, and absent otherwise; the tally `given_before` says that every
+answer was given before the run, for that reason or because no case asks the
+target. A run whose comparison found nothing and a run with no reference at
 all produce different readings, and the difference must not be something you
 deduce from an absence.
 

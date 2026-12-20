@@ -120,7 +120,7 @@ page writes nothing, and shows these commands on this comparison only.
 
 ## A run read alone
 
-The same address shows a run on its own in two cases, and the page says
+The same address shows a run on its own in four cases, and the page says
 which.
 
 - **No reference yet.** The verdict reads *No reference to compare against*:
@@ -132,6 +132,11 @@ which.
   partial measurement, because the reference measures the whole suite. To
   compare, run the suite whole, `digline run` without `--case` and
   `--samples`, and compare that run.
+- **A round of `rejudge --reviewed`**, with the same verdict line: it measures
+  the judge against a person, and the reference measures the suite.
+- **A run of another kind than the reference**: one of the two asked the system
+  for its answers and the other judged answers given before it
+  ([calibration](calibration.md#a-run-that-asks-the-system-nothing)).
 
   Under the title, a partial measurement says what it chose, and that its
   configuration is its own: the samples and the floor it was launched with

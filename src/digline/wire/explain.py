@@ -431,6 +431,10 @@ def explain_json(
         payload["exit_one_causes"] = list(exit_one_causes)
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)
+        # What the target declared of its answers, absent where it declared
+        # nothing. (ADR 0089 §3)
+        if run.answers is not None:
+            payload["answers"] = run.answers
     if baseline is not None:
         payload["baseline_key"] = key_of(baseline.created_at, baseline.config_hash)
     return neutralised(payload)

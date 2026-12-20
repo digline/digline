@@ -90,7 +90,8 @@ reading, so what an agent did can be done again by hand:
 run document marks a judged check (`judged`), a canary (`canary`), a calibration
 case (`calibration`, with its band), a run judged from stored answers
 (`rejudged_from`, the key of the run it replayed, and `rejudged_from_suite`
-where that run is of another suite) and scores that are means of
+where that run is of another suite, and `rejudged_only` where it holds the
+reviewed answers alone), a target that read its answers back (`answers`) and scores that are means of
 judgements rather than judgements (`sample_means`, beside `samples`). They are
 facts about our own instrument, they carry none of the measured system's data,
 and a caller reading **one run with no reference** had no way to get them:

@@ -61,7 +61,20 @@ class Declared:
         counts nothing**, and so judged nothing: the canaries it chose watch
         the model, and ADR 0049 §3 counts them only for a suite that declares
         no subject case. Both sets are then empty, which is the one
-        declaration under which no case counts."""
+        declaration under which no case counts.
+
+        **A round on the reviewed answers is about the ones it holds**, read
+        from its own field: it calls no target, so the subject cases the suite
+        declares were never its to judge, and counted they made a round whose
+        judge agreed with the person one that judged nothing. (ADR 0067 §1
+        (d), as amended 2026-12-18)"""
+        if run.rejudged_only is not None:
+            return Declared(
+                subject=frozenset(),
+                watching=frozenset(
+                    case.case_id for case in run.results if case.reviewed is not None
+                ),
+            )
         if run.partial is None:
             return self
         chosen = frozenset(run.partial.cases)
@@ -294,7 +307,11 @@ def cases_that_count(run: Run, declared: Declared | None) -> frozenset[str]:
     ways a case goes unjudged.
     """
     if declared is not None:
-        return declared.subject or declared.watching
+        # Narrowed to what the run is about here too, so that a caller which
+        # hands in the suite's whole declaration reads a partial measurement and
+        # a round as every other does.
+        about = declared.of(run)
+        return about.subject or about.watching
     subject = frozenset(
         case.case_id
         for case in run.results

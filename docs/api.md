@@ -1613,16 +1613,17 @@ callable: a target is any `(Case) -> Response`.
 
 ### What a target may also answer
 
-Two optional protocols. A target that has the method is asked; a plain function
-is left alone.
+Each is optional. A target that has the member is asked; a plain function is left
+alone.
 
 | Protocol | Asked by | For |
 |---|---|---|
 | `artifacts() -> Sequence[Path]` | the CLI, on `run` | merged into `Run.artifacts`, so `Suite(artifacts=…)` need not repeat a path the target already knows (ADR 0003). Each path absolute, the one the target read: a relative one is refused, naming the target (ADR 0045 §5) |
 | `preflight(cases) -> None` | `execute()`, once, before the first call | raises naming **every** gap at once |
 | `config -> Mapping[str, ConfigValue]` | `execute()`, before the first call **and after the last** | recorded as `Run.target_config` (ADR 0005). Asked twice so a malformed one fails before the suite is paid for, and a target that can only learn it by answering — `HttpTarget`, or any plugin recording what the provider said answered — still records one |
+| `answers = "captured"` | `execute()`, before the first call | the target reads captured answers back, and the run says it asked the system nothing (ADR 0089). Any other value is refused. A function declares it with `replays_captured(fn)` |
 
-`ProviderTarget` implements all three. `preflight` checks that each case provides
+`ProviderTarget` implements the first three. `preflight` checks that each case provides
 every variable its templates ask for, and that the model has a price — both are
 cheaper to discover before the run than on case thirty-seven with thirty-six
 paid calls behind it. It happens in the driver rather than in `Suite`, so a
@@ -4357,6 +4358,50 @@ command, and what it checks, are in
 [`rejudge`](rejudge.md#another-suites-answers-from-suite)
 ([ADR 0083](adr/0083-rejudging-another-suites-recorded-answers.md)).
 
+## Whether a run measured the system
+
+A run can judge answers that nobody asked the system for. `measured_the_system`
+in `digline.core` says whether this one did, and every reading of digline's asks
+it there. A tool that shows runs, or schedules them to watch a system, asks it
+too:
+
+```python
+from digline.core import Run, measured_the_system
+
+
+def watched(run: Run) -> str:
+    found = measured_the_system(run)
+    if found:
+        return "the system was asked"
+    return "only the judging was measured: " + ", ".join(found.facts)
+```
+
+The answer is true where the run asked the system, on at least one case. Where
+it did not, `facts` names each thing the run records that says so:
+
+| Fact | What the run records | Its `answers_from` |
+|---|---|---|
+| `rejudged` | `rejudged_from`: a stored run's answers, judged again | that run's |
+| `reviewed_round` | `rejudged_only: "reviewed"`: a round on the reviewed answers alone, always beside `rejudged` | that run's reviewed answers |
+| `captured` | `answers: "captured"`: the target declared that it reads answers back | `before_the_run` |
+| `no_case_asked` | every case is a reviewed answer or a calibration case | `before_the_run` |
+
+`answers_from` is the run's **kind**, `system` or `before_the_run`, and
+`compare` pairs two runs of one kind. A re-judge is of the kind of the run it
+replays, so it still compares with the reference that run compares with.
+
+`unpairable(run, reference)` says whether `compare()` would refuse the two, and
+why: `reviewed_round`, `run_before` (the run's answers were given before it, the
+reference asked the system), `reference_before` (the other way round), or `None`.
+`compare()` raises `UnpairableRunError`, in `REFUSALS`, with a sentence that says
+which and what to do.
+
+**What it cannot say.** A target that reads captured answers back and does not
+declare it writes a run this answers *yes* of. On a run written before 1.11,
+`captured` and `reviewed_round` were not recorded and are never reported;
+`rejudged` and `no_case_asked` were, and are
+([ADR 0089](adr/0089-a-target-that-declares-it-replays-captured-answers.md)).
+
 ## What `--json` promises
 
 `digline compare --json` and `digline run --json` print an object whose first
@@ -5029,6 +5074,8 @@ they are in none of ADR 0034 §4's classes yet. **The refusal of run metadata
 decides nothing about numbers.** Redaction with no `Disclosure` already removed
 every entry, numbers included, so a projection never has any. ADR 0034 §4
 still leaves numbers undecided everywhere else.
+
+`rejudged_only` and `answers` are digline's words and cross in clear.
 
 **`compare()` refuses a pair whose `projected` differs**, as
 **`DifferentRegimesError`**, in `REFUSALS`, the way it refuses two tenants. A

@@ -44,6 +44,7 @@ from digline.core import (
     Difference,
     Exclusion,
     Run,
+    Unpairable,
     Verdict,
     artifacts_sha,
     compare,
@@ -1181,7 +1182,9 @@ def register_block(register: Sequence[str], locale: Locale) -> str:
     )
 
 
-def run_page(run: Run, *, locale: Locale, suite: str) -> str:
+def run_page(
+    run: Run, *, locale: Locale, suite: str, unpaired: Unpairable | None = None
+) -> str:
     """One run on its own, because the suite has no baseline yet.
 
     What `/compare` serves before the first promotion, and the reason is not
@@ -1192,7 +1195,7 @@ def run_page(run: Run, *, locale: Locale, suite: str) -> str:
     reimplemented, with the bar in front of it — `compare_page`'s rule, and
     its byte-for-byte test, for the single-run document.
     """
-    document = render_run_html(run, locale=locale)
+    document = render_run_html(run, locale=locale, unpaired=unpaired)
     bar = nav(locale, here="compare", suite=suite)
     page = linked(document).replace("<body>\n", f"<body>\n{bar}", 1)
     return with_case_links(page, locale)

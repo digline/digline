@@ -54,6 +54,7 @@ from digline.core import (
     compare,
     key_of,
     nothing_judged,
+    refuse_unpairable,
     rubric_comparison,
 )
 from digline.core.declared import not_passing
@@ -163,11 +164,13 @@ from digline.report.partial import partial_line
 from digline.report.per_sample import compare_per_sample
 from digline.report.render import (
     false_alarm_lines,
+    given_before_fact,
     identity_fact,
     nothing_judged_text,
     source_said,
     tolerance_fraction_lines,
     unfailed_lines,
+    unpaired_said,
 )
 from digline.report.timings import (
     case_time_heading,
@@ -698,6 +701,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         # (ADR 0059 §1, amended 2026-11-05)
         for note in contradiction_notes(measured.run):
             say(f"digline: {note}.", err=True)
+        # That the run asked the system nothing, before any other command says
+        # it. (ADR 0089 §3)
+        if given := given_before_fact(measured.run, "en"):
+            say(f"digline: {given}", err=True)
         # Only the key on stdout, so a shell can capture it:
         #   KEY=$(digline run --suite …)
         say(measured.ref.key)
@@ -1278,6 +1285,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
     # Before anything is compared, and before the reference is looked for: a
     # partial measurement on either side is read by `diff`. (ADR 0076 §3)
     refuse_partial(run, side="run")
+    # And a round on the reviewed answers, here for the same reason: without a
+    # reference, the refusal below would send the person to promote one.
+    # `compare()` asks the same function again, with both sides.
+    refuse_unpairable(run, None)
     baseline = need_baseline(store, suite)
     refuse_partial(baseline, side="the baseline")
     _warn_if_ahead(run, baseline)
@@ -2121,6 +2132,10 @@ def cmd_explain(args: argparse.Namespace) -> int:
     # alone, and never stands for the suite. (ADR 0076 §3)
     if read.run.partial is not None:
         say(partial_line(read.run.partial, len(suite.cases), args.locale))
+        say()
+    # And why a suite with a reference is read without it. (ADR 0089 §4)
+    elif read.unpaired is not None:
+        say(unpaired_said(read.unpaired, args.locale))
         say()
     for line in explain_text(
         read.facts,

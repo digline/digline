@@ -128,6 +128,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "compare, run the suite whole, digline run without --case and "
             "--samples, and compare that run."
         ),
+        # The other two runs `compare` refuses, said where each is read alone:
+        # the report, `explain` and `where`. (ADR 0067 §1 (d), ADR 0089 §4)
+        "roundalone.title": "Not compared with the reference",
+        "roundalone.sentence": (
+            "This is a round on the reviewed answers, so it is read alone: it "
+            "says whether the judge agrees with the person, and compare refuses "
+            "it, because the reference measures the suite."
+        ),
+        "kindalone.title": "Not compared with the reference",
+        "kindalone.sentence": (
+            "The reference is of another kind, so this run is read alone: "
+            "one of the two asked the system for its answers, and the other "
+            "judged answers given before the run. compare refuses the pair."
+        ),
         # The comparison's tally, one word per outcome, in the sections'
         # own words below it: the identifiers are for `--json`.
         "tally.regressed": "got worse",
@@ -461,6 +475,13 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         # The same, of another suite's answers, with what was checked of the
         # target after it. (ADR 0083 §5)
+        # Whichever fact says it, the target's declaration or a suite with no
+        # case that asks one. (ADR 0089 §3)
+        "fact.given_before": (
+            "This run asked the system nothing: every answer it judged was "
+            "given before the run. It measures the checks and the judge, not "
+            "the system."
+        ),
         "fact.rejudged.suite": (
             "The answers in this run were replayed from a run of suite "
             "'{suite}', paired by case id, not measured: the target was not "
@@ -2037,6 +2058,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Suite {suite}: {runs} run(s), the newest exits {exit_code}, and "
             "compared with the reference it exits {compared_exit_code}."
         ),
+        "view.where.suites_ran.unpaired": (
+            "Suite {suite}: {runs} run(s), the newest exits {exit_code}, and "
+            "compare does not pair it with the reference: digline explain reads "
+            "it alone."
+        ),
         "view.where.suites_ran.unreferenced": (
             "Suite {suite}: {runs} run(s), the newest exits {exit_code}, and no "
             "reference was promoted."
@@ -2607,6 +2633,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "The answers judged here were replayed from a stored run: the "
             "target was not asked anything, so what these numbers measure is "
             "the judging."
+        ),
+        "explain.tally.rejudged.reviewed": (
+            "This is a round on the reviewed answers alone: the judge judged the "
+            "ones a stored run holds, and what it says is whether the judge "
+            "agrees with the person."
         ),
         "explain.tally.rejudged.suite": (
             "The answers judged here were replayed from a run of suite "
@@ -3303,6 +3334,19 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "confrontare, esegui la suite intera, digline run senza --case e "
             "--samples, e confronta quell'esecuzione."
         ),
+        "roundalone.title": "Non confrontata con il riferimento",
+        "roundalone.sentence": (
+            "Questo è un giro sulle risposte riviste, quindi è letto da solo: "
+            "dice se il giudice è d'accordo con la persona, e compare lo "
+            "rifiuta, perché il riferimento misura la suite."
+        ),
+        "kindalone.title": "Non confrontata con il riferimento",
+        "kindalone.sentence": (
+            "Il riferimento è di un altro tipo, quindi questa esecuzione è letta "
+            "da sola: una delle due ha chiesto le risposte al sistema, l'altra "
+            "ha giudicato risposte date prima dell'esecuzione. compare rifiuta "
+            "la coppia."
+        ),
         "tally.regressed": "peggiorati",
         "tally.not_compared": "non confrontati",
         "tally.errored": "non giudicabili",
@@ -3565,6 +3609,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Le risposte di questa esecuzione sono state riascoltate da una "
             "esecuzione archiviata, non misurate: al sistema in prova non è "
             "stato chiesto nulla."
+        ),
+        "fact.given_before": (
+            "Questa esecuzione non ha chiesto nulla al sistema: ogni risposta "
+            "che ha giudicato era stata data prima. Misura i controlli e il "
+            "giudice, non il sistema."
         ),
         "fact.rejudged.suite": (
             "Le risposte di questa esecuzione sono state riascoltate da una "
@@ -5111,6 +5160,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "{exit_code}, e confrontata con il riferimento esce "
             "{compared_exit_code}."
         ),
+        "view.where.suites_ran.unpaired": (
+            "Suite {suite}: {runs} esecuzione/i, la più recente esce "
+            "{exit_code}, e compare non la confronta con il riferimento: digline "
+            "explain la legge da sola."
+        ),
         "view.where.suites_ran.unreferenced": (
             "Suite {suite}: {runs} esecuzione/i, la più recente esce "
             "{exit_code}, e nessun riferimento è stato promosso."
@@ -5690,6 +5744,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Le risposte giudicate qui sono state riascoltate da una "
             "esecuzione archiviata: al sistema sotto esame non è stato chiesto "
             "nulla, quindi questi numeri misurano il modo di giudicare."
+        ),
+        "explain.tally.rejudged.reviewed": (
+            "Questo è un giro sulle sole risposte riviste: il giudice ha "
+            "giudicato quelle di un'esecuzione archiviata, e quello che dice è "
+            "se il giudice è d'accordo con la persona."
         ),
         "explain.tally.rejudged.suite": (
             "Le risposte giudicate qui sono state riascoltate da una "

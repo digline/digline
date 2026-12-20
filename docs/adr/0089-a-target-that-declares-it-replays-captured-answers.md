@@ -230,6 +230,39 @@ declare it writes a run that reads as a measurement, as today. This record
 gives an honest target the way to say it. It does not detect one that stays
 silent, and the docs that present it say so where they present it.
 
+### 7. As built (2026-12-20, P-1976)
+
+*Noted with the code that implements this record, on schema train 27.* What the
+text above left open, and one thing it did not see:
+
+- **The wrapper takes a function.** Given an object with members of its own it
+  would hide its `config` and its `preflight`, so `replays_captured` refuses one
+  with `TargetShapeError` and says to declare the attribute on the class.
+- **`measured_the_system(run)`** returns a value, true or false, whose `facts`
+  name what says *no*: `rejudged`, `reviewed_round`, `captured`,
+  `no_case_asked`. Its `answers_from` is the kind. §4 makes a re-judge of a
+  measured run one of the system's kind, so the kind is not the answer, and both
+  are there.
+- **`unpairable(run, reference)`** decides the two refusals of `compare`, and
+  `compare()` itself raises `UnpairableRunError`. So `digline-mcp` and
+  `pytest-digline` refuse without a change of their own. Promotion calls
+  `compare()` to read the pins of the reference it replaces, and passes
+  `across_kinds=True`: a reference is replaced by a run of the other kind as by
+  any.
+- **Read alone** where the two are not paired: `explain`, `report` and the
+  comparison page of `view`, each with the reason where a reference would have
+  been named. `where` gives no compared exit code and says the same sentence.
+- **`explain`'s fact** is the tally `given_before`.
+- **A run with no case** is not said to have asked nothing: nothing was judged,
+  which its exit code already says.
+- **A round of `rejudge --reviewed` written before schema 27** carries no
+  `rejudged_only`. None of its cases asked the target, so `compare` refuses it
+  for its kind against a measured reference, where 1.10.1 gave a verdict.
+  `explain` exits on it as before.
+- **What is still open.** A run interrupted under one target and resumed under
+  another records the second's declaration, whatever the first's was: the
+  journal's header holds no target, as it holds no configuration of one.
+
 ## Consequences
 
 - A suite that watches a system with a target that reads answers back says

@@ -248,9 +248,7 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "(ADR 0085)"
     ),
     "0089-a-target-that-declares-it-replays-captured-answers": (
-        "accepted before its code: no target member `answers` and no "
-        "`replays_captured` exist, no run records `answers`, and it rides "
-        "schema train 27 (ADR 0085)"
+        "built for schema 27, which no release tag carries yet (ADR 0085)"
     ),
     "0092-not-applicable-a-third-outcome": (
         "built for schema 27, which no release tag carries yet (ADR 0085)"

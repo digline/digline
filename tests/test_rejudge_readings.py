@@ -5,19 +5,17 @@ Two sentences were said of a run that declares `rejudged_from` and should not
 be:
 
 - *"The cases changed since the reference"*: a re-judge carries its source's
-  answers (ADR 0015 §6), and under `--reviewed` its source's reviewed answers
-  alone (ADR 0067 §1 (d)), so the cases it lacks are said where the source
-  is read;
+  answers (ADR 0015 §6), so the cases it lacks are said where the source is
+  read;
 - *"make this run the reference … digline promote --run <this run>"*, on a
   check the comparison could not pair: `promote` refuses a re-judge (ADR
   0015 §7). The way back named instead is a run of the suite, made the
   reference.
 
-Text only: the exit code is what it was, `2` here, which the ruling keeps
-until the field that says a run is a round on the reviewed answers rides the
-schema train (ADR 0085, noted 2026-12-16).
+A round of `rejudge --reviewed` was read here too, until schema 27: `compare`
+now refuses it, and `tests/test_reviewed_round.py` holds how it is read.
 
-The runs are real: `run`, `promote`, the rubric edited, `rejudge --reviewed`.
+The runs are real: `run`, `promote`, the rubric edited, `rejudge`.
 """
 
 from __future__ import annotations
@@ -56,11 +54,13 @@ suite = Suite(
     assertions=[LlmRubric(rubric="RUBRIC", judge=judge, threshold=0.7, tolerance=0.05)],
     cases=[
         Case(id="by-hand"),
+        Case(id="by-hand-too"),
         answer("yes-good", "Fourteen days. (judged right)", True),
         answer("no-bad", "A year.", False),
     ],
     samples=2,
     min_agreement="2/2",
+    record_responses=True,
 )
 
 
@@ -101,8 +101,8 @@ def write(root: Path, rubric: str) -> None:
 
 @pytest.fixture
 def round_key(tmp_path: Path) -> tuple[Path, str]:
-    """A reference, then the rubric edited and a round on the reviewed
-    answers: the round's key. The edited rubric is a new identity, so the
+    """A reference, then the rubric edited and a run judged again: the
+    re-judge's key. The edited rubric is a new identity, so the
     comparison cannot pair the checks, which is when the way back is said."""
     write(tmp_path, "strict")
     done = digline(tmp_path, "run", "--suite", "suite.py")
@@ -120,9 +120,7 @@ def round_key(tmp_path: Path) -> tuple[Path, str]:
     )
     assert promoted.returncode == 0, promoted.stderr
     write(tmp_path, "strict, edited")
-    again = digline(
-        tmp_path, "rejudge", "--suite", "suite.py", "--run", source, "--reviewed"
-    )
+    again = digline(tmp_path, "rejudge", "--suite", "suite.py", "--run", source)
     assert again.returncode == 0, again.stderr
     return tmp_path, again.stdout.strip().splitlines()[-1]
 
@@ -135,13 +133,11 @@ def test_compare_says_neither_sentence_of_a_re_judge(
     # The code is what it was: nothing of the system was judged.
     assert as_json.returncode == 2, as_json.stderr
     document = json.loads(as_json.stdout)
-    assert document["unpaired"] == 2
+    assert document["unpaired"] == 4
     sentence = document["sentence"]
     assert CASES_CHANGED not in sentence
     assert not promotes(key, sentence)
     assert REJUDGED_STEP in sentence
-    # The count beside it is still read: it is a fact of the two documents.
-    assert document["cases_removed"] == 1
 
     text = digline(root, "compare", "--suite", "suite.py", "--run", key)
     assert text.returncode == 2, text.stderr

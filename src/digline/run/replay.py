@@ -482,6 +482,8 @@ def rejudge(
         target_config=source.target_config,
         artifacts=dict(source.artifacts),
         rejudged_from=key,
+        # The answers are that run's, and so is what was declared of them.
+        answers=source.answers,
         rejudged_from_suite=from_suite,
         judge_samples=judge_samples,
         # The answers are the source's, so is what is known of the modules that
@@ -591,6 +593,9 @@ def rejudge_reviewed(
         target_config=source.target_config,
         artifacts=dict(source.artifacts),
         rejudged_from=key,
+        # The answers are that run's, and so is what was declared of them.
+        answers=source.answers,
+        rejudged_only="reviewed",
         judge_samples=judge_samples,
         modules_unchecked=source.modules_unchecked,
     )
