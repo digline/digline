@@ -1570,7 +1570,7 @@ def _proposal_from_dict(raw: object, where: str) -> ProposalMeasured:
     try:
         return ProposalMeasured(digest=digest, checks=tuple(cast("list[str]", checks)))
     except ValueError as exc:
-        raise DocumentRefusedError(f"{at}: {exc}") from exc
+        raise DocumentRefusedError(Written.of(exc, f"{at}: ", named=False)) from exc
 
 
 def partial_from_dict(raw: object, where: str) -> Partial:

@@ -3688,9 +3688,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "serve the form that launches a partial measurement of the suite, "
-            "a few cases at the samples chosen, and POST /run, for the browser "
-            "that opens the address it prints; needs --suite and --max-cost, "
-            "and without it the page runs nothing"
+            "a few cases at the samples chosen, and POST /run, and the proposal's "
+            "page, which changes the numbers in suite.proposed.toml and measures "
+            "its checks, for the browser that opens the address it prints; needs "
+            "--suite and --max-cost, and without it the page runs nothing"
         ),
     )
     view_p.add_argument(
