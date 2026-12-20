@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from digline.core.run import RunUsage
 from digline.host.environment import ProcessState, process_state
 from digline.store import Pending, SupportsJournal
 
@@ -47,6 +48,13 @@ class Unfinished:
     host: str
     process: ProcessState
     refusal: str = ""
+    #: The series the run was launched under, as its newest leg's journal names
+    #: it, or `None` for one in none. Not recorded where `refusal` is set.
+    series: str | None = None
+    #: What the cases journalled cost, the target's calls and the judges', every
+    #: leg's. `None` where `refusal` is set. A case that was interrupted is on no
+    #: record, so this is at least what the run spent. (ADR 0085 §3, #1208)
+    usage: RunUsage | None = None
 
 
 def unfinished_of(item: Pending) -> Unfinished:
@@ -62,6 +70,12 @@ def unfinished_of(item: Pending) -> Unfinished:
         host=item.host,
         process=process_state(item.pid, item.host),
         refusal=item.refusal,
+        series=item.series,
+        usage=(
+            None
+            if item.earlier is None
+            else RunUsage(target=item.spent, judge=item.earlier.judge)
+        ),
     )
 
 

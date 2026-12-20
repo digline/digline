@@ -266,6 +266,71 @@ def test_a_round_and_a_suite_with_no_target_of_1_10_1(
     assert "asked the system nothing" not in source.stdout
 
 
+def test_how_long_a_run_of_1_10_1_took_is_not_recorded(archive: Path) -> None:
+    """Migrated, neither a run nor its reference holds a time, and nothing writes
+    one: every reading says *not recorded*, never a zero. Held against the old
+    reference, a run of now says which side recorded none. (ADR 0088 §2, §5)"""
+    at = ("--suite", "suite.py")
+    assert cli(archive, "migrate", *at).returncode == EXIT_OK
+    for path in documents(archive):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        assert not {"duration", "resumed_at"} & set(document)
+        assert all("judge_time" not in case for case in document["results"])
+    old_one = cli(archive, "explain", *at, "--run", "latest")
+    assert "Not recorded: this document carries no duration." in old_one.stdout
+    assert "Not recorded: this document carries no judges' time." in old_one.stdout
+    assert (
+        "the run took" not in cli(archive, "compare", *at, "--run", "latest").stdout
+    )  # neither side has one
+    found = json.loads(cli(archive, "explain", *at, "--run", "latest", "--json").stdout)
+    assert (found["duration"], found["resumed_at"]) == (None, [])
+    assert [case["judges"] for case in found["judge_time"]] == [None] * 3
+
+    ran = cli(archive, "run", *at)
+    assert ran.returncode == EXIT_OK, ran.stderr
+    compared = cli(archive, "compare", *at, "--run", ran.stdout.strip())
+    assert "; the reference records no duration" in compared.stdout
+    sides = json.loads(cli(archive, "compare", *at, "--run", "latest", "--json").stdout)
+    assert sides["duration"]["now"]["wall_ms"] > 0
+    assert sides["duration"]["before"] is None
+    assert {one["judges"] is None for one in sides["judge_time"]["now"]} == {False}
+    assert {one["judges"] is None for one in sides["judge_time"]["before"]} == {True}
+
+
+def test_a_journal_of_1_10_1_is_finished_by_it_or_started_again(
+    old: Path, tmp_path: Path
+) -> None:
+    """Format 4 holds no judges' bill, no time and no series, so this digline
+    does not resume it. It names the digline that can, offers no `--resume` of
+    its own, and leaves the paid cases on disk. What that run spent is in no
+    series' sum, and the sentence says so. (ADR 0085 §3; #1208)"""
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "suite.py").write_text(SUITE, encoding="utf-8")
+    at = ("--suite", "suite.py")
+    stopped = digline_of(old, root, "run", *at, "--series", "s", "--max-cost", "0.015")
+    assert stopped.returncode == EXIT_UNJUDGED, stopped.stderr
+    [leg] = (root / ".digline/acme/runs/qa/.pending").glob("*.jsonl")
+    before = leg.read_bytes()
+    assert json.loads(before.splitlines()[0])["journal_version"] == 4
+
+    plain = cli(root, "run", *at, "--series", "s", "--max-cost-series", "1")
+    assert plain.returncode == EXIT_OK, plain.stderr
+    # The version is the one the old source read of the installed package, so
+    # only the sentence is held. (`digline_of`)
+    assert ", which wrote it, or start it again" in plain.stderr
+    assert "--resume" not in plain.stderr
+    assert (
+        "1 run of this suite that did not finish left a journal this digline "
+        "cannot read, and is not counted"
+    ) in plain.stderr
+    refused = cli(root, "run", *at, "--resume")
+    assert refused.returncode == EXIT_USAGE, refused.stderr
+    assert leg.read_bytes() == before
+    finished = digline_of(old, root, "run", *at, "--resume")
+    assert finished.returncode == EXIT_OK, finished.stderr
+
+
 def test_an_archive_at_26_is_refused_until_it_is_migrated(archive: Path) -> None:
     """Every reading stops and names `digline migrate`, nothing is called and
     nothing is written; once migrated the same commands answer."""

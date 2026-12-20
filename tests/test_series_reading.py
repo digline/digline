@@ -66,6 +66,8 @@ def test_where_adds_up_the_newest_run_s_series(root: Path) -> None:
         "usd": pytest.approx(0.72),
         "every_cost_known": True,
         "unfinished_runs": 0,
+        "unfinished_counted": 0,
+        "unfinished_unread": 0,
     }
     assert f"\n{THREE}\n" in str(where(root)["text"])
 
@@ -77,17 +79,18 @@ def test_a_newest_run_in_no_series_reads_none(root: Path) -> None:
     assert "Series" not in str(where(root)["text"])
 
 
-def test_a_run_that_did_not_finish_is_said_and_not_counted(root: Path) -> None:
+def test_a_run_that_did_not_finish_is_said_and_counted(root: Path) -> None:
     three_runs(root)
     ran(root, "--series", "v3", "--max-cost", "0.10")
     document = where(root, "--json")["series"]
     assert isinstance(document, dict)
     assert (document["runs"], document["unfinished_runs"]) == (3, 1)
-    assert document["usd"] == pytest.approx(0.72)
+    assert (document["unfinished_counted"], document["unfinished_unread"]) == (1, 0)
+    assert document["usd"] == pytest.approx(0.88)
     assert (
-        "Series v3: 3 runs, 0.7200 USD measured, the target's calls and the "
-        "judges' together; 1 run of this suite did not finish, and a run that "
-        "did not finish is not counted.\n"
+        "Series v3: 4 runs, 0.8800 USD measured, the target's calls and the "
+        "judges' together; 1 run of it did not finish, and is counted on the "
+        "cases it recorded.\n"
     ) in str(where(root)["text"])
 
 
@@ -118,12 +121,13 @@ def test_the_state_page_says_it_under_the_newest_run(root: Path) -> None:
 
 
 def test_the_sentence_in_italian() -> None:
-    said = series_said(Series("v3", 2, 0.48, False, 2), "it")
+    said = series_said(Series("v3", 2, 0.48, False, 3, 2, 1), "it")
     assert said == (
-        "Serie v3: 2 run, 0.4800 USD misurati, le chiamate al target e quelle "
+        "Serie v3: 4 run, 0.4800 USD misurati, le chiamate al target e quelle "
         "dei giudici insieme; almeno: un suo run non ha dato un prezzo a ogni "
-        "chiamata; 2 run di questa suite non sono finiti, e un run non finito "
-        "non è contato."
+        "chiamata; 2 suoi run non sono finiti, e sono contati sui casi che hanno "
+        "registrato; 1 run di questa suite non finito ha lasciato un journal che "
+        "questo digline non sa leggere, e non è contato."
     )
 
 

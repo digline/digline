@@ -16,6 +16,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
+from time import perf_counter
 from typing import Any, Protocol, TypeGuard, cast, runtime_checkable
 
 from digline import __version__
@@ -69,8 +70,12 @@ from digline.core.reviewed import Reviewed
 from digline.core.run import (
     ANSWERS,
     AnswersWord,
+    Duration,
+    EarlierLegs,
     Partial,
     RecordedStep,
+    is_time,
+    judge_time,
     record_finish,
     record_steps,
     record_timings,
@@ -716,16 +721,94 @@ def _takes_no_cases(judge: object) -> TypeGuard[JudgePreflight]:
     return True
 
 
+def _clocks(suite: Suite) -> dict[int, object]:
+    """The suite's judges that bill, once each, as `judge_totals` reads them."""
+    return {
+        id(judge): judge
+        for judge in judges(suite.assertions)
+        if isinstance(judge, Billable)
+    }
+
+
+def _call_times(judge: object) -> Sequence[Any] | None:
+    """The times a judge kept of its calls, `JudgeBase.call_ms`, or `None` where
+    it keeps none. Read with a default, as `raised_calls` is. (ADR 0088 §2)"""
+    found = getattr(judge, "call_ms", None)
+    return cast("list[Any]", found) if isinstance(found, list) else None
+
+
+def _times_so_far(suite: Suite) -> dict[int, int]:
+    """How many calls each judge has timed, before a case."""
+    return {key: len(_call_times(judge) or ()) for key, judge in _clocks(suite).items()}
+
+
+def _judges_took(
+    suite: Suite, before: Mapping[int, int], result: CaseResult, bill: CallTotals
+) -> tuple[float | None, ...] | None:
+    """The times of the judge calls one case made, `()` where it made none, and
+    `None` where a call was made and nobody timed it: a judge written as a
+    function, one that keeps no times, or a call that raised and no other.
+    (ADR 0088 §2, §3)"""
+    times: list[float | None] = []
+    for key, judge in _clocks(suite).items():
+        kept = _call_times(judge)
+        if kept is None:
+            continue
+        for ms in kept[before.get(key, 0) :]:
+            number = isinstance(ms, int | float) and not isinstance(ms, bool)
+            times.append(float(ms) if number and is_time(float(ms)) else None)
+    if times:
+        # A judge that bills and keeps no times would leave this short of the
+        # calls the case made, and a short list is not a record of them.
+        return tuple(times) if len(times) == bill.calls else None
+    asked = any(verdict.judged for verdict in result.verdicts)
+    if bill.calls or (asked and result.error_kind is None):
+        return None
+    return ()
+
+
+def _took(
+    earlier: EarlierLegs | None,
+    resumed: bool,
+    results: Sequence[CaseResult],
+    target_ms: Mapping[str, tuple[float | None, ...]],
+    judge_ms: Mapping[str, tuple[float | None, ...] | None],
+    wall_ms: float,
+) -> Duration | None:
+    """How long the run took, or `None` where it was resumed and nobody handed
+    down what its earlier legs recorded: the last leg's time is not the run's.
+    Each phase is summed over the record kept of each case. (ADR 0088 §5)"""
+    if resumed and earlier is None:
+        return None
+    walls = (*(() if earlier is None else earlier.walls), wall_ms)
+    timed = [ms for ms in walls if ms is not None]
+    targets = [ms for case in results for ms in target_ms.get(case.case_id, ())]
+    per_case = [judge_ms.get(case.case_id, ()) for case in results]
+    judged_ms = [ms for calls in per_case for ms in calls or ()]
+    return Duration(
+        wall_ms=math.fsum(timed),
+        target_ms=math.fsum(ms for ms in targets if ms is not None),
+        judges_ms=(
+            None
+            if any(calls is None for calls in per_case)
+            else math.fsum(ms for ms in judged_ms if ms is not None)
+        ),
+        legs_timed=len(timed),
+        left_out=targets.count(None) + judged_ms.count(None),
+    )
+
+
 def _earlier_legs_unseen(
     line: CallTotals,
     suite: Suite,
     reuse: Mapping[str, CaseResult],
     spent: CallTotals | None,
 ) -> CallTotals:
-    """The judges' line of a resumed run, which holds this leg's calls only.
+    """The judges' line of a resumed run whose caller handed down no bill of the
+    earlier legs' judges, which then holds this leg's calls only.
 
-    The journal carries each case's target bill and not its judges', so the
-    earlier legs' judge calls are on no line (#1208). A line that said every
+    digline's own front ends hand it down, from the journal (#1208); this is a
+    library caller that kept `done` and `spent` and no more. A line that said every
     call was seen would claim what nobody counted. Where a case reused from an
     earlier leg holds a judged verdict that is not `error`, a judge answered
     there, so calls were made and missed: `every_call_seen` is `False`. Where
@@ -1084,13 +1167,15 @@ def _run_case(
     around_target: AroundTarget[Response] | None = None,
     timed: list[dict[str, float]] | None = None,
     undeclared: dict[str, None] | None = None,
+    took: list[float | None] | None = None,
 ) -> tuple[CaseResult, Cause, CallTotals]:
     """The case, which layer errored it, and what its calls consumed.
 
     `timed` collects, per answer, the timings the suite declares, and
     `undeclared` the names the target reported beyond them, in the order first
     met: both as `unpriced` collects, so an answer that arrived before a later
-    call of the case raised is still counted. (ADR 0077 §2, §3)
+    call of the case raised is still counted. (ADR 0077 §2, §3) `took` collects
+    how long each target call took, one that raised included. (ADR 0088 §2)
 
     The cause rather than the result alone because the journal records it and
     the run document has no field for it (ADR 0017 §3). It is read once, by the
@@ -1141,8 +1226,14 @@ def _run_case(
     # already one mapper's reading of it. (ADR 0015 §1)
     answers: list[RecordedResponse] = []
     for _ in range(suite.samples):
+        asked_at = perf_counter()
         try:
-            response = _called(target, case, around_target)
+            try:
+                response = _called(target, case, around_target)
+            finally:
+                if took is not None:
+                    elapsed = (perf_counter() - asked_at) * 1000.0
+                    took.append(elapsed if is_time(elapsed) else None)
         except Exception as exc:  # noqa: BLE001 — a target that raises errors the case
             # The failure cannot be handed to the assertions. What they may read
             # of `EvaluatorInputs.metadata` is what a *response* reported —
@@ -1529,6 +1620,7 @@ def _repair(
         canary=case.canary,
         calibration=None if result is None else result.calibration,
         reviewed=None if result is None else result.reviewed,
+        judge_time=None if result is None else result.judge_time,
     )
 
 
@@ -1724,6 +1816,7 @@ def execute(
     around_target: AroundTarget[Response] | None = None,
     max_cost: float | None = None,
     timed: Mapping[str, Sequence[Mapping[str, float]]] | None = None,
+    earlier: EarlierLegs | None = None,
     on_undeclared_timing: Callable[[str], None] | None = None,
 ) -> Run:
     """Run `suite` against `target` and return the resulting `Run`.
@@ -1779,6 +1872,11 @@ def execute(
     genuinely kept no figures says so explicitly with `CallTotals(calls=n)`.
     Nothing is derived from `done` itself — a number reconstructed by arithmetic
     is one that eventually disagrees with the calls that were made.
+
+    `earlier` is what those legs spent on the judges and how long they took, as
+    the journal recorded it. Without it the judges' line of a resumed run holds
+    this leg's calls only and says so, and the run records no `duration`: a last
+    leg's time is not the run's. (ADR 0085 §3, ADR 0088 §5)
 
     `max_cost` is a ceiling on what the run **has measured** it spent, in USD:
     after each case, once `on_case` has it, the target's calls and the judges'
@@ -1843,6 +1941,7 @@ def execute(
     # configuration or price of the wrong shape, is refused before the suite is
     # paid for, not after. The configuration's answer is discarded: it is asked
     # for again below.
+    started = perf_counter()
     check_target(target)
     if isinstance(target, Preflight):
         target.preflight(suite.cases)
@@ -1915,12 +2014,21 @@ def execute(
     # from the journal, this leg's as they arrive. (ADR 0077 §3)
     timings: dict[str, tuple[Mapping[str, float], ...]] = {}
     undeclared: dict[str, None] = {}
+    # How long each call took, per case: the earlier legs' from the journal, this
+    # leg's as they are made. A replay calls no target, so it has no target time.
+    # (ADR 0088 §2)
+    target_ms = {} if earlier is None else dict(earlier.target_ms)
+    judge_ms = {} if earlier is None else dict(earlier.judge_ms)
+    # And what the earlier legs' judges were paid. (ADR 0085 §3)
+    judged_before = NO_CALLS if earlier is None else earlier.judge
     for case in suite.cases:
         if case.id in reuse:
             results.append(_marked(case, reuse[case.id]))
             timings[case.id] = tuple((timed or {}).get(case.id, ()))
             continue
         collected: list[dict[str, float]] = []
+        took: list[float | None] = []
+        judged_so_far, clocks = judge_totals(suite), _times_so_far(suite)
         result, cause, line = _run_case(
             suite,
             target,
@@ -1932,9 +2040,15 @@ def execute(
             around_target,
             collected,
             undeclared,
+            took,
         )
         timings[case.id] = tuple(collected)
-        result = _marked(case, result)
+        judging = _judge_share(judged_so_far, judge_totals(suite))
+        target_ms[case.id] = () if _replaying(target) else tuple(took)
+        judge_ms[case.id] = _judges_took(suite, clocks, result, judging)
+        result = replace(
+            _marked(case, result), judge_time=judge_time(judge_ms[case.id])
+        )
         results.append(result)
         billed = billed + line
         if on_case is not None:
@@ -1955,6 +2069,12 @@ def execute(
                     usage=line,
                     # And the timings, for the same reason. (ADR 0077 §3)
                     timings=timings[case.id],
+                    # The judges' bill and every call's time, whatever the suite
+                    # records: a resumed run restates both whole. (ADR 0085 §3,
+                    # ADR 0088 §2)
+                    judge_usage=judging,
+                    target_ms=target_ms[case.id],
+                    judge_ms=judge_ms[case.id],
                 )
             )
         if max_cost is not None:
@@ -1963,6 +2083,7 @@ def execute(
             # 0064 §2)
             measured = (
                 billed.spent_usd
+                + judged_before.spent_usd
                 + _judge_share(judging_before, judge_totals(suite)).spent_usd
             )
             if measured > max_cost:
@@ -2078,12 +2199,25 @@ def execute(
             # another's calls. The per-case figure still feeds `CostBudget`,
             # which is what made it ride the record. (ADR 0025 §3)
             target=NO_CALLS if _replaying(target) else billed,
-            judge=_earlier_legs_unseen(
-                _judge_share(judging_before, judge_totals(suite)),
-                suite,
-                reuse,
-                spent,
+            judge=(
+                _earlier_legs_unseen(
+                    _judge_share(judging_before, judge_totals(suite)),
+                    suite,
+                    reuse,
+                    spent,
+                )
+                if earlier is None
+                else earlier.judge + _judge_share(judging_before, judge_totals(suite))
             ),
+        ),
+        # Up to here: what writes the document is not in it. (ADR 0088 §2)
+        duration=_took(
+            earlier,
+            bool(reuse) or (spent is not None and spent != NO_CALLS),
+            results,
+            target_ms,
+            judge_ms,
+            (perf_counter() - started) * 1000.0,
         ),
         # The declared names, over every answer that reported them; absent
         # where the suite declares none. A replay's are the recorded ones,

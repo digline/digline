@@ -22,6 +22,7 @@ motion.
 | `Verdict` `Score` `Status` `Message` | |
 | `Run` `CaseResult` `compare` `redact` `config_hash` | |
 | `case_latency` `TimingSummary` — [each case's time](#each-cases-time-case_latency) | |
+| `Duration` `JudgeTime` — [how long a run took](#how-long-a-run-took-duration-and-judge_time) | |
 | `project` `project_served` `Minter` `TokenKind` `is_token` `ProjectionRefusedError` — [the projection](#the-projection) | |
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
@@ -764,12 +765,54 @@ else, so a time exists exactly where they do: in a run of a suite that sets
 [`record_responses`](#suiterecord_responses-the-answers-for-judging-them-again),
 in that run's own document. A case whose answers carry no time, a reference
 and a redacted document return `None`, which means *not recorded* and never a
-time of zero. The judge's time is in no document, so it is not in this either.
+time of zero. The judges' time is beside it, on
+[`judge_time`](#how-long-a-run-took-duration-and-judge_time).
 
 The report, the run page and `explain` print the same reading, and
 `digline run --json` and `explain --json` carry it as `case_latency`, one
 entry per case with `target` `null` where it is not recorded. Under
 `--names project` the run's key is absent: a projection carries no answers.
+
+### How long a run took: `duration` and `judge_time`
+
+A run records how long it took, by phase, and how long its judges took on each
+case, whatever the suite records. A reference keeps both, and so do a redacted
+document and a projection: they are numbers
+([ADR 0088](adr/0088-the-judges-time-and-a-runs-duration.md)).
+
+**`Run.duration`** is a `Duration`, in milliseconds, or `None`:
+
+- **`wall_ms`**: from the start of measuring until the run is ready to be
+  written, summed over the legs that recorded one.
+- **`target_ms`**: the calls to the target, each timed around the call. It is
+  not the sum of `Response.latency_ms`, which the target reports and may leave
+  out. A call that raised is in it.
+- **`judges_ms`**: the judges' calls that answered. `None` where a judge of the
+  run kept no time, as one written as a function does.
+- **`legs_timed`**: how many legs recorded their time. There were
+  `len(run.resumed_at) + 1`. Where that is more, `wall_ms` is *at least*, and
+  every reading says so.
+- **`left_out`**: the times that were not a finite, non-negative number.
+
+There is no remainder, and none is derived.
+
+**`CaseResult.judge_time`** is a `JudgeTime`: `samples`, how many judge calls
+were timed, and their `median_ms` and `max_ms`. **`JudgeTime(0)` is a case that
+called no judge**, and it has no median. `None` is *not recorded*, as on every
+document written before 1.11: never read it as a zero.
+
+**`Run.resumed_at`** holds when each leg after the first began: empty on a run
+nobody resumed, and on a run resumed before 1.11, which did not record it.
+
+Neither time is part of a run's equality, and no exit code reads one.
+`compare` prints a line for the judges and one for the run, with both sides.
+Its judges' line gives the median of the cases' medians, because a document
+holds no judge call of its own to take a median over. `explain` and the report
+have a section for each. `compare --json` carries `duration` and `judge_time`,
+each with `now` and `before`; `explain --json` carries them and `resumed_at`.
+
+A judge of your own that keeps a list of its calls' times as `call_ms`, as
+`JudgeBase` does, is timed like the others.
 
 ### The trajectory a function target reports
 
@@ -1222,16 +1265,12 @@ The totals cross a boundary; the per-call counts on a recorded response do not
   **`None`** where digline cannot know whether a call was made: a judged check
   whose judge is not one `judge_totals` can read, such as a judge written as a
   function, or a `Billable` judge that keeps no `raised_calls`.
-  **A resumed run's judges' line is its last leg's** (#1208). The journal
-  carries each case's target bill and not its judges', so the earlier legs'
-  judge calls are on no line. `every_call_seen` is then `False` where a case
-  reused from an earlier leg holds a judged verdict that is not `error`, and
-  `None` where none does, because a retried case may have asked a judge before
-  it errored. `digline run` says why after the bill, as
-  `digline.wire.RESUMED_JUDGES`. A run document records no resume, so the
-  report says the figure is a lower bound, *at least*, and not why. Schema
-  train 27 carries the judges' bill on each journal record
-  ([ADR 0085](adr/0085-schema-train-27.md) §3).
+  **A resumed run's judges' line holds every leg's calls** (#1208): the journal
+  carries each case's judges' bill beside its target's. A program that calls
+  `execute()` itself with `done` and `spent` passes the third, `earlier`, from
+  `Pending.earlier`. Without it the line is the last leg's, `every_call_seen`
+  is `False` or `None`, and the run records no `duration`. A run resumed by
+  1.10 or before keeps the line it was written with.
 - **`every_cost_known` is `False`** where a call is on the line and its cost is
   not known: a `Response` whose `cost_usd` is `None`, a target that returned
   something that is not a `Response`, and a provider reply whose usage the
@@ -1264,7 +1303,8 @@ is a `RefusedError` whose `done`, `declared`, `spent_usd` and `ceiling_usd`
 are the facts its sentence says; `digline run --max-cost USD` prints it with
 the `--resume` command and exits 2. **It stops after the case that crossed the
 ceiling, never inside it**, so a run can spend more than its ceiling by at
-most one case, that case's target calls and judges together. And how much one
+most one case, that case's target calls and judges together. That holds on a
+resumed run too, where what the earlier legs' judges were paid counts. And how much one
 case costs is not known before it is made: the cost is read from what the
 calls report, and nothing a target or a judge declares bounds it. A ceiling that is not a positive finite
 number is refused before the first call, by
@@ -1297,17 +1337,24 @@ is the string `Run.metadata["series"]`, written by `digline run --series NAME`
 or `--meta series=NAME` and held to the rule a suite's name follows
 (`digline.host.checked_series`). `digline.host.series_spent(store, tenant,
 suite, name)` adds up the suite's finished runs that name it and returns a
-`digline.wire.series.Series`: `name`, `runs`, `usd`, the bills' two lines
-added up, `every_cost_known` as above, and `unfinished`, the runs of the suite
-that were started and never written, which are in no sum because their
-journal records no metadata, and which
-[`unfinished_runs`](#runs-started-and-never-written-unfinished_runs) lists. `digline.host.series_ceiling(store, tenant,
+`digline.wire.series.Series`: `name`, `runs`, how many finished, `usd`, the
+bills' two lines added up, and `every_cost_known` as above. **A run of the
+series that did not finish is in `usd`**, on the cases its journal holds:
+`unfinished_counted` is how many. Resumed and written, it is counted once, as a
+run. `unfinished` is how many runs of the suite, of any series or of none, were
+started and never written, which
+[`unfinished_runs`](#runs-started-and-never-written-unfinished_runs) lists, and
+`unfinished_unread` how many of their journals this digline cannot read: one
+written by 1.10 or before names no series, so it is in no sum, and every
+sentence says so. The sum is at least what was spent: a case that was
+interrupted is on no record. `digline.host.series_ceiling(store, tenant,
 suite, name, ceiling_usd, max_cost)` reads it before the first call and
 returns a `SeriesCeiling`: `spent` is whether the series is at or above the
 ceiling, and `holds` the ceiling the run is given, what is left or `max_cost`
 where that is lower, passed as `execute(max_cost=…)`. `digline where --json`
 and `digline explain --json` carry the series the run they read names as
-`series`, `{name, runs, usd, every_cost_known, unfinished_runs}`, or `null`.
+`series`, `{name, runs, usd, every_cost_known, unfinished_runs,
+unfinished_counted, unfinished_unread}`, or `null`.
 ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 **The series' ceiling is held the same way, and can be passed the same way.**
 The run is given what is left as its `--max-cost`, so it stops after the case
@@ -2761,7 +2808,10 @@ note is there so you do not resume a run another process is still paying for
 A program reads the same rows, with the same answer about the process,
 through [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs).
 
-**A resumed run is not marked as one, because there is nothing to mark.** It
+**A resumed run says that it was resumed, and differs in nothing else.** Its
+`resumed_at` holds when each leg after the first began, and its
+[times](#how-long-a-run-took-duration-and-judge_time) are its own. Every other
+key is the one the run would have had with nothing killing it. It
 carries the `created_at` of the run it finishes, writes the file that run was
 going to write, and states nothing that is untrue of either half. That is
 guaranteed by the refusals rather than assumed: a resume is refused, before the
@@ -3821,6 +3871,10 @@ for row in unfinished_runs(FileResultStore(project_root), "acme", "support"):
 - **`process`** is what this process can tell of that one, read when the row
   is built. It is the answer the note of `digline run` prints, from
   `digline.host.process_state(pid, host)`.
+- **`series`** is the series the run was launched under, or `None` for none.
+- **`usage`** is what the cases journalled cost, a `RunUsage`: the target's
+  calls and the judges'. A case that was interrupted is on no record, so it is
+  at least what the run spent.
 - **`refusal`** is set for a journal this digline cannot read. Its
   `created_at` is then `None`, and it is still named, because it holds paid
   work.
@@ -3858,7 +3912,7 @@ for as long as `JOURNAL_VERSION` does not move
 - **Whether the run can be resumed.** A resume is refused when the suite, its
   cases, its files or its configuration moved since the run started, and only
   `digline run --resume`, through `prepare`, asks that.
-- **What the run spent, or which cases are done.** It gives the count.
+- **Which cases are done.** It gives the count.
 - **A journal whose run file was written.** That run is finished, so it is
   left out here. `digline run` removes such a journal and says so.
 - **Why a journal is empty.** A run killed before its first case was

@@ -1624,7 +1624,7 @@ def state_page(
                 )
             )
         )
-        # The series that run names, and what its finished runs spent, in
+        # The series that run names, and what its runs spent, in
         # the sentence `where` says. (ADR 0073 §3)
         if state.where.series is not None:
             body.append(_p(series_said(state.where.series, locale)))

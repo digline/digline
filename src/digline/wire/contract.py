@@ -2440,7 +2440,7 @@ _ADDED_UNDER_6: tuple[_AddedKey, ...] = (
         _REFERENCE_FAILING,
     ),
     _AddedKey("compare.full", "added_failing_cases", _STRINGS, _REFERENCE_FAILING),
-    # The series the run read names and what its finished runs spent, on
+    # The series the run read names and what its runs spent, on
     # `where` and `explain`; `null` where it names none. (ADR 0073 §3)
     *(
         _AddedKey(shape, "series", _k(_Obj("series"), "null"), _SERIES)
@@ -2801,6 +2801,8 @@ _REPORTED = "ADR 0084 §3, §4; who reported a configuration, 2026-12-20"
 _ANOTHER_SUITE = "ADR 0083 §4, §9; a re-judge of another suite's run, 2026-12-20"
 _REVIEWED_ROUND = "ADR 0067 §1 (d); a round on the reviewed answers, 2026-12-20"
 _GIVEN_BEFORE = "ADR 0089 §3; a target that replays captured answers, 2026-12-20"
+_DURATION = "ADR 0088 §7; the judges' time and a run's duration, 2026-12-20"
+_UNFINISHED_SPEND = "ADR 0085 §3; a series counts an unfinished run, 2026-12-20"
 _STR_OPTIONAL = _k("string", optional=True)
 _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("delta", "started_applying", _BOOL, _NOT_APPLICABLE),
@@ -2835,6 +2837,64 @@ _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("compare", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
     _AddedKey("compare.full", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
     _AddedKey("explain", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    # How long a run took by phase, and each case's judges: null is *not
+    # recorded*, and a `judges` with `samples` 0 is a case that called none.
+    _AddedKey("explain", "duration", _k(_Obj("duration"), "null"), _DURATION),
+    _AddedKey("explain", "judge_time", _k(_arr(_Obj("judge_time")), "null"), _DURATION),
+    _AddedKey("explain", "resumed_at", _STRINGS_OR_NULL, _DURATION),
+    *(
+        _AddedKey(shape, key, _k(_Obj(sides), optional=True), _DURATION)
+        for shape in ("compare", "compare.full")
+        for key, sides in (
+            ("duration", "duration_sides"),
+            ("judge_time", "judge_time_sides"),
+        )
+    ),
+    *_shape_added(
+        "duration",
+        {
+            "wall_ms": _NUM,
+            "target_ms": _NUM,
+            "judges_ms": _k("number", "null"),
+            "legs": _INT,
+            "legs_timed": _INT,
+            "left_out": _INT,
+        },
+        _DURATION,
+    ),
+    *_shape_added(
+        "duration_sides",
+        {
+            "now": _k(_Obj("duration"), "null"),
+            "before": _k(_Obj("duration"), "null"),
+        },
+        _DURATION,
+    ),
+    *_shape_added(
+        "judge_time",
+        {"case_id": _STR, "judges": _k(_Obj("judges_time"), "null")},
+        _DURATION,
+    ),
+    *_shape_added(
+        "judge_time_sides",
+        {
+            "now": _k(_arr(_Obj("judge_time"))),
+            "before": _k(_arr(_Obj("judge_time"))),
+        },
+        _DURATION,
+    ),
+    *_shape_added(
+        "judges_time",
+        {
+            "samples": _INT,
+            "median_ms": _k("number", "null"),
+            "max_ms": _k("number", "null"),
+        },
+        _DURATION,
+    ),
+    # What a run that did not finish puts in its series' sum.
+    _AddedKey("series", "unfinished_counted", _INT, _UNFINISHED_SPEND),
+    _AddedKey("series", "unfinished_unread", _INT, _UNFINISHED_SPEND),
 )
 
 #: The shape of every document under `OUTPUT_VERSION = 9`: 5's base, and what
@@ -2909,5 +2969,5 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
     9,
-    "c5ac31606448c4a50a8a78445901a30c2a6b83d18503560aac8b7b485f1b59a7",
+    "703db6332ac861f2ee37ed4d68daf625f79a46d55e7f05e98869bd0b835b65f4",
 )

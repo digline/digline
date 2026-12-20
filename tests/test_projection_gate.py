@@ -67,7 +67,9 @@ from digline.core import (
     NAMED_CONFIG_KEYS,
     REJUDGED_ONLY,
     AcceptedContradiction,
+    Duration,
     Exclusion,
+    JudgeTime,
     Partial,
     Run,
     TimingSummary,
@@ -342,6 +344,7 @@ def _projected() -> dict[str, object]:
                 error_kind="raised",
                 verdicts=(foreign,),
                 label="positive",
+                judge_time=JudgeTime(3, 410.0, 980.0),
                 group="rossi-accounts",
             ),
             *base.results[1:],
@@ -362,6 +365,8 @@ def _projected() -> dict[str, object]:
         ),
         digline_version="0.33.0",
         git_commit="0123456789abcdef0123456789abcdef01234567",
+        # Numbers, which cross, and whose keys are digline's. (ADR 0088 §2)
+        duration=Duration(wall_ms=81234.0, target_ms=60010.0, judges_ms=19020.0),
         # A declared timing, so its name is walked as a key. (ADR 0077 §2)
         timings={"decision": TimingSummary(samples=3, median_ms=812.0, max_ms=1400.0)},
         # A partial measurement, so its cases are walked as tokens and its

@@ -1791,13 +1791,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "series.at_least.unrecorded": (
             "at least: a run of it did not record whether it priced every call"
         ),
-        "series.unfinished.one": (
-            "1 run of this suite did not finish, and a run that did not finish "
-            "is not counted"
+        "series.counted.one": (
+            "1 run of it did not finish, and is counted on the cases it recorded"
         ),
-        "series.unfinished.many": (
-            "{count} runs of this suite did not finish, and a run that did not "
-            "finish is not counted"
+        "series.counted.many": (
+            "{count} runs of it did not finish, and are counted on the cases they "
+            "recorded"
+        ),
+        "series.unread.one": (
+            "1 run of this suite that did not finish left a journal this digline "
+            "cannot read, and is not counted"
+        ),
+        "series.unread.many": (
+            "{count} runs of this suite that did not finish left journals this "
+            "digline cannot read, and are not counted"
         ),
         "view.where.command": "The command",
         "view.where.root": "In {root}, one of the roots {file} declares:",
@@ -1879,8 +1886,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "timing.reference": "the reference",
         "timing.heading": "Timings",
         "timing.heading.replayed": "Timings, as recorded by the run replayed",
-        # The target's time for each case, from its recorded answers, and the
-        # line that says the judge's is not recorded anywhere.
+        # The target's time for each case, from its recorded answers.
         "case_time.heading": "Time per case, the target's",
         "case_time.heading.replayed": (
             "Time per case, the target's, as recorded by the run replayed"
@@ -1894,7 +1900,53 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "a suite that sets record_responses keeps the target's time with "
             "each answer, in that run's own document and in no other."
         ),
-        "case_time.judge": "The judge's time is not recorded: no document carries it.",
+        # How long the run took and its judges, read and never judged. (ADR 0088)
+        "duration.heading": "How long the run took",
+        "duration.none": "Not recorded: this document carries no duration.",
+        "duration.ms": "{ms} ms",
+        "duration.at_least.one": (
+            "at least {ms} ms; 1 of {legs} legs did not record its time"
+        ),
+        "duration.at_least.many": (
+            "at least {ms} ms; {missing} of {legs} legs did not record their time"
+        ),
+        "duration.run": "the run: {wall}",
+        "duration.target": "the target's calls: {ms} ms",
+        "duration.target.none": "the target's calls: none",
+        "duration.judges": "the judges' calls: {ms} ms",
+        "duration.judges.unrecorded": (
+            "the judges' calls: not recorded, a judge of this run kept no time"
+        ),
+        "duration.left_out.one": (
+            "1 call's time was not a time, and is in none of these"
+        ),
+        "duration.left_out.many": (
+            "{count} calls' times were not a time, and are in none of these"
+        ),
+        "duration.leg": "leg {leg} of {legs} began at {at}",
+        "judge_time.heading": "Time per case, the judges'",
+        "judge_time.none": "Not recorded: this document carries no judges' time.",
+        "judge_time.no_call.any": "No case called a judge.",
+        "judge_time.no_call": "{case}: no judge call",
+        "judge_time.unrecorded": "{case}: not recorded",
+        "judge_time.one.one": "{case}: {median} ms (1 call)",
+        "judge_time.one.many": (
+            "{case}: median {median} ms, worst {max} ms ({samples} calls)"
+        ),
+        "compare.judges": (
+            "judges: the median case {before_median} ms → {now_median} ms, worst "
+            "call {before_max} → {now_max} ms (calls: {before_calls} and {now_calls})"
+        ),
+        "compare.judges.alone": (
+            "judges: the median case {median} ms, worst call {max} ms (calls: "
+            "{calls}); {why}"
+        ),
+        "compare.judges.unrecorded": "the reference records no judges' time",
+        "compare.judges.no_call": "the reference called no judge",
+        "compare.duration": "the run took: {before} → {now}",
+        "compare.duration.unrecorded": (
+            "the run took: {now}; the reference records no duration"
+        ),
         "partial.cases.of": "{count} of {declared} cases",
         "partial.side": (
             "{side} is a partial measurement: {cases} × {samples} samples, "
@@ -4880,12 +4932,20 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "series.at_least.unrecorded": (
             "almeno: un suo run non ha registrato se ha dato un prezzo a ogni chiamata"
         ),
-        "series.unfinished.one": (
-            "1 run di questa suite non è finito, e un run non finito non è contato"
+        "series.counted.one": (
+            "1 suo run non è finito, ed è contato sui casi che ha registrato"
         ),
-        "series.unfinished.many": (
-            "{count} run di questa suite non sono finiti, e un run non finito "
-            "non è contato"
+        "series.counted.many": (
+            "{count} suoi run non sono finiti, e sono contati sui casi che hanno "
+            "registrato"
+        ),
+        "series.unread.one": (
+            "1 run di questa suite non finito ha lasciato un journal che questo "
+            "digline non sa leggere, e non è contato"
+        ),
+        "series.unread.many": (
+            "{count} run di questa suite non finiti hanno lasciato journal che "
+            "questo digline non sa leggere, e non sono contati"
         ),
         "view.where.command": "Il comando",
         "view.where.root": "In {root}, una delle radici che {file} dichiara:",
@@ -4986,8 +5046,57 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "target con ogni risposta, nel documento di quell'esecuzione e in "
             "nessun altro."
         ),
-        "case_time.judge": (
-            "Il tempo del giudice non è registrato: nessun documento lo porta."
+        "duration.heading": "Quanto è durata l'esecuzione",
+        "duration.none": "Non registrato: questo documento non porta una durata.",
+        "duration.ms": "{ms} ms",
+        "duration.at_least.one": (
+            "almeno {ms} ms; 1 tratta su {legs} non ha registrato il suo tempo"
+        ),
+        "duration.at_least.many": (
+            "almeno {ms} ms; {missing} tratte su {legs} non hanno registrato il "
+            "loro tempo"
+        ),
+        "duration.run": "l'esecuzione: {wall}",
+        "duration.target": "le chiamate al target: {ms} ms",
+        "duration.target.none": "le chiamate al target: nessuna",
+        "duration.judges": "le chiamate ai giudici: {ms} ms",
+        "duration.judges.unrecorded": (
+            "le chiamate ai giudici: non registrato, un giudice di questa "
+            "esecuzione non ha tenuto il tempo"
+        ),
+        "duration.left_out.one": (
+            "il tempo di 1 chiamata non era un tempo, e non è in nessuno di questi"
+        ),
+        "duration.left_out.many": (
+            "i tempi di {count} chiamate non erano tempi, e non sono in nessuno "
+            "di questi"
+        ),
+        "duration.leg": "tratta {leg} di {legs}, iniziata alle {at}",
+        "judge_time.heading": "Tempo per caso, dei giudici",
+        "judge_time.none": (
+            "Non registrato: questo documento non porta il tempo dei giudici."
+        ),
+        "judge_time.no_call.any": "Nessun caso ha chiamato un giudice.",
+        "judge_time.no_call": "{case}: nessuna chiamata al giudice",
+        "judge_time.unrecorded": "{case}: non registrato",
+        "judge_time.one.one": "{case}: {median} ms (1 chiamata)",
+        "judge_time.one.many": (
+            "{case}: mediana {median} ms, peggiore {max} ms ({samples} chiamate)"
+        ),
+        "compare.judges": (
+            "giudici: il caso mediano {before_median} ms → {now_median} ms, "
+            "chiamata peggiore {before_max} → {now_max} ms (chiamate: "
+            "{before_calls} e {now_calls})"
+        ),
+        "compare.judges.alone": (
+            "giudici: il caso mediano {median} ms, chiamata peggiore {max} ms "
+            "(chiamate: {calls}); {why}"
+        ),
+        "compare.judges.unrecorded": "il riferimento non registra tempo dei giudici",
+        "compare.judges.no_call": "il riferimento non ha chiamato giudici",
+        "compare.duration": "durata dell'esecuzione: {before} → {now}",
+        "compare.duration.unrecorded": (
+            "durata dell'esecuzione: {now}; il riferimento non registra una durata"
         ),
         "partial.cases.of": "{count} di {declared} casi",
         "partial.side": (

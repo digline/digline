@@ -68,9 +68,12 @@ def contradiction_notes(run: Run, *, mint: Minter | None = None) -> tuple[str, .
     return (contradicted_said(found, "en"),)
 
 
-#: Said after the bill of a resumed run that holds a judged verdict: why its
-#: judges' line is a lower bound. Terminal text, under ADR 0087 §2's rule for
-#: a sentence: the promise is on the line's `every_call_seen`. (#1208)
+#: Why the judges' line of a resumed run was a lower bound, through 1.10. No
+#: command says it since 1.11: the journal records what each case's judges
+#: spent, and a resumed run's line holds every leg's (ADR 0085 §3). Kept for a
+#: caller of `execute()` that hands down `done` and `spent` and no `earlier`.
+#: Terminal text, under ADR 0087 §2's rule for a sentence: the promise is on
+#: the line's `every_call_seen`. (#1208)
 RESUMED_JUDGES = (
     "judge: the run was resumed, and the judge's calls of the legs before the "
     "resume are not counted: the journal does not record what a judge spent"
@@ -78,7 +81,8 @@ RESUMED_JUDGES = (
 
 
 def resumed_judges_note(run: Run, *, resumed: bool) -> str | None:
-    """`RESUMED_JUDGES` where `run` was resumed and holds a judged verdict,
+    """`RESUMED_JUDGES` where `run` was resumed without its earlier legs' judges'
+    bill and holds a judged verdict,
     whose judges' line then holds its last leg's calls only; `None`
     otherwise. `resumed` is the caller's: a run document records no resume,
     so only the command that resumed it can say why. (#1208)"""

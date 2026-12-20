@@ -243,9 +243,7 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "every passenger is aboard, and no release tag carries it"
     ),
     "0088-the-judges-time-and-a-runs-duration": (
-        "accepted before its code: no `duration` and no `judge_time` exist on "
-        "a run, a reference or a journal record, and they ride schema train 27 "
-        "(ADR 0085)"
+        "built for schema 27, which no release tag carries yet (ADR 0085)"
     ),
     "0089-a-target-that-declares-it-replays-captured-answers": (
         "built for schema 27, which no release tag carries yet (ADR 0085)"

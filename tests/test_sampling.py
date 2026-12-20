@@ -19,6 +19,7 @@ from digline.core import (
     CostBudget,
     EvaluatorInputs,
     JudgeReply,
+    JudgeTime,
     LlmRubric,
     Repeated,
     Run,
@@ -101,6 +102,15 @@ def test_a_suite_at_one_sample_produces_the_bytes_it_produced_before() -> None:
         cases=[Case(id="one"), Case(id="two")],
     )
     run = execute(suite, steady_target, created_at=CREATED)
+    # How long it took, which no other run could repeat, and that no case called
+    # a judge: read here and left out of what is compared below. (ADR 0088 §2)
+    assert run.duration is not None
+    assert [case.judge_time for case in run.results] == [JudgeTime(0)] * 2
+    run = replace(
+        run,
+        duration=None,
+        results=tuple(replace(case, judge_time=None) for case in run.results),
+    )
 
     expected = Run(
         tenant="acme",

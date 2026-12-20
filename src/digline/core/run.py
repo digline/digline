@@ -86,6 +86,10 @@ __all__ = [
     "SystemConfig",
     "CaseProgress",
     "TimingSummary",
+    "JudgeTime",
+    "Duration",
+    "EarlierLegs",
+    "judge_time",
     "Partial",
     "partial_from_dict",
     "partial_to_dict",
@@ -1561,6 +1565,87 @@ class TimingSummary:
             )
 
 
+@dataclass(frozen=True, slots=True)
+class JudgeTime:
+    """The judges' time on one case: how many of their calls were timed, and the
+    median and the worst of them, in milliseconds. (ADR 0088 §2)
+
+    Not payload: numbers, recorded whatever the suite records. `samples` zero is
+    a zero declared, a case that called no judge, and it has no median and no
+    worst. A case whose judges' time nobody recorded has no `JudgeTime` at all.
+    """
+
+    samples: int
+    median_ms: float | None = None
+    max_ms: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.samples < 0:
+            raise ValueError("JudgeTime.samples must not be negative")
+        if self.samples == 0:
+            if self.median_ms is not None or self.max_ms is not None:
+                raise ValueError("JudgeTime of no call has no median and no worst")
+            return
+        if self.median_ms is None or self.max_ms is None:
+            raise ValueError("JudgeTime of a call has a median and a worst")
+        # The three rules a timing's summary already has, asked of it.
+        TimingSummary(self.samples, self.median_ms, self.max_ms)
+
+
+@dataclass(frozen=True, slots=True)
+class Duration:
+    """How long a run took, by phase, in milliseconds. (ADR 0088 §2)
+
+    `wall_ms` is summed over the legs that recorded one, `legs_timed` of them;
+    how many legs there were is `Run.resumed_at`'s length plus one. `target_ms`
+    is the target's calls, each timed around the call, and `judges_ms` the
+    judges' calls, `None` where a judge of the run kept no time: each is summed
+    over the record the run holds of each case, so the calls of a case that was
+    retried on resume are in neither. No third phase is derived. `left_out`
+    counts the times that were not a finite, non-negative number.
+    """
+
+    wall_ms: float
+    target_ms: float
+    judges_ms: float | None
+    legs_timed: int = 1
+    left_out: int = 0
+
+    def __post_init__(self) -> None:
+        for value in (self.wall_ms, self.target_ms, self.judges_ms):
+            if value is not None and not is_time(value):
+                raise ValueError(
+                    "Duration holds a time that is not a finite, non-negative "
+                    "number of milliseconds"
+                )
+        if self.legs_timed < 1:
+            raise ValueError("Duration.legs_timed must be at least 1")
+        if self.left_out < 0:
+            raise ValueError("Duration.left_out must not be negative")
+
+
+def is_time(value: float) -> bool:
+    """Whether a number of milliseconds is a time: a clock can step back, and a
+    division can give NaN. (ADR 0088 §3)"""
+    return math.isfinite(value) and value >= 0
+
+
+def judge_time(calls: Sequence[float | None] | None) -> JudgeTime | None:
+    """The summary of one case's judge calls, `None` in the list for a call whose
+    time was not one. `None` back where the time was not recorded, or where every
+    call's was left out. (ADR 0088 §3)"""
+    if calls is None:
+        return None
+    if not calls:
+        return JudgeTime(0)
+    found = summarise_timings(
+        ({"judge": ms} for ms in calls if ms is not None), ("judge",)
+    ).get("judge")
+    if found is None:
+        return None
+    return JudgeTime(found.samples, found.median_ms, found.max_ms)
+
+
 def summarise_timings(
     reported: Iterable[Mapping[str, float]], names: Sequence[str]
 ) -> dict[str, TimingSummary]:
@@ -1951,6 +2036,11 @@ class CaseResult:
     #: projection makes it a token, the kind an aggregate's group already is.
     #: (ADR 0078 §1)
     group: str | None = None
+    #: The judges' time on this case, `JudgeTime(0)` where it called none and
+    #: `None` where nobody recorded it, as on every document before 27. Out of
+    #: the equality: a time differs between two executions of one measurement,
+    #: and two runs that answered and judged alike are equal. (ADR 0088 §2)
+    judge_time: JudgeTime | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         if not self.case_id:
@@ -2260,6 +2350,31 @@ class CaseProgress:
     #: summarises every leg, and the answers of the earlier legs are gone with
     #: their process. (ADR 0077 §3)
     timings: tuple[Mapping[str, float], ...] = ()
+    #: What this case's judge calls consumed, for the reason `usage` has: a
+    #: resumed run bills every leg's. (ADR 0085 §3, #1208)
+    judge_usage: CallTotals = field(default_factory=CallTotals)
+    #: How long each of this case's target calls and judge calls took, in
+    #: milliseconds, `None` for a time that was not one; `judge_ms` is `None` as
+    #: a whole where a judge kept no time. (ADR 0088 §2)
+    target_ms: tuple[float | None, ...] = ()
+    judge_ms: tuple[float | None, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EarlierLegs:
+    """What the legs before this one spent on the judges and how long they took,
+    as the journal recorded it: handed to `execute()` beside `done` and `spent`.
+    (ADR 0085 §3, ADR 0088 §5)
+
+    `judge` is summed over every record, as `spent` is. `target_ms` and
+    `judge_ms` are the last record's of each case, the one `done` keeps. `walls`
+    holds one entry per leg, `None` for a leg that was killed before it wrote
+    its time."""
+
+    judge: CallTotals
+    target_ms: Mapping[str, tuple[float | None, ...]]
+    judge_ms: Mapping[str, tuple[float | None, ...] | None]
+    walls: tuple[float | None, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -2506,6 +2621,11 @@ class Run:
     #: promotion, as `usage` does; a projection tokenises the names. Outside
     #: `config_hash`. (ADR 0077 §3)
     timings: Mapping[str, TimingSummary] | None = None
+    #: How long the run took, by phase. `None` is *not recorded*: every document
+    #: before 27, and a run resumed without its earlier legs' times. Kept by a
+    #: promotion and by `redact()`, as the bill is. Out of the equality, for
+    #: `CaseResult.judge_time`'s reason. (ADR 0088 §2)
+    duration: Duration | None = field(default=None, compare=False)
     #: The cases and the samples a partial measurement chose at launch, and
     #: the suite it was taken from. `None` on a run of the suite, and on every
     #: document before schema 26: absent is *a run of the suite*. Never on a
@@ -3411,6 +3531,8 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
                 # both. (ADR 0078 §1)
                 label=case.label,
                 group=case.group,
+                # Carried: numbers, about our own judges. (ADR 0088 §2)
+                judge_time=case.judge_time,
             )
             for case in run.results
         ),
@@ -3501,6 +3623,8 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
         # code declares. The per-answer timings are payload and go with the
         # responses above. (ADR 0077 §3)
         timings=run.timings,
+        # And how long it took, for the same reason. (ADR 0088 §2)
+        duration=run.duration,
         # Carried: a mark about our own process, ids a redaction carries as
         # every case id, and numbers. (ADR 0076 §2)
         partial=run.partial,
@@ -3972,6 +4096,12 @@ def run_to_dict(run: Run) -> dict[str, object]:
             if run.timings is not None
             else {}
         ),
+        # Absent is *not recorded*. (ADR 0088 §2)
+        **(
+            {}
+            if run.duration is None
+            else {"duration": _duration_to_dict(run.duration)}
+        ),
         # Absent on a run of the suite, which is what a document before schema
         # 26 says: absent is *a run of the suite*. (ADR 0076 §2)
         **(
@@ -4298,7 +4428,72 @@ def case_to_dict(case: CaseResult, *, redacted: bool) -> dict[str, object]:
         payload["label"] = case.label
     if case.group is not None:
         payload["group"] = case.group
+    # Absent is *not recorded*; a case that called no judge writes its zero.
+    # (ADR 0088 §2)
+    if case.judge_time is not None:
+        payload["judge_time"] = _judge_time_to_dict(case.judge_time)
     return payload
+
+
+def _judge_time_to_dict(time: JudgeTime) -> dict[str, object]:
+    if time.median_ms is None or time.max_ms is None:
+        return {"samples": time.samples}
+    return {
+        "samples": time.samples,
+        "median_ms": _num(time.median_ms),
+        "max_ms": _num(time.max_ms),
+    }
+
+
+def _judge_time_from(raw: Mapping[str, Any], where: str) -> JudgeTime | None:
+    if "judge_time" not in raw:
+        return None
+    found = raw["judge_time"]
+    if not isinstance(found, Mapping):
+        raise ValueError(f"{where}: `judge_time` is not an object")
+    held = cast(Mapping[str, Any], found)
+    inside = f"{where} judge_time"
+    samples = declared_integer(held, "samples")
+    if samples == 0 and not {"median_ms", "max_ms"} & set(held):
+        return JudgeTime(0)
+    return JudgeTime(
+        samples,
+        declared_number(held, "median_ms", inside),
+        declared_number(held, "max_ms", inside),
+    )
+
+
+def _duration_to_dict(duration: Duration) -> dict[str, object]:
+    return {
+        "wall_ms": _num(duration.wall_ms),
+        "target_ms": _num(duration.target_ms),
+        # Absent where a judge kept no time: not recorded, never a zero.
+        **(
+            {}
+            if duration.judges_ms is None
+            else {"judges_ms": _num(duration.judges_ms)}
+        ),
+        "legs_timed": duration.legs_timed,
+        "left_out": duration.left_out,
+    }
+
+
+def _duration_from(raw: object) -> Duration:
+    if not isinstance(raw, Mapping):
+        raise ValueError("run: `duration` is not an object")
+    held = cast(Mapping[str, Any], raw)
+    where = "run duration"
+    return Duration(
+        wall_ms=declared_number(held, "wall_ms", where),
+        target_ms=declared_number(held, "target_ms", where),
+        judges_ms=(
+            None
+            if "judges_ms" not in held
+            else declared_number(held, "judges_ms", where)
+        ),
+        legs_timed=declared_integer(held, "legs_timed"),
+        left_out=declared_integer(held, "left_out"),
+    )
 
 
 def reviewed_to_dict(reviewed: Reviewed) -> dict[str, object]:
@@ -4974,6 +5169,7 @@ def case_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> CaseResult:
         error_kind=_error_kind_from(raw, where),
         label=_label_from(raw, where),
         group=_group_from(raw, where),
+        judge_time=_judge_time_from(raw, where),
     )
 
 
@@ -5456,6 +5652,7 @@ def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
         # `in` for `usage`'s reason: absent is *not recorded*, a null is
         # refused. (ADR 0077 §3)
         timings=None if "timings" not in raw else _timings_from(raw["timings"]),
+        duration=None if "duration" not in raw else _duration_from(raw["duration"]),
         # `in` for `usage`'s reason: absent is *a run of the suite*, a null is
         # refused. (ADR 0076 §2)
         partial=(

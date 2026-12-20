@@ -54,11 +54,29 @@ renamed or removed; what changes is what some of them hold, listed in
 - **`measured_the_system(run)`** in `digline.core`, for a tool that reads runs:
   whether this one asked the system, and what says that it did not
   ([api](docs/api.md#whether-a-run-measured-the-system)).
+- **A run records how long it took and how long its judges took**, by phase on
+  the run and on each case, whatever the suite records. A reference keeps them.
+  `compare` prints both sides, so *the system got slower* and *the judge got
+  slower* are two lines; `explain` and the report have the sections, and
+  `--json` carries `duration` and `judge_time`. No exit code reads a time
+  ([api](docs/api.md#how-long-a-run-took-duration-and-judge_time),
+  [ADR 0088](docs/adr/0088-the-judges-time-and-a-runs-duration.md)).
+- **A resumed run says that it was resumed**: `resumed_at` holds when each leg
+  after the first began, and a leg that was killed before it could write its time
+  makes the run's *at least*.
 - **`LearnsConfig`**: a target of your own that learns its `config` from the
   application's answers says so, and which keys it held them to.
 
 ### Changed
 
+- **A series' sum, and its ceiling, count a run that did not finish** (#1208),
+  on the cases its journal holds, the judges' calls among them. A run stopped by
+  `--max-cost` was in no sum, so a series could pass its ceiling with nothing
+  saying so. **A series that did not reach its ceiling under 1.10 may reach it
+  now.** A resume that names no series stays in the one its run started in. In
+  `--json`, `usd` holds the new sum, and `unfinished_counted` and
+  `unfinished_unread` say what is in it and what is not. A journal written by
+  1.10 names no series: it is in no sum, and every sentence says so.
 - **`compare` exits 64 where it gave a verdict, in two cases.** A round of
   `rejudge --reviewed`, which measures the judge and not the suite; and two runs
   one of which asked the system while the other judged answers given before it.
@@ -101,6 +119,15 @@ renamed or removed; what changes is what some of them hold, listed in
 
 ### Fixed
 
+- **A resumed run bills the judge calls of every leg** (#1208). Its judges' line
+  held the last leg's calls and said it was a lower bound. `--max-cost` on a
+  resume now counts them too: it read the earlier legs' target calls alone, so a
+  resumed run could go further past its ceiling than one case. A run goes past
+  its ceiling by less than one case's calls, the target's and the judges', as it
+  did with no resume.
+- **`digline run` no longer offers a `--resume` it would refuse.** Beside a
+  journal in another format it printed *Finish it with `digline run … --resume`*;
+  it now says which digline can finish it.
 - **A run resumed with no call left to make keeps the configuration its
   application reported.** Killed after the last answer, it recorded an empty
   one, and `compare` read the model as unknown.
@@ -108,6 +135,12 @@ renamed or removed; what changes is what some of them hold, listed in
   --resume` refused one with *Upgrade digline to finish this run*, which is
   right for a newer journal and wrong for an older one. It now names the
   digline that wrote it.
+
+## digline-mcp — unreleased
+
+- **`run` tells an agent to read whether a series' sum holds the runs that did
+  not finish**, where it said that they were in no sum. From digline 1.11 they
+  are (#1208).
 
 ## pytest-digline — unreleased
 

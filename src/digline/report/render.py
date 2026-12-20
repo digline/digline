@@ -97,6 +97,8 @@ from digline.report.text import Locale, phrase, strings
 from digline.report.timings import (
     case_time_heading,
     case_time_lines,
+    duration_lines,
+    judge_time_lines,
     run_timing_lines,
     timing_heading,
 )
@@ -2873,16 +2875,21 @@ def _timings_block(run: Run, locale: Locale) -> str:
 
 
 def _case_time_block(run: Run, locale: Locale) -> str:
-    """Each case's target time, from its recorded answers, and the line that
-    says the judge's is not recorded. Always present: where no case recorded
-    a time, the section says so and how to record one, because a section that
-    vanished would read as a suite with no time to report. Read, never
-    judged."""
-    title = escape(case_time_heading(run, locale=locale))
-    items = "".join(
-        f"<li>{escape(line)}</li>" for line in case_time_lines(run, locale=locale)
+    """How long the run took by phase, with its legs, then each case's target
+    time, from its recorded answers, and its judges'. Always present: where a
+    time was not recorded, the section says so, because a section that vanished
+    would read as a suite with no time to report. Read, never judged.
+    (ADR 0088 §7)"""
+    return "".join(
+        f'<section class="timings"><h2>{escape(title)}</h2><ul>'
+        + "".join(f"<li>{escape(line)}</li>" for line in lines(run, locale=locale))
+        + "</ul></section>\n"
+        for title, lines in (
+            (phrase(locale, "duration.heading"), duration_lines),
+            (case_time_heading(run, locale=locale), case_time_lines),
+            (phrase(locale, "judge_time.heading"), judge_time_lines),
+        )
     )
-    return f'<section class="timings"><h2>{title}</h2><ul>{items}</ul></section>\n'
 
 
 #: The confidence the bound below is stated at.

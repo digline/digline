@@ -340,6 +340,10 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.facts[].assertion": ("c", gate.check),
         "$.facts[].case_id": ("c", gate.case),
         "$.case_latency[].case_id": ("c", gate.case),
+        # Beside them, how long each case's judges took. (ADR 0088 §7)
+        "$.judge_time[].case_id": ("c", gate.case),
+        "$.judge_time.now[].case_id": ("c", gate.case),
+        "$.judge_time.before[].case_id": ("c", gate.case),
         "$.facts[].name": ("c", gate.check),
         "$.facts[].before": ("c", gate.token),
         "$.facts[].shape.assertion": ("c", gate.check),

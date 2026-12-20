@@ -362,6 +362,9 @@ def test_compare_json_emits_the_headline_not_the_document(repo: Path) -> None:
 #: without a bump was the mistake it guarded, while the set already held keys
 #: added without one, each recorded in `contract.py` as needing none.
 COMPARE_KEYS = {
+    # ADR 0088 §7: how long each side's run and its judges took.
+    "duration",
+    "judge_time",
     "output_version",
     "worse",
     "unjudged",
