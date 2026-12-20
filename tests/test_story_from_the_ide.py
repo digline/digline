@@ -48,6 +48,7 @@ TEXT = PAGE.read_text(encoding="utf-8")
 
 #: A run's key, which differs on every run.
 KEY = re.compile(r"\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d+-\d\d-\d\d-[0-9a-f]+")
+MS = re.compile(r"\d+\.\d ms")
 
 #: The keys whose values differ on every run, held to their type.
 VOLATILE = frozenset({"key", "examined_through"})
@@ -73,6 +74,12 @@ def test_the_page_opens_on_a_lede_of_one_sentence() -> None:
     lede, _ = _opening(TEXT)
     assert lede and not lede.startswith((">", "#", "-", "`")), lede
     assert lede.count(". ") == 0 and lede.endswith("."), lede
+
+
+def _steady(line: str) -> str:
+    """A line less what no two runs print alike: the key, and how long a call
+    took. (ADR 0088)"""
+    return MS.sub("N ms", KEY.sub("KEY", line))
 
 
 def _flat(text: str) -> str:
@@ -166,9 +173,9 @@ class Story:
         )
         printed = self.printed(done.stdout + done.stderr)
         expected = [line for line in session.expected if line.strip()]
-        assert [KEY.sub("KEY", line) for line in printed] == [
-            KEY.sub("KEY", line) for line in expected
-        ], (session.command, printed)
+        assert [_steady(line) for line in printed] == [
+            _steady(line) for line in expected
+        ], (session.command, "\n".join(printed))
         return printed
 
     def tool(self, tool: str, arguments: dict[str, Any]) -> Answer:

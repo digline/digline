@@ -317,6 +317,11 @@ produces them, so nothing here replays this block.
 }
 ```
 
+`duration`, `judge_time` and `resumed_at` are how long the run took by phase,
+how long each case's judges took, and when each leg after the first began
+([api](api.md#how-long-a-run-took-duration-and-judge_time)). They are `null` or
+empty where the run did not record them. The output above was cut before them.
+
 `note` is what resolving `latest` stepped over, the line printed on stderr, and
 empty here because nothing was. It is never a fact about the run: it says which
 run was read, and why that may not be the newest one the store remembers.
@@ -328,9 +333,10 @@ there only where `reading` is `comparison`: where it is `run`, no reference was 
 `compare --json` carries `run_key` beside its `baseline_key` for the same reason.
 
 `series` is the series the run read names, `digline run --series`, with what
-its finished runs spent: `name`, `runs`, `usd`, `every_cost_known` and
-`unfinished_runs`, the runs of the suite that did not finish and are in no
-sum. `null` here, because this run names none; the text says it on a line of
+its runs spent: `name`, `runs`, `usd`, `every_cost_known`, and three counts of
+runs that did not finish. `unfinished_runs` is how many the suite has,
+`unfinished_counted` how many of them are of this series and in `usd`, and
+`unfinished_unread` how many left a journal this digline cannot read. `null` here, because this run names none; the text says it on a line of
 its own after the facts. ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 
 Three shapes, and you discriminate on `about` first and then on `kind`: two of

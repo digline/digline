@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from tests._helpers import cli
@@ -27,7 +27,6 @@ from digline.core import (
     CaseResult,
     Contains,
     Run,
-    run_to_json,
 )
 from digline.core.run import SCHEMA_VERSION, run_to_dict
 from digline.host import measure, prepare
@@ -216,10 +215,22 @@ def test_the_journal_holds_what_the_run_file_would_hold_and_no_more(
 # -- the resumed run --------------------------------------------------------- #
 
 
+def less_the_times(run: Run) -> str:
+    """`run`'s document without the keys ADR 0088 §4 names, by name: any other
+    key is still compared, byte for byte."""
+    document = run_to_dict(run)
+    document.pop("duration", None)
+    document.pop("resumed_at", None)
+    for case in cast(list[dict[str, object]], document["results"]):
+        case.pop("judge_time", None)
+    return json.dumps(document)
+
+
 def test_the_resumed_run_is_the_document_the_kill_prevented(tmp_path: Path) -> None:
-    """Byte for byte, key included. This is the assertion that makes ADR 0017
-    §10 true rather than intended: a resumed run needs no marker because there
-    is nothing about it to mark."""
+    """Byte for byte less three named keys, key included. This is the assertion
+    that makes ADR 0017 §10 true rather than intended. A time differs between two
+    executions whether or not one was killed, and `resumed_at` is the one mark a
+    resumed run carries. (ADR 0088 §4)"""
     whole = tmp_path / "whole"
     store, prepared = launch(whole, a_suite(), Counting())
     uninterrupted = measure(
@@ -234,7 +245,11 @@ def test_the_resumed_run_is_the_document_the_kill_prevented(tmp_path: Path) -> N
     )  # pyright: ignore[reportArgumentType]
 
     assert resumed.ref.key == uninterrupted.ref.key
-    assert run_to_json(resumed.run) == run_to_json(uninterrupted.run)
+    assert less_the_times(resumed.run) == less_the_times(uninterrupted.run)
+    # And the three names are the whole of what differs: each is there to drop.
+    assert resumed.run.resumed_at == (LATER,)
+    assert uninterrupted.run.resumed_at == ()
+    assert resumed.run.duration is not None
     assert resumed.run.created_at == CREATED, "the original, not the rescue"
 
 
@@ -256,6 +271,7 @@ def test_a_resume_can_itself_be_killed_and_resumed(tmp_path: Path) -> None:
     measured = measure(suite, third, store=store, prepared=prepared, marker_root=None)  # pyright: ignore[reportArgumentType]
 
     assert measured.ref.key == key, "still the run the first leg started"
+    assert measured.run.resumed_at == (LATER, LATER), "one per leg after the first"
     assert measured.run.created_at == CREATED
     assert [case.case_id for case in measured.run.results] == [
         f"c{n}" for n in range(1, 7)
@@ -391,9 +407,11 @@ def test_a_journalled_case_the_suite_does_not_declare_is_refused_before_anything
                 "kind": "case",
                 "cause": "",
                 "case": {"case_id": "ghost", "suspended": False, "verdicts": []},
-                # A well-formed line at journal format 2, so what is refused
-                # below is the forged *case* and not the missing bill.
+                # A well-formed line at this journal format, so what is refused
+                # below is the forged *case* and not a missing bill.
                 "usage": {"calls": 1, "counted": 0, "spent_usd": 0.0},
+                "judge_usage": {"calls": 0, "counted": 0, "spent_usd": 0.0},
+                "target_ms": [1.0],
             }
         )
         + "\n",
@@ -434,6 +452,8 @@ def test_a_journalled_case_with_no_verdict_and_no_suspension_is_refused(
                 "cause": "",
                 "case": {"case_id": "c5", "suspended": False, "verdicts": []},
                 "usage": {"calls": 1, "counted": 0, "spent_usd": 0.0},
+                "judge_usage": {"calls": 0, "counted": 0, "spent_usd": 0.0},
+                "target_ms": [1.0],
             }
         )
         + "\n",
@@ -812,12 +832,15 @@ def test_the_schema_did_not_move(tmp_path: Path) -> None:
     # Both extras are things the **driver** stamps and a hand-built `Run` does
     # not: which digline wrote the document, and what the run consumed. An
     # uninterrupted run carries the same two, which is the claim being made —
-    # the journal adds nothing of its own to the document.
+    # the journal adds nothing of its own to the document. `duration` is the
+    # driver's too; `resumed_at`, since 27, is the one mark of the resume.
+    # (ADR 0088 §4)
     assert set(run_to_dict(resumed)) - set(run_to_dict(plain)) == {
         "digline_version",
+        "duration",
+        "resumed_at",
         "usage",
     }
-    assert "resumed" not in json.dumps(run_to_dict(resumed))
 
 
 def test_planned_calls_subtracts_what_it_will_not_call() -> None:

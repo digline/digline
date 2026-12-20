@@ -131,10 +131,11 @@ def test_the_remainder_stops_the_run_during_it(root: Path) -> None:
     assert len(calls(root)) == before + 4
 
 
-def test_a_run_that_did_not_finish_is_not_counted_and_is_said(root: Path) -> None:
+def test_a_run_that_did_not_finish_is_counted_and_is_said(root: Path) -> None:
     """A run of the series stopped by `--max-cost` spent 0.16 and wrote no
-    document: the sum is the finished run's 0.24, and the sentence says a run
-    of the suite did not finish and is not counted."""
+    document: its journal names the series and bills its cases, the judge's
+    calls among them, so the sum is 0.40 and the sentence says what it counted.
+    (ADR 0085 §3, #1208)"""
     code, err = run(root, "--series", "v3")
     assert code == 0, err
     code, err = run(root, "--series", "v3", "--max-cost", "0.10")
@@ -142,10 +143,10 @@ def test_a_run_that_did_not_finish_is_not_counted_and_is_said(root: Path) -> Non
     code, err = run(root, "--series", "v3", "--max-cost-series", "1.0")
     assert code == 0, err
     assert (
-        "digline: series v3 has spent 0.2400 USD over 1 run of its ceiling of "
-        "1.0000 USD, which leaves 0.7600 USD: this run's ceiling is that "
-        "remainder; 1 run of this suite did not finish, and a run that did not "
-        "finish is not counted\n"
+        "digline: series v3 has spent 0.4000 USD over 2 runs of its ceiling of "
+        "1.0000 USD, which leaves 0.6000 USD: this run's ceiling is that "
+        "remainder; 1 run of it did not finish, and is counted on the cases it "
+        "recorded\n"
     ) in err
 
 

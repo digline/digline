@@ -75,6 +75,7 @@ from digline.core.run import (
     CaseProgress,
     CaseResult,
     DocumentRefusedError,
+    EarlierLegs,
     Exclusion,
     Run,
     SystemConfig,
@@ -85,6 +86,7 @@ from digline.core.run import (
     config_to_dict,
     declared_boolean,
     declared_integer,
+    declared_number,
     declared_version,
     key_of,
     partial_from_dict,
@@ -1593,6 +1595,13 @@ class FileResultStore:
         # written before 21 carries no marker and makes it *not recorded*,
         # unless a leg already said a call was missed. (#563)
         spent = NO_CALLS
+        # The judges' bill over the same records, and every call's time, of the
+        # last record per case. (ADR 0085 §3, ADR 0088 §5)
+        judged = NO_CALLS
+        target_ms: dict[str, tuple[float | None, ...]] = {}
+        judge_ms: dict[str, tuple[float | None, ...] | None] = {}
+        walls: list[float | None] = []
+        resumed_at: list[str] = []
         timed: dict[str, tuple[Mapping[str, float], ...]] = {}
         observed_target = SystemConfig()
         observed_judge = SystemConfig()
@@ -1648,6 +1657,9 @@ class FileResultStore:
                         # The newest leg's process, read past every leg: the
                         # one that may still be running. (#478)
                         newest = parsed
+                        walls.append(None)
+                        if header is not None:
+                            resumed_at.append(parsed.started_at)
                         if header is None:
                             header = parsed
                         elif parsed.differences(header):
@@ -1690,6 +1702,22 @@ class FileResultStore:
                         spent = spent + totals_from_dict(
                             raw["usage"], "journal 'usage'"
                         )
+                        # Mandatory at format 5, for `usage`'s reason.
+                        judged = judged + totals_from_dict(
+                            raw["judge_usage"], "journal 'judge_usage'"
+                        )
+                        target_ms[result.case_id] = _journalled_times(
+                            raw["target_ms"], "target_ms"
+                        )
+                        judge_ms[result.case_id] = (
+                            _journalled_times(raw["judge_ms"], "judge_ms")
+                            if "judge_ms" in raw
+                            else None
+                        )
+                    elif kind == "ended":
+                        # Absent from a leg that was killed: its time is not
+                        # recorded, and the run's is then *at least*.
+                        walls[-1] = declared_number(raw, "wall_ms", "journal 'ended'")
                     else:
                         # The place, never the word: what the file holds
                         # stays out of the refusal. (#350)
@@ -1716,6 +1744,14 @@ class FileResultStore:
             spent=spent,
             done=done,
             timed=timed,
+            earlier=EarlierLegs(
+                judge=judged,
+                target_ms=target_ms,
+                judge_ms=judge_ms,
+                walls=tuple(walls),
+            ),
+            resumed_at=tuple(resumed_at),
+            series=newest.series if newest is not None else None,
             errored=errored,
             causes={
                 case_id: cast(Cause, causes.get(case_id, "")) for case_id in errored
@@ -1728,6 +1764,27 @@ class FileResultStore:
                 self.run_path(RunRef(tenant=tenant, suite=suite, key=key))
             ),
         )
+
+
+def _journalled_times(raw: object, name: str) -> tuple[float | None, ...]:
+    """A case record's `target_ms` or `judge_ms`: one entry per call, a finite,
+    non-negative number, or `null` for a time that was not one. (ADR 0088 §3)"""
+    if not isinstance(raw, list):
+        raise ValueError(f"'{name}' is not a list")
+    read: list[float | None] = []
+    for value in cast("list[object]", raw):
+        if value is None:
+            read.append(None)
+        elif (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise ValueError(f"an entry of '{name}' is not a non-negative number")
+        else:
+            read.append(float(value))
+    return tuple(read)
 
 
 def _journalled_timings(raw: object) -> tuple[Mapping[str, float], ...]:
@@ -2098,6 +2155,9 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
             if header.partial is not None
             else {}
         ),
+        # Absent for a run in no series, which at format 5 is a fact and no
+        # longer *not recorded*. (ADR 0085 §3)
+        **({} if header.series is None else {"series": header.series}),
     }
 
 
@@ -2146,7 +2206,17 @@ def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
             else partial_from_dict(raw["partial"], "journal header")
         ),
         partial_min_agreement=_journalled_agreement(raw.get("partial")),
+        series=_journalled_series(raw),
     )
+
+
+def _journalled_series(raw: Mapping[str, object]) -> str | None:
+    if "series" not in raw:
+        return None
+    found = raw["series"]
+    if not isinstance(found, str) or not found:
+        raise ValueError("journal header: 'series' is not a name")
+    return found
 
 
 def _journalled_agreement(raw: object) -> str | None:
@@ -2262,8 +2332,25 @@ class FileJournal:
                     if progress.timings
                     else {}
                 ),
+                # The judges' bill and each call's time, for the same reason.
+                # `judge_ms` is absent where a judge kept no time, and a `null`
+                # in either is a time that was not one. (ADR 0085 §3, ADR 0088)
+                "judge_usage": totals_to_dict(progress.judge_usage),
+                "target_ms": list(progress.target_ms),
+                **(
+                    {}
+                    if progress.judge_ms is None
+                    else {"judge_ms": list(progress.judge_ms)}
+                ),
             }
         )
+
+    def leg_ended(self, wall_ms: float) -> None:
+        """This leg's time, for a leg that ends and leaves the run unwritten.
+        A process killed outright writes none. (ADR 0088 §2)"""
+        # Never after `complete()`: a write would bring the journal back.
+        if self.path.exists():
+            self._write({"kind": "ended", "wall_ms": wall_ms})
 
     def complete(self) -> None:
         """The run is written; every leg goes."""

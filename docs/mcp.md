@@ -281,7 +281,7 @@ A suspended case is not counted, because it is never called.
 **A ceiling on a series of runs.** `series` names
 the series the run belongs to, as `digline run --series` does, and
 `max_cost_series` is a ceiling over it in USD. Both are read before the count
-is asked: a series whose finished runs already reached the ceiling is refused
+is asked: a series whose runs already reached the ceiling is refused
 there, and nothing is called; otherwise the probe's refusal says, after the
 plan, what the series has spent and what it leaves, so the number is typed
 back knowing both. The run then gets what is left as its ceiling, and is

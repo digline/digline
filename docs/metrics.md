@@ -954,7 +954,8 @@ suite = Suite(
 - **The time per case** is the section *Time per case, the target's* in
   `digline report` and `digline explain`, and `case_latency` in their
   `--json`. It is read from the recorded answers, which is why the suite sets
-  `record_responses`.
+  `record_responses`. How long the judges took is beside it, in a section of its
+  own that needs no recorded answer.
 
 Where the system answers `refund`, `undecided`, `billing` and `refund` to the
 four cases, the run reads:

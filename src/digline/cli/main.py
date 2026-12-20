@@ -175,7 +175,10 @@ from digline.report.render import (
 from digline.report.timings import (
     case_time_heading,
     case_time_lines,
+    compare_duration_lines,
     compare_timing_lines,
+    duration_lines,
+    judge_time_lines,
     run_timing_lines,
     timing_heading,
 )
@@ -228,7 +231,6 @@ from digline.wire import (
     log_json,
     record_compare_json,
     recorder_status_json,
-    resumed_judges_note,
     run_check_json,
     run_exit_code,
     run_json,
@@ -327,6 +329,7 @@ def _series_ceiling(
     store: ResultStore,
     suite: Suite,
     metadata: Mapping[str, object],
+    resume: Pending | None,
 ) -> SeriesCeiling | None:
     """The series' ceiling where `--max-cost-series` is given, read from the
     store before the first call, or `None`. (ADR 0073 §3)"""
@@ -340,6 +343,7 @@ def _series_ceiling(
             series_named(metadata),
             args.max_cost_series,
             args.max_cost,
+            resuming=resume,
         )
     except RefusedError as exc:
         raise UsageError(Written.of(exc, "--max-cost-series: ", named=False)) from exc
@@ -471,6 +475,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     # The series is read before the plan: the estimate names it where the run
     # it reads is of another. (ADR 0073)
     metadata = _series_meta(args)
+    # A resume that names no series keeps the run in the one it started in:
+    # otherwise what it spent would leave that sum on the day it is written.
+    # (ADR 0085 §3)
+    if resume is not None and resume.series and SERIES_KEY not in metadata:
+        metadata = {**metadata, SERIES_KEY: resume.series}
     named = metadata.get(SERIES_KEY)
 
     # What the run will be and what it is likely to cost, decided before any
@@ -521,7 +530,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # otherwise the remainder is this run's --max-cost, or the --max-cost
     # given where that is lower, and the stop during the run is ADR 0064's,
     # exit 2. (ADR 0073 §3)
-    ceiling = _series_ceiling(args, store, suite, metadata)
+    ceiling = _series_ceiling(args, store, suite, metadata, resume)
     max_cost: float | None = args.max_cost
     if ceiling is not None:
         if ceiling.spent:
@@ -669,14 +678,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         # must not land in the shell variable below. (ADR 0025 §9)
         for line in usage_lines(measured.run.usage):
             say(f"digline: {line}", err=True)
-        # A resumed run's judges' line is its last leg's, and the line's own
-        # markers say so: this says why. (#1208)
-        if (
-            note := resumed_judges_note(
-                measured.run, resumed=prepared.resume is not None
-            )
-        ) is not None:
-            say(f"digline: {note}", err=True)
         # Why a cost is not known, after the bill that says it is not: the
         # sentence the plugin or the price list wrote for the person who ran
         # the command, once each. It used to reach that person as the reason
@@ -1061,6 +1062,11 @@ def _resume(
 
     if requested is None:
         for item in live:
+            # One this digline cannot read cannot be resumed by it either: the
+            # sentence that says what can finish it, and no `--resume` here.
+            if item.refusal:
+                say(f"note: {item.refusal}", err=True)
+                continue
             say(
                 f"note: run {item.key} was started and never written "
                 f"({len(item.done)} case(s) journalled). {_whose(item)} "
@@ -1381,6 +1387,12 @@ def cmd_compare(args: argparse.Namespace) -> int:
     if timed:
         say()
         for line in timed:
+            say(line)
+    # And how long the judges and the run took, both sides. (ADR 0088 §7)
+    took = compare_duration_lines(run, baseline, locale=args.locale)
+    if took:
+        say()
+        for line in took:
             say(line)
     return exit_code(head)
 
@@ -2177,13 +2189,18 @@ def cmd_explain(args: argparse.Namespace) -> int:
         say(timing_heading(read.run, locale=args.locale))
         for line in timed:
             say(f"  {line}")
-    # Each case's target time, from the answers the run recorded, and the
-    # line that says the judge's is recorded nowhere: always said, so a run
-    # that recorded no answer says so rather than saying nothing.
-    say()
-    say(case_time_heading(read.run, locale=args.locale))
-    for line in case_time_lines(read.run, locale=args.locale):
-        say(f"  {line}")
+    # How long the run took by phase, and its legs; then each case's target time,
+    # from the answers the run recorded, and its judges': always said, so a run
+    # that recorded none says so rather than saying nothing. (ADR 0088 §7)
+    for heading, lines in (
+        (phrase(args.locale, "duration.heading"), duration_lines),
+        (case_time_heading(read.run, locale=args.locale), case_time_lines),
+        (phrase(args.locale, "judge_time.heading"), judge_time_lines),
+    ):
+        say()
+        say(heading)
+        for line in lines(read.run, locale=args.locale):
+            say(f"  {line}")
     # The judge's words, after the facts and in the terminal alone: read off
     # the run, never a fact, never in --json. (ADR 0012 §4, as amended
     # 2026-11-12)

@@ -557,6 +557,13 @@ three shapes:
   And `rejudged`, of a round of `rejudge --reviewed`, says in its sentence that
   the round holds the reviewed answers alone (ADR 0067 §1 (d)).
 
+  *Noted 2026-12-20, by [ADR 0088](0088-the-judges-time-and-a-runs-duration.md)
+  §7.* **How long the run took, and its judges' time per case, are sections after
+  the facts and not facts**, where the declared timings and the target's time per
+  case already are (ADR 0077 §5): read, never judged, and no exit code. So the
+  list does not move. The report prints the same sections from the same
+  functions, and `explain --json` carries them as keys beside `facts`.
+
 Not one wide type with fifteen optional fields, and not ten types with one each.
 Three is what the data has, and a union of three discriminated by `kind` is what
 lets both renderers dispatch with `match` — Python's structural pattern match,

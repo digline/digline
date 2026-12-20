@@ -19,6 +19,7 @@ from tests._helpers import cli
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "calibration.md"
+MS = re.compile(r"\d+\.\d ms")
 
 
 def blocks(kind: str) -> list[str]:
@@ -46,7 +47,9 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
 def test_the_explain_block_is_what_explain_prints(ran: dict[str, Any]) -> None:
     [console] = blocks("console")
     printed = [line for line in console.splitlines() if not line.startswith("$ ")]
-    assert printed == ran["text"].rstrip("\n").splitlines()
+    # How long it took is the one thing no two runs print alike. (ADR 0088)
+    said = ran["text"].rstrip("\n").splitlines()
+    assert [MS.sub("N ms", x) for x in printed] == [MS.sub("N ms", x) for x in said]
     assert ran["code"] == 1
 
 

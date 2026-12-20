@@ -45,6 +45,8 @@ def accepted_json(item: AcceptedContradiction) -> dict[str, object]:
 __all__ = [
     "before_interval_json",
     "case_latency_json",
+    "duration_json",
+    "judge_time_json",
     "compare_json",
     "config_json",
     "delta_json",
@@ -297,11 +299,47 @@ def case_latency_json(run: Run) -> list[dict[str, object]]:
     of its recorded answers' `latency_ms`, or `null` where it recorded none,
     which is *not recorded* and never a time of zero. A reference and a
     redacted document carry no answers, so every case of theirs reads `null`.
-    The judge's time has no key: no document records it."""
+    The judges' time is beside it, under `judge_time`."""
     return [
         {"case_id": case.case_id, "target": timing_json(case_latency(case))}
         for case in run.results
     ]
+
+
+def judge_time_json(run: Run) -> list[dict[str, object]]:
+    """Each case's judge calls, in the run's order: how many, the median and the
+    worst. `null` for a case whose time was not recorded, and `samples` `0` with
+    the two others `null` for one that called no judge. (ADR 0088 §7)"""
+    return [
+        {
+            "case_id": case.case_id,
+            "judges": None
+            if (time := case.judge_time) is None
+            else {
+                "samples": time.samples,
+                "median_ms": time.median_ms,
+                "max_ms": time.max_ms,
+            },
+        }
+        for case in run.results
+    ]
+
+
+def duration_json(run: Run) -> dict[str, object] | None:
+    """How long the run took, by phase, or `null` where it was not recorded.
+    `legs` is how many there were: above `legs_timed`, `wall_ms` is *at least*.
+    (ADR 0088 §5, §7)"""
+    took = run.duration
+    if took is None:
+        return None
+    return {
+        "wall_ms": took.wall_ms,
+        "target_ms": took.target_ms,
+        "judges_ms": took.judges_ms,
+        "legs": len(run.resumed_at) + 1,
+        "legs_timed": took.legs_timed,
+        "left_out": took.left_out,
+    }
 
 
 def timing_json(summary: TimingSummary | None) -> dict[str, object] | None:
@@ -401,6 +439,17 @@ def compare_json(
     # The declared timings, both sides, in every shape: read, never an exit
     # code. An added key under 8. (ADR 0077 §5)
     payload["timings"] = timings_json(comparison)
+    # And how long each side's judges and the run itself took, read the same
+    # way. Absent for a caller that passes no `run`. (ADR 0088 §7)
+    if run is not None:
+        payload["duration"] = {
+            "now": duration_json(run),
+            "before": duration_json(baseline),
+        }
+        payload["judge_time"] = {
+            "now": judge_time_json(run),
+            "before": judge_time_json(baseline),
+        }
     # How many checks with a noise floor a clean run is expected to report
     # worse, in every shape: a reading, never an exit code. An added key under
     # 8. (ADR 0090, decision d)
