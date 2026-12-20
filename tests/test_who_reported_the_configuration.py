@@ -362,9 +362,8 @@ def test_log_and_both_reports_say_who_reported_it(
     other = (UNREVIEWED if reviewed else REVIEWED)[locale]
     sentence = f"{said[:1].upper()}{said[1:]}."
     log = "\n".join(log_text(reading(run), locale=locale))
-    assert (
-        f"openai m, {'reported as' if locale == 'en' else 'ha riportato'} m-1 " in log
-    )
+    verb = "reported as" if locale == "en" else "ha riportato"
+    assert f"openai m, {verb} m-1 ({said}) — " in log
     reference = replace(answered(None, T1), promoted_at=T1)
     compared = render_html(
         compare(run, reference), run, reference, locale=locale, declared=None
@@ -397,6 +396,12 @@ def test_a_review_parts_two_spans_and_never_the_spread() -> None:
     assert log.rolls == ()
     (spread,) = log.spread
     assert (spread.runs, dict(spread.excluded)) == (2, {})
+
+
+def test_a_span_of_two_runs_keeps_what_both_say_of_the_review() -> None:
+    log = reading(answered((), T1), answered((), T2))
+    (span,) = [s for s in log.spans if s.side == "target"]
+    assert (span.runs, span.reviewed) == (2, ())
 
 
 def test_the_comparison_does_not_move() -> None:
@@ -469,6 +474,26 @@ suite = Suite(
     cases=[Case(id="one"), Case(id="two"), Case(id="three")],
 )
 """
+
+
+def test_a_third_leg_is_held_to_the_first(
+    endpoint: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both earlier legs are read from the journal, and the last of them alone
+    would say the model was reviewed in an answer it was not."""
+    (tmp_path / "suite.py").write_text(HTTP_SUITE, encoding="utf-8")
+    monkeypatch.setenv("ENDPOINT", endpoint)
+    monkeypatch.setenv("DIE_AT", "2")
+    again: list[str] = []
+    for reviewed in ("provider", "model,provider"):
+        monkeypatch.setenv("REVIEWED", reviewed)
+        assert cli(tmp_path, "run", "--suite", "suite.py", *again).returncode == 9
+        again = ["--resume"]
+    monkeypatch.delenv("DIE_AT")
+    resumed = cli(tmp_path, "run", "--suite", "suite.py", "--resume")
+    assert resumed.returncode == 0, resumed.stderr
+    (written,) = (tmp_path / ".digline/acme/runs/qa").glob("*.json")
+    assert json.loads(written.read_text())["target_config"]["reviewed"] == ["provider"]
 
 
 def test_a_resume_with_no_call_left_keeps_what_the_application_reported(
