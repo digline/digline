@@ -2799,6 +2799,8 @@ _ADDED_UNDER_8: tuple[_AddedKey, ...] = (
 _NOT_APPLICABLE = "ADR 0092 §8; a check that does not apply, 2026-12-19"
 _REPORTED = "ADR 0084 §3, §4; who reported a configuration, 2026-12-20"
 _ANOTHER_SUITE = "ADR 0083 §4, §9; a re-judge of another suite's run, 2026-12-20"
+_REVIEWED_ROUND = "ADR 0067 §1 (d); a round on the reviewed answers, 2026-12-20"
+_GIVEN_BEFORE = "ADR 0089 §3; a target that replays captured answers, 2026-12-20"
 _STR_OPTIONAL = _k("string", optional=True)
 _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("delta", "started_applying", _BOOL, _NOT_APPLICABLE),
@@ -2825,6 +2827,14 @@ _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("compare", "rejudged_from_suite", _STR_OPTIONAL, _ANOTHER_SUITE),
     _AddedKey("compare.full", "rejudged_from_suite", _STR_OPTIONAL, _ANOTHER_SUITE),
     _AddedKey("log.replay", "source_suite", _STR_OR_NULL, _ANOTHER_SUITE),
+    # What a re-judge narrowed itself to, and what a target declared of its
+    # answers: digline's words, absent where there is nothing to say.
+    _AddedKey("run_document", "rejudged_only", _STR_OPTIONAL, _REVIEWED_ROUND),
+    _AddedKey("run_document", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("run", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("compare", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("compare.full", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("explain", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
 )
 
 #: The shape of every document under `OUTPUT_VERSION = 9`: 5's base, and what
@@ -2899,5 +2909,5 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
     9,
-    "44ddc4a22ed72b525057a02f0685e2fd4bff30d70d453814bc3cefec94f8e372",
+    "c5ac31606448c4a50a8a78445901a30c2a6b83d18503560aac8b7b485f1b59a7",
 )

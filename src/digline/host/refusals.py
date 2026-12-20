@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from digline.core.asked import UnpairableRunError
 from digline.core.assertions import AssertionShapeError
 from digline.core.compare import DifferentRegimesError, DifferentTenantsError
 from digline.core.diff import DifferentJudgesError, DifferentSuitesError
@@ -90,6 +91,7 @@ REFUSALS: tuple[type[Exception], ...] = (
     DifferentJudgesError,
     DifferentRegimesError,
     DifferentTenantsError,
+    UnpairableRunError,
     DocumentRefusedError,
     RecordingRefusedError,
     RecorderStartError,
@@ -144,7 +146,7 @@ REFUSALS: tuple[type[Exception], ...] = (
 #: name in front: the sentence is written for the person who ran the command,
 #: and a Python class name is not a word of theirs. Every other refusal still
 #: carries its name, which `docs/` quotes. (P-1588)
-SAID_ALONE: tuple[type[Exception], ...] = (ContradictedRunError,)
+SAID_ALONE: tuple[type[Exception], ...] = (ContradictedRunError, UnpairableRunError)
 
 #: The exception classes that are not refusals, by qualified name, each with the
 #: reason it never reaches a front end. By name rather than by type because one

@@ -259,7 +259,8 @@ def test_a_round_on_the_reviewed_answers_names_no_case_absent(tmp_path: Path) ->
     """`rejudge --reviewed` judges its source's reviewed answers and nothing
     else (ADR 0067 §1 (d)), so `by-hand`, a subject case, is not in it by
     construction. It named `by-hand` absent before P-1917; a re-judge carries
-    what its source carried (ADR 0015 §6), and names no case absent."""
+    what its source carried (ADR 0015 §6), and names no case absent. `compare`
+    refuses the round, so the fact is read where the round is: `explain`."""
     (tmp_path / "suite.py").write_text(REVIEWED, encoding="utf-8")
     done = digline(tmp_path, "run", "--suite", "suite.py")
     assert done.returncode == 0, done.stderr
@@ -282,10 +283,6 @@ def test_a_round_on_the_reviewed_answers_names_no_case_absent(tmp_path: Path) ->
     key = again.stdout.strip().splitlines()[-1]
 
     assert absent_facts(tmp_path, key) == []
-    as_json = digline(
-        tmp_path, "compare", "--suite", "suite.py", "--run", key, "--json"
-    )
-    assert as_json.returncode in (0, 1, 2), as_json.stderr
-    document = json.loads(as_json.stdout)
-    assert document["absent_cases"] == []
-    assert "declares is not in this run" not in document["sentence"]
+    read = digline(tmp_path, "explain", "--suite", "suite.py", "--run", key)
+    assert read.returncode == 0, read.stderr
+    assert "declares is not in this run" not in read.stdout

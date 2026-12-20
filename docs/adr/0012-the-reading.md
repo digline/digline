@@ -542,6 +542,21 @@ three shapes:
   - **Where they read from.** The outcomes of the two runs, and the run alone
     for the count. They move no exit code of their own.
 
+  *Amended 2026-12-20, by [ADR 0089](0089-a-target-that-declares-it-replays-captured-answers.md)
+  §3 and §5, the seventeenth amendment.* **`given_before` joins the list**:
+  every answer of the run was given before it.
+  - **Why it passes this section's test.** The report says it at its head, and a
+    reading that left it out would describe as a measurement of the system a run
+    that asked the system nothing.
+  - **What it carries, and what it does not.** A state and no count. No run key:
+    there is none.
+  - **Where it reads from.** The target's declaration on the run, or its cases,
+    through `measured_the_system`. First in the list, before `rejudged`. It moves
+    no exit code.
+
+  And `rejudged`, of a round of `rejudge --reviewed`, says in its sentence that
+  the round holds the reviewed answers alone (ADR 0067 §1 (d)).
+
 Not one wide type with fifteen optional fields, and not ten types with one each.
 Three is what the data has, and a union of three discriminated by `kind` is what
 lets both renderers dispatch with `match` — Python's structural pattern match,

@@ -385,6 +385,10 @@ def compare_json(
         payload["run_key"] = key_of(run.created_at, run.config_hash)
         # Whose answers they are, where `rejudged` is true and they are another
         # suite's. (ADR 0083 §9)
+        # That the target declared its answers captured, on the two runs: they
+        # are of one kind, or they were not compared. (ADR 0089 §3, §4)
+        if run.answers is not None:
+            payload["answers"] = run.answers
         if run.rejudged_from_suite is not None:
             payload["rejudged_from_suite"] = run.rejudged_from_suite.suite
     # What resolving the run stepped over: `Resolved.note`, empty for a key

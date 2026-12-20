@@ -86,6 +86,7 @@ from types import ModuleType
 from digline.cli import recorder_pages
 from digline.cli.output import flush, say
 from digline.core import RefusedError, Run, key_of
+from digline.core.asked import unpairable
 from digline.host import (
     REFUSALS,
     Planned,
@@ -1221,7 +1222,8 @@ class ViewHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if baseline is None or run.partial is not None:
+        unpaired = None if baseline is None else unpairable(run, baseline)
+        if baseline is None or run.partial is not None or unpaired is not None:
             # A partial measurement is read alone, as `digline report` reads
             # it: the reference is a measurement of the suite. (ADR 0076 §3)
             #
@@ -1230,7 +1232,9 @@ class ViewHandler(BaseHTTPRequestHandler):
             # server, and a refusal here left the aggregates as the only thing
             # to promote from.
             self._page(
-                pages.run_page(run, locale=locale, suite=self.suite.name),
+                pages.run_page(
+                    run, locale=locale, suite=self.suite.name, unpaired=unpaired
+                ),
                 locale=locale,
             )
             return

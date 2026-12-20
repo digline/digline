@@ -78,6 +78,10 @@ __all__ = [
     "ConfigSource",
     "IDENTITY_FIELDS",
     "IdentityField",
+    "ANSWERS",
+    "AnswersWord",
+    "REJUDGED_ONLY",
+    "RejudgedOnly",
     "SourceSuite",
     "SystemConfig",
     "CaseProgress",
@@ -634,6 +638,18 @@ def identity_of(provider: str, model: str) -> str:
     """
     return f"{provider}/{model}"
 
+
+#: What a target may declare of the answers it returns: that they were captured
+#: before the run. (ADR 0089 §2)
+type AnswersWord = Literal["captured"]
+
+ANSWERS: frozenset[str] = frozenset(get_args(AnswersWord.__value__))
+
+#: What a re-judge narrowed itself to: the source's reviewed answers.
+#: (ADR 0067 §1 (d), as amended 2026-12-18)
+type RejudgedOnly = Literal["reviewed"]
+
+REJUDGED_ONLY: frozenset[str] = frozenset(get_args(RejudgedOnly.__value__))
 
 #: What the identity of two suites' target is read on, where a run re-judges
 #: another suite's answers. (ADR 0083 §3)
@@ -2409,6 +2425,16 @@ class Run:
     #: alone does not address the run: two suites of one tenant can hold a run
     #: under the same key. (ADR 0083 §4, §9)
     rejudged_from_suite: SourceSuite | None = None
+    #: What the re-judge narrowed itself to, beside `rejudged_from` and never
+    #: without it: `rejudge --reviewed` writes `reviewed`, and nothing else does.
+    #: `None` is *not such a round*, or *not recorded* on a run written before
+    #: schema 27. (ADR 0067 §1 (d), as amended 2026-12-18)
+    rejudged_only: RejudgedOnly | None = None
+    #: That the target declared it reads captured answers back, so this run
+    #: asked the system nothing. `None` is *not declared*, and *not recorded*
+    #: before schema 27: never a measurement vouched for. Read through
+    #: `measured_the_system`. (ADR 0089 §2)
+    answers: AnswersWord | None = None
     #: When this document was promoted to be the baseline, as the promoter
     #: stamped it. Empty on a run — a run has not been promoted — and empty on a
     #: baseline promoted before this field existed, which is *not recorded* and
@@ -2538,6 +2564,20 @@ class Run:
                     "Run.rejudged_from_suite names the run's own suite: absent "
                     "is what says the answers came from a run of it"
                 )
+        # As `object`: a caller that type-checks nothing, and a document.
+        only, answers = cast(object, self.rejudged_only), cast(object, self.answers)
+        if only is not None:
+            if not isinstance(only, str) or only not in REJUDGED_ONLY:
+                raise ValueError("Run.rejudged_only is not a word of digline's")
+            if self.rejudged_from is None:
+                raise ValueError(
+                    "Run.rejudged_only is set on a run that declares no "
+                    "rejudged_from: it narrows a re-judge, and there is none"
+                )
+        if answers is not None and (
+            not isinstance(answers, str) or answers not in ANSWERS
+        ):
+            raise ValueError("Run.answers is not a word of digline's")
         for case in self.results:
             _check_band_binds(case)
             _check_review_binds(case)
@@ -3425,6 +3465,9 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
         rejudged_from=run.rejudged_from,
         # The committing party's own string, as `suite` is, and digline's words.
         rejudged_from_suite=run.rejudged_from_suite,
+        # digline's words, both.
+        rejudged_only=run.rejudged_only,
+        answers=run.answers,
         # When a person signed this off is a fact about our own process, not
         # about the end company's data, so it travels like `digline_version`.
         promoted_at=run.promoted_at,
@@ -3871,6 +3914,10 @@ def run_to_dict(run: Run) -> dict[str, object]:
                 }
             }
         ),
+        # Each absent where there is nothing to say. (ADR 0067 §1 (d); ADR 0089
+        # §2)
+        **({} if run.rejudged_only is None else {"rejudged_only": run.rejudged_only}),
+        **({} if run.answers is None else {"answers": run.answers}),
         # Present only on a baseline, and only on one promoted by a caller that
         # supplied the time. Absent is both "this is a run" and "nobody
         # recorded it", and neither is a date. (ADR 0014 §3)
@@ -4108,6 +4155,17 @@ def _named_from(raw: object, where: str) -> frozenset[str] | None:
     ):
         raise ValueError(f"{where}: `named` must be a list of keys, not {raw!r}")
     return frozenset(cast(list[str], raw))
+
+
+def _one_word(raw: Mapping[str, Any], key: str, words: frozenset[str]) -> str | None:
+    """A key that holds one of digline's words, or is absent. `in`, for
+    `usage`'s reason: a null is neither."""
+    if key not in raw:
+        return None
+    value: object = raw[key]
+    if not isinstance(value, str) or value not in words:
+        raise ValueError(f"run: `{key}` must be one of {', '.join(sorted(words))}")
+    return value
 
 
 def _source_suite_from(raw: object) -> SourceSuite:
@@ -5358,6 +5416,10 @@ def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
             if "rejudged_from_suite" not in raw
             else _source_suite_from(raw["rejudged_from_suite"])
         ),
+        rejudged_only=cast(
+            "RejudgedOnly | None", _one_word(raw, "rejudged_only", REJUDGED_ONLY)
+        ),
+        answers=cast("AnswersWord | None", _one_word(raw, "answers", ANSWERS)),
         promoted_at=str(raw.get("promoted_at") or ""),
         resumed_at=tuple(
             str(stamp) for stamp in cast(Sequence[Any], raw.get("resumed_at") or ())

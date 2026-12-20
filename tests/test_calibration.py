@@ -700,7 +700,9 @@ def test_the_reading_puts_it_first_before_a_moved_judge() -> None:
     baseline = band_run((0.5, 0.5), created_at=CREATED)
     run = band_run((1.0, 1.0))
     kinds = [getattr(f, "kind", None) for f in facts(run, compare(run, baseline))]
-    assert kinds[0] == "calibration"
+    # After the sentence that says what the run measures, which is not a caveat
+    # and stands above every one. (ADR 0089 §3)
+    assert kinds[:2] == ["given_before", "calibration"]
 
 
 def test_the_wire_carries_the_fact() -> None:

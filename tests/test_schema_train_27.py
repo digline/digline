@@ -21,7 +21,7 @@ from tests._helpers import cli
 from tests._reporting_endpoint import reporting_endpoint
 from tests._tags import archived_source
 
-from digline.cli.main import EXIT_OK, EXIT_USAGE
+from digline.cli.main import EXIT_OK, EXIT_UNJUDGED, EXIT_USAGE
 from digline.core.run import SCHEMA_VERSION, run_from_dict
 from digline.store import JOURNAL_VERSION, FileResultStore
 from digline.store.migrate import migrate_file, upgrade_document
@@ -93,6 +93,36 @@ def documents(root: Path) -> list[Path]:
     found = [*store.glob("runs/qa/*.json"), *store.glob("baselines/*.json")]
     assert found, f"no document under {store}"
     return sorted(found)
+
+
+#: A subject case and a reviewed answer, whose judge agrees with the person.
+ROUND = """\
+from digline.core import JudgeReply, LlmRubric
+from digline.run import Case, Response, ReviewedAnswer, Suite
+
+
+def judge(prompt):
+    return JudgeReply(score=1.0, reason="r")
+
+
+def target(case):
+    return Response(output="yes", input="How long?")
+
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="qa",
+    assertions=[LlmRubric(rubric="r", judge=judge, threshold=0.7, tolerance=0.05)],
+    cases=[
+        Case(id="by-hand"),
+        Case(id="said", reviewed_answer=ReviewedAnswer(
+            output="fourteen days", check="llm_rubric", good=True, input="How long?")),
+    ],
+    samples=2,
+    min_agreement="2/2",
+)
+"""
 
 
 @pytest.fixture
@@ -191,6 +221,49 @@ def test_a_re_judge_of_1_10_1_is_one_of_its_own_suite(
 
     deleted = cli(root, "delete", "--suite", "suite.py", "--run", source)
     assert f"removed replay {key}" in deleted.stdout, deleted.stderr
+
+
+def test_a_round_and_a_suite_with_no_target_of_1_10_1(
+    old: Path, tmp_path: Path
+) -> None:
+    """Neither key is in a migrated document, and neither is written into it.
+
+    A round on the reviewed answers made by 1.10.1 reads as any re-judge: the
+    document does not say what it is, so `explain` exits 2 over the subject case
+    it lacks, as 1.10.1 did. That no case of it asked the target is read all the
+    same, from its cases, so `compare` refuses it for its kind.
+    (ADR 0067 §1 (d); ADR 0089 §5)"""
+    root = tmp_path / "rounds"
+    root.mkdir()
+    (root / "suite.py").write_text(ROUND, encoding="utf-8")
+    at = ("--suite", "suite.py")
+    first = digline_of(old, root, "run", *at)
+    assert first.returncode == EXIT_OK, first.stderr
+    promoted = digline_of(
+        old, root, "promote", *at, "--run", first.stdout.strip(), "--replacing", "none"
+    )
+    assert promoted.returncode == EXIT_OK, promoted.stderr
+    again = digline_of(old, root, "rejudge", *at, "--run", "latest", "--reviewed")
+    assert again.returncode == EXIT_OK, again.stderr
+    key = again.stdout.strip()
+    assert cli(root, "migrate", *at).returncode == EXIT_OK
+
+    runs = root / ".digline/acme/runs/qa"
+    migrated = json.loads((runs / f"{key}.json").read_text(encoding="utf-8"))
+    assert migrated["rejudged_from"] == first.stdout.strip()
+    assert not {"rejudged_only", "answers"} & set(migrated)
+    # It holds no case that asked the target, which its cases say: so it is of
+    # the other kind, and is refused for that and not as a round.
+    refused = cli(root, "compare", *at, "--run", key)
+    assert refused.returncode == EXIT_USAGE, refused.stdout
+    assert "was given before the run" in refused.stderr
+    assert "is a round of" not in refused.stderr
+    explained = cli(root, "explain", *at, "--run", key)
+    assert explained.returncode == EXIT_UNJUDGED, explained.stderr
+    assert "This run asked the system nothing" in explained.stdout
+    # The run it came from did ask, on its subject case.
+    source = cli(root, "explain", *at, "--run", first.stdout.strip())
+    assert "asked the system nothing" not in source.stdout
 
 
 def test_an_archive_at_26_is_refused_until_it_is_migrated(archive: Path) -> None:

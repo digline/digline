@@ -59,11 +59,13 @@ from collections.abc import Callable, Iterator
 from dataclasses import replace
 
 from digline.core import (
+    ANSWERS,
     CHECK_TYPES,
     CONFIG_SOURCES,
     DRIVER_METADATA_KEYS,
     IDENTITY_FIELDS,
     NAMED_CONFIG_KEYS,
+    REJUDGED_ONLY,
     AcceptedContradiction,
     Exclusion,
     Partial,
@@ -129,6 +131,8 @@ STRINGS: dict[str, tuple[str, Check]] = {
     "$.rejudged_from": ("a", _form(_RUN_KEY)),
     # The committing party's, as `$.suite` is, and digline's two words.
     # (ADR 0083 §11)
+    "$.rejudged_only": ("a", REJUDGED_ONLY.__contains__),
+    "$.answers": ("a", ANSWERS.__contains__),
     "$.rejudged_from_suite.suite": ("b", _anything),
     "$.rejudged_from_suite.verified[]": ("a", IDENTITY_FIELDS.__contains__),
     "$.results[].verdicts[].assertion_id": ("a", _form(_DIGEST)),
@@ -270,6 +274,8 @@ FIELDS: dict[str, str] = {
     "Run.pinned": "$.pinned[]",
     "Run.digline_version": "$.digline_version",
     "Run.rejudged_from": "$.rejudged_from",
+    "Run.rejudged_only": "$.rejudged_only",
+    "Run.answers": "$.answers",
     "SourceSuite.suite": "$.rejudged_from_suite.suite",
     "SourceSuite.verified": "$.rejudged_from_suite.verified[]",
     "Run.promoted_at": "$.promoted_at",

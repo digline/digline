@@ -9,13 +9,14 @@ about the baseline would have two reasons to change.
 
 from __future__ import annotations
 
+import functools
 import inspect
 import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
-from typing import Protocol, TypeGuard, cast, runtime_checkable
+from typing import Any, Protocol, TypeGuard, cast, runtime_checkable
 
 from digline import __version__
 from digline.core import (
@@ -66,6 +67,8 @@ from digline.core.protocols import AroundTarget, DeclaresPrice
 from digline.core.refused import RefusedError, Written
 from digline.core.reviewed import Reviewed
 from digline.core.run import (
+    ANSWERS,
+    AnswersWord,
     Partial,
     RecordedStep,
     record_finish,
@@ -88,6 +91,7 @@ __all__ = [
     "Billable",
     "CostCeilingReached",
     "HasArtifacts",
+    "replays_captured",
     "HasConfig",
     "Mapper",
     "Preflight",
@@ -276,6 +280,56 @@ class HasArtifacts(Protocol):
     """
 
     def artifacts(self) -> Sequence[Path]: ...
+
+
+def answers_of(target: object) -> AnswersWord | None:
+    """What the target declares of its answers: `captured`, where it reads them
+    back instead of asking the system, or `None`. (ADR 0089 §2)
+
+    Asked rather than required, like `config`. Any other value is refused: a
+    misspelled declaration ignored would write a run that reads as a
+    measurement of the system."""
+    declared = cast(object, getattr(target, "answers", _UNDECLARED))
+    if declared is _UNDECLARED:
+        return None
+    if not isinstance(declared, str) or declared not in ANSWERS:
+        found = repr(declared) if isinstance(declared, str) else type(declared).__name__
+        raise TargetShapeError(
+            f"the target's `answers` is {found}"
+            ': digline reads it as the declaration `answers = "captured"`, a '
+            "target that returns answers captured before the run. Write that, or "
+            "give a member of your own another name"
+        )
+    return cast("AnswersWord", declared)
+
+
+#: A target with no `answers`, told apart from one that declares `None`.
+_UNDECLARED = object()
+
+
+def replays_captured(target: Callable[[Case], Response]) -> Target:
+    """A target function, declared as one that returns answers captured before
+    the run: `target = replays_captured(read_back)`. The run then says that it
+    asked the system nothing. It changes nothing else. (ADR 0089 §2)
+
+    A function and nothing more: a target that declares a `config` or a
+    `preflight` is an object, and its class declares `answers = "captured"`
+    beside them, where a wrapper would hide them."""
+    given = cast(object, target)
+    if not (inspect.isroutine(given) or isinstance(given, functools.partial)):
+        raise TargetShapeError(
+            f"replays_captured() takes a function, and was given a "
+            f'{type(target).__name__}: declare `answers = "captured"` on its '
+            "class, beside what else it declares"
+        )
+
+    # `wraps` keeps the function's name and module, which a traceback names.
+    @functools.wraps(target)
+    def replaying(case: Case) -> Response:
+        return target(case)
+
+    cast(Any, replaying).answers = "captured"
+    return replaying
 
 
 def target_config(target: object) -> SystemConfig:
@@ -1647,6 +1701,7 @@ def check_target(target: object) -> None:
         )
     price_digest_of(target)
     target_config(target)
+    answers_of(target)
 
 
 def execute(
@@ -1991,6 +2046,7 @@ def execute(
         # artifact this needs no filesystem, so the driver can ask directly and
         # a library caller gets it without going through the CLI. (ADR 0005 §6)
         target_config=declared,
+        answers=answers_of(target),
         judge_config=grading,
         # Resolved by the host, like the artifacts themselves: matching a declared
         # path to the key a run files it under needs the filesystem, and this

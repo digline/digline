@@ -24,6 +24,7 @@ from digline.core.aggregate import (
     RunAssertion,
     split_grouped_name,
 )
+from digline.core.asked import refuse_unpairable
 from digline.core.assertions import EXPECT_DIGEST
 from digline.core.declared import CasesChanged, NotPassing, cases_changed, not_passing
 from digline.core.reconcile import unreconciled
@@ -1998,7 +1999,7 @@ def _floor(now: Verdict, before: Verdict) -> tuple[Noise, str]:
     )
 
 
-def compare(run: Run, baseline: Run) -> Comparison:
+def compare(run: Run, baseline: Run, *, across_kinds: bool = False) -> Comparison:
     """Compare `run` against `baseline`.
 
     Rule order is deliberately non-commutative:
@@ -2036,6 +2037,12 @@ def compare(run: Run, baseline: Run) -> Comparison:
     which table minted it. That is ADR 0036's question, and it is open.
     (Delta-pass over 0.25.0, F-1)
 
+    A round of `rejudge --reviewed` raises `UnpairableRunError`, and so do two
+    runs of two kinds, one that asked the system and one whose answers were
+    given before it. (ADR 0067 §1 (d), ADR 0089 §4) `across_kinds` is for a
+    promotion, which reads the pins of the reference it replaces, and replaces
+    one of the other kind as it replaces any: no verdict is read from it.
+
     Comparing across *environments* does not raise, and must not: running the
     staging suite against the production baseline is the pre-release check the
     whole product exists for. Both environments are reported on the
@@ -2059,6 +2066,8 @@ def compare(run: Run, baseline: Run) -> Comparison:
             "would meet its counterpart, and a regression would read as new "
             "plus missing"
         )
+    if not across_kinds:
+        refuse_unpairable(run, baseline)
     current, previous = index_verdicts(run), index_verdicts(baseline)
     # Which cases watch the model, as **this run** declares it. The baseline is
     # read only for a case that is no longer in the run at all, so that a flag

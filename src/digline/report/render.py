@@ -56,6 +56,7 @@ from digline.core import (
     SuiteDelta,
     SystemConfig,
     Uncertain,
+    Unpairable,
     Verdict,
     all_awaiting,
     all_not_applicable,
@@ -72,6 +73,7 @@ from digline.core import (
     directions,
     is_token,
     key_of,
+    measured_the_system,
     misnamed,
     on_the_line,
     reviewed_agreement,
@@ -1520,6 +1522,7 @@ def headline(
     # target anything. The configuration clause still prints below it — it
     # describes the system that produced the answers being judged, which is
     # still true of them. (ADR 0015 §8)
+    given_text = given_before_fact(run, locale)
     rejudged_text = rejudged_fact(run, locale)
     commits_text = commits_fact(baseline.git_commit, run.git_commit, locale)
 
@@ -1720,6 +1723,8 @@ def headline(
                 # Beside the pins: the same shape, a control that could not run
                 # for some of what the run measured. (ADR 0052, decision 3)
                 modules_text,
+                # First of the two: what the answers are, before whose.
+                given_text,
                 rejudged_text,
                 target_text,
                 echo_text,
@@ -4775,7 +4780,7 @@ def _run_meta(run: Run, locale: Locale) -> str:
     )
 
 
-def _run_answer(run: Run, locale: Locale) -> str:
+def _run_answer(run: Run, locale: Locale, *, unpaired: Unpairable | None = None) -> str:
     """The slot the verdict occupies in a comparison, saying why there is none.
 
     `class="answer"` with no modifier, which is the whole of the styling
@@ -4850,7 +4855,21 @@ def _run_answer(run: Run, locale: Locale) -> str:
     # A partial measurement is read alone because it is partial, whether or
     # not a reference stands: "no reference" beside a promoted baseline gave
     # the wrong reason, and so the wrong next step.
-    which = "partialalone" if run.partial is not None else "noreference"
+    # A round on the reviewed answers is read alone whether or not a reference
+    # stands, and a run of the other kind where one does. (ADR 0089 §4)
+    which = (
+        "partialalone"
+        if run.partial is not None
+        else "roundalone"
+        if run.rejudged_only is not None
+        else "kindalone"
+        if unpaired is not None
+        else "noreference"
+    )
+    # Above every other line: it says what the numbers are a measurement of.
+    # Absent on a run that asked the system.
+    given = given_before_fact(run, locale)
+    lost_line = (f"<p>{escape(given)}</p>\n" if given else "") + lost_line
     return (
         '<section class="answer">\n'
         f'<p class="verdict">{escape(phrase(locale, f"{which}.title"))}</p>\n'
@@ -4925,6 +4944,22 @@ def identity_fact(source: SourceSuite, locale: Locale) -> str:
     sentence for `rejudge`, `compare`, `explain` and the report. (ADR 0083 §5)"""
     which = "both" if len(source.verified) > 1 else "".join(source.verified) or "none"
     return phrase(locale, f"fact.rejudged.identity.{which}")
+
+
+def given_before_fact(run: Run, locale: Locale) -> str:
+    """That every answer of the run was given before it, `""` where it asked the
+    system. One sentence, whichever fact says it: the target's declaration, or
+    a suite with no case that asks one. (ADR 0089 §3, §5)"""
+    if measured_the_system(run).answers_from == "system":
+        return ""
+    return phrase(locale, "fact.given_before")
+
+
+def unpaired_said(why: Unpairable, locale: Locale) -> str:
+    """Why a run is read alone beside a reference `compare` does not pair it
+    with. One sentence for the report, `explain` and `where`."""
+    key = "roundalone" if why == "reviewed_round" else "kindalone"
+    return phrase(locale, f"{key}.sentence")
 
 
 def rejudged_fact(run: Run, locale: Locale) -> str:
@@ -5158,6 +5193,7 @@ def render_run_html(
     composites: Sequence[Composite] = (),
     rubrics: RubricComparison | None = None,
     stability: Stability | None = None,
+    unpaired: Unpairable | None = None,
 ) -> str:
     """One run, rendered on its own, because there is no reference yet.
 
@@ -5176,6 +5212,9 @@ def render_run_html(
     Not a verdict, and the exit code says so: `digline report` on a run with no
     baseline never exits 1, because "worse" is a relation and there is nothing
     to be worse than.
+
+    `unpaired` is why a suite that has a reference is read alone, `None` where
+    it has none. (ADR 0089 §4)
 
     `locale` is mandatory here for the reason it is there: the language of a
     document with a recipient is not something to settle by omission.
@@ -5204,7 +5243,7 @@ def render_run_html(
         f"<h1>{escape(title)}</h1>\n"
         f"{_partial_block(run, locale)}"
         f'<dl class="meta">{_run_meta(run, locale)}</dl>\n'
-        f"{_run_answer(run, locale)}\n"
+        f"{_run_answer(run, locale, unpaired=unpaired)}\n"
         f"{aggregates}\n"
         f"{_run_artifacts(run, locale)}\n"
         f"{_run_configs(run, locale)}\n"

@@ -197,7 +197,14 @@ rubric was edited between the run and the round.
   stderr. A run with no reviewed answer is refused.
 - **Still whole.** The round judges every reviewed answer the run holds, never
   some of them, so the line above holds for it too.
-- **It writes a run that declares `rejudged_from`**, and like every replay it
+- **It is read with `digline explain`, and `compare` refuses it** with `64`.
+  The round measures the judge against a person, and a reference measures the
+  suite. `explain` reads it alone, whether or not the suite has a reference, and
+  exits `1` where the judge contradicts a person, `2` where it could not judge
+  an answer, `0` otherwise. A round written before 1.11 does not say it is one:
+  `explain` exits `2` on it if the suite has other cases.
+- **It writes a run that declares `rejudged_from`** and `rejudged_only:
+  "reviewed"`, and like every replay it
   is not promotable ([ADR 0015](adr/0015-the-recorded-output-and-the-declared-re-judge.md)
   §7, below).
 - **The two rubrics, compared.** At the end the round says what it changed

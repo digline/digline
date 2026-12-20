@@ -59,6 +59,7 @@ from digline.core import (
     contradicted,
     counted_cases,
     key_of,
+    measured_the_system,
     meets,
     misnamed,
     on_the_line,
@@ -191,6 +192,10 @@ type TallyKind = Literal[
     # section's own test — the report says it, and a reading that omitted it
     # would describe a measurement where there was a replay. (ADR 0015 §8)
     "rejudged",
+    # An amendment for the same reason: every answer was given before the run,
+    # so a reading that omitted it would describe a measurement of the system in
+    # a run that asked the system nothing. (ADR 0089 §3)
+    "given_before",
     # The tenth, the same amendment from the other record: a reading that
     # omitted it would describe a run whose exit code it could not account for.
     # (ADR 0016 §8)
@@ -463,6 +468,9 @@ class TallyFact:
     #: Only on `rejudged`, and only where the answers are another suite's: which,
     #: and what was checked of the target the two share. (ADR 0083 §5)
     source_suite: SourceSuite | None = None
+    #: Only on `rejudged`: whether the re-judge is a round on the reviewed
+    #: answers alone. (ADR 0067 §1 (d), as amended 2026-12-18)
+    reviewed_only: bool = False
 
 
 type Fact = CheckFact | SettingFact | TallyFact
@@ -524,7 +532,16 @@ def facts(
     case could be judged* is not said beside it. `None` states no such fact.
     (P-1915)
     """
-    out: list[Fact] = [*_tallies(run, comparison, declared)]
+    out: list[Fact] = [
+        # Above every caveat too, a lost scale included: those qualify what was
+        # measured, and this says what it is a measurement of. (ADR 0089 §3)
+        *(
+            [TallyFact("given_before", state=True)]
+            if measured_the_system(run).answers_from == "before_the_run"
+            else []
+        ),
+        *_tallies(run, comparison, declared),
+    ]
     # Last of the counts, and from the run alone: it reads the verdicts above
     # against the person's, and qualifies none of them. (ADR 0067 §1 (c))
     reading = reviewed_agreement(run, composites, stability)
@@ -559,7 +576,14 @@ def _tallies(
         # First, because it qualifies every count under it: these verdicts were
         # produced from answers that were replayed, not measured.
         *(
-            [TallyFact("rejudged", state=True, source_suite=run.rejudged_from_suite)]
+            [
+                TallyFact(
+                    "rejudged",
+                    state=True,
+                    source_suite=run.rejudged_from_suite,
+                    reviewed_only=run.rejudged_only is not None,
+                )
+            ]
             if run.rejudged_from is not None
             else []
         ),
@@ -1580,7 +1604,11 @@ def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
                 f"explain.tally.on_the_line.{'one' if fact.count == 1 else 'many'}",
                 count=fact.count,
             )
+        case "given_before":
+            return phrase(locale, "fact.given_before")
         case "rejudged":
+            if fact.reviewed_only:
+                return phrase(locale, "explain.tally.rejudged.reviewed")
             other = fact.source_suite
             if other is None:
                 return phrase(locale, "explain.tally.rejudged")

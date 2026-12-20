@@ -97,6 +97,7 @@ from digline.wire.where import (
     where_said,
     where_suites,
     where_title,
+    where_unpaired,
     where_values,
 )
 
@@ -1136,6 +1137,7 @@ def where_page(
     body += [_p(sentence) for sentence in where_cases(found, locale)]
     body += [_p(sentence) for sentence in where_suites(found, locale)]
     body += [_p(sentence) for sentence in where_replay(found, locale)]
+    body += [_p(sentence) for sentence in where_unpaired(found, locale)]
     if found.state == "nothing_recorded":
         body.append(_languages(found.tenant, suite, locale))
     if found.state == "no_suite_yet" and found.shapes:

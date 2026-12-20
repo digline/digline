@@ -432,7 +432,9 @@ compared: the run's checks and judge with the suite's in force, by their configu
 
 A second `run`, then `compare`, answered *"Nothing got worse compared with
 the reference. Every case could be judged. No case is suspended. The suite's
-checks are unchanged from the reference."*, with `"exit_code": 0`.
+checks are unchanged from the reference. This run asked the system nothing:
+every answer it judged was given before the run. It measures the checks and
+the judge, not the system."*, with `"exit_code": 0`.
 
 ## Day two: when the judge contradicts a person
 
@@ -479,7 +481,7 @@ says. Of its answer:
 
 ```json
 {
-  "sentence": "The judge contradicted a person on 1 reviewed answer, and the case fails: cap-9886a52f697cd007-1d630127 for llm_rubric, failed where the person said yes. Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The cases changed since the reference: 1 added (cap-9886a52f697cd007-1d630127). The cases both hold are compared as before.",
+  "sentence": "The judge contradicted a person on 1 reviewed answer, and the case fails: cap-9886a52f697cd007-1d630127 for llm_rubric, failed where the person said yes. Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The cases changed since the reference: 1 added (cap-9886a52f697cd007-1d630127). The cases both hold are compared as before. This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.",
   "worse": false,
   "exit_code": 1,
   "reviewed_passed_no": 0,
@@ -516,6 +518,7 @@ The command a person types for the same reading says the same, in prose:
 ```console
 $ digline explain --suite suite.toml --run latest
 What ran
+This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.
 The judge contradicted a person on 1 reviewed answer, and the case fails: cap-9886a52f697cd007-1d630127 for llm_rubric, failed where the person said yes. It is counted in no aggregate, and the target was not asked for it.
 5 cases ran.
 5 checks ran.
