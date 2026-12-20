@@ -53,6 +53,7 @@ from digline.run import (
     source_identity,
 )
 from digline.store import FileResultStore, RunRef
+from digline.wire import run_document
 
 T1 = "2026-12-01T10:00:00.000000+00:00"
 T2 = "2026-12-02T10:00:00.000000+00:00"
@@ -424,6 +425,18 @@ def test_a_case_the_other_suite_never_asked_is_refused(root: Path) -> None:
     assert done.returncode == EXIT_USAGE
     assert "case 'three' has no recorded answer in the stored run" in done.stderr
     assert asked(root, "judged") == 0
+
+
+def test_a_replays_own_refusal_comes_before_the_comparison_of_targets(
+    root: Path,
+) -> None:
+    """A case never asked and another model: the order a replay always had."""
+    write(root, target=gpt("a"), other=gpt("b"), more='(Case(id="three"),)')
+    ran(root, "correctness.py")
+    done = again(root)
+    assert done.returncode == EXIT_USAGE
+    assert "case 'three' has no recorded answer" in done.stderr
+    assert "target_config" not in done.stderr
 
 
 def test_a_partial_measurement_is_refused_by_its_key(root: Path) -> None:
@@ -813,6 +826,33 @@ def test_a_run_of_another_suite_under_the_same_key_takes_nothing_with_it(
     assert [replay.ref.key for replay in removed.replays] == [second.key, ref.key]
 
 
+@pytest.mark.parametrize("named", ["policy", "elsewhere"])
+def test_a_re_judge_of_a_misfiled_one_is_found_by_either_suite(
+    tmp_path: Path, named: str
+) -> None:
+    """The middle of the chain declares `policy` and sits under `elsewhere`:
+    what re-judged it may name either, and goes with it."""
+    store = FileResultStore(tmp_path)
+    source = source_run()
+    ref = store.write_run(source)
+    middle = store.write_run(a_re_judge(SourceSuite("correctness")))
+    leaf = store.write_run(
+        replace(
+            a_re_judge(SourceSuite(named)),
+            suite="third",
+            created_at="2026-12-03T10:00:00.000000+00:00",
+            rejudged_from=middle.key,
+        )
+    )
+    runs = tmp_path / ".digline" / "acme" / "runs"
+    (runs / "elsewhere").mkdir()
+    (runs / "policy" / f"{middle.key}.json").rename(
+        runs / "elsewhere" / f"{middle.key}.json"
+    )
+    removed = store.delete_run(ref)
+    assert [replay.ref.key for replay in removed.replays] == [leaf.key, middle.key]
+
+
 # --------------------------------------------------------------------------- #
 # The document
 # --------------------------------------------------------------------------- #
@@ -831,6 +871,14 @@ def test_it_is_written_read_redacted_and_projected() -> None:
         rejudged_from_suite=run.rejudged_from_suite,
     )
     assert project(reference, Table()).rejudged_from_suite == run.rejudged_from_suite
+
+
+def test_the_wire_says_the_suite_and_what_was_checked() -> None:
+    run = a_re_judge(SourceSuite("correctness", ("artifacts",)))
+    assert run_document(run, Disclosure())["rejudged_from_suite"] == {
+        "suite": "correctness",
+        "verified": ["artifacts"],
+    }
 
 
 @pytest.mark.parametrize(
