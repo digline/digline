@@ -12,6 +12,7 @@ import html
 import json
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,7 @@ from digline.core import (
     JudgeReply,
     LlmRubric,
     Partial,
+    PassRate,
     ProposalMeasured,
     RefusedError,
     Run,
@@ -225,6 +227,12 @@ def test_a_file_edited_since_the_page_read_it_is_not_written_over(repo: Path) ->
         PROPOSAL.replace("maximum = 0  #", "maximum = 0x0  #"),
         # A multi-line string that looks like the next check's header.
         PROPOSAL.replace('unit = "characters"', 'name = """\n[[assertions]]\n"""'),
+        # And one that holds the very line this would change, so a number is
+        # placed, in the wrong check: only the reading back sees it.
+        PROPOSAL.replace(
+            'unit = "characters"',
+            'name = """\n[[assertions]]\n[assertions.inner]\nthreshold = 1.0\n"""',
+        ),
     ],
 )
 def test_a_line_not_in_suggests_form_is_left_to_the_person(
@@ -334,6 +342,15 @@ def test_a_judged_check_needs_the_suites_one_judge(
     chosen = suite.partial(cases=["one"])
     with pytest.raises(RefusedError, match=f"asks a judge, and the suite has {said}:"):
         proposed_suite(chosen, at(repo), drawn=drawn(repo), checks=[2])
+    # An aggregate of the suite reads the suite's checks, so it is not asked.
+    whole = replace(
+        suite,
+        run_assertions=(PassRate(over="contains", threshold=0.5, tolerance=0.0),),
+    )
+    asked = proposed_suite(
+        whole.partial(cases=["one"]), at(repo), drawn=drawn(repo), checks=[1]
+    )
+    assert asked.run_assertions == ()
     # A check that asks no judge is measured all the same.
     assert proposed_suite(chosen, at(repo), drawn=drawn(repo), checks=[1])
 
@@ -496,9 +513,11 @@ def test_the_proposals_checks_are_measured_from_the_page(repo: Path) -> None:
     assert "of a proposal's checks" in against.stderr
     refused = cli(repo, "promote", *at_, "--run", key, "--replacing", "latest")
     assert refused.returncode == EXIT_USAGE
-    beside = cli(repo, "diff", *at_, "--run", key, "--against", "latest")
+    assert "samples, of a proposal's checks)" in refused.stderr
+    beside = cli(repo, "diff", *at_, key, "latest")
     assert beside.returncode == EXIT_USAGE
     assert "--case" not in beside.stderr
+    assert "measured a proposal's checks: diff reads it beside" in beside.stderr
 
 
 def test_a_proposal_changed_between_the_two_presses_is_not_measured(
@@ -512,6 +531,8 @@ def test_a_proposal_changed_between_the_two_presses_is_not_measured(
         assert status == 400 and "changed since it was read" in page
         # No check chosen, and every case, which is no run of the suite here.
         assert post(server, "/run", [asked[0], asked[2]])[0] == 400
+        status, page, _ = post(server, "/run", [asked[0], ("check", "x"), asked[2]])
+        assert status == 400 and "names no check of the proposal" in page
         every = [
             ("proposal", drawn(repo)),
             ("check", "1"),
