@@ -260,8 +260,10 @@ text above left open, and one thing it did not see:
   for its kind against a measured reference, where 1.10.1 gave a verdict.
   `explain` exits on it as before.
 - **What is still open.** A run interrupted under one target and resumed under
-  another records the second's declaration, whatever the first's was: the
-  journal's header holds no target, as it holds no configuration of one.
+  another records the second's declaration, whatever the first's was. The
+  journal's header records the target's configuration, which a resume is refused
+  over where it moved, and not its `answers`: two targets that differ in the
+  declaration alone are not told apart.
 
 ## Consequences
 

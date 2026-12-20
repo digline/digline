@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import json
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -17,8 +18,10 @@ from typing import Any
 import pytest
 from tests._helpers import cli
 from tests.test_projection import Table
+from tests.test_view import get, server
 
 from digline.cli import EXIT_OK, EXIT_USAGE, EXIT_WORSE
+from digline.cli.recorder_pages import where_page
 from digline.core import (
     CalibrationBand,
     CaseResult,
@@ -37,7 +40,9 @@ from digline.core import (
     run_to_json,
     unpairable,
 )
+from digline.host.where import where
 from digline.report import facts
+from digline.report.text import Locale
 from digline.run import (
     Case,
     Response,
@@ -238,6 +243,34 @@ def test_compare_refuses_across_kinds_and_the_rest_read_the_run_alone(
     assert whole.returncode == EXIT_OK, whole.stderr
     assert "compare does not pair it with the reference" in whole.stdout
 
+    # The browser's two pages of it: the comparison's reads the run alone, and
+    # the tenant's says why there is no code.
+    shutil.copy(tmp_path / "suite.py", tmp_path / "suite_qa.py")
+    with server(tmp_path) as (base, _line):
+        status, body = get(f"{base}compare?run={key}")
+        assert status == 200
+        assert "The reference is of another kind" in body
+    pages: tuple[tuple[Locale, str], ...] = (
+        ("en", "compare does not pair it with the reference"),
+        ("it", "compare non la confronta con il riferimento"),
+    )
+    for locale, sentence in pages:
+        said = where_page(
+            where(tmp_path, "acme", suite=None, module=None),
+            suite=None,
+            suite_arg=None,
+            root=(),
+            locale=locale,
+            writes=None,
+        )
+        assert sentence in said
+
+    # And `where` on a replay of it reads the newest measured run alone too.
+    again = cli(tmp_path, "rejudge", *SUITE_AT, "--run", key)
+    assert again.returncode == EXIT_OK, again.stderr
+    after = cli(tmp_path, "where", *SUITE_AT, *at)
+    assert after.returncode == EXIT_OK, after.stderr
+
     # A reference is replaced by a run of the other kind as by any.
     promote(tmp_path, key, replacing=before)
     assert cli(tmp_path, "compare", *SUITE_AT, "--run", key).returncode == EXIT_OK
@@ -306,6 +339,8 @@ def test_a_member_of_the_wrong_shape_is_refused_before_any_call(wrong: object) -
 
 def test_the_wrapper_takes_a_function_and_not_a_target_with_members() -> None:
     """It would hide what the object declares beside its answers."""
+    # A function with an argument already given is a function.
+    assert run_of(replays_captured(functools.partial(said_yes))).answers == "captured"
     with pytest.raises(TargetShapeError, match="takes a function"):
         replays_captured(Captured())
 
@@ -440,6 +475,9 @@ def test_any_other_word_in_a_document_is_refused(word: object) -> None:
     document["answers"] = word
     with pytest.raises(ValueError, match="answers"):
         run_from_json(json.dumps(document))
+    if word is not None:  # in the value, `None` is a target that declared none
+        with pytest.raises(ValueError, match="answers"):
+            replace(held(ASKED), answers=word)  # type: ignore[arg-type]
 
 
 def test_the_word_survives_the_document_the_redaction_and_the_projection() -> None:

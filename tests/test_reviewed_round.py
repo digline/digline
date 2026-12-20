@@ -25,12 +25,14 @@ from digline.cli import EXIT_OK, EXIT_UNJUDGED, EXIT_USAGE, EXIT_WORSE
 from digline.core import (
     CaseResult,
     Declared,
+    Disclosure,
     Reviewed,
     Run,
     Score,
     UnpairableRunError,
     Verdict,
     compare,
+    redact,
     run_from_json,
     run_to_json,
 )
@@ -254,6 +256,7 @@ REVIEWED = CaseResult(
 def test_the_field_is_refused_without_the_key_it_narrows() -> None:
     held = round_of(REVIEWED)
     assert run_from_json(run_to_json(held)) == held
+    assert redact(held, Disclosure()).rejudged_only == "reviewed"
     with pytest.raises(ValueError, match="declares no rejudged_from"):
         replace(held, rejudged_from=None)
     document = json.loads(run_to_json(held))
@@ -287,8 +290,9 @@ def test_a_host_that_hands_in_the_whole_declaration_reads_the_round_alike() -> N
 def test_the_core_refuses_the_round_on_either_side() -> None:
     """What the MCP server and the pytest plugin call is `compare()`."""
     held = round_of(REVIEWED)
-    plain = replace(held, rejudged_only=None)
+    plain = replace(held, rejudged_only=None, created_at="2026-12-21T10:00:00+00:00")
     for run, reference in ((held, plain), (plain, held)):
-        with pytest.raises(UnpairableRunError, match="--reviewed"):
+        # The round's key on either side, and never the other document's.
+        with pytest.raises(UnpairableRunError, match="^run 2026-12-20.*--reviewed"):
             compare(run, reference)
     compare(plain, plain)

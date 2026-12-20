@@ -2567,14 +2567,16 @@ class Run:
         # As `object`: a caller that type-checks nothing, and a document.
         only, answers = cast(object, self.rejudged_only), cast(object, self.answers)
         if only is not None:
-            if only not in REJUDGED_ONLY:
+            if not isinstance(only, str) or only not in REJUDGED_ONLY:
                 raise ValueError("Run.rejudged_only is not a word of digline's")
             if self.rejudged_from is None:
                 raise ValueError(
                     "Run.rejudged_only is set on a run that declares no "
                     "rejudged_from: it narrows a re-judge, and there is none"
                 )
-        if answers is not None and answers not in ANSWERS:
+        if answers is not None and (
+            not isinstance(answers, str) or answers not in ANSWERS
+        ):
             raise ValueError("Run.answers is not a word of digline's")
         for case in self.results:
             _check_band_binds(case)
