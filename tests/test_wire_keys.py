@@ -57,6 +57,7 @@ from digline.core import (
     Run,
     RunUsage,
     Score,
+    SourceSuite,
     Stability,
     SystemConfig,
     UnpairedCheck,
@@ -369,6 +370,7 @@ def _run(
         digline_version="0.27.0",
         promoted_at=LATER,
         rejudged_from="2025-12-31T00-00-00-00-00-0123456789abcdef",
+        rejudged_from_suite=SourceSuite("another", ("artifacts",)),
         usage=RunUsage(
             target=CallTotals(
                 calls=3,
@@ -485,7 +487,10 @@ def _log() -> IdentityLog:
                 unread_on_record=1,
             ),
         ),
-        replays=(Replay(key="k", created_at=LATER, source="k0"),),
+        replays=(
+            Replay(key="k", created_at=LATER, source="k0"),
+            Replay(key="k2", created_at=LATER, source="k0", source_suite="another"),
+        ),
         skipped={7: 2},
         unreadable=1,
         refused=1,
@@ -707,7 +712,7 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             # target, since a re-judge, which these fixtures declare, names no
             # case absent. (ADR 0012 §3, as amended 2026-12-16)
             facts(
-                dataclasses.replace(now, rejudged_from=None),
+                dataclasses.replace(now, rejudged_from=None, rejudged_from_suite=None),
                 comparison,
                 declared=Declared(
                     subject=frozenset(

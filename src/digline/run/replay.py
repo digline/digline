@@ -22,17 +22,23 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 from digline.core import (
+    Artifact,
     Before,
     EachStep,
     MaxSteps,
     Never,
     RecordedResponse,
     Run,
+    SourceSuite,
     Subsequence,
+    SystemConfig,
     ToolCalledWith,
+    artifact_deltas,
+    config_deltas,
     key_of,
     restore_output,
 )
+from digline.core.run import OBSERVED_FIELDS, IdentityField
 from digline.run.driver import (
     Mapper,
     Response,
@@ -49,6 +55,7 @@ __all__ = [
     "rejudge_reviewed",
     "reviewed_left_out",
     "reviewed_round",
+    "source_identity",
 ]
 
 
@@ -338,6 +345,78 @@ def _check(suite: Suite, source: Run) -> None:
             )
 
 
+def source_identity(
+    source: Run,
+    *,
+    target_config: SystemConfig,
+    artifacts: Mapping[str, Artifact],
+) -> SourceSuite:
+    """Whether another suite's run and this suite ask one target, read on what
+    both sides record: the configuration the loaded target declares before any
+    call, and the files this suite has under test. (ADR 0083 §3)
+
+    A difference is a refusal, `ReplayError`: the answers would be another
+    system's, judged under this suite's name. What one side did not record is
+    neither, and is left out of `verified`: it is the person's word.
+
+    What the provider said answered is not read. A target that has made no call
+    has observed nothing, so the field would be missing from every one, and it
+    is a difference nobody declared.
+    """
+    suite = f"run {key_of(source.created_at, source.config_hash)} of suite "
+    suite += repr(source.suite)
+    verified: list[IdentityField] = []
+    files = (
+        # A run built from the declaration, because that is what is compared.
+        artifact_deltas(replace(source, artifacts=dict(artifacts), pinned=()), source)
+        if artifacts and source.artifacts
+        else ()
+    )
+    for delta in files:
+        if delta.outcome not in ("same", "unknown"):
+            how = {
+                "changed": "holds another text than",
+                "new": "is under test here and not in",
+                "missing": "is not under test here and is in",
+            }[delta.outcome]
+            raise ReplayError(
+                f"artifacts: {delta.path} {how} {suite}, so its answers are "
+                "another system's. Re-judge a run of the target as it is now, or "
+                "run this suite"
+            )
+    if files and all(delta.outcome == "same" for delta in files):
+        verified.append("artifacts")
+    fields = [
+        delta
+        for delta in config_deltas(target_config, source.target_config)
+        if delta.field not in OBSERVED_FIELDS
+    ]
+    for field in fields:
+        if field.outcome not in ("same", "unknown"):
+            here = "nothing" if field.after is None else repr(field.after)
+            there = "nothing" if field.before is None else repr(field.before)
+            raise ReplayError(
+                f"target_config: {field.field} is {here} in this suite's target "
+                f"and {there} in {suite}, so its answers are another system's. "
+                "Re-judge a run of the target as it is now, or run this suite"
+            )
+    if fields and all(field.outcome == "same" for field in fields):
+        verified.append("target_config")
+    return SourceSuite(source.suite, tuple(verified))
+
+
+def _of_its_suite(suite: Suite, source: Run, declared: SourceSuite | None) -> None:
+    """Refused where the run is of a suite nobody declared: the run written
+    would name a key its reader looks for in the wrong suite. (ADR 0083 §4)"""
+    said = suite.name if declared is None else declared.suite
+    if source.suite != said:
+        raise ReplayError(
+            f"the stored run is of suite {source.suite!r}, and the re-judge was "
+            f"asked for a run of {said!r}: a run of another suite is re-judged "
+            "by naming it, with `--from-suite`"
+        )
+
+
 def rejudge(
     suite: Suite,
     source: Run,
@@ -350,6 +429,7 @@ def rejudge(
     pricing: str = "",
     judge_samples: int = 0,
     on_unpriced: Callable[[str], None] | None = None,
+    from_suite: SourceSuite | None = None,
 ) -> Run:
     """Judge `source`'s recorded answers with `suite`, and say so in the run.
 
@@ -373,10 +453,15 @@ def rejudge(
     and stamps the count on the run: what each verdict records is unchanged, and
     the judge's own range is in its metadata (ADR 0024 §5).
 
+    `from_suite` is the declaration that `source` is another suite's run, as
+    `source_identity` returns it; without one, a run of another suite is
+    refused. (ADR 0083)
+
     The run it returns cannot be promoted (`ReplayedRunError`), which is ADR
     0015 §7 and is enforced in the store rather than here: a value does not know
     what a caller intends to do with it.
     """
+    _of_its_suite(suite, source, from_suite)
     produced = execute(
         suite,
         Replay(suite, source),
@@ -395,6 +480,7 @@ def rejudge(
         target_config=source.target_config,
         artifacts=dict(source.artifacts),
         rejudged_from=key,
+        rejudged_from_suite=from_suite,
         judge_samples=judge_samples,
         # The answers are the source's, so is what is known of the modules that
         # produced them. (ADR 0052, decision 2)

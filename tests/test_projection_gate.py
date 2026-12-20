@@ -62,6 +62,7 @@ from digline.core import (
     CHECK_TYPES,
     CONFIG_SOURCES,
     DRIVER_METADATA_KEYS,
+    IDENTITY_FIELDS,
     NAMED_CONFIG_KEYS,
     AcceptedContradiction,
     Exclusion,
@@ -126,6 +127,10 @@ STRINGS: dict[str, tuple[str, Check]] = {
     "$.resumed_at[]": ("a", _form(_TIME)),
     "$.digline_version": ("a", _form(_VERSION)),
     "$.rejudged_from": ("a", _form(_RUN_KEY)),
+    # The committing party's, as `$.suite` is, and digline's two words.
+    # (ADR 0083 §11)
+    "$.rejudged_from_suite.suite": ("b", _anything),
+    "$.rejudged_from_suite.verified[]": ("a", IDENTITY_FIELDS.__contains__),
     "$.results[].verdicts[].assertion_id": ("a", _form(_DIGEST)),
     "$.results[].verdicts[].status": ("a", _STATUS.__contains__),
     "$.results[].calibration.assertion_id": ("a", _form(_DIGEST)),
@@ -265,6 +270,8 @@ FIELDS: dict[str, str] = {
     "Run.pinned": "$.pinned[]",
     "Run.digline_version": "$.digline_version",
     "Run.rejudged_from": "$.rejudged_from",
+    "SourceSuite.suite": "$.rejudged_from_suite.suite",
+    "SourceSuite.verified": "$.rejudged_from_suite.verified[]",
     "Run.promoted_at": "$.promoted_at",
     "Run.resumed_at": "$.resumed_at[]",
     "Run.modules_unchecked": "$.modules_unchecked[]",

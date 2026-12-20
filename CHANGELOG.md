@@ -38,11 +38,24 @@ renamed or removed; what changes is what some of them hold, listed in
   declared none. No figure, comparison or exit code moves. A run written before
   1.11 recorded neither, and nothing says *not reviewed* of it
   ([ADR 0084](docs/adr/0084-not-recorded-and-declared-empty.md) §3, §4).
+- **`digline rejudge --from-suite NAME` judges the answers another suite
+  recorded.** Two suites over the same cases and the same target pay the target
+  once. digline compares the configuration and the files both sides recorded,
+  refuses a difference, and says what it could not check. The run says which
+  suite its answers came from, and so do `compare`, `explain`, `log`, `where`,
+  the report and the pages
+  ([rejudge](docs/rejudge.md), [ADR 0083](docs/adr/0083-rejudging-another-suites-recorded-answers.md)).
 - **`LearnsConfig`**: a target of your own that learns its `config` from the
   application's answers says so, and which keys it held them to.
 
 ### Changed
 
+- **`rejudged_from` may name a run of another suite**, where
+  `rejudged_from_suite` is beside it. A program that looks for the key in the
+  document's own suite finds nothing, or another run: read the two together
+  ([api](docs/api.md#a-run-re-judged-from-another-suites-answers)).
+- **`digline.run.rejudge` refuses a run of another suite** unless it is told
+  with `from_suite`. It wrote a key its reader looked for in the wrong suite.
 - **`EachStep` says it where its rule applied to no step**, which was a `pass`
   with `steps_checked: 0`. `must_apply=True` still makes it a failure. The
   signature, the identity and the `config_hash` do not move, so a suite keeps

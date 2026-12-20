@@ -50,6 +50,7 @@ from digline.core import (
     Run,
     ScaleLost,
     Scope,
+    SourceSuite,
     Stability,
     Status,
     SuiteDelta,
@@ -1519,9 +1520,7 @@ def headline(
     # target anything. The configuration clause still prints below it — it
     # describes the system that produced the answers being judged, which is
     # still true of them. (ADR 0015 §8)
-    rejudged_text = (
-        phrase(locale, "fact.rejudged") if run.rejudged_from is not None else ""
-    )
+    rejudged_text = rejudged_fact(run, locale)
     commits_text = commits_fact(baseline.git_commit, run.git_commit, locale)
 
     # Silent at zero, like every other clause here. "0 checks are on the line"
@@ -4142,7 +4141,7 @@ def _meta(comparison: Comparison, run: Run, baseline: Run, locale: Locale) -> st
         ("header.baseline_key", key_of(baseline.created_at, baseline.config_hash))
     )
     if run.rejudged_from is not None:
-        pairs.append(("header.rejudged", run.rejudged_from))
+        pairs.append(("header.rejudged", replayed_run(run, locale)))
     if run.redacted or baseline.redacted:
         pairs.append(("header.redacted", phrase(locale, "header.redacted.value")))
     # Read beside `redacted`, never folded into it: a projected document is
@@ -4764,7 +4763,7 @@ def _run_meta(run: Run, locale: Locale) -> str:
         pairs.append(("header.commit", commit))
     pairs.append(("header.cost", _cost(run, locale)))
     if run.rejudged_from is not None:
-        pairs.append(("header.rejudged", run.rejudged_from))
+        pairs.append(("header.rejudged", replayed_run(run, locale)))
     if run.redacted:
         pairs.append(("header.redacted", phrase(locale, "header.redacted.value")))
     # As in `_meta`, for the same reason. (#313)
@@ -4902,6 +4901,42 @@ def _run_artifacts(run: Run, locale: Locale) -> str:
     return (
         f'<section class="artifacts"><h2>{title}</h2>{table}{"".join(bodies)}</section>'
     )
+
+
+def source_said(key: str, suite: str | None, locale: Locale) -> str:
+    """The run a re-judge's answers came from: its key, and the suite it is of
+    where that is another's. (ADR 0083 §5)"""
+    if suite is None:
+        return key
+    return phrase(locale, "rejudged.source", run=key, suite=suite)
+
+
+def replayed_run(run: Run, locale: Locale) -> str:
+    """`source_said` of a run, `""` where it measured."""
+    other = run.rejudged_from_suite
+    return source_said(
+        run.rejudged_from or "", None if other is None else other.suite, locale
+    )
+
+
+def identity_fact(source: SourceSuite, locale: Locale) -> str:
+    """What was checked of the target a re-judge and the other suite's run
+    share, and what is the person's word. Never silent about the second, and one
+    sentence for `rejudge`, `compare`, `explain` and the report. (ADR 0083 §5)"""
+    which = "both" if len(source.verified) > 1 else "".join(source.verified) or "none"
+    return phrase(locale, f"fact.rejudged.identity.{which}")
+
+
+def rejudged_fact(run: Run, locale: Locale) -> str:
+    """That the answers were replayed, and from where; `""` on a run that
+    measured. (ADR 0015 §8; ADR 0083 §5)"""
+    if run.rejudged_from is None:
+        return ""
+    other = run.rejudged_from_suite
+    if other is None:
+        return phrase(locale, "fact.rejudged")
+    said = phrase(locale, "fact.rejudged.suite", suite=other.suite)
+    return f"{said} {identity_fact(other, locale)}"
 
 
 def review_text(reviewed: tuple[str, ...] | None, locale: Locale) -> str:

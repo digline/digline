@@ -76,6 +76,9 @@ __all__ = [
     "RunUsage",
     "CONFIG_SOURCES",
     "ConfigSource",
+    "IDENTITY_FIELDS",
+    "IdentityField",
+    "SourceSuite",
     "SystemConfig",
     "CaseProgress",
     "TimingSummary",
@@ -630,6 +633,36 @@ def identity_of(provider: str, model: str) -> str:
     nothing splits it: it is compared for equality and shown to a reader.
     """
     return f"{provider}/{model}"
+
+
+#: What the identity of two suites' target is read on, where a run re-judges
+#: another suite's answers. (ADR 0083 §3)
+type IdentityField = Literal["artifacts", "target_config"]
+
+IDENTITY_FIELDS: frozenset[str] = frozenset(get_args(IdentityField.__value__))
+
+
+@dataclass(frozen=True, slots=True)
+class SourceSuite:
+    """The other suite whose run a re-judge's answers came from, beside
+    `Run.rejudged_from`, which names the run. (ADR 0083 §4)"""
+
+    #: The source suite's name, in the same tenant.
+    suite: str
+    #: What was recorded on both sides and compared equal. Whatever is not here
+    #: is the person's word that the two suites ask one target: empty is their
+    #: word on all of it.
+    verified: tuple[IdentityField, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.suite:
+            raise ValueError("SourceSuite.suite must not be empty")
+        if set(cast(tuple[object, ...], self.verified)) - IDENTITY_FIELDS:
+            raise ValueError(
+                "SourceSuite.verified holds a word that is not one of digline's: "
+                f"{', '.join(sorted(IDENTITY_FIELDS))}"
+            )
+        object.__setattr__(self, "verified", tuple(sorted(set(self.verified))))
 
 
 #: Who said what a configuration holds. `declared`: the instrument itself, and
@@ -2370,6 +2403,12 @@ class Run:
     #: replay has no target variance and its interval would freeze a noise floor
     #: measured without the noise. (ADR 0015 §6, §7)
     rejudged_from: str | None = None
+    #: The other suite that run is of, and what was checked of the target the
+    #: two share. `None` beside a `rejudged_from` is a run of this suite, which
+    #: is what every document before schema 27 says by omitting it. The key
+    #: alone does not address the run: two suites of one tenant can hold a run
+    #: under the same key. (ADR 0083 §4, §9)
+    rejudged_from_suite: SourceSuite | None = None
     #: When this document was promoted to be the baseline, as the promoter
     #: stamped it. Empty on a run — a run has not been promoted — and empty on a
     #: baseline promoted before this field existed, which is *not recorded* and
@@ -2487,6 +2526,18 @@ class Run:
                 "rejudged_from: the judge's range is measured on answers that do "
                 "not move, which only a replay has"
             )
+        if self.rejudged_from_suite is not None:
+            if self.rejudged_from is None:
+                raise ValueError(
+                    "Run.rejudged_from_suite is set on a run that declares no "
+                    "rejudged_from: it says which suite that run is of, and "
+                    "there is no run"
+                )
+            if self.rejudged_from_suite.suite == self.suite:
+                raise ValueError(
+                    "Run.rejudged_from_suite names the run's own suite: absent "
+                    "is what says the answers came from a run of it"
+                )
         for case in self.results:
             _check_band_binds(case)
             _check_review_binds(case)
@@ -3372,6 +3423,8 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
         # and travels. Withholding it would hide from a reader that the answers
         # were replayed, which is the one thing this field exists to say.
         rejudged_from=run.rejudged_from,
+        # The committing party's own string, as `suite` is, and digline's words.
+        rejudged_from_suite=run.rejudged_from_suite,
         # When a person signed this off is a fact about our own process, not
         # about the end company's data, so it travels like `digline_version`.
         promoted_at=run.promoted_at,
@@ -3807,6 +3860,17 @@ def run_to_dict(run: Run) -> dict[str, object]:
         # Absent on a run that measured, present on a replay. Absent is the
         # ordinary case, so the ordinary document is unchanged. (ADR 0015 §6)
         **({"rejudged_from": run.rejudged_from} if run.rejudged_from else {}),
+        # Absent where that run is of this suite. (ADR 0083 §4)
+        **(
+            {}
+            if run.rejudged_from_suite is None
+            else {
+                "rejudged_from_suite": {
+                    "suite": run.rejudged_from_suite.suite,
+                    "verified": list(run.rejudged_from_suite.verified),
+                }
+            }
+        ),
         # Present only on a baseline, and only on one promoted by a caller that
         # supplied the time. Absent is both "this is a run" and "nobody
         # recorded it", and neither is a date. (ADR 0014 §3)
@@ -4044,6 +4108,22 @@ def _named_from(raw: object, where: str) -> frozenset[str] | None:
     ):
         raise ValueError(f"{where}: `named` must be a list of keys, not {raw!r}")
     return frozenset(cast(list[str], raw))
+
+
+def _source_suite_from(raw: object) -> SourceSuite:
+    """`rejudged_from_suite` as the document wrote it, refused in any other
+    shape. (ADR 0083 §4)"""
+    held = cast("dict[str, object]", raw if isinstance(raw, dict) else {})
+    suite, verified = held.get("suite"), held.get("verified")
+    if not isinstance(suite, str) or not isinstance(verified, list):
+        raise ValueError(
+            "run: `rejudged_from_suite` must be an object with `suite`, a name, "
+            "and `verified`, a list"
+        )
+    if not all(isinstance(word, str) for word in cast(list[object], verified)):
+        raise ValueError("run: `rejudged_from_suite.verified` must be a list of words")
+    # `SourceSuite` refuses a word that is not one of the two.
+    return SourceSuite(suite, tuple(cast("list[IdentityField]", verified)))
 
 
 def config_of_both_legs(earlier: SystemConfig, later: SystemConfig) -> SystemConfig:
@@ -5270,6 +5350,13 @@ def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
         digline_version=str(raw.get("digline_version") or ""),
         rejudged_from=(
             None if raw.get("rejudged_from") is None else str(raw["rejudged_from"])
+        ),
+        # `in`, for `usage`'s reason: absent is a run of this suite, and a null
+        # would be read as one.
+        rejudged_from_suite=(
+            None
+            if "rejudged_from_suite" not in raw
+            else _source_suite_from(raw["rejudged_from_suite"])
         ),
         promoted_at=str(raw.get("promoted_at") or ""),
         resumed_at=tuple(

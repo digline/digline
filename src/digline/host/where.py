@@ -217,6 +217,11 @@ def where(
     return replace(
         found,
         replayed_from=replayed_from,
+        replayed_suite=(
+            None
+            if newest is None or newest.rejudged_from_suite is None
+            else newest.rejudged_from_suite.suite
+        ),
         measured=(None if measured is None else measured[:3]),
         measured_causes=() if measured is None else measured[3],
         # Beside the code and only where the state read one, so the two are

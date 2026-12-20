@@ -505,6 +505,22 @@ def _rejudged_from(document: Mapping[str, object]) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _replays_one_of(
+    document: Mapping[str, object], chain: set[tuple[str, str]]
+) -> bool:
+    """Whether a document replays a run on `chain`, the `(suite, key)` pairs of
+    what goes. Where it names the suite its answers came from, the pair decides,
+    because two suites can hold a run under one key; where it does not, the key
+    does, as it always has. (ADR 0083 §5)"""
+    key = _rejudged_from(document)
+    named = document.get("rejudged_from_suite")
+    held = cast("dict[str, object]", named if isinstance(named, dict) else {})
+    suite = held.get("suite")
+    if isinstance(suite, str):
+        return key is not None and (suite, key) in chain
+    return any(key == on_chain for _, on_chain in chain)
+
+
 def _header_created_at(leg: Path) -> str | None:
     """The `created_at` a leg's header carries, or `None` where it cannot be
     read: a run a delete removes as legs alone has nowhere else to say when it
@@ -1244,20 +1260,26 @@ class FileResultStore:
 
         # Breadth first, one level of the chain per pass: a document joins at
         # the first pass whose chain holds the key its `rejudged_from` names.
-        chain = {ref.key}
+        chain = {(ref.suite, ref.key)}
         levels: list[list[tuple[Path, RemovedRun]]] = []
         on_plan: set[Path] = set()
         while True:
             level = [
                 (path, raw)
                 for path, raw in read
-                if path not in on_plan and _rejudged_from(raw) in chain
+                if path not in on_plan and _replays_one_of(raw, chain)
             ]
             if not level:
                 break
             found = [self._plan_replay(ref, path, raw) for path, raw in level]
             on_plan.update(path for path, _ in found)
-            chain |= {removed.ref.key for _, removed in found}
+            # By the suite it declares and by the one it is filed under: which of
+            # the two a re-judge of it read is not known where they differ.
+            chain |= {
+                (suite, removed.ref.key)
+                for path, removed in found
+                for suite in (removed.ref.suite, path.parent.name)
+            }
             levels.append(found)
 
         # Legs last, once the whole plan is known, because whose they are

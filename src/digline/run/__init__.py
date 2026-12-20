@@ -30,6 +30,7 @@ from digline.run.replay import (
     replayable_cases,
     reviewed_left_out,
     reviewed_round,
+    source_identity,
 )
 from digline.run.suite import (
     BlindTolerance,
@@ -83,5 +84,6 @@ __all__ = [
     "reviewed_left_out",
     "reviewed_round",
     "replayable_cases",
+    "source_identity",
     "target_config",
 ]

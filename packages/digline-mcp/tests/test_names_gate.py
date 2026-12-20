@@ -309,6 +309,10 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         # (b) the committing party's own strings (ADR 0054 §9)
         "$.tenant": ("b", gate.anything),
         "$.suite": ("b", gate.anything),
+        # The other suite a re-judge's answers came from. (ADR 0083 §11)
+        "$.rejudged_from_suite.suite": ("b", gate.anything),
+        "$.rejudged_from_suite": ("b", gate.anything),
+        "$.replays[].source_suite": ("b", gate.anything),
         "$.environment": ("b", gate.anything),
         "$.git_commit": ("b", gate.anything),
         "$.rows[].environment": ("b", gate.anything),

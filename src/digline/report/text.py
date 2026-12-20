@@ -459,6 +459,28 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "The answers in this run were replayed from a stored run, not "
             "measured: the target was not asked anything."
         ),
+        # The same, of another suite's answers, with what was checked of the
+        # target after it. (ADR 0083 §5)
+        "fact.rejudged.suite": (
+            "The answers in this run were replayed from a run of suite "
+            "'{suite}', paired by case id, not measured: the target was not "
+            "asked anything."
+        ),
+        "fact.rejudged.identity.both": (
+            "The target's configuration and files were checked against that run's."
+        ),
+        "fact.rejudged.identity.artifacts": (
+            "The files under test were checked against that run's. That the "
+            "target's configuration is the same is declared, not verified."
+        ),
+        "fact.rejudged.identity.target_config": (
+            "The target's configuration was checked against that run's. That the "
+            "files under test are the same is declared, not verified."
+        ),
+        "fact.rejudged.identity.none": (
+            "That the target is the same is declared, not verified."
+        ),
+        "rejudged.source": "{run} of suite '{suite}'",
         "fact.on_the_line.one": (
             "1 check is on the line: the band it measured covers its threshold."
         ),
@@ -2586,6 +2608,11 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "target was not asked anything, so what these numbers measure is "
             "the judging."
         ),
+        "explain.tally.rejudged.suite": (
+            "The answers judged here were replayed from a run of suite "
+            "'{suite}', paired by case id: the target was not asked anything, so "
+            "what these numbers measure is the judging."
+        ),
         "explain.tally.canary": (
             "A canary check moved. It is counted in no aggregate, and what its "
             "movement is about is which model answered rather than how well it "
@@ -3539,6 +3566,29 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "esecuzione archiviata, non misurate: al sistema in prova non è "
             "stato chiesto nulla."
         ),
+        "fact.rejudged.suite": (
+            "Le risposte di questa esecuzione sono state riascoltate da una "
+            "esecuzione della suite '{suite}', abbinate per id del caso, non "
+            "misurate: al sistema in prova non è stato chiesto nulla."
+        ),
+        "fact.rejudged.identity.both": (
+            "La configurazione e i file del sistema in prova sono stati "
+            "confrontati con quelli di quell'esecuzione."
+        ),
+        "fact.rejudged.identity.artifacts": (
+            "I file in prova sono stati confrontati con quelli di "
+            "quell'esecuzione. Che la configurazione del sistema in prova sia la "
+            "stessa è dichiarato, non verificato."
+        ),
+        "fact.rejudged.identity.target_config": (
+            "La configurazione del sistema in prova è stata confrontata con "
+            "quella di quell'esecuzione. Che i file in prova siano gli stessi è "
+            "dichiarato, non verificato."
+        ),
+        "fact.rejudged.identity.none": (
+            "Che il sistema in prova sia lo stesso è dichiarato, non verificato."
+        ),
+        "rejudged.source": "{run} della suite '{suite}'",
         "fact.on_the_line.one": (
             "1 controllo è sul filo: la banda misurata copre la sua soglia."
         ),
@@ -5640,6 +5690,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "Le risposte giudicate qui sono state riascoltate da una "
             "esecuzione archiviata: al sistema sotto esame non è stato chiesto "
             "nulla, quindi questi numeri misurano il modo di giudicare."
+        ),
+        "explain.tally.rejudged.suite": (
+            "Le risposte giudicate qui sono state riascoltate da una "
+            "esecuzione della suite '{suite}', abbinate per id del caso: al "
+            "sistema sotto esame non è stato chiesto nulla, quindi questi numeri "
+            "misurano il modo di giudicare."
         ),
         "explain.tally.canary": (
             "Un controllo sentinella si è mosso. Non entra in nessun "

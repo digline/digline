@@ -27,6 +27,7 @@ live here and in `docs/adr/`.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import os
@@ -36,6 +37,7 @@ import sys
 import threading
 import traceback
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, NoReturn
@@ -46,6 +48,8 @@ from digline.cli.view import Launchable, LiveSuite, Runner, serve
 from digline.core import (
     DISPOSITIONS,
     Run,
+    SourceSuite,
+    SystemConfig,
     Written,
     compare,
     key_of,
@@ -90,6 +94,7 @@ from digline.host import (
     pricing_for,
     promote,
     promotion_notes,
+    read_artifacts,
     read_run,
     record,
     record_compare,
@@ -113,6 +118,7 @@ from digline.host import (
     suite_runs,
     switch_off,
     switch_on,
+    target_for,
     tenants_under,
     unfinished_of,
     unignored,
@@ -157,7 +163,9 @@ from digline.report.partial import partial_line
 from digline.report.per_sample import compare_per_sample
 from digline.report.render import (
     false_alarm_lines,
+    identity_fact,
     nothing_judged_text,
+    source_said,
     tolerance_fraction_lines,
     unfailed_lines,
 )
@@ -170,6 +178,7 @@ from digline.report.timings import (
 )
 from digline.run import (
     CostCeilingReached,
+    Replay,
     ReplayError,
     Suite,
     planned_calls,
@@ -178,7 +187,9 @@ from digline.run import (
     rejudge_reviewed,
     reviewed_left_out,
     reviewed_round,
+    source_identity,
     suite_notes,
+    target_config,
 )
 from digline.store import (
     FileResultStore,
@@ -1075,6 +1086,35 @@ def _resume(
     return chosen
 
 
+def _from_another_suite(
+    args: argparse.Namespace, suite: Suite, store: FileResultStore
+) -> tuple[str, Run]:
+    """`rejudge --from-suite`: the run named, in the suite it is of.
+
+    The other suite is named and never loaded: what a re-judge reads of it is
+    the stored run, so nothing of its declaration is needed and its module is
+    not imported. (ADR 0083 §1)
+    """
+    if args.from_suite == suite.name:
+        raise UsageError(
+            f"--from-suite names {suite.name!r}, which is the suite of --suite: "
+            "leave it out, and rejudge reads that suite's own runs"
+        )
+    if args.reviewed:
+        raise UsageError(
+            "--from-suite and --reviewed ask for two things: a round on the "
+            "reviewed answers compares a check with itself, corrected, and two "
+            "suites' checks that share a name are two checks. Leave one out"
+        )
+    # `latest`, the notes and the address are the same functions, asked of the
+    # other name: they read a suite's tenant and name, and nothing it declares.
+    other = replace(suite, name=args.from_suite)
+    resolved = resolve_key(store, other, args.run)
+    if resolved.note:
+        say(f"note: suite {other.name!r}: {resolved.note}", err=True)
+    return resolved.key, read_run(store, other, resolved.key)
+
+
 def cmd_rejudge(args: argparse.Namespace) -> int:
     """Judge a stored run's recorded answers again, and write a run that says so.
 
@@ -1091,8 +1131,11 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
     created_at = utc_now_iso()
 
     suite, loaded, store = _load(args)
-    key = _resolve(store, suite, args.run)
-    source = read_run(store, suite, key)
+    if args.from_suite is None:
+        key = _resolve(store, suite, args.run)
+        source = read_run(store, suite, key)
+    else:
+        key, source = _from_another_suite(args, suite, store)
     # Before the first judge is paid, as `measure` does for `run`. (#621)
     refuse_unreadable_baseline(
         store, suite, accepting_schema=args.accepting_baseline_schema
@@ -1114,6 +1157,31 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
             planned = reviewed_round(suite, source)
         except ReplayError as exc:
             raise UsageError(Written.of(exc, "", named=False)) from exc
+    # The refusals of a replay first, then whether the two suites ask one target:
+    # a run of another system, refused before a judge is paid, or what was
+    # checked and what is the person's word, said on stderr. (ADR 0083 §2, §3)
+    from_suite: SourceSuite | None = None
+    if args.from_suite is not None:
+        target = target_for(loaded, args.target, args.suite)
+        artifacts = read_artifacts(
+            suite, target, Path(args.suite).resolve().parent, root=Path(args.root)
+        )
+        try:
+            Replay(suite, source)
+            from_suite = source_identity(
+                source,
+                target_config=SystemConfig()
+                if target is None
+                else target_config(target),
+                artifacts=artifacts,
+            )
+        except ReplayError as exc:
+            raise UsageError(Written.of(exc, "", named=False)) from exc
+        say(
+            f"digline: the answers are those of {source_said(key, source.suite, 'en')}"
+            f", paired by case id. {identity_fact(from_suite, 'en')}",
+            err=True,
+        )
     plan = planned_calls(planned, judge_samples=judge_samples)
     say(f"digline: {plan.sentence(replayed=True)}", err=True)
     # What `run` says before the first call, said here too: a re-judge loads the
@@ -1132,7 +1200,11 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
         )
 
     unpriced: list[str] = []
-    judge_again = rejudge_reviewed if args.reviewed else rejudge
+    judge_again = (
+        rejudge_reviewed
+        if args.reviewed
+        else functools.partial(rejudge, from_suite=from_suite)
+    )
     try:
         run = judge_again(
             suite,
@@ -3302,6 +3374,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     common(rej_p)
     rej_p.add_argument("--run", required=True, metavar="KEY", help=RUN_HELP)
+    rej_p.add_argument(
+        "--from-suite",
+        metavar="NAME",
+        help=(
+            "judge a run of another suite of this tenant, by the suite's name and "
+            "not its file: --run is then that suite's. Both must ask one target"
+        ),
+    )
     rej_p.add_argument("--target", help=TARGET_HELP)
     rej_p.add_argument(
         "--judge-samples",

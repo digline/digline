@@ -4314,6 +4314,49 @@ builds those values catches `ValueError`, as before.
 `NOT_REFUSALS` is exported beside it and is not documented. It is the other
 half of the classification's bookkeeping and stays internal.
 
+## A run re-judged from another suite's answers
+
+`Run.rejudged_from` is the key of the run whose recorded answers a re-judge
+judged. From schema 27 that run may be one of another suite of the same tenant,
+and then `Run.rejudged_from_suite` says which, a `SourceSuite`:
+
+| Field | What it holds |
+|---|---|
+| `suite` | the other suite's name |
+| `verified` | what both sides recorded and was compared equal: `artifacts`, the files under test, and `target_config`, the target's configuration. What is not here is the word of whoever ran `rejudge --from-suite` |
+
+`None`, an absent key in the document, is a run of the document's own suite.
+That is every re-judge without `--from-suite` and every document written before
+schema 27, which `digline migrate` leaves without the key.
+
+**A program that reads `rejudged_from` alone sees a key and looks for it in the
+wrong suite.** It still knows that the target was not asked, which is what the
+key is there to say. But resolved in the document's own suite, that key usually
+names nothing, and the read is a *run not found*. It can also name **another
+run**: a key is a time and a `config_hash`, neither holds the suite's name, and
+two suites with the same checks can each hold a run under one key. So read the
+two together:
+
+```python
+from digline.store import RunRef
+
+
+def source_of(run):
+    """The run these answers were recorded in, or `None` for one that measured."""
+    if run.rejudged_from is None:
+        return None
+    other = run.rejudged_from_suite
+    suite = run.suite if other is None else other.suite
+    return RunRef(tenant=run.tenant, suite=suite, key=run.rejudged_from)
+```
+
+In code, `rejudge(suite, source, key=…, from_suite=…)` takes the `SourceSuite`,
+which `source_identity(source, target_config=…, artifacts=…)` returns or refuses
+with a `ReplayError`. Without it, a run of another suite is refused. The
+command, and what it checks, are in
+[`rejudge`](rejudge.md#another-suites-answers-from-suite)
+([ADR 0083](adr/0083-rejudging-another-suites-recorded-answers.md)).
+
 ## What `--json` promises
 
 `digline compare --json` and `digline run --json` print an object whose first
@@ -4359,6 +4402,14 @@ It also adds [who reported a configuration](#who-reported-a-configuration):
 `reviewed` on `log --json`'s sightings and spans. `null` is *not recorded*, and
 an empty `reviewed` is *not reviewed*. `absence` there may be `no_instrument`, a
 suite with no judge, which read `declared_nothing`.
+
+**`rejudged_from` may name a run of another suite**, and that is a change in
+what the key holds. Under 8 it always named a run of the document's own suite.
+Where `rejudged_from_suite` is beside it, the key is of the suite named there
+([below](#a-run-re-judged-from-another-suites-answers)). It adds
+`rejudged_from_suite` to a run document, `{suite, verified}`, and to `compare
+--json`, the suite's name, each absent where the answers are the suite's own; and
+`source_suite` to each entry of `log --json`'s `replays`, `null` there.
 
 **Version 8 changes what `outcome` holds on an aggregate's delta whose count
 moved.** Where both documents record what it needs, such a delta is compared on

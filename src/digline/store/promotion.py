@@ -212,10 +212,12 @@ def refusals_for(
         )
 
     if run.rejudged_from is not None:
+        other = run.rejudged_from_suite
+        whose = "" if other is None else f", a run of suite {other.suite!r}"
         refusals.append(
             ReplayedRunError(
                 f"run {key} was judged from the recorded answers of "
-                f"{run.rejudged_from}, not from the target. Promoting it would "
+                f"{run.rejudged_from}{whose}, not from the target. Promoting it would "
                 "make a reference out of a measurement the target never took "
                 "part in: its interval is the judge's wobble alone, and every "
                 "ordinary movement of the target would then read as beyond the "
