@@ -439,7 +439,10 @@ __all__ = [
 #:
 #:    It adds `started_applying`, `rules_started_applying`, `not_applicable` on
 #:    a check's agreement row and on `diff`'s counts, and, of a configuration,
-#:    `reported` and `reviewed` (ADR 0084), in `_AT_9`. The bump folds `_ADDED`
+#:    `reported` and `reviewed` (ADR 0084), in `_AT_9`. `rejudged_from` may name
+#:    a run of another suite, and `rejudged_from_suite` beside it says which
+#:    (ADR 0083): a key whose meaning moved, the second reason for the number.
+#:    The bump folds `_ADDED`
 #:    into `_BASE` as the bumps to 6 and 7 did: the keys added under 8 are
 #:    `_ADDED_UNDER_8`, with the provenance written beside each, and `_ADDED`
 #:    and `_ADDED_WORDS` are empty.
@@ -2795,6 +2798,8 @@ _ADDED_UNDER_8: tuple[_AddedKey, ...] = (
 #: meaning, and is in the record above.
 _NOT_APPLICABLE = "ADR 0092 §8; a check that does not apply, 2026-12-19"
 _REPORTED = "ADR 0084 §3, §4; who reported a configuration, 2026-12-20"
+_ANOTHER_SUITE = "ADR 0083 §4, §9; a re-judge of another suite's run, 2026-12-20"
+_STR_OPTIONAL = _k("string", optional=True)
 _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("delta", "started_applying", _BOOL, _NOT_APPLICABLE),
     _AddedKey("compare", "rules_started_applying", _INT, _NOT_APPLICABLE),
@@ -2807,6 +2812,19 @@ _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("system_config", "reviewed", _STRINGS_OR_NULL, _REPORTED),
     _AddedKey("log.sighting", "reviewed", _STRINGS_OR_NULL, _REPORTED),
     _AddedKey("log.span", "reviewed", _STRINGS_OR_NULL, _REPORTED),
+    # Which suite a re-judge's `rejudged_from`, or a replay's `source`, is of.
+    _AddedKey(
+        "run_document",
+        "rejudged_from_suite",
+        _k(_Obj("source_suite"), optional=True),
+        _ANOTHER_SUITE,
+    ),
+    *_shape_added(
+        "source_suite", {"suite": _STR, "verified": _STRINGS}, _ANOTHER_SUITE
+    ),
+    _AddedKey("compare", "rejudged_from_suite", _STR_OPTIONAL, _ANOTHER_SUITE),
+    _AddedKey("compare.full", "rejudged_from_suite", _STR_OPTIONAL, _ANOTHER_SUITE),
+    _AddedKey("log.replay", "source_suite", _STR_OR_NULL, _ANOTHER_SUITE),
 )
 
 #: The shape of every document under `OUTPUT_VERSION = 9`: 5's base, and what
@@ -2881,5 +2899,5 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
     9,
-    "403df2b8a9f76ab2f3aebf7727815b4937612204417762eee88842ca2a38c6d7",
+    "44ddc4a22ed72b525057a02f0685e2fd4bff30d70d453814bc3cefec94f8e372",
 )

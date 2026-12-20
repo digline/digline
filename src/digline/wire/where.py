@@ -18,7 +18,7 @@ from typing import Literal
 
 from digline.core.gate import CauseOfOne
 from digline.core.run import SCHEMA_VERSION
-from digline.report.render import exit_said
+from digline.report.render import exit_said, source_said
 from digline.report.text import Locale, phrase
 from digline.wire.contract import OUTPUT_VERSION
 from digline.wire.recordings import Shape, shape_json
@@ -169,6 +169,8 @@ class Where:
     #: the sentence says beside it what the newest measurement exits: a green
     #: replay over a red measurement read as *nothing to do*. Off the wire.
     replayed_from: str | None = None
+    #: The suite that run is of, where it is another's. (ADR 0083 §5)
+    replayed_suite: str | None = None
     #: The newest run that measured: its key, its exit code, and whether
     #: that code is `digline compare`'s against the reference (`True`) or
     #: the run's alone, where none stands.
@@ -341,14 +343,15 @@ def where_replay(found: Where, locale: Locale) -> list[str]:
     otherwise. `where_said` and the view's page both say it."""
     if found.replayed_from is None:
         return []
+    source = source_said(found.replayed_from, found.replayed_suite, locale)
     if found.measured is None:
-        return [phrase(locale, "view.where.replay.alone", source=found.replayed_from)]
+        return [phrase(locale, "view.where.replay.alone", source=source)]
     key, code, compared = found.measured
     return [
         phrase(
             locale,
             "view.where.replay.compared" if compared else "view.where.replay",
-            source=found.replayed_from,
+            source=source,
             measured=key,
             exit_code=exit_said(code, found.measured_causes, locale),
         )

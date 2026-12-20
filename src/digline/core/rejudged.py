@@ -120,8 +120,11 @@ def rubric_comparison(source: Run, rejudged: Run) -> RubricComparison | None:
 
     Refused across tenants, as every operation that pairs two runs is
     (fixed decision 8).
+
+    `None` too where the answers are another suite's: a name two suites share
+    is two checks, and not one check corrected. (ADR 0083 §6)
     """
-    if rejudged.rejudged_from is None:
+    if rejudged.rejudged_from is None or rejudged.rejudged_from_suite is not None:
         return None
     if source.tenant != rejudged.tenant:
         raise DifferentTenantsError(

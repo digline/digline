@@ -228,7 +228,14 @@ def log_json(log: IdentityLog) -> dict[str, object]:
             # Added key, `OUTPUT_VERSION` 1. (ADR 0024 §7.5)
             "spread_absence": dict(log.spread_absence),
             "replays": [
-                {"key": r.key, "created_at": r.created_at, "source": r.source}
+                {
+                    "key": r.key,
+                    "created_at": r.created_at,
+                    "source": r.source,
+                    # Null where the source is a run of this suite. Without it
+                    # `source` is looked for in the wrong one. (ADR 0083 §5)
+                    "source_suite": r.source_suite,
+                }
                 for r in log.replays
             ],
             "skipped": {str(version): n for version, n in sorted(log.skipped.items())},

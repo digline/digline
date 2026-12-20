@@ -61,6 +61,7 @@ from digline.report.render import (
     not_passing_said,
     render_html,
     render_run_html,
+    replayed_run,
 )
 from digline.report.sheet import SHEET
 from digline.report.text import LOCALES, MONTHS, Locale, phrase
@@ -1047,7 +1048,7 @@ def _refusal_chip(refusal: str, run: Run, locale: Locale) -> str:
         if not count:
             chip, why = "view.chip.unmeasured", "view.promote.unmeasured"
         return _chip(chip, locale, warn=True, why=why, count=count)
-    return _chip(chip, locale, warn=True, why=why, run_key=run.rejudged_from or "")
+    return _chip(chip, locale, warn=True, why=why, run_key=replayed_run(run, locale))
 
 
 def _chip(

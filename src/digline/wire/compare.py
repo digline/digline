@@ -383,6 +383,10 @@ def compare_json(
     # front end in this repository passes one. An added key. (#448)
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)
+        # Whose answers they are, where `rejudged` is true and they are another
+        # suite's. (ADR 0083 §9)
+        if run.rejudged_from_suite is not None:
+            payload["rejudged_from_suite"] = run.rejudged_from_suite.suite
     # What resolving the run stepped over: `Resolved.note`, empty for a key
     # typed by hand. Its sharpest case is a baseline promoted from a run newer
     # than the one `latest` picked, where a `worse` is the past held against

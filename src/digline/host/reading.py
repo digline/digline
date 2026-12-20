@@ -182,8 +182,9 @@ def _source(store: ResultStore, suite: Suite, run: Run) -> Run | str | None:
     """The run `run` was re-judged from, where it is a re-judge holding a
     reviewed answer: the run, or its key where the store no longer holds it,
     which the reading then says. `None` where there is nothing to compare.
-    (ADR 0067 §1 (d))"""
-    if run.rejudged_from is None:
+    (ADR 0067 §1 (d)) Nor where the answers are another suite's. (ADR 0083
+    §6)"""
+    if run.rejudged_from is None or run.rejudged_from_suite is not None:
         return None
     if not any(case.reviewed is not None for case in run.results):
         return None

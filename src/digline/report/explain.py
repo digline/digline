@@ -45,6 +45,7 @@ from digline.core import (
     Run,
     ScaleLost,
     Scope,
+    SourceSuite,
     Stability,
     SuiteDelta,
     SystemConfig,
@@ -89,6 +90,7 @@ from digline.report.render import (
     field_verb,
     fmt_score,
     fmt_value,
+    identity_fact,
     on_the_line_count,
     reference_failing_fact,
     rubric_lines,
@@ -458,6 +460,9 @@ class TallyFact:
     #: Only on `absent`: the declared cases the run does not carry, sorted.
     #: The count is their number. (P-1915)
     absent_cases: Sequence[str] = ()
+    #: Only on `rejudged`, and only where the answers are another suite's: which,
+    #: and what was checked of the target the two share. (ADR 0083 §5)
+    source_suite: SourceSuite | None = None
 
 
 type Fact = CheckFact | SettingFact | TallyFact
@@ -553,7 +558,11 @@ def _tallies(
     out: list[Fact] = [
         # First, because it qualifies every count under it: these verdicts were
         # produced from answers that were replayed, not measured.
-        *([TallyFact("rejudged", state=True)] if run.rejudged_from is not None else []),
+        *(
+            [TallyFact("rejudged", state=True, source_suite=run.rejudged_from_suite)]
+            if run.rejudged_from is not None
+            else []
+        ),
         TallyFact("cases", count=tally.cases),
         TallyFact("checks", count=tally.checks),
         # Directly before the unjudged count it explains, as in the headline,
@@ -1572,7 +1581,11 @@ def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
                 count=fact.count,
             )
         case "rejudged":
-            return phrase(locale, "explain.tally.rejudged")
+            other = fact.source_suite
+            if other is None:
+                return phrase(locale, "explain.tally.rejudged")
+            said = phrase(locale, "explain.tally.rejudged.suite", suite=other.suite)
+            return f"{said} {identity_fact(other, locale)}"
         case "canary":
             return phrase(locale, "explain.tally.canary")
         case "echoed":

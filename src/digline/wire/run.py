@@ -649,6 +649,19 @@ def run_document(
             # boolean; a caller reading one run had nothing.
             # (ADR 0011 §5, amended 2026-09-19)
             "rejudged_from": run.rejudged_from or "",
+            # Which suite that key is of, where it is another's, and what was
+            # checked of the target. Absent, the key is of this suite, as it
+            # always was. (ADR 0083 §4, §9)
+            **(
+                {}
+                if run.rejudged_from_suite is None
+                else {
+                    "rejudged_from_suite": {
+                        "suite": run.rejudged_from_suite.suite,
+                        "verified": list(run.rejudged_from_suite.verified),
+                    }
+                }
+            ),
             "results": [
                 {
                     "case_id": case.case_id,

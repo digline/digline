@@ -32,7 +32,13 @@ from typing import Literal
 
 from digline.core import RegisterEntry, Run, SystemConfig, Verdict, causes_of_one
 from digline.core.calibration import scale_lost
-from digline.report.render import exit_said, fmt_score, review_text, unjudged_cases
+from digline.report.render import (
+    exit_said,
+    fmt_score,
+    review_text,
+    source_said,
+    unjudged_cases,
+)
 from digline.report.text import Locale, phrase, strings
 
 __all__ = [
@@ -183,6 +189,9 @@ class Replay:
     key: str
     created_at: str
     source: str
+    #: The suite that run is of, where it is another's: the key alone does not
+    #: address it. (ADR 0083 §5)
+    source_suite: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -803,7 +812,16 @@ def identity_log(
         key=lambda pair: (pair[1].created_at, pair[0]),
     )
     replays = tuple(
-        Replay(key=key, created_at=run.created_at, source=run.rejudged_from)
+        Replay(
+            key=key,
+            created_at=run.created_at,
+            source=run.rejudged_from,
+            source_suite=(
+                None
+                if run.rejudged_from_suite is None
+                else run.rejudged_from_suite.suite
+            ),
+        )
         for key, run in ordered
         if run.rejudged_from is not None
     )
@@ -1139,7 +1157,13 @@ def log_text(log: IdentityLog, *, locale: Locale) -> tuple[str, ...]:
             )
             if side == "target":
                 lines.extend(
-                    "  " + phrase(locale, "log.replay", run=r.key, source=r.source)
+                    "  "
+                    + phrase(
+                        locale,
+                        "log.replay",
+                        run=r.key,
+                        source=source_said(r.source, r.source_suite, locale),
+                    )
                     for r in log.replays
                 )
         if any(span.absence in UNIDENTIFIED for span in log.spans):

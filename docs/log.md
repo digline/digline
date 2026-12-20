@@ -299,7 +299,7 @@ check.
 
 | Excluded as | When |
 |---|---|
-| `re-judged` | it declared `rejudged_from`: a replay asked the target nothing, and zero target variance would narrow the spread |
+| `re-judged` | it declared `rejudged_from`, of this suite's run or of another's: a replay asked the target nothing, and zero target variance would narrow the spread |
 | `not fully judged` | a case could not be judged, which moves the denominator |
 | `uncalibrated` | its calibration case lost the scale, so it is not a measurement |
 | `measuring other rules` | a different `config_hash` |

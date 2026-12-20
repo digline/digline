@@ -154,6 +154,45 @@ def test_migrating_twice_writes_once(archive: Path) -> None:
         assert path.read_bytes() == first
 
 
+def test_a_re_judge_of_1_10_1_is_one_of_its_own_suite(
+    old: Path, tmp_path: Path
+) -> None:
+    """The field is missing from the migrated document, and every reading takes
+    the run as a replay of this suite's own: none names another suite, and
+    deleting the run it came from still removes it. (ADR 0083 §4)"""
+    root = tmp_path / "replayed"
+    root.mkdir()
+    (root / "suite.py").write_text(
+        SUITE.replace('name="qa",', 'name="qa", record_responses=True,'),
+        encoding="utf-8",
+    )
+    made = [
+        digline_of(old, root, "run", "--suite", "suite.py"),
+        digline_of(old, root, "rejudge", "--suite", "suite.py", "--run", "latest"),
+    ]
+    assert [done.returncode for done in made] == [EXIT_OK] * 2, made[1].stderr
+    source, key = (done.stdout.strip() for done in made)
+    assert cli(root, "migrate", "--suite", "suite.py").returncode == EXIT_OK
+
+    path = root / ".digline/acme/runs/qa" / f"{key}.json"
+    migrated = json.loads(path.read_text(encoding="utf-8"))
+    assert migrated["schema_version"] == SCHEMA_VERSION
+    assert migrated["rejudged_from"] == source
+    assert "rejudged_from_suite" not in migrated
+    assert run_from_dict(migrated).rejudged_from_suite is None
+
+    explained = cli(root, "explain", "--suite", "suite.py", "--run", key)
+    assert "replayed from a stored run" in explained.stdout, explained.stderr
+    logged = cli(root, "log", "--suite", "suite.py", "--json")
+    (replay,) = json.loads(logged.stdout)["replays"]
+    assert (replay["source"], replay["source_suite"]) == (source, None)
+    for said in (explained.stdout, cli(root, "log", "--suite", "suite.py").stdout):
+        assert "of suite" not in said
+
+    deleted = cli(root, "delete", "--suite", "suite.py", "--run", source)
+    assert f"removed replay {key}" in deleted.stdout, deleted.stderr
+
+
 def test_an_archive_at_26_is_refused_until_it_is_migrated(archive: Path) -> None:
     """Every reading stops and names `digline migrate`, nothing is called and
     nothing is written; once migrated the same commands answer."""
