@@ -838,8 +838,9 @@ def test_a_re_judge_of_a_misfiled_one_is_found_by_either_suite(
     middle = store.write_run(a_re_judge(SourceSuite("correctness")))
     leaf = store.write_run(
         replace(
-            a_re_judge(SourceSuite(named)),
+            a_re_judge(None),
             suite="third",
+            rejudged_from_suite=SourceSuite(named),
             created_at="2026-12-03T10:00:00.000000+00:00",
             rejudged_from=middle.key,
         )
