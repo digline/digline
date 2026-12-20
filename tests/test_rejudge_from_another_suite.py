@@ -49,6 +49,7 @@ from digline.run import (
     Suite,
     execute,
     rejudge,
+    reviewed_round,
     source_identity,
 )
 from digline.store import FileResultStore, RunRef
@@ -446,6 +447,16 @@ def test_a_run_of_another_suite_nobody_declared_is_refused() -> None:
     key = key_of(source.created_at, source.config_hash)
     with pytest.raises(ReplayError, match="is of suite 'correctness'"):
         rejudge(policy, source, key=key, created_at=T2)
+    with pytest.raises(ReplayError, match="is of suite 'correctness'"):
+        reviewed_round(policy, source)
+    # Another tenant's run is refused as that, before any suite's name.
+    foreign = replace(source, tenant="other")
+    for call in (
+        lambda: rejudge(policy, foreign, key=key, created_at=T2),
+        lambda: reviewed_round(policy, foreign),
+    ):
+        with pytest.raises(ReplayError, match="does not cross a perimeter"):
+            call()
     made = rejudge(
         policy, source, key=key, created_at=T2, from_suite=SourceSuite("correctness")
     )

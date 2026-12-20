@@ -916,6 +916,12 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
     ref = RunRef(tenant="acme", suite="qa", key=keys[1])
     plan = CallPlan(cases=4, samples=1, tenant="acme", reused=1)
     yield "run_json", "run", run_json(ref, plan, errored_checks=0)
+    # A re-judge of this suite's own run: the key that names another is absent.
+    yield (
+        "run_document_json re-judged from its own suite",
+        "run_document",
+        run_document(dataclasses.replace(now, rejudged_from_suite=None), Disclosure()),
+    )
     yield (
         "run_json judged",
         "run",

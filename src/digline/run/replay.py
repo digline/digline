@@ -409,7 +409,9 @@ def _of_its_suite(suite: Suite, source: Run, declared: SourceSuite | None) -> No
     """Refused where the run is of a suite nobody declared: the run written
     would name a key its reader looks for in the wrong suite. (ADR 0083 §4)"""
     said = suite.name if declared is None else declared.suite
-    if source.suite != said:
+    # Another tenant's run is refused as that, by the check that has always said
+    # it: no suite name crosses the perimeter. (fixed decision 8)
+    if source.tenant == suite.tenant and source.suite != said:
         raise ReplayError(
             f"the stored run is of suite {source.suite!r}, and the re-judge was "
             f"asked for a run of {said!r}: a run of another suite is re-judged "
@@ -500,6 +502,7 @@ def reviewed_round(suite: Suite, source: Run) -> Suite:
     answer the suite declares and the run does not hold is not the run's, and
     is left out; `reviewed_left_out` counts them for the front end.
     """
+    _of_its_suite(suite, source, None)
     if source.tenant != suite.tenant:
         raise ReplayError(
             f"the stored run belongs to tenant {source.tenant!r} and this "
