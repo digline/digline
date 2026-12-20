@@ -40,7 +40,7 @@ from digline.core import (
     run_to_json,
     unpairable,
 )
-from digline.host.where import where
+from digline.host.where import Where, where
 from digline.report import facts
 from digline.report.text import Locale
 from digline.run import (
@@ -264,6 +264,19 @@ def test_compare_refuses_across_kinds_and_the_rest_read_the_run_alone(
             writes=None,
         )
         assert sentence in said
+
+    # And a suite's own page says why its newest run carries no second code.
+    alone = Where(
+        *("nothing_to_do", "acme"),
+        suite="qa",
+        run_key=key,
+        exit_code=0,
+        unpaired="run_before",
+    )
+    own = where_page(
+        *(alone,), suite="qa", suite_arg="suite.py", root=(), locale="en", writes=None
+    )
+    assert "The reference is of another kind" in own
 
     # And `where` on a replay of it reads the newest measured run alone too.
     again = cli(tmp_path, "rejudge", *SUITE_AT, "--run", key)
