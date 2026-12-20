@@ -819,6 +819,10 @@ def _config_document(config: SystemConfig) -> dict[str, object]:
         "values": dict(sorted(kept.values.items())),
         "withheld": sorted(kept.withheld),
         "identities": list(kept.identities),
+        # Null is *not recorded* on both, and an empty `reviewed` is
+        # *unreviewed*. (ADR 0084 §3, §4)
+        "reported": kept.reported,
+        "reviewed": None if kept.reviewed is None else list(kept.reviewed),
     }
 
 

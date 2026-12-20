@@ -811,6 +811,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "instrument, not only what it measured."
         ),
         "config.title": "How it was set up",
+        "config.reviewed.none": "reported by the application, not reviewed",
+        "config.reviewed.keys": "reported by the application; reviewed: {keys}",
         "config.judge.title": "How the judge was set up",
         "config.column.parameter": "Parameter",
         "config.column.value": "This run",
@@ -3053,6 +3055,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "log.sighting.answered": "{who}, reported as {answered}",
         "log.sighting.absent": "{who}: {absence}",
         "log.absence.declared_nothing": "declared no configuration",
+        "log.absence.no_instrument": "no judge",
         "log.absence.several_judges": "several judges; no single answering model",
         # Row 8: names no token. A token tells a terminal's reader nothing, and
         # two printed side by side invite matching them by eye. (ADR 0020 §3,
@@ -3839,6 +3842,8 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "è lo strumento di misura, non solo ciò che misura."
         ),
         "config.title": "Com'era configurato",
+        "config.reviewed.none": "riportata dall'applicazione, non rivista",
+        "config.reviewed.keys": "riportata dall'applicazione; riviste: {keys}",
         "config.judge.title": "Com'era configurato il giudice",
         "config.column.parameter": "Parametro",
         "config.column.value": "Questa esecuzione",
@@ -6089,6 +6094,7 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         "log.sighting.answered": "{who}, ha riportato {answered}",
         "log.sighting.absent": "{who}: {absence}",
         "log.absence.declared_nothing": "nessuna configurazione dichiarata",
+        "log.absence.no_instrument": "nessun giudice",
         "log.absence.several_judges": (
             "più giudici; nessun singolo modello che ha risposto"
         ),

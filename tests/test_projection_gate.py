@@ -60,6 +60,7 @@ from dataclasses import replace
 
 from digline.core import (
     CHECK_TYPES,
+    CONFIG_SOURCES,
     DRIVER_METADATA_KEYS,
     NAMED_CONFIG_KEYS,
     AcceptedContradiction,
@@ -149,6 +150,11 @@ STRINGS: dict[str, tuple[str, Check]] = {
     "$.aggregate[].check_type": ("a", CHECK_TYPES.__contains__),
     "$.target_config.named[]": ("a", NAMED_CONFIG_KEYS.__contains__),
     "$.judge_config.named[]": ("a", NAMED_CONFIG_KEYS.__contains__),
+    # Who reported a configuration, digline's four words in clear, and the keys
+    # the suite had declared, which are the configuration's. (ADR 0085 §5)
+    "$.target_config.reported": ("a", CONFIG_SOURCES.__contains__),
+    "$.judge_config.reported": ("a", CONFIG_SOURCES.__contains__),
+    "$.target_config.reviewed[]": ("a|c", _token_or_named),
     "$.aggregate[].assertion_id": ("a", _form(_DIGEST)),
     "$.aggregate[].status": ("a", _STATUS.__contains__),
     "$.tenant": ("b", _anything),
@@ -279,6 +285,8 @@ FIELDS: dict[str, str] = {
     "SystemConfig.withheld": "$.target_config.withheld[]",
     "SystemConfig.identities": "$.target_config.identities[]",
     "SystemConfig.named": "$.target_config.named[]",
+    "SystemConfig.reported": "$.target_config.reported",
+    "SystemConfig.reviewed": "$.target_config.reviewed[]",
     "Verdict.reason": _REDACTED + "; a redacted document omits it",
     "Verdict.assertion_id": "$.results[].verdicts[].assertion_id",
     "Verdict.status": "$.results[].verdicts[].status",
@@ -331,9 +339,12 @@ def _projected() -> dict[str, object]:
             base.target_config,
             values={**base.target_config.values, "rossi_tenant_flag": 1},
             named=frozenset(base.target_config.values) & NAMED_CONFIG_KEYS,
+            reported="answer",
+            reviewed=("model", "rossi_tenant_flag"),
         ),
         judge_config=replace(
             base.judge_config,
+            reported="declared",
             named=frozenset(base.judge_config.values) & NAMED_CONFIG_KEYS,
         ),
         digline_version="0.33.0",

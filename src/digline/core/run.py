@@ -74,6 +74,8 @@ __all__ = [
     "RecordedToolCall",
     "Run",
     "RunUsage",
+    "CONFIG_SOURCES",
+    "ConfigSource",
     "SystemConfig",
     "CaseProgress",
     "TimingSummary",
@@ -87,6 +89,7 @@ __all__ = [
     "config_from_dict",
     "config_hash",
     "config_to_dict",
+    "config_of_both_legs",
     "record_finish",
     "record_output",
     "record_steps",
@@ -355,8 +358,12 @@ __all__ = [
 # 27: the schema train of ADR 0085, which lists its passengers and the
 #    records that decide them. The step writes nothing: absent is *not
 #    recorded*, for every key the train adds. Each key is written by the pull
-#    request that brings its passenger, and until the first of them lands
-#    nothing this tree writes differs from 26 but the number.
+#    request that brings its passenger.
+#
+#    `not_applicable`, a word of a verdict's status (ADR 0092). `reported` and
+#    `reviewed` on a configuration: who said it, and which keys of one the
+#    application reported the suite had declared (ADR 0084 §3, §4). Outside
+#    `config_hash`, as the configuration is.
 SCHEMA_VERSION = 27
 
 
@@ -625,6 +632,16 @@ def identity_of(provider: str, model: str) -> str:
     return f"{provider}/{model}"
 
 
+#: Who said what a configuration holds. `declared`: the instrument itself, and
+#: it may have declared nothing. `answer`: the measured application, in its
+#: answer. `nothing`: an instrument that has no configuration to declare.
+#: `no_instrument`, of a judge alone: the suite holds no judged check.
+#: (ADR 0084 §3.1)
+type ConfigSource = Literal["declared", "answer", "nothing", "no_instrument"]
+
+CONFIG_SOURCES: frozenset[str] = frozenset(get_args(ConfigSource.__value__))
+
+
 @dataclass(frozen=True, slots=True)
 class SystemConfig:
     """The parameters that decided how the system answered, as it declared them.
@@ -653,9 +670,9 @@ class SystemConfig:
     `max_tokens`, and inventing a merged one would describe a judge nobody
     built.
 
-    An empty one means the target declared nothing — a plain function, an
-    `HttpTarget`, a run written before ADR 0005. Absent stays absent, and absent
-    is never a change.
+    An empty one is not a fact by itself: `reported` says whether nothing was
+    declared, or nobody recorded what was. Absent stays absent, and absent is
+    never a change.
     """
 
     values: Mapping[str, ConfigValue] = field(default_factory=dict[str, "ConfigValue"])
@@ -677,8 +694,17 @@ class SystemConfig:
     #: recorded*: a configuration written before schema 22 or built by hand,
     #: which a projection never reads as digline's. (ADR 0034 §17.2; #323)
     named: frozenset[str] | None = field(default=None, kw_only=True)
+    #: Who said it. `None` is *not recorded*: every document before schema 27,
+    #: and one built by hand. (ADR 0084 §3.1)
+    reported: ConfigSource | None = field(default=None, kw_only=True)
+    #: The keys the suite declared of a configuration the application reported,
+    #: and that it therefore agreed with. Empty is *unreviewed*. `None` is *not
+    #: recorded*, and the only value where `reported` is not `answer`.
+    #: (ADR 0084 §4)
+    reviewed: tuple[str, ...] | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        self._check_source()
         # Sorted and de-duplicated here rather than by every caller: it is a
         # *set* that happens to be written as a tuple, and two runs listing the
         # same judges in two orders must produce the same document.
@@ -762,6 +788,44 @@ class SystemConfig:
                 "graded this' twice"
             )
 
+    def _check_source(self) -> None:
+        """`reported` and `reviewed`, against each other and what is held."""
+        source = cast(object, self.reported)
+        if source is not None and source not in CONFIG_SOURCES:
+            # Named by the field and never by the value, which a document's
+            # holder wrote: `check_type` is refused the same way.
+            raise ValueError(
+                "SystemConfig.reported is not one of digline's words for who "
+                f"reported a configuration: {', '.join(sorted(CONFIG_SOURCES))}"
+            )
+        if source in ("nothing", "no_instrument") and self.recorded:
+            raise ValueError(
+                f"SystemConfig says {source!r} reported it and holds a "
+                "configuration: somebody did"
+            )
+        if self.reviewed is None:
+            return
+        if source != "answer":
+            raise ValueError(
+                "SystemConfig.reviewed is set on a configuration the "
+                "application did not report: only what arrived in an answer is "
+                "there to be reviewed"
+            )
+        keys = cast(object, self.reviewed)
+        if not isinstance(keys, tuple) or not all(
+            isinstance(key, str) for key in cast(tuple[object, ...], keys)
+        ):
+            raise ValueError(
+                "SystemConfig.reviewed must be a tuple of the configuration's keys"
+            )
+        # A set written as a tuple, as `identities` is.
+        object.__setattr__(self, "reviewed", tuple(sorted(set(self.reviewed))))
+        if set(self.reviewed) - set(self.values) - self.withheld:
+            raise ValueError(
+                "SystemConfig.reviewed names a key the configuration does not "
+                "hold: what was not reported agreed with nothing"
+            )
+
     @property
     def recorded(self) -> bool:
         """Whether this side has a configuration at all.
@@ -811,6 +875,8 @@ class SystemConfig:
             projected=self.projected,
             # A key moved to `withheld` is the same key, digline's word or not.
             named=self.named,
+            reported=self.reported,
+            reviewed=self.reviewed,
         )
 
 
@@ -2437,6 +2503,15 @@ class Run:
                     f"{config.projected}: a configuration is projected exactly "
                     "when the run it sits in is"
                 )
+        for what, config, never in (
+            ("target_config", self.target_config, "no_instrument"),
+            ("judge_config", self.judge_config, "answer"),
+        ):
+            if config.reported == never:
+                raise ValueError(
+                    f"Run.{what} says {never!r} reported it, which only the "
+                    "other side's configuration can say"
+                )
         if self.projected:
             _check_projected(self)
         if not self.redacted:
@@ -3906,8 +3981,9 @@ def config_to_dict(config: SystemConfig) -> dict[str, object]:
     records the configuration a run declared and the identity it observed, and
     it records them with the document's own serializer. (ADR 0017 §3)
 
-    A configuration nobody declared is `{}` — which is what a run written before
-    ADR 0005 gains on migration, and what a plain-function target records today.
+    `{}` is what a run written before ADR 0005 gains on migration, and says
+    nothing of what was declared. From schema 27 `reported` is written on both
+    sides of every run, and does. (ADR 0084 §3)
     """
     payload: dict[str, object] = {}
     if config.identities:
@@ -3921,6 +3997,11 @@ def config_to_dict(config: SystemConfig) -> dict[str, object]:
     # 0034 §17.2)
     if config.named is not None:
         payload["named"] = sorted(config.named)
+    if config.reported is not None:
+        payload["reported"] = config.reported
+    # Written empty too: empty is *unreviewed*, absent is *not recorded*.
+    if config.reviewed is not None:
+        payload["reviewed"] = list(config.reviewed)
     return payload
 
 
@@ -3945,6 +4026,9 @@ def config_from_dict(
             ),
             projected=projected,
             named=_named_from(raw.get("named"), where),
+            # `SystemConfig` refuses a word that is not one of the four.
+            reported=cast("ConfigSource | None", raw.get("reported")),
+            reviewed=_reviewed_from(raw.get("reviewed"), where),
         )
     except ValueError as exc:
         raise ValueError(f"{where}: {exc}") from exc
@@ -3960,6 +4044,34 @@ def _named_from(raw: object, where: str) -> frozenset[str] | None:
     ):
         raise ValueError(f"{where}: `named` must be a list of keys, not {raw!r}")
     return frozenset(cast(list[str], raw))
+
+
+def config_of_both_legs(earlier: SystemConfig, later: SystemConfig) -> SystemConfig:
+    """What a run of two legs records of a configuration the application reports.
+
+    The later leg's, reviewed as far as both were: `expect_config` is outside
+    `config_hash`, so it may change between two legs, and the run holds the
+    answers of both. The earlier leg's where the later heard no answer, because
+    it had no call left to make. (ADR 0084 §4)
+    """
+    if later.reported == "answer" and not later.recorded:
+        return earlier if earlier.recorded else later
+    if earlier.reviewed is None or later.reviewed is None:
+        return later
+    both = set(earlier.reviewed) & set(later.reviewed)
+    return replace(later, reviewed=tuple(both))
+
+
+def _reviewed_from(raw: object, where: str) -> tuple[str, ...] | None:
+    """`reviewed` as the document wrote it, refused in any other shape: a
+    string would be read as a tuple of its characters."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not all(
+        isinstance(key, str) for key in cast(list[object], raw)
+    ):
+        raise ValueError(f"{where}: `reviewed` must be a list of keys")
+    return tuple(cast(list[str], raw))
 
 
 def _artifact_to_dict(artifact: Artifact) -> dict[str, object]:

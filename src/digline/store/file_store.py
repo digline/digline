@@ -81,6 +81,7 @@ from digline.core.run import (
     case_from_dict,
     case_to_dict,
     config_from_dict,
+    config_of_both_legs,
     config_to_dict,
     declared_boolean,
     declared_integer,
@@ -1633,9 +1634,14 @@ class FileResultStore:
                                 f"{', '.join(parsed.differences(header))}"
                             )
                     elif kind == "observed":
-                        observed_target = config_from_dict(
-                            cast(Mapping[str, object], raw.get("target_config") or {}),
-                            "target_config",
+                        observed_target = config_of_both_legs(
+                            observed_target,
+                            config_from_dict(
+                                cast(
+                                    Mapping[str, object], raw.get("target_config") or {}
+                                ),
+                                "target_config",
+                            ),
                         )
                         observed_judge = config_from_dict(
                             cast(Mapping[str, object], raw.get("judge_config") or {}),

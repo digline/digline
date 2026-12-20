@@ -65,6 +65,7 @@ from mcp.types import CallToolResult
 from tests._helpers import baseline_in, cli, copy_tracked, git
 
 from digline.core import (
+    CONFIG_SOURCES,
     NAMED_CONFIG_KEYS,
     WITHHELD_WORDS,
     NameRef,
@@ -324,6 +325,9 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.aggregate[].assertion": ("c", gate.check),
         "$.rows[].aggregate[].assertion": ("c", gate.check),
         "$.target_config.values{}": ("a|c", gate.config_key),
+        # Who reported it, one of digline's four words. (ADR 0084 §3)
+        "$.target_config.reported": ("a", CONFIG_SOURCES.__contains__),
+        "$.judge_config.reported": ("a", CONFIG_SOURCES.__contains__),
         "$.deltas[].assertion": ("c", gate.check),
         "$.deltas[].case_id": ("c", gate.case),
         "$.shape[].assertion": ("c", gate.check),

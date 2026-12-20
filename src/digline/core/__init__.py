@@ -160,6 +160,7 @@ from digline.core.protocols import (
     Judge,
     JudgeAbstained,
     JudgePriceRaised,
+    LearnsConfig,
 )
 from digline.core.ratio import Ratio, as_ratio, reachable_agreements
 from digline.core.reconcile import (
@@ -216,6 +217,7 @@ from digline.core.reviewed import (
     reviewed_agreement,
 )
 from digline.core.run import (
+    CONFIG_SOURCES,
     DECLARED_PRICE_FIELDS,
     JUDGE_PROMPT_DIGESTS,
     MAX_RECORDED_CHARS,
@@ -230,6 +232,7 @@ from digline.core.run import (
     CallTotals,
     CaseProgress,
     CaseResult,
+    ConfigSource,
     CrossingRefusedError,
     DocumentRefusedError,
     Exclusion,
@@ -450,6 +453,7 @@ __all__ = [
     "Faithfulness",
     "FromAutoevals",
     "HasConfig",
+    "LearnsConfig",
     "IsJson",
     "JsonSchema",
     "Judge",
@@ -502,6 +506,8 @@ __all__ = [
     "RunNoiseState",
     "Scope",
     "Score",
+    "CONFIG_SOURCES",
+    "ConfigSource",
     "SystemConfig",
     "Status",
     "ToolStatus",

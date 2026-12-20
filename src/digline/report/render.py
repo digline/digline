@@ -4324,7 +4324,7 @@ def _config_note(deltas: Sequence[ConfigDelta], locale: Locale) -> str:
     return phrase(locale, "config.unchanged")
 
 
-def _configs(comparison: Comparison, locale: Locale) -> str:
+def _configs(run: Run, comparison: Comparison, locale: Locale) -> str:
     """What answered and what judged, above the scores that came out of them.
 
     Beside the artifact diff and for its reason (ADR 0003 §5): what changed
@@ -4332,11 +4332,20 @@ def _configs(comparison: Comparison, locale: Locale) -> str:
     a moved instrument makes every number below it less comparable rather than
     explaining it.
     """
+    review = review_text(run.target_config.reviewed, locale)
     target = _config_table(
         comparison.target_config_deltas,
         locale,
         key="config.title",
-        note=_config_note(comparison.target_config_deltas, locale),
+        note=" ".join(
+            part
+            for part in (
+                _config_note(comparison.target_config_deltas, locale),
+                # This run's, as the table's first column is.
+                _sentence(review) if review else "",
+            )
+            if part
+        ),
     )
     judge_note = (
         phrase(locale, "config.judge.reduced")
@@ -4640,7 +4649,7 @@ def render_html(
         # 0.15.1)
         f"{_incomparable_block(comparison, locale, reasons=head.reasons_available)}"
         f"{_artifacts(comparison, locale)}\n"
-        f"{_configs(comparison, locale)}\n"
+        f"{_configs(run, comparison, locale)}\n"
         f"{sections}\n"
         f"{
             _calibration_block(
@@ -4895,6 +4904,17 @@ def _run_artifacts(run: Run, locale: Locale) -> str:
     )
 
 
+def review_text(reviewed: tuple[str, ...] | None, locale: Locale) -> str:
+    """That the application reported the configuration, and which of its keys
+    the suite had declared, or `""` where there is nothing to say. One sentence
+    for the report and for `digline log`. (ADR 0084 §4)"""
+    if reviewed is None:
+        return ""
+    if not reviewed:
+        return phrase(locale, "config.reviewed.none")
+    return phrase(locale, "config.reviewed.keys", keys=", ".join(reviewed))
+
+
 def _run_config_table(config: SystemConfig, locale: Locale, *, key: str) -> str:
     """One system's configuration as values, where the comparison shows deltas.
 
@@ -4918,7 +4938,14 @@ def _run_config_table(config: SystemConfig, locale: Locale, *, key: str) -> str:
     ]
     table = _table(("config.column.parameter", "config.column.value"), rows, locale)
     title = escape(phrase(locale, key))
-    return f'<section class="config"><h2>{title}</h2>{table}</section>'
+    review = review_text(config.reviewed, locale)
+    said = f"<p>{escape(_sentence(review))}</p>" if review else ""
+    return f'<section class="config"><h2>{title}</h2>{said}{table}</section>'
+
+
+def _sentence(clause: str) -> str:
+    """A clause `digline log` writes between brackets, as a sentence."""
+    return f"{clause[:1].upper()}{clause[1:]}."
 
 
 def _run_configs(run: Run, locale: Locale) -> str:

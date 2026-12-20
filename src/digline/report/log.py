@@ -12,7 +12,7 @@ this module reads a score, a verdict or a canary, and no type in it has a field
 one could occupy (§4): a reading that put a score beside an identity would hand
 every consumer the arithmetic this refuses to do.
 
-**Every absence is its own fact.** Six of them, named in order (§3), and a span
+**Every absence is its own fact.** They are named in order (§3), and a span
 of silent runs is its own row — so *nothing was recorded for four days* can
 never read as *the same model answered for four days*.
 
@@ -32,7 +32,7 @@ from typing import Literal
 
 from digline.core import RegisterEntry, Run, SystemConfig, Verdict, causes_of_one
 from digline.core.calibration import scale_lost
-from digline.report.render import exit_said, fmt_score, unjudged_cases
+from digline.report.render import exit_said, fmt_score, review_text, unjudged_cases
 from digline.report.text import Locale, phrase, strings
 
 __all__ = [
@@ -65,6 +65,7 @@ type Side = Literal["target", "judge"]
 #: one. (ADR 0020 §3, amended 2026-10-03)
 type AbsenceKind = Literal[
     "declared_nothing",
+    "no_instrument",
     "several_judges",
     "projected",
     "withheld",
@@ -76,6 +77,7 @@ type AbsenceKind = Literal[
 SIDES: tuple[Side, ...] = ("target", "judge")
 ABSENCES: tuple[AbsenceKind, ...] = (
     "declared_nothing",
+    "no_instrument",
     "several_judges",
     "projected",
     "withheld",
@@ -109,6 +111,10 @@ class Sighting:
     sent: tuple[str, ...]
     reported: str | None
     absence: AbsenceKind | None
+    #: Of a configuration the application reported, the keys the suite had
+    #: declared: empty is *unreviewed*. `None` where the target declared it, and
+    #: where who reported it was not recorded. (ADR 0084 §4)
+    reviewed: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +142,8 @@ class IdentitySpan:
     runs: int
     environments: tuple[str, ...]
     unread_on_record: int = 0
+    #: `Sighting.reviewed`, and it parts two spans as the rest of it does.
+    reviewed: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -368,6 +376,11 @@ class IdentityLog:
 
 
 def sighting(config: SystemConfig, *, writer: str) -> Sighting:
+    """One side of one run: what `_seen` reads of it, and who reviewed it."""
+    return replace(_seen(config, writer=writer), reviewed=config.reviewed)
+
+
+def _seen(config: SystemConfig, *, writer: str) -> Sighting:
     """One side of one run, reduced at the boundary and then classified.
 
     `writer` is the run's `digline_version` — empty where the document does not
@@ -385,6 +398,15 @@ def sighting(config: SystemConfig, *, writer: str) -> Sighting:
         # `SystemConfig` refuses one set-up beside two instruments, so which
         # judges graded is known and what answered for either one is not.
         return Sighting("", seen.identities, None, "several_judges")
+    if not seen.values and seen.reported is not None:
+        # The document says who reported it, so nothing is read from the writer.
+        # (ADR 0084 §3.2)
+        if seen.reported == "no_instrument":
+            return Sighting("", (), None, "no_instrument")
+        if seen.reported == "answer":
+            # It was to come in an answer, and none brought one.
+            return Sighting("", (), None, "not_reported")
+        return Sighting("", (), None, "declared_nothing")
     if not seen.values:
         # The writer first. A document that names none was written before
         # digline recorded what an instrument declared, or crossed the step
@@ -447,13 +469,21 @@ def _spans(side: Side, seen: Sequence[tuple[Run, Sighting]]) -> list[IdentitySpa
             last.sent,
             last.reported,
             last.absence,
-        ) == (found.provider, found.sent, found.reported, found.absence):
+            last.reviewed,
+        ) == (
+            found.provider,
+            found.sent,
+            found.reported,
+            found.absence,
+            found.reviewed,
+        ):
             spans[-1] = IdentitySpan(
                 side=side,
                 provider=last.provider,
                 sent=last.sent,
                 reported=last.reported,
                 absence=last.absence,
+                reviewed=last.reviewed,
                 first_seen=last.first_seen,
                 last_seen=run.created_at,
                 runs=last.runs + 1,
@@ -467,6 +497,7 @@ def _spans(side: Side, seen: Sequence[tuple[Run, Sighting]]) -> list[IdentitySpa
                 sent=found.sent,
                 reported=found.reported,
                 absence=found.absence,
+                reviewed=found.reviewed,
                 first_seen=run.created_at,
                 last_seen=run.created_at,
                 runs=1,
@@ -543,8 +574,14 @@ def _config_differs(
     Neither side recorded anything: absent is not a change, `None`. One side
     recorded nothing: `unrecorded`, which is `unknown` and not a mismatch. Both
     recorded: compared as sent, through `redacted()`, as the row always was.
+
+    Who reported it and who reviewed it are left out: neither is a parameter,
+    and a run from before either was recorded measured the same system.
+    (ADR 0084 §3.2, §4)
     """
-    run, latest = run.redacted(), latest.redacted()
+    run, latest = (
+        replace(side.redacted(), reported=None, reviewed=None) for side in (run, latest)
+    )
     if run.recorded != latest.recorded:
         return "unrecorded"
     return "differs" if run != latest else None
@@ -643,14 +680,14 @@ def _spread(
 
     # The trailing group of runs whose target sighting is the latest run's. A
     # replay is not a sighting of the target at all, so it stops nothing.
-    latest_sighting = sighting(_config(latest, "target"), writer=latest.digline_version)
+    # What was seen, and not who reviewed it: a review is not the system.
+    latest_sighting = _seen(_config(latest, "target"), writer=latest.digline_version)
     in_span: set[str] = set()
     for key, run in reversed(earlier):
         if run.rejudged_from is not None:
             continue
-        if sighting(_config(run, "target"), writer=run.digline_version) != (
-            latest_sighting
-        ):
+        seen = _seen(_config(run, "target"), writer=run.digline_version)
+        if seen != latest_sighting:
             break
         in_span.add(key)
 
@@ -856,6 +893,12 @@ def _who(provider: str, sent: tuple[str, ...]) -> str:
 
 
 def _sighting_text(found: Sighting, locale: Locale) -> str:
+    said = _seen_text(found, locale)
+    review = review_text(found.reviewed, locale)
+    return f"{said} ({review})" if review else said
+
+
+def _seen_text(found: Sighting, locale: Locale) -> str:
     who = _who(found.provider, found.sent)
     if found.absence is None:
         return phrase(locale, "log.sighting.answered", who=who, answered=found.reported)
@@ -871,7 +914,9 @@ def _span_line(span: IdentitySpan, locale: Locale) -> str:
         if span.environments
         else ""
     )
-    found = Sighting(span.provider, span.sent, span.reported, span.absence)
+    found = Sighting(
+        span.provider, span.sent, span.reported, span.absence, span.reviewed
+    )
     return phrase(
         locale,
         "log.span",
