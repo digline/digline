@@ -11,6 +11,9 @@
 - Shipped: 1.7.0 — Part A, `view --allow-run`, `/run` and `count_refusal`.
   Part B, a proposal's numbers changed from the page, is not built: it waits
   for schema train 27, which carries its key, `partial.proposal`
+- Noted: 2026-12-20 (P-1977), the line above kept as written. **Part B is
+  built for schema 27**, which no release carries yet; *As built*, below, says
+  what it decided that this record left open
 - Date: 2026-12-09
 - Opens: one option on `digline view`, `--allow-run`, and one route of the
   page, `/run`, which exists only under it. Part A: no `SCHEMA_VERSION`, no
@@ -124,6 +127,31 @@ What "change" can mean at a page was read four ways:
     page.** A rejection is the person's act, written by hand. A check whose
     earlier parameters were rejected is shown with that fact, since the new
     digest is no longer covered by the rejection.
+
+*Noted 2026-12-20, as built (P-1977).* What the four items above left open:
+
+- **The numbers** are `threshold`, `tolerance`, `minimum`, `maximum`, `limit`,
+  `max_usd` and `max_ms`, on the check or on the one it repeats, and only where
+  the file already gives one. `samples` and `min_agreement` are not among them.
+  A `threshold` or a `minimum` of zero is refused: the check could not fail
+  (fixed decision 3).
+- **Only the value moves.** A comment beside it stays, so *placeholder: yours
+  to write* can stand beside a number a person wrote, and the page says so. The
+  new text is parsed again before it is written, and has to differ from the
+  file in those values alone. A file that changed since the page read it is
+  refused, and so is a link.
+- **Only the proposal's checks are asked, and the person chooses which.** *Beside
+  the suite in force* is read as with its cases, its target and its judge. A run
+  that mixed the two would carry a mark that is true of some of its verdicts.
+  Every case at the suite's samples is allowed, because it is no run of the
+  suite.
+- **The suite's judge** is the one its judged checks share. With none, or with
+  more than one, a judged check of the proposal is refused by name. So are an
+  aggregate and a rubric that still starts with `WRITE`.
+- **`run --resume` finishes one that stopped** (item 5), from the file beside the
+  suite, and refuses if its digest moved. It launches none.
+- **Two measurements at different numbers have two `config_hash`es**, so `diff`
+  does not pair them.
 
 ## What it does not do
 

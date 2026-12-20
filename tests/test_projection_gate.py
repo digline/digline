@@ -71,6 +71,7 @@ from digline.core import (
     Exclusion,
     JudgeTime,
     Partial,
+    ProposalMeasured,
     Run,
     TimingSummary,
     is_token,
@@ -126,6 +127,9 @@ STRINGS: dict[str, tuple[str, Check]] = {
     # digline's. (ADR 0076 §2, ADR 0080 §5)
     "$.partial.cases[]": ("c", is_token),
     "$.partial.suite_config_hash": ("a", _form(_DIGEST)),
+    # A proposal's file and the checks of it measured: digests. (ADR 0085 §5)
+    "$.partial.proposal.digest": ("a", _form(_DIGEST)),
+    "$.partial.proposal.checks[]": ("a", _form(_DIGEST)),
     "$.created_at": ("a", _form(_TIME)),
     "$.promoted_at": ("a", _form(_TIME)),
     "$.resumed_at[]": ("a", _form(_TIME)),
@@ -286,6 +290,8 @@ FIELDS: dict[str, str] = {
     "Run.timings": "$.timings",
     "Partial.cases": "$.partial.cases[]",
     "Partial.suite_config_hash": "$.partial.suite_config_hash",
+    "ProposalMeasured.digest": "$.partial.proposal.digest",
+    "ProposalMeasured.checks": "$.partial.proposal.checks[]",
     "Exclusion.case_id": "$.excluded_at_promotion[].case_id",
     "Exclusion.by": "$.excluded_at_promotion[].by",
     "Exclusion.at": "$.excluded_at_promotion[].at",
@@ -376,6 +382,7 @@ def _projected() -> dict[str, object]:
             samples=10,
             suite_samples=3,
             suite_config_hash="0123456789abcdef",
+            proposal=ProposalMeasured("fedcba9876543210", ("00112233445566ff",)),
         ),
         resumed_at=("2026-09-30T11:00:00+00:00",),
         # A case a person left out at the promotion, with their name: both

@@ -26,7 +26,7 @@ motion.
 | `project` `project_served` `Minter` `TokenKind` `is_token` `ProjectionRefusedError` — [the projection](#the-projection) | |
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
-| `Partial` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
+| `Partial` `ProposalMeasured` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
 | `Declared` `project_declared` `CaseKinds` — [the declaration](#the-declaration-declared-and-project_declared) | |
 | `contradicted` `Contradiction` — [where the judge contradicted a person](#where-the-judge-contradicted-a-person-contradicted) | |
 | `AssertionDelta.false_worse` `FalseWorse` — [how often a check raises a false alarm](#falseworse-what-a-checks-noise-floor-says) | |
@@ -252,10 +252,18 @@ nothing of the system, and exits `2`. A killed one is finished by `run
 --resume`, which rebuilds the selection from the journal and refuses `--case`
 or `--samples` beside it ([ADR 0076](adr/0076-a-partial-measurement.md)).
 
+**Where the checks were a proposal's**, launched from the page
+([`digline view --allow-run`](view.md#a-proposals-numbers-changed-and-measured)),
+`partial` carries one key more, `proposal: {digest, checks}`: the digest of
+`suite.proposed.toml` as it stood, and the `params_digest` of each check
+measured. None of the suite's checks is in that run. The key is absent where
+the checks were the suite's, and from every run written before 1.11.
+
 **From a program**, three names. `Run.partial` is a `Partial`, from
 `digline.core`, or `None` on a run of the suite: `cases` in the suite's
 order, `samples`, `suite_samples` and `suite_config_hash`, the `config_hash`
-of the suite it was derived from. `digline.host.refuse_partial(run,
+of the suite it was derived from; and `proposal`, a `ProposalMeasured` or
+`None`. `digline.host.refuse_partial(run,
 side=…)` is `compare`'s refusal: it returns on a run of the suite and raises
 `UsageError` on a partial measurement, naming `diff`, with `side` the word
 that opens its sentence. `digline.store.PartialMeasurementError` is what a

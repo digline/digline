@@ -66,6 +66,14 @@ renamed or removed; what changes is what some of them hold, listed in
   makes the run's *at least*.
 - **`LearnsConfig`**: a target of your own that learns its `config` from the
   application's answers says so, and which keys it held them to.
+- **A proposal's numbers, changed and measured from the page.** Under
+  `digline view --allow-run`, the *Proposal* page writes a check's threshold,
+  tolerance and limits into `suite.proposed.toml`, and nothing else in it, and
+  measures the checks you choose with the suite's target and judge. The run is
+  a partial measurement that says so, `partial.proposal`, and `promote` and
+  `compare` refuse it
+  ([ADR 0081](docs/adr/0081-launch-and-a-proposals-numbers-changed-from-the-page.md),
+  Part B).
 
 ### Changed
 

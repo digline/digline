@@ -155,6 +155,11 @@ measures the proposal's checks beside the suite in force and never loads the
 file as a suite (Part B there, after schema train 27). `load_suite` still
 refuses the file by its name.
 
+*Noted 2026-12-20, as built (P-1977):* and except `run --resume` of a
+measurement the page launched and that stopped, which reads the same checks
+back and refuses a file that changed. The sentence `suggest` writes at the head
+of the file stays: no command reads it as a suite, and none starts from it.
+
 *Decided here:* **every check it proposes can fail**, by fixed decision 3:
 a placeholder is a number that a measured answer can fall short of, never a
 default that passes, and the counterexample of §2 is the proof that the

@@ -132,6 +132,14 @@ def _remedy(left: Run, right: Run) -> str:
             "keep: digline run --suite SUITE, with SUITE the suite's file."
         )
     chosen = partial.partial
+    if chosen.proposal is not None:
+        # No command line measures a proposal, so none is offered. (ADR 0081)
+        return (
+            f" {key_of(partial.created_at, partial.config_hash)} measured a "
+            "proposal's checks: diff reads it beside another measurement of the "
+            "same checks at the same numbers, launched from the proposal's page "
+            "under digline view --allow-run."
+        )
     cases = " ".join(f"--case {case}" for case in chosen.cases)
     return (
         f" {key_of(partial.created_at, partial.config_hash)} is a partial "

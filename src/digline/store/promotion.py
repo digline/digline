@@ -181,7 +181,12 @@ def refusals_for(
             PartialMeasurementError(
                 f"run {key} is a partial measurement "
                 f"({partial_cases(run.partial)} × {run.partial.samples} "
-                "samples): a reference is a measurement of the suite. Run the "
+                + (
+                    "samples"
+                    if run.partial.proposal is None
+                    else "samples, of a proposal's checks"
+                )
+                + "): a reference is a measurement of the suite. Run the "
                 "suite"
             )
         )
