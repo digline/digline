@@ -12,11 +12,13 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from tests._helpers import cli
+from tests._reporting_endpoint import reporting_endpoint
 from tests._tags import archived_source
 
 from digline.cli.main import EXIT_OK, EXIT_USAGE
@@ -326,6 +328,87 @@ def test_a_pass_rate_that_changes_value_says_why(old: Path, tmp_path: Path) -> N
         assert read.returncode == EXIT_OK, read.stdout + read.stderr
         for sentence in sentences:
             assert sentence in read.stdout, read.stdout
+
+
+# --------------------------------------------------------------------------- #
+# A configuration 1.10.1 recorded: who reported it was not
+# --------------------------------------------------------------------------- #
+
+#: An application that reports its configuration, with nobody's declaration of
+#: it, and no judge.
+REPORTS = """\
+import os
+from digline.core import Contains, PassRate
+from digline.run import Case, Suite
+from digline.targets import HttpTarget
+
+target = HttpTarget(
+    os.environ["ENDPOINT"],
+    request=lambda case: {"id": case.id},
+    output_path="data",
+    config_path="config",
+)
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="qa",
+    assertions=[Contains(needle="ok")],
+    run_assertions=[PassRate(over="contains", threshold=0.5, tolerance=0.0)],
+    cases=[Case(id="one")],
+)
+"""
+
+
+@pytest.fixture
+def endpoint() -> Iterator[str]:
+    with reporting_endpoint() as url:
+        yield url
+
+
+def test_a_migrated_configuration_is_not_recorded_and_never_empty(
+    old: Path, tmp_path: Path, endpoint: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both keys are absent after `migrate`, on the run and on the reference,
+    and absent is read as *not recorded*: nothing says *not reviewed*, which is
+    what an empty `reviewed` says, or *no judge*. Beside it a run of this
+    digline over the same suite, which says both. (ADR 0084 §3.3, §4)"""
+    monkeypatch.setenv("ENDPOINT", endpoint)
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "suite.py").write_text(REPORTS, encoding="utf-8")
+    wrote = digline_of(old, root, "run", "--suite", "suite.py")
+    assert wrote.returncode == EXIT_OK, wrote.stderr
+    at = ("--suite", "suite.py", "--run", wrote.stdout.strip())
+    assert digline_of(old, root, "promote", *at, "--replacing", "none").returncode == 0
+    before = digline_of(old, root, "log", "--suite", "suite.py").stdout
+    assert cli(root, "migrate", "--suite", "suite.py").returncode == EXIT_OK
+    for path in documents(root):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        assert document["judge_config"] == {}
+        assert document["target_config"]["values"]["model"] == "gpt-4o-mini"
+        assert not {"reported", "reviewed"} & set(document["target_config"])
+        run = run_from_dict(document)
+        for config in (run.target_config, run.judge_config):
+            assert (config.reported, config.reviewed) == (None, None)
+    # The same words 1.10.1 said of it.
+    assert cli(root, "log", "--suite", "suite.py").stdout == before
+    page = cli(root, "report", *at, "--locale", "en", "--out", "old.html")
+    assert page.returncode == EXIT_OK, page.stderr
+    assert "eported by the application" not in (root / "old.html").read_text()
+
+    # The control: what each key says once it is written, an empty list first.
+    ran = cli(root, "run", "--suite", "suite.py")
+    assert ran.returncode == EXIT_OK, ran.stderr
+    read = cli(root, "log", "--suite", "suite.py").stdout
+    assert read.count("(reported by the application, not reviewed)") == 1, read
+    assert "\n  no judge — " in read and "\n  declared no configuration — " in read
+    # One system measured twice: the run from before is in the spread.
+    assert "asking another system" not in read and "another instrument" not in read
+    compared = cli(root, "compare", "--suite", "suite.py", "--run", "latest", "--json")
+    document = json.loads(compared.stdout)
+    assert document["target_config_changed"] is False
+    assert document["judge_config_changed"] is False
+    assert document["exit_code"] == EXIT_OK
 
 
 # --------------------------------------------------------------------------- #

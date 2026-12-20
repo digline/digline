@@ -27,7 +27,7 @@ from digline.core import (
     SystemConfig,
 )
 from digline.core.ratio import ratio_as_written
-from digline.core.run import SCHEMA_VERSION, key_of
+from digline.core.run import SCHEMA_VERSION, config_of_both_legs, key_of
 from digline.host.environment import this_process
 from digline.host.gate import marking
 from digline.recorder import collecting, running
@@ -552,6 +552,13 @@ def measure(
                 max_cost=max_cost,
                 timed=prepared.timed,
                 on_undeclared_timing=undeclared.append,
+            )
+        if prepared.resume is not None:
+            run = replace(
+                run,
+                target_config=config_of_both_legs(
+                    prepared.resume.observed_target, run.target_config
+                ),
             )
         ref = store.write_run(run)
         journal.complete()

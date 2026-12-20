@@ -147,6 +147,7 @@ def test_the_wire_carries_the_absence_in_row_2s_shape() -> None:
         "sent": [],
         "reported": None,
         "absence": "projected",
+        "reviewed": None,
     }
 
 

@@ -438,10 +438,11 @@ __all__ = [
 #:      apply to, which an `EachStep`'s pass under 8 was counted among.
 #:
 #:    It adds `started_applying`, `rules_started_applying`, `not_applicable` on
-#:    a check's agreement row and `not_applicable` on `diff`'s counts, in
-#:    `_AT_9`. The bump folds `_ADDED` into `_BASE` as the bumps to 6 and 7
-#:    did: the keys added under 8 are `_ADDED_UNDER_8`, with the provenance
-#:    written beside each, and `_ADDED` and `_ADDED_WORDS` are empty.
+#:    a check's agreement row and on `diff`'s counts, and, of a configuration,
+#:    `reported` and `reviewed` (ADR 0084), in `_AT_9`. The bump folds `_ADDED`
+#:    into `_BASE` as the bumps to 6 and 7 did: the keys added under 8 are
+#:    `_ADDED_UNDER_8`, with the provenance written beside each, and `_ADDED`
+#:    and `_ADDED_WORDS` are empty.
 #:
 #: **This record grows by an added key. No count of the keys is written, and no
 #: enumeration of a set that can be found by looking — but the criterion is
@@ -860,6 +861,7 @@ _BOOL = _k("boolean")
 _STR_OR_NULL = _k("string", "null")
 _NUM_OR_NULL = _k("number", "null")
 _STRINGS = _k(_arr("string"))
+_STRINGS_OR_NULL = _k(_arr("string"), "null")
 #: `ConfigValue` on the wire: what a configuration field, or a setting fact,
 #: may hold.
 _SCALAR = _k("string", "integer", "number", "boolean", "null")
@@ -2792,12 +2794,19 @@ _ADDED_UNDER_8: tuple[_AddedKey, ...] = (
 #: What `OUTPUT_VERSION = 9` added, with a third outcome: what it moved is
 #: meaning, and is in the record above.
 _NOT_APPLICABLE = "ADR 0092 §8; a check that does not apply, 2026-12-19"
+_REPORTED = "ADR 0084 §3, §4; who reported a configuration, 2026-12-20"
 _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("delta", "started_applying", _BOOL, _NOT_APPLICABLE),
     _AddedKey("compare", "rules_started_applying", _INT, _NOT_APPLICABLE),
     _AddedKey("compare.full", "rules_started_applying", _INT, _NOT_APPLICABLE),
     _AddedKey("fact.tally.agreement.check", "not_applicable", _INT, _NOT_APPLICABLE),
     _AddedKey("diff.counts", "not_applicable", _INT, _NOT_APPLICABLE),
+    # Who reported a configuration, and which keys of one the application
+    # reported the suite had declared: null is *not recorded*.
+    _AddedKey("system_config", "reported", _STR_OR_NULL, _REPORTED),
+    _AddedKey("system_config", "reviewed", _STRINGS_OR_NULL, _REPORTED),
+    _AddedKey("log.sighting", "reviewed", _STRINGS_OR_NULL, _REPORTED),
+    _AddedKey("log.span", "reviewed", _STRINGS_OR_NULL, _REPORTED),
 )
 
 #: The shape of every document under `OUTPUT_VERSION = 9`: 5's base, and what
@@ -2872,5 +2881,5 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
     9,
-    "a72640c8316195abbbad0ea9e5ef15da532a4ef2a4e64f4e05e5fbaa3ba806fc",
+    "403df2b8a9f76ab2f3aebf7727815b4937612204417762eee88842ca2a38c6d7",
 )

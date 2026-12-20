@@ -299,13 +299,15 @@ def test_the_types_have_no_field_a_measurement_could_occupy() -> None:
     """`unread_on_record` was added to both by #287. It is a count of runs,
     like `runs` and `silent_between`: how many runs the baseline or the
     register name inside the span or window that were not read. It holds no
-    score, no status and no outcome."""
+    score, no status and no outcome. `reviewed` holds names of configuration
+    keys, the ones the suite had declared. (ADR 0084 §4)"""
     assert {f.name for f in fields(IdentitySpan)} == {
         "side",
         "provider",
         "sent",
         "reported",
         "absence",
+        "reviewed",
         "first_seen",
         "last_seen",
         "runs",

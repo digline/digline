@@ -763,12 +763,11 @@ is not agreement: you asked, and got none of an answer.
     **A suite that declares no `expect_config` is in exactly the position it was
     before**, which is every suite that has not adopted the key: `provider` and
     `model` are values your application chose, they travel in clear, and nobody
-    checked them. Worse, a *reader of the run* cannot tell the two apart — the
-    fact that a configuration was reviewed is not yet recorded in the document.
-    [ADR 0030](adr/0030-the-configuration-an-application-reports.md) §5.1 owes
-    that field to a schema bump and §6 says plainly what stays open until then.
-    Declaring the paths above does not close it; declaring `expect_config` closes
-    it for your suite only.
+    checked them. The run says so: `digline log` and the report read *reported by
+    the application, not reviewed* beside the model
+    ([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §4). A run written
+    before 1.11 did not record it, and says nothing. Declaring the paths above
+    does not close it; declaring `expect_config` closes it for your suite only.
 
 `[target.body]` is shaped like the payload itself. A leaf string that starts
 with `case.` reads from the case; anything else is a literal:

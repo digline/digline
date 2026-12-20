@@ -479,4 +479,11 @@ def _config(
         identities=tuple(name("judge_identity", label) for label in config.identities),
         projected=projected,
         named=clear,
+        # digline's word, in clear, and keys, as `withheld`'s are. (ADR 0085 §5)
+        reported=config.reported,
+        reviewed=(
+            None
+            if config.reviewed is None
+            else tuple(keyed(k) for k in config.reviewed)
+        ),
     )

@@ -1571,9 +1571,36 @@ reviewed nothing: `expect_config` without `config_path`, an empty
 
 It is recorded **beside** `config_hash` and never inside it, so adding the key
 costs no re-promotion and a declared model rotation stays comparable (ADR 0030
-§7). What is still owed: the document does not yet record *whether* a
-configuration was reviewed, so a suite that declares nothing is where it always
-was — see ADR 0030 §6.
+§7).
+
+**A run says whether the configuration was reviewed.** `SystemConfig.reviewed`
+holds the keys `expect_config` declared, which the reported configuration
+agreed with. An empty one is *not reviewed*: the suite declared none, and every
+value came from the application. `digline log` and the report say it beside the
+model, and `compare` does not move: a review is not a parameter.
+
+#### Who reported a configuration
+
+`Run.target_config` and `Run.judge_config` are each a `SystemConfig`, and
+`reported` says who said what it holds:
+
+| `reported` | Meaning |
+|---|---|
+| `"declared"` | the target or the judge has a `config`, and this is it. Empty is *declared empty* |
+| `"answer"` | it arrived in the answer, from the application: an `HttpTarget` with `config_path` |
+| `"nothing"` | a target or a judge with no `config` to declare, such as a plain function |
+| `"no_instrument"` | the judge's side only: the suite holds no judged check |
+| absent (`None`) | *not recorded*: a run written before 1.11, or one built by hand |
+
+`reviewed` is present only beside `"answer"`, and absent is *not recorded*. It
+is absent too where no answer brought a configuration. A run written before
+1.11 holds neither, `digline migrate` writes neither, and no reading says *not
+reviewed* of it ([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §3, §4).
+
+A target of your own that learns its `config` from the application's answers
+says so with `config_reviewed`, the `LearnsConfig` protocol: the keys you hold
+the answer to, empty where you hold it to none, or `None` where the target
+declares its configuration itself.
 
 `preflight` asks whether **anything is listening** before the first case, so a
 service that is down fails once with a sentence instead of once per case with a
@@ -4326,6 +4353,12 @@ It adds `started_applying` and `rules_started_applying`, the inverse, and
 `not_applicable` on a check's agreement row in `explain --json` and on `diff
 --json`'s `counts`
 ([ADR 0092](adr/0092-not-applicable-a-third-outcome.md) §8).
+
+It also adds [who reported a configuration](#who-reported-a-configuration):
+`reported` and `reviewed` on each configuration of a run document, and
+`reviewed` on `log --json`'s sightings and spans. `null` is *not recorded*, and
+an empty `reviewed` is *not reviewed*. `absence` there may be `no_instrument`, a
+suite with no judge, which read `declared_nothing`.
 
 **Version 8 changes what `outcome` holds on an aggregate's delta whose count
 moved.** Where both documents record what it needs, such a delta is compared on

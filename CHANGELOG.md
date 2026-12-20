@@ -29,6 +29,17 @@ renamed or removed; what changes is what some of them hold, listed in
   checks that stopped or started applying, and a run in which nothing applied
   exits 2. A check of your own says it with `self._not_applicable(reason)`
   ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md)).
+- **A run says who reported each configuration, and whether an application's was
+  reviewed.** `reported` on the target's and the judge's configuration tells a
+  declaration that was empty from a plain function that has none to make, and
+  from a suite with no judge. Where an `HttpTarget` reads the configuration from
+  the answer, `reviewed` holds the keys `expect_config` declared, and `digline
+  log` and the report say *reported by the application, not reviewed* where it
+  declared none. No figure, comparison or exit code moves. A run written before
+  1.11 recorded neither, and nothing says *not reviewed* of it
+  ([ADR 0084](docs/adr/0084-not-recorded-and-declared-empty.md) §3, §4).
+- **`LearnsConfig`**: a target of your own that learns its `config` from the
+  application's answers says so, and which keys it held them to.
 
 ### Changed
 
@@ -49,8 +60,15 @@ renamed or removed; what changes is what some of them hold, listed in
   2**, where it exited 0. It measured nothing. If every case is meant to reach
   the rule, `must_apply=True` says so and fails.
 
+- **`digline log` says *no judge*** of a suite that holds no judged check, where
+  it said *declared no configuration*. `absence` in `--json` is
+  `no_instrument` there.
+
 ### Fixed
 
+- **A run resumed with no call left to make keeps the configuration its
+  application reported.** Killed after the last answer, it recorded an empty
+  one, and `compare` read the model as unknown.
 - **A journal in an older format says who can finish it.** `digline run
   --resume` refused one with *Upgrade digline to finish this run*, which is
   right for a newer journal and wrong for an older one. It now names the

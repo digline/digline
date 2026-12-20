@@ -143,7 +143,24 @@ and nothing is said.** No count here means no run on record went unread. It
 does not mean no run is missing. The count of silences under a roll is a count
 of runs *read*, for the same reason.
 
-## The absences, and there are eight
+## Who reported it
+
+A configuration can come from your application's answer rather than from the
+suite, through an `HttpTarget`'s `config_path`. Then the line says so, and which
+of its keys the suite had declared in `expect_config`:
+
+- `openai gpt-4o-mini: no answering model was reported (reported by the
+  application, not reviewed)`: the suite declared none, so nobody reviewed the
+  model the application named;
+- `… (reported by the application; reviewed: model, provider)`.
+
+A span ends where this changes, as it does where anything else on the line does.
+The spread further down does not: a review is not a parameter, so two runs that
+differ in nothing else measured one system. A run written before 1.11 recorded
+neither, and the line says nothing of it
+([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §4).
+
+## The absences, and there are nine
 
 A reading of identity over real history is mostly absence, and **each absence is
 a different fact**. They are checked in this order, and the first that applies
@@ -152,16 +169,22 @@ names the run:
 | # | What the document shows | What the line says |
 |---|---|---|
 | 1 | a file the scan could not read at all, or a run the store refused to read after the scan passed it | `N run(s) at schema K were not read.` / `N file(s) could not be read.` / ``N run(s) were refused by the store and not read: `digline list` names them.`` |
-| 2 | the side recorded no configuration, and the document names its writer | `declared no configuration` |
+| 2 | the side recorded no configuration, and the document says the instrument declared none, or, before 1.11, names its writer | `declared no configuration` |
 | 3 | several instruments on the judge side | `several judges; no single answering model` |
 | 4 | `resolved_model` withheld at a named endpoint | `the answering model is withheld at a named endpoint` |
 | 5 | a configuration, a writer that names itself, no `resolved_model` | `no answering model was reported` |
 | 6 | no `digline_version`, and either no configuration or one with no `resolved_model` | `not recorded: the document does not name its writer` |
 | 7 | `resolved_model` in clear and **literally equal** to the sent model | `the endpoint echoed the requested id, so what answered is not identified` |
 | 8 | a projected configuration, checked after rows 2 and 3 and before rows 4–7 | `the configuration is projected, so who was asked and what answered are tokens that only the name table can read` |
+| 9 | the judge's side, and the document says the suite holds no judged check | `no judge` |
 
 Row 1 is not a sighting of anything, so it is a count on the reading rather than
-a kind on a span; rows 2–8 are the seven kinds a span can carry.
+a kind on a span; rows 2–9 are the eight kinds a span can carry.
+
+**Row 9 is read first, from the document's own word**, and only from 1.11 on. A
+run written before it with no judge reads row 2, so a suite with no judge shows
+two spans across the upgrade. Row 5 is also what an application's configuration
+reads where no answer brought one.
 
 **Row 5 cannot say who was silent.** The provider may return no model id — AWS
 Bedrock does not, by its own service model — or a plugin may not pass one on.

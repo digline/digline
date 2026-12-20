@@ -24,6 +24,7 @@ from digline.core import (
     Run,
     RunUsage,
     Score,
+    SystemConfig,
     Verdict,
     check_type,
     combine_samples,
@@ -114,6 +115,9 @@ def test_a_suite_at_one_sample_produces_the_bytes_it_produced_before() -> None:
         # what the driver produced before sampling existed, and the promise
         # being kept is that it still is.
         digline_version=__version__,
+        # Who reported each configuration: a plain function, and no judge.
+        target_config=SystemConfig(reported="nothing"),
+        judge_config=SystemConfig(reported="no_instrument"),
         # Two calls at 0.01 each, and no counts: this target reports a cost
         # and no tokens, which is exactly the `counted < calls` case. Every
         # call seen and priced, and no judge: both lines complete (#563).

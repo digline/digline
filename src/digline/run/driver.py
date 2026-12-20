@@ -31,10 +31,12 @@ from digline.core import (
     CaseProgress,
     CaseResult,
     Cause,
+    ConfigSource,
     ConfigValue,
     EvaluatorInputs,
     HasConfig,
     Label,
+    LearnsConfig,
     Output,
     RecordedResponse,
     Run,
@@ -293,7 +295,7 @@ def target_config(target: object) -> SystemConfig:
     only learn its configuration by answering still records one (ADR 0005 §8).
     """
     if not isinstance(target, HasConfig):
-        return SystemConfig()
+        return SystemConfig(reported="nothing")
     # Read as `object`: the protocol is a promise, and this is the check.
     declared = cast(object, target.config)
     if not isinstance(declared, Mapping):
@@ -304,7 +306,15 @@ def target_config(target: object) -> SystemConfig:
         )
     try:
         values = dict(cast(Mapping[str, ConfigValue], declared))
-        return SystemConfig(values=values, named=_named(values))
+        reviewed = target.config_reviewed if isinstance(target, LearnsConfig) else None
+        return SystemConfig(
+            values=values,
+            named=_named(values),
+            reported="declared" if reviewed is None else "answer",
+            # Only beside a configuration: before the first answer, and where
+            # none came, there is nothing that was reviewed or was not.
+            reviewed=None if reviewed is None or not values else tuple(reviewed),
+        )
     except ValueError as exc:
         # `SystemConfig` states what is wrong with the values. Raised bare, a
         # `ValueError` is not a refusal (ADR 0041 §4.2), and this one is the
@@ -354,16 +364,26 @@ def judge_config(suite: Suite) -> SystemConfig:
     A judge that declares nothing — no `provider`, no `model` — is passed over
     the way a plain-function target is: what names no instrument records none.
     """
-    found = [_judge_values(judge) for judge in judges(suite.assertions)]
+    holders = judges(suite.assertions)
+    # Which of the three it is where there is nothing to describe. A judge that
+    # has a `config` and names no instrument in it declared an empty one.
+    source: ConfigSource = (
+        "declared"
+        if holders
+        else "nothing"
+        if any(judged(assertion) for assertion in suite.assertions)
+        else "no_instrument"
+    )
+    found = [_judge_values(judge) for judge in holders]
     declared = [c for c in found if c.get("provider") and c.get("model")]
     if not declared:
-        return SystemConfig()
+        return SystemConfig(reported=source)
 
     identities = tuple(
         sorted({identity_of(str(c["provider"]), str(c["model"])) for c in declared})
     )
     if len(identities) > 1:
-        return SystemConfig(identities=identities, named=frozenset())
+        return SystemConfig(identities=identities, named=frozenset(), reported=source)
 
     first, rest = declared[0], declared[1:]
     agreed: dict[str, ConfigValue] = {
@@ -380,7 +400,12 @@ def judge_config(suite: Suite) -> SystemConfig:
     # `provider` and `model` survive the merge by construction: a single
     # identity is what makes them equal across every judge here.
     try:
-        return SystemConfig(values=agreed, identities=identities, named=_named(agreed))
+        return SystemConfig(
+            values=agreed,
+            identities=identities,
+            named=_named(agreed),
+            reported=source,
+        )
     except ValueError as exc:
         # `SystemConfig` says what is wrong with the values. Bare, a
         # `ValueError` is not a refusal (ADR 0041 §4.2), and this one is the
