@@ -219,12 +219,20 @@ renamed or removed; what changes is what some of them hold, listed in
 ### Seen working in a browser
 
 - **`digline view --allow-run`: owed, and run on the release branch** before
-  the tag, steps 1 to 10 of its walkthrough in `RELEASING.md`, the proposal's
-  numbers among them (step 8), on `4073b516429f5f12559a8c79fc3bda624656176b`,
-  whose code this entry's commit does not change. By Alessandro Prandini, on
-  ____, in ____: ____. Before it, on 2026-12-21, a session made the requests of
-  steps 1, 2, 7, 8 and 9 without a browser, with `curl`, and each answered as
-  the steps say; steps 3 to 6 were not made that way.
+  the tag, on `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, whose code this
+  entry's commits do not change. By Alessandro Prandini, on 2026-12-21, in a
+  browser whose name and version were not recorded: the page started with
+  `--allow-run`, then steps 3 to 6 of its walkthrough in `RELEASING.md`, each
+  as the walkthrough describes it. Step 4's wrong count was refused, and
+  nothing was written. Steps 1, 2, 7, 8 and 9 were made the same day by a
+  session without a browser, with `curl`, on
+  `4073b516429f5f12559a8c79fc3bda624656176b` and again on
+  `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, and each
+  answered as the steps say. No person has run step 8, the proposal's numbers,
+  in a browser. The same session checked with `curl` what step 6 cannot show
+  in a store whose only whole run is its baseline: beside a whole run that is
+  not the baseline and a partial measurement, the runs page offers *Keep as
+  reference* for the first and not for the second.
 - **`--allow-promote`: not owed.** The launch key, the hand-over and the promote
   form did not change since 1.10.1. What moved is the store's refusal, which
   now says a partial measurement was *of a proposal's checks*, and the
