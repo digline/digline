@@ -64,6 +64,12 @@ DECLARED: dict[str, dict[str, tuple[int, str]]] = {
             "a line appended to the register, which is refused where it is a "
             "link and opened with `O_NOFOLLOW`",
         ),
+        "_ensure_file": (
+            2,
+            "the store's `.gitignore` and `.gitattributes`, created once with "
+            "`O_CREAT | O_EXCL` where nothing stands, a link refused by name, "
+            "and never by a hard link, which a filesystem may not have",
+        ),
         "FileJournal.__init__": (
             2,
             "a journal leg, `O_CREAT | O_EXCL`: created, never replaced, and "
@@ -408,6 +414,20 @@ def test_the_stores_own_files_are_still_written_where_nothing_stands(
     gitignore.write_text("mine\n", encoding="utf-8")
     store.ensure_layout("acme")
     assert gitignore.read_text(encoding="utf-8") == "mine\n"
+
+
+def test_the_store_is_laid_out_on_a_filesystem_without_hard_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from digline.store import FileResultStore
+
+    def refused(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "link", refused)
+    FileResultStore(tmp_path).ensure_layout("acme")
+    assert (tmp_path / ".digline" / ".gitignore").is_file()
+    assert (tmp_path / ".digline" / ".gitattributes").is_file()
 
 
 def test_a_link_at_the_register_is_refused_even_inside_the_store(

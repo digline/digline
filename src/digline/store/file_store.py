@@ -2187,9 +2187,14 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
 
 def _ensure_file(path: Path, text: str) -> None:
     """`text` at `path` where nothing stands there, and nothing where a file
-    does. Created exclusively, through `write_whole`, and never through an
-    entry already at the name: an entry that is a link is refused by name, the
-    file it names left as it is, rather than read as *the user has one*."""
+    does. Created exclusively, `O_CREAT | O_EXCL`, which fails on any entry at
+    the name, a link included, dangling or not, and never follows one: an
+    entry that is a link is refused by name, the file it names left as it is,
+    rather than read as *the user has one*.
+
+    Not through `write_whole`, which would put the file in place by a hard
+    link where it must not write over one, and a store on a filesystem with
+    none must still be laid out. The file is a few lines, written once."""
     if path.is_symlink():
         raise PathRefusedError(
             f"{path} is a link, where digline keeps a file of its own: replace "
@@ -2197,9 +2202,22 @@ def _ensure_file(path: Path, text: str) -> None:
         )
     if path.exists():
         return
-    with suppress(FileExistsError):
+    try:
+        descriptor = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o666,
+        )
+    except FileExistsError:
+        if path.is_symlink():
+            raise PathRefusedError(
+                f"{path} is a link, where digline keeps a file of its own: "
+                "replace it with the file, or remove it. Nothing was written"
+            ) from None
         # Made by another process between the two looks: theirs stands.
-        write_whole(path, text, over=False)
+        return
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
 
 
 def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
