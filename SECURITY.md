@@ -202,7 +202,9 @@ with an internal error, and a cases file that could not be read was taken
 for an empty one or refused with an error that was not digline's. It ran on
 1.10.1 before its tag, over the surfaces added since 1.10.0, `EachStep` and
 what `compare` says of it, and found nothing that crosses the perimeter, so
-no advisory. A pass
+no advisory. It ran on 1.11.0 before its tag, over the surfaces added since
+1.10.1, the page that changes a proposal's numbers first, and found nothing
+that crosses the perimeter. A pass
 that found something is in the changelog, beside the fix it led to. One that
 found nothing often left no line there, and its report is kept in the
 maintainers' notes, which are not public. The pass

@@ -4,7 +4,7 @@
   listed below (P-1921). Proposed the same day by the session that wrote it,
   at his request (P-1920), and accepted before any of it is built. No code
   follows it in the prompt that accepted it
-- Shipped: unreleased
+- Shipped: 1.11.0
 - Date: 2026-12-16
 - Opens: a member a target may declare, and a key on the run (§2), so
   `SCHEMA_VERSION` and an added key of `OUTPUT_VERSION`. It rides schema
