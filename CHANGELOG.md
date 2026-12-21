@@ -183,6 +183,15 @@ renamed or removed; what changes is what some of them hold, listed in
   the check's reason; until then read `not_applicable` in the run, not the row.
 - **`--json`**: `OUTPUT_VERSION` is 9. No key is renamed or removed; `status`
   may hold `not_applicable`, which has no score.
+- **digline no longer writes through a link.** Where a link stands at a file
+  digline writes, it used to write to the file the link points to. Now the
+  store's `.gitignore` and `.gitattributes` (laid out by `digline run` and the
+  other commands that write to the store), a suite's register (`digline
+  register`) and the file `digline report --out` names are refused by name,
+  and nothing is written. The cases file of `digline record import`,
+  `recorder.toml` (`digline record on` and `off`) and the recorder's own files
+  replace the link with a file. Where a link stood on purpose, put the file it
+  points to in its place.
 
 ### For a program that hosts digline
 

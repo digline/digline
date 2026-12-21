@@ -1353,6 +1353,11 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.1.0": (
+            "'some of them present since 1.1.0' — the release from which the "
+            "writes the delta-pass over 1.11.0 found had followed a link: a "
+            "record of how far back they go, not a claim about the current one"
+        ),
         "1.10.1": (
             "'It ran on 1.10.1 before its tag' — the patch whose delta-pass "
             "read what had been added since 1.10.0, told as history"
