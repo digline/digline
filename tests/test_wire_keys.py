@@ -70,7 +70,7 @@ from digline.core import (
 )
 from digline.core.declared import Declared, NotPassing
 from digline.core.register import RecordedOutcome
-from digline.core.run import CallTotals, Partial
+from digline.core.run import CallTotals, Partial, ProposalMeasured
 from digline.report import facts, headline
 from digline.report.log import (
     SPREAD_ABSENCES,
@@ -989,6 +989,19 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         "run_json of a partial measurement",
         "run",
         run_json(ref, plan, errored_checks=0, partial=chosen),
+    )
+    # And one whose checks were a proposal's. (ADR 0081 §10)
+    yield (
+        "run_json of a proposal's checks measured",
+        "run",
+        run_json(
+            ref,
+            plan,
+            errored_checks=0,
+            partial=dataclasses.replace(
+                chosen, proposal=ProposalMeasured("a" * 16, ("b" * 16,))
+            ),
+        ),
     )
     yield (
         "runs_json with a partial measurement",

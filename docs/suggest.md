@@ -319,7 +319,11 @@ declares, each check with why it is there, the placeholders marked as such and
 a value the assistant wrote marked as not measured, the counterexample and the
 calibration skeleton, and the command that writes one, without and with
 `--model`, to copy; a model the suite names is asked only with `--assist`. No
-button asks a model: what one costs is said before its call. `digline where` names the file in the state `no_suite_yet`, by its path
+button asks a model: what one costs is said before its call. Started with
+`--allow-run`, the same page changes the numbers of a check in the file and
+measures the checks you choose, with the suite's target and judge
+([a proposal's numbers](view.md#a-proposals-numbers-changed-and-measured)).
+`digline where` names the file in the state `no_suite_yet`, by its path
 ([`digline view`](view.md#the-recorders-views)).
 
 ## Not yet

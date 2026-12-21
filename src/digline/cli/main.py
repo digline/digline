@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from digline import __version__
 from digline.cli.output import emit, flush, own_stdout, say
-from digline.cli.view import Launchable, LiveSuite, Runner, serve
+from digline.cli.view import Launchable, LiveSuite, ProposalChoice, Runner, serve
 from digline.core import (
     DISPOSITIONS,
     Run,
@@ -95,6 +95,8 @@ from digline.host import (
     pricing_for,
     promote,
     promotion_notes,
+    proposal_places,
+    proposed_suite,
     read_artifacts,
     read_run,
     record,
@@ -471,7 +473,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     # A killed partial measurement is finished as the same one: its header
     # says which cases and how many samples. (ADR 0076 §4)
-    suite = _resumed_partial(suite, resume)
+    suite = _resumed_partial(suite, resume, suite_file_of(args.suite, loaded.module))
     # The series is read before the plan: the estimate names it where the run
     # it reads is of another. (ADR 0073)
     metadata = _series_meta(args)
@@ -939,17 +941,32 @@ def _partial(args: argparse.Namespace, suite: Suite) -> Suite:
         raise UsageError(Written.of(exc, "", named=False)) from exc
 
 
-def _resumed_partial(suite: Suite, resume: Pending | None) -> Suite:
+def _resumed_partial(suite: Suite, resume: Pending | None, suite_file: Path) -> Suite:
     """The partial measurement a journal's header records, rebuilt from the
     suite as declared, or `suite` where it records none. (ADR 0076 §4)"""
     if resume is None or resume.header is None or resume.header.partial is None:
         return suite
     recorded = resume.header.partial
     try:
-        return suite.partial(
+        chosen = suite.partial(
             cases=list(recorded.cases),
             samples=recorded.samples,
             min_agreement=resume.header.partial_min_agreement,
+        )
+        if recorded.proposal is None:
+            return chosen
+        # The checks it was measuring are in the proposal's file and nowhere
+        # else: read back as they stood, or refused. (ADR 0081 §5, §10)
+        (place,) = proposal_places(suite_file, Path("."), Path("."))
+        if not place.is_file():
+            raise RefusedError(
+                f"it was measuring checks of {place}, which is not there"
+            )
+        return proposed_suite(
+            chosen,
+            place,
+            drawn=recorded.proposal.digest,
+            digests=recorded.proposal.checks,
         )
     except RefusedError as exc:
         raise UsageError(
@@ -2010,7 +2027,10 @@ def _runner(args: argparse.Namespace) -> Runner:
     base += _where(args, target=True)
 
     def plan(
-        cases: Sequence[str], samples: int | None, min_agreement: str | None
+        cases: Sequence[str],
+        samples: int | None,
+        min_agreement: str | None,
+        proposal: ProposalChoice | None,
     ) -> Launchable:
         commit = git_commit(Path(args.root))
         now = utc_now_iso()
@@ -2018,6 +2038,13 @@ def _runner(args: argparse.Namespace) -> Runner:
         chosen = suite.partial(
             cases=list(cases) or None, samples=samples, min_agreement=min_agreement
         )
+        if proposal is not None:
+            (place,) = proposal_places(
+                suite_file_of(args.suite, loaded.module), Path("."), Path(".")
+            )
+            chosen = proposed_suite(
+                chosen, place, drawn=proposal.drawn, checks=proposal.checks
+            )
         target = load_target(args.target, loaded, args.suite)
         planned = plan_run(
             chosen,
@@ -3661,9 +3688,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "serve the form that launches a partial measurement of the suite, "
-            "a few cases at the samples chosen, and POST /run, for the browser "
-            "that opens the address it prints; needs --suite and --max-cost, "
-            "and without it the page runs nothing"
+            "a few cases at the samples chosen, and POST /run, and the proposal's "
+            "page, which changes the numbers in suite.proposed.toml and measures "
+            "its checks, for the browser that opens the address it prints; needs "
+            "--suite and --max-cost, and without it the page runs nothing"
         ),
     )
     view_p.add_argument(

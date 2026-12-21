@@ -91,6 +91,7 @@ __all__ = [
     "EarlierLegs",
     "judge_time",
     "Partial",
+    "ProposalMeasured",
     "partial_from_dict",
     "partial_to_dict",
     "artifacts_sha",
@@ -1464,6 +1465,37 @@ def record_timings(metadata: Mapping[str, object]) -> dict[str, float] | None:
     return timings
 
 
+#: A digest as digline writes one: the first 16 hexadecimal characters of a
+#: SHA-256.
+_DIGEST = re.compile(r"[0-9a-f]{16}")
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalMeasured:
+    """That the checks a partial measurement asked were a proposal's, and not
+    the suite's. (ADR 0081 §10)
+
+    `digest` is the file's, `suite.proposed.toml` as it stood when the run was
+    planned, and `checks` the `params_digest` of each check measured, in the
+    file's order: what ties the run to the numbers a person was trying. The
+    numbers themselves are where every check's are, the threshold and the
+    tolerance on each verdict. Digests alone, so nothing of the file crosses.
+    """
+
+    digest: str
+    checks: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.checks:
+            raise ValueError("ProposalMeasured.checks must name at least one check")
+        for value in (self.digest, *self.checks):
+            if not _DIGEST.fullmatch(value):
+                raise ValueError(
+                    "ProposalMeasured holds something that is not a digest of "
+                    "16 hexadecimal characters"
+                )
+
+
 @dataclass(frozen=True, slots=True)
 class Partial:
     """What a partial measurement chose at launch: the cases, the samples, and
@@ -1478,12 +1510,16 @@ class Partial:
     where the suite asks 3* without the suite; `suite_config_hash` is the
     suite's as declared at launch, which ties the measurement to the state of
     the suite it was taken from. No free text: a reason would be payload.
+    `proposal` is there only where the checks asked were a proposal's, with the
+    suite's cases, target and judge. Absent, they were the suite's.
+    (ADR 0081 §10)
     """
 
     cases: tuple[str, ...]
     samples: int
     suite_samples: int
     suite_config_hash: str
+    proposal: ProposalMeasured | None = None
 
     def __post_init__(self) -> None:
         if not self.cases:
@@ -1502,7 +1538,39 @@ def partial_to_dict(partial: Partial) -> dict[str, object]:
         "samples": partial.samples,
         "suite_samples": partial.suite_samples,
         "suite_config_hash": partial.suite_config_hash,
+        # Absent where the checks were the suite's, which is true of every
+        # document written before the key. (ADR 0081 §10, ADR 0085 §5)
+        **(
+            {}
+            if partial.proposal is None
+            else {
+                "proposal": {
+                    "digest": partial.proposal.digest,
+                    "checks": list(partial.proposal.checks),
+                }
+            }
+        ),
     }
+
+
+def _proposal_from_dict(raw: object, where: str) -> ProposalMeasured:
+    """`partial.proposal`, refused and never coerced: a reader that dropped what
+    it could not read would take a proposal's checks for the suite's."""
+    at = f"{where}: 'partial.proposal'"
+    if not isinstance(raw, Mapping):
+        raise DocumentRefusedError(f"{at} is a JSON {_json_type(raw)}, not an object")
+    held = cast("Mapping[str, object]", raw)
+    digest, checks = held.get("digest"), held.get("checks")
+    if (
+        not isinstance(digest, str)
+        or not isinstance(checks, list)
+        or not all(isinstance(c, str) for c in cast("list[object]", checks))
+    ):
+        raise DocumentRefusedError(f"{at} is not a digest and a list of digests")
+    try:
+        return ProposalMeasured(digest=digest, checks=tuple(cast("list[str]", checks)))
+    except ValueError as exc:
+        raise DocumentRefusedError(Written.of(exc, f"{at}: ", named=False)) from exc
 
 
 def partial_from_dict(raw: object, where: str) -> Partial:
@@ -1528,6 +1596,9 @@ def partial_from_dict(raw: object, where: str) -> Partial:
         samples=declared_integer(held, "samples", f"{where} 'partial'"),
         suite_samples=declared_integer(held, "suite_samples", f"{where} 'partial'"),
         suite_config_hash=digest,
+        proposal=(
+            _proposal_from_dict(held["proposal"], where) if "proposal" in held else None
+        ),
     )
 
 
@@ -2804,7 +2875,6 @@ class Run:
 #: digline's own vocabulary (ADR 0034 §4, class (a)). Checked on a projected
 #: document, where a string without its form is a name that should have been a
 #: token. (Delta-pass over 0.25.0, F-4)
-_DIGEST = re.compile(r"[0-9a-f]{16}")
 _RUN_KEY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9-]*Z?)?-[0-9a-f]{16}")
 _VERSION = re.compile(
     r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?(?:\.(?:post|dev)[0-9]+)?"

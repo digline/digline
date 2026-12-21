@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import json
 import shlex
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlencode
@@ -60,8 +60,11 @@ from digline.host.state import SuiteState
 from digline.host.where import SuiteFound, record_lines
 from digline.report import Locale, escape, phrase
 from digline.report.pages import (
+    LaunchForm,
     answer_address,
     case_address,
+    command_of_the_suite,
+    launch_fields,
     proposal_address,
     recorder_address,
     recordings_address,
@@ -1745,6 +1748,82 @@ def _marked(mark: Mark | None, locale: Locale) -> str:
     return f'<td class="{_MARK_CLASS[mark.kind]}">{escape(words)}</td>'
 
 
+@dataclass(frozen=True, slots=True)
+class Bench:
+    """What the proposal's page needs to change a number and to measure its
+    checks, on a server started with `--allow-run`: where its form is sent, the
+    form that plans a run, and which checks the person rejected, read from the
+    memo, or why it could not be read. (ADR 0081 §8, §9, §11)"""
+
+    address: str
+    launch: LaunchForm
+    rejected: Mapping[int, str]
+    memo_unread: str = ""
+
+
+def _numbers_form(
+    number: int, block: ProposedBlock, drawn: str, bench: Bench, locale: Locale
+) -> str:
+    """The form that writes one check's numbers, served with the file's own in
+    its fields. No command does it, and the note under the button says so."""
+    rejected = bench.rejected.get(number)
+    said = (
+        _p(phrase(locale, f"view.bench.rejected.{rejected}"), "warn")
+        if rejected is not None
+        else ""
+    )
+    if not block.numbers:
+        return said
+    fields = "".join(
+        f"<label><code>{escape(param.key)}</code> "
+        f'<input type="text" inputmode="decimal" name="number:{escape(param.key)}" '
+        f'value="{escape(_shown(param.value))}"></label>\n'
+        for param in block.numbers
+    )
+    return (
+        f"{said}"
+        f'<form method="post" action="{escape(bench.address)}">\n'
+        f'<input type="hidden" name="locale" value="{locale}">\n'
+        f'<input type="hidden" name="drawn" value="{escape(drawn)}">\n'
+        f'<input type="hidden" name="check" value="{number}">\n'
+        f"{fields}"
+        f'<button type="submit">{escape(phrase(locale, "view.bench.write"))}'
+        "</button>\n"
+        f"{_p(phrase(locale, 'view.bench.write.note'), 'note')}"
+        "</form>\n"
+    )
+
+
+def _measure_form(found: ProposalFile, bench: Bench, locale: Locale) -> str:
+    """The form that plans a measurement of the proposal's checks, sent to
+    `/run`, whose answer says the calls and asks for their count."""
+    boxes = "".join(
+        f'<label><input type="checkbox" name="check" value="{number}"> '
+        f"{escape(f'{number}. {block.check}')}</label>\n"
+        for number, block in enumerate(found.checks, start=1)
+    )
+    return (
+        '<section class="launch">\n'
+        f"<h2>{escape(phrase(locale, 'view.bench.title'))}</h2>\n"
+        f"{_p(phrase(locale, 'view.bench.intro'), 'note')}"
+        '<form method="post" action="/run" data-writes>\n'
+        f'<input type="hidden" name="proposal" value="{escape(found.digest)}">\n'
+        f"<fieldset><legend>{escape(phrase(locale, 'view.bench.checks'))}</legend>\n"
+        f"{boxes}</fieldset>\n"
+        f"{launch_fields(bench.launch, locale)}"
+        f'<button type="submit">{escape(phrase(locale, "view.launch.button"))}'
+        "</button>\n"
+        f"{command_of_the_suite(bench.launch.base, bench.launch.base, locale)}"
+        "</form>\n"
+        + _p(
+            phrase(locale, "view.launch.ceiling", usd=f"{bench.launch.max_cost:g}"),
+            "note",
+        )
+        + "</section>\n"
+        '<script src="/static/chart.js"></script>\n'
+    )
+
+
 def _proposed(number: int, block: ProposedBlock, locale: Locale) -> str:
     title = f"{number}. {block.type}" + (f" · {block.name}" if block.name else "")
     parts = [f"<h3>{escape(title)}</h3>\n"]
@@ -1781,19 +1860,31 @@ def proposal_page(
     shown_path: str | None,
     invalid: str | None,
     locale: Locale,
+    bench: Bench | None = None,
 ) -> str:
     """The proposal `digline suggest` wrote for `suite`, as the file holds it,
-    read only: what it declares, each check in the file's order with why it
-    is there and how each value is marked, the counterexample and the
-    calibration skeleton, then the command that writes one, without and with
-    `--model`, shown and never run. Nothing is ranked or chosen (ADR 0037 §6),
-    and no recording is read: the page is the file's text alone. With no file,
-    where it looked; with a file it could not read, why.
+    read only unless the server launches runs, which is `bench` (ADR 0081 §8):
+    what it declares, each check in the file's order with why it is there and how
+    each value is marked, the counterexample and the calibration skeleton, then
+    the command that writes one, without and with `--model`, shown and never run.
+    Nothing is ranked or chosen (ADR 0037 §6), and no recording is read: the page
+    is the file's text alone. With no file, where it looked; with a file it could
+    not read, why.
     (ADR 0063, the read-only view ruled 2026-11-09)"""
     body = [
         f"<h1>{escape(phrase(locale, 'view.proposal.heading', suite=suite))}</h1>\n",
-        _p(phrase(locale, "view.proposal.lead"), "note"),
+        _p(
+            phrase(
+                locale,
+                "view.proposal.lead" if bench is None else "view.proposal.lead.bench",
+            ),
+            "note",
+        ),
     ]
+    if bench is not None and bench.memo_unread:
+        body.append(
+            _p(phrase(locale, "view.bench.memo", error=bench.memo_unread), "warn")
+        )
     if found is None and invalid is None:
         body.append(_p(phrase(locale, "view.proposal.none", suite=suite)))
         body.append(
@@ -1827,10 +1918,12 @@ def proposal_page(
                 f'<pre class="snippet">{escape(chr(10).join(found.notes))}</pre>\n'
             )
         body.append(f"<h2>{escape(phrase(locale, 'view.proposal.checks'))}</h2>\n")
-        body.extend(
-            _proposed(number, block, locale)
-            for number, block in enumerate(found.checks, start=1)
-        )
+        for number, block in enumerate(found.checks, start=1):
+            body.append(_proposed(number, block, locale))
+            if bench is not None:
+                body.append(_numbers_form(number, block, found.digest, bench, locale))
+        if bench is not None:
+            body.append(_measure_form(found, bench, locale))
         for key, text in (
             ("counterexample", found.counterexample),
             ("calibration", found.calibration),

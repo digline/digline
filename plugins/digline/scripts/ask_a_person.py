@@ -88,7 +88,8 @@ REASONS = {
         "digline view --allow-run serves a page that launches a partial "
         "measurement of the suite, a few cases at the samples chosen, which "
         "calls the target and the judge and spends money up to the --max-cost "
-        "it was started with, run after run, for as long as the server is up"
+        "it was started with, run after run, for as long as the server is up. "
+        "The same page writes the numbers of suite.proposed.toml's checks"
     ),
     "record import": (
         "digline record import with --good or --bad writes a person's yes or no "

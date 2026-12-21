@@ -28,7 +28,20 @@ def partial_line(partial: Partial, declared: int | None, locale: Locale) -> str:
     """The first line of a reading of a partial measurement, and what diff
     reads it beside: another taken at the same samples, and a run of the suite
     too where those samples are the suite's own and the floor is the suite's.
-    The floor is not recorded, so the line names it as the condition."""
+    The floor is not recorded, so the line names it as the condition.
+
+    Where the checks asked were a proposal's, that is said in its place: none
+    of them is the suite's, so no run of the suite is read beside it.
+    (ADR 0081 §10)"""
+    if partial.proposal is not None:
+        return phrase(
+            locale,
+            "partial.line.proposal",
+            cases=partial_cases(partial, declared, locale),
+            samples=partial.samples,
+            checks=len(partial.proposal.checks),
+            digest=partial.proposal.digest,
+        )
     return phrase(
         locale,
         "partial.line.suite_samples"

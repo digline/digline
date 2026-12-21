@@ -430,7 +430,8 @@ is as they say, except where this says otherwise.
    `series`** (§3), which no step above had. They go together because they are
    the journal's: the same case record and the same header, written and read by
    the same code, and the resumed run whose sums both restate.
-7. **`partial.proposal`** and the page (ADR 0081 Part B).
+7. **`partial.proposal`** and the page (ADR 0081 Part B). *Built 2026-12-20
+   (P-1977).*
 8. **The cut.**
 
 - **2 goes first after the bump** because every reader the later steps touch

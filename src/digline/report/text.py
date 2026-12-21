@@ -1965,6 +1965,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "partial.cases.one": "1 case",
         "partial.cases.many": "{count} cases",
+        "partial.line.proposal": (
+            "A partial measurement of a proposal's checks: {checks} of "
+            "suite.proposed.toml as it stood at {digest}, on {cases} × {samples} "
+            "samples, with the suite's target and judge. None of these checks is "
+            "the suite's: promote and compare refuse it"
+        ),
         "partial.line": (
             "A partial measurement: {cases} × {samples} samples, where the "
             "suite asks {suite_samples}. It is not a run of the suite: promote "
@@ -2154,6 +2160,41 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "it is a verdict, and no answer was marked. This page reads the file "
             "and writes nothing; adopting its lines into your suite is yours."
         ),
+        "view.proposal.lead.bench": (
+            "A proposal, not a suite: nothing in it is a verdict, and no answer "
+            "was marked. This page writes the numbers of a check the file holds, "
+            "and the digest beside them, and nothing else in it; adopting its "
+            "lines into your suite is yours."
+        ),
+        "view.bench.write": "Write these numbers",
+        "view.bench.write.note": (
+            "Into the file, beside your suite. No command does this: you can edit "
+            "the file yourself. The comment beside a value stays as it was."
+        ),
+        "view.bench.rejected.as_it_stands": (
+            "You rejected this check as it stands, in suite.rejected.toml."
+        ),
+        "view.bench.rejected.other_numbers": (
+            "You rejected this check with other parameters, in "
+            "suite.rejected.toml. That rejection does not cover it as it stands."
+        ),
+        "view.bench.memo": ("Which checks you rejected could not be read: {error}"),
+        "view.bench.title": "Measure some of these checks",
+        "view.bench.intro": (
+            "The checks you choose, on the cases you choose, with the suite's "
+            "target and its judge: the judge the proposal names is a "
+            "placeholder. The suite's own checks are not asked. It is a partial "
+            "measurement, so promote and compare refuse it. Nothing is called "
+            "before the next page, which asks you to type back the count of "
+            "calls."
+        ),
+        "view.bench.checks": "Checks of the proposal",
+        "view.bench.command": (
+            "No command measures a proposal. This one measures the same cases "
+            "with the suite's own checks, and the proposal's numbers are not in "
+            "it:"
+        ),
+        "view.bench.no_check": ("refused: the form names no check of the proposal."),
         "view.proposal.file": "The file",
         "view.proposal.declaration": "What it declares",
         "view.proposal.notes": "What the file says beside it",
@@ -5116,6 +5157,12 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
         ),
         "partial.cases.one": "1 caso",
         "partial.cases.many": "{count} casi",
+        "partial.line.proposal": (
+            "Una misura parziale dei check di una proposta: {checks} di "
+            "suite.proposed.toml com'era a {digest}, su {cases} × {samples} "
+            "campioni, con il target e il giudice della suite. Nessuno di questi "
+            "check è della suite: promote e compare la rifiutano"
+        ),
         "partial.line": (
             "Una misura parziale: {cases} × {samples} campioni, dove la suite "
             "ne chiede {suite_samples}. Non è un'esecuzione della suite: promote "
@@ -5313,6 +5360,44 @@ TEXT: Mapping[Locale, Mapping[str, str]] = {
             "niente in essa è un verdetto, e nessuna risposta è stata marcata. "
             "Questa pagina legge il file e non scrive niente; adottarne le righe "
             "nella tua suite tocca a te."
+        ),
+        "view.proposal.lead.bench": (
+            "Una proposta, non una suite: niente in essa è un verdetto, e "
+            "nessuna risposta è stata marcata. Questa pagina scrive i numeri di "
+            "un check che il file contiene, e il digest accanto, e nient'altro; "
+            "adottarne le righe nella tua suite tocca a te."
+        ),
+        "view.bench.write": "Scrivi questi numeri",
+        "view.bench.write.note": (
+            "Nel file, accanto alla tua suite. Nessun comando lo fa: puoi "
+            "modificare il file tu. Il commento accanto a un valore resta com'era."
+        ),
+        "view.bench.rejected.as_it_stands": (
+            "Hai rifiutato questo check così com'è, in suite.rejected.toml."
+        ),
+        "view.bench.rejected.other_numbers": (
+            "Hai rifiutato questo check con altri parametri, in "
+            "suite.rejected.toml. Quel rifiuto non lo copre così com'è."
+        ),
+        "view.bench.memo": (
+            "Non si è potuto leggere quali check hai rifiutato: {error}"
+        ),
+        "view.bench.title": "Misura alcuni di questi check",
+        "view.bench.intro": (
+            "I check che scegli, sui casi che scegli, con il target e il "
+            "giudice della suite: il giudice che la proposta nomina è un "
+            "segnaposto. I check della suite non sono chiesti. È una misura "
+            "parziale, quindi promote e compare la rifiutano. Niente è chiamato "
+            "prima della pagina successiva, che chiede di riscrivere il numero "
+            "di chiamate."
+        ),
+        "view.bench.checks": "Check della proposta",
+        "view.bench.command": (
+            "Nessun comando misura una proposta. Questo misura gli stessi casi "
+            "con i check della suite, e i numeri della proposta non ci sono:"
+        ),
+        "view.bench.no_check": (
+            "refused: il modulo non nomina nessun check della proposta."
         ),
         "view.proposal.file": "Il file",
         "view.proposal.declaration": "Cosa dichiara",

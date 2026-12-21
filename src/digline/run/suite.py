@@ -55,7 +55,7 @@ from digline.core.assertions import (
 )
 from digline.core.ratio import Ratio, as_agreement
 from digline.core.refused import NameRef, RefusedError, Written
-from digline.core.run import RecordedStep
+from digline.core.run import ProposalMeasured, RecordedStep
 from digline.core.sampling import declared_at_least, judgements_per_answer
 from digline.core.tokens import TokenKind
 from digline.core.types import OMITTED_WHILE_NONE, ExpectValue, floor_width_refusal
@@ -93,6 +93,9 @@ class PartialOf:
 
     whole: Suite
     min_agreement: Ratio | None = None
+    #: Set where the checks are a proposal's and not the suite's: which file and
+    #: which of its checks. (ADR 0081 §10)
+    proposal: ProposalMeasured | None = None
 
 
 def _watching(case: Case) -> bool:

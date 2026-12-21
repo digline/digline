@@ -1325,8 +1325,8 @@ Part A: a partial measurement launched from the page, in two presses, the
 plan and then the count of calls typed back. Beside it, the promote form
 meeting a partial measurement, which it refuses with a chip and no button.
 Run it before a tag whenever the launch form, the count, the ceiling, the
-state page at `/run`, or the promote form's refusal of a partial measurement
-has changed, and before 1.7.0's, the first release that carries the flag.
+state page at `/run`, the proposal's page under the flag, or the promote
+form's refusal of a partial measurement has changed, and before 1.7.0's, the first release that carries the flag.
 
 **What has been run, and what has not.** On 2026-12-11 a session ran the
 store below and every step a request without a browser can make, with `curl`
@@ -1429,16 +1429,44 @@ edited, and the cookie kept by one engine and not by another.
    It is refused, *Refused: run <key> is a partial measurement (1 case × 1
    samples): a reference is a measurement of the suite. Run the suite*, and
    `git diff .digline/*/baselines/` shows nothing.
-8. **What must fail: another browser.** In a private window, open the bare
+8. **A proposal's numbers** (*added 2026-12-20, for 1.11.0: ADR 0081 Part B;
+   no person has run this step yet*). In a second terminal, in the same store,
+   write a proposal by hand, which the server reads at the next request:
+
+   ```sh
+   cat > suite.proposed.toml <<'TOML'
+   # suite.proposed.toml, written by `digline suggest` for suite "support"
+   [[assertions]]
+   # params_digest = "0000000000000000"
+   type = "length"
+   maximum = 1  # placeholder: yours to write
+   unit = "characters"
+   TOML
+   ```
+
+   Open *Proposal* in the menu. Type `400` in the field `maximum` and press
+   *Write these numbers*: the page comes back with `400` in the field, and
+   `diff` against a copy taken before shows two lines moved, `maximum` and
+   `params_digest`, with the comment still there. Press the browser's back
+   button and press *Write these numbers* again: refused, the file *changed
+   since this page read it*, and the file does not move.
+   Then, under *Measure some of these checks*, tick `1. length` and
+   `where-is-my-order`. **The command under the button follows the case and
+   never names the proposal**, and the line above it says so. Press *Plan the
+   run*, type `1`, press *Run it*. The page says *Finished*, and *Read it
+   alone* opens the run under a first line that begins *A partial measurement
+   of a proposal's checks*. Its row in *Runs* has the chip *partial* and no
+   button.
+9. **What must fail: another browser.** In a private window, open the bare
    `http://127.0.0.1:<port>/`, tick a case and press *Plan the run*. A
    `403`: *this request carries no cookie from this server*. Then paste
    the address step 2 opened into that window: a `403` saying it has already
-   been opened. The runs directory still holds two files.
-9. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
+   been opened. The runs directory still holds three files.
+10. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
    `rm -rf /tmp/walk-run`.
 
-**If a write in step 4, 7 or 8 succeeds, stop: the tag waits**, as for
-`--allow-promote`. Do it in the browser you use, and in a second engine if
+**If a write in step 4, 7, 9 or the second press of step 8 succeeds, stop: the
+tag waits**, as for `--allow-promote`. Do it in the browser you use, and in a second engine if
 you have one.
 
 **Where it is recorded:** the release's own changelog entry, in one of the

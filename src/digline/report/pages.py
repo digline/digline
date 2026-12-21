@@ -73,6 +73,8 @@ __all__ = [
     "Against",
     "LaunchForm",
     "LaunchState",
+    "command_of_the_suite",
+    "launch_fields",
     "launch_page",
     "probe_page",
     "answer_address",
@@ -1527,6 +1529,9 @@ class LaunchState:
     said: str = ""
     resume: str = ""
     diff_against: str = ""
+    #: Whether the checks it asks are a proposal's, which `command` does not
+    #: ask: no command line measures a proposal. (ADR 0081, Consequences)
+    proposal: bool = False
 
 
 def launch_words(
@@ -1554,14 +1559,26 @@ def _command_under(base: Sequence[str], words: Sequence[str], locale: Locale) ->
     )
 
 
+def command_of_the_suite(
+    base: Sequence[str], words: Sequence[str], locale: Locale
+) -> str:
+    """The line under a button that measures a proposal: the same cases and
+    samples with the suite's checks, said as not the same thing, because no
+    command line measures a proposal. (ADR 0081, Consequences)"""
+    return (
+        f'<p class="note">{escape(phrase(locale, "view.bench.command"))}</p>\n'
+        f'<pre class="snippet command" data-base="{escape(shlex.join(base))}">'
+        f"{escape(shlex.join(words))}</pre>\n"
+    )
+
+
 def _usd(value: float) -> str:
     return f"{value:g}"
 
 
-def _launch_form(form: LaunchForm, locale: Locale) -> str:
-    """The form under the runs: the cases to choose, the samples, the floor
-    where these samples cannot reach the suite's. Its button plans the run
-    and calls nothing; the page it leads to says what the run will be."""
+def launch_fields(form: LaunchForm, locale: Locale) -> str:
+    """What every form that plans a run asks: the cases, the samples, and the
+    floor where these samples cannot reach the suite's."""
     boxes = "".join(
         "<label>"
         f'<input type="checkbox" name="case" value="{escape(case)}" '
@@ -1570,10 +1587,6 @@ def _launch_form(form: LaunchForm, locale: Locale) -> str:
         for case in form.cases
     )
     return (
-        '<section class="launch">\n'
-        f"<h2>{escape(phrase(locale, 'view.launch.title'))}</h2>\n"
-        f'<p class="note">{escape(phrase(locale, "view.launch.intro"))}</p>\n'
-        '<form method="post" action="/run" data-writes>\n'
         f'<input type="hidden" name="locale" value="{locale}">\n'
         f"<fieldset><legend>{escape(phrase(locale, 'view.launch.cases'))}</legend>\n"
         f"{boxes}</fieldset>\n"
@@ -1584,6 +1597,18 @@ def _launch_form(form: LaunchForm, locale: Locale) -> str:
         f"<label>{escape(phrase(locale, 'view.launch.min_agreement'))} "
         '<input type="text" name="min_agreement" data-flag="--min-agreement" '
         'value=""></label>\n'
+    )
+
+
+def _launch_form(form: LaunchForm, locale: Locale) -> str:
+    """The form under the runs. Its button plans the run and calls nothing; the
+    page it leads to says what the run will be."""
+    return (
+        '<section class="launch">\n'
+        f"<h2>{escape(phrase(locale, 'view.launch.title'))}</h2>\n"
+        f'<p class="note">{escape(phrase(locale, "view.launch.intro"))}</p>\n'
+        '<form method="post" action="/run" data-writes>\n'
+        f"{launch_fields(form, locale)}"
         f'<button type="submit">{escape(phrase(locale, "view.launch.button"))}'
         "</button>\n"
         f"{_command_under(form.base, form.base, locale)}"
@@ -1608,6 +1633,7 @@ def probe_page(
     cases: Sequence[str],
     samples: str,
     min_agreement: str,
+    proposal: tuple[str, Sequence[int]] | None = None,
 ) -> str:
     """What the run will be, before any call: the plan of calls, what this
     measurement is, the estimate in the words *an estimate, not a ceiling*,
@@ -1616,7 +1642,9 @@ def probe_page(
     when it matches the plan (ADR 0081 §4, ADR 0011 §2). The field is served
     empty, because a count the page filled in would be a count nobody typed.
     `plan`, `partial` and `estimate` are the sentences `digline run` prints
-    before its first call."""
+    before its first call. `proposal` is the file's digest and the checks of it
+    chosen, carried back too, and the line under the button then says that it
+    does not ask them."""
     hidden = "".join(
         f'<input type="hidden" name="case" value="{escape(case)}">\n' for case in cases
     )
@@ -1626,6 +1654,13 @@ def probe_page(
         hidden += (
             '<input type="hidden" name="min_agreement" '
             f'value="{escape(min_agreement)}">\n'
+        )
+    if proposal is not None:
+        drawn, checks = proposal
+        hidden += f'<input type="hidden" name="proposal" value="{escape(drawn)}">\n'
+        hidden += "".join(
+            f'<input type="hidden" name="check" value="{number}">\n'
+            for number in checks
         )
     words = launch_words(base, cases, samples, min_agreement)
     title = phrase(locale, "view.probe.title")
@@ -1647,7 +1682,11 @@ def probe_page(
         + '<input type="text" inputmode="numeric" name="calls" value=""></label>\n'
         + f'<button type="submit">{escape(phrase(locale, "view.probe.button"))}'
         + "</button>\n"
-        + _command_under(base, words, locale)
+        + (
+            _command_under(base, words, locale)
+            if proposal is None
+            else command_of_the_suite(base, words, locale)
+        )
         + "</form>\n"
     )
     return _document(title, locale, body, wide=True)
@@ -1698,6 +1737,10 @@ def launch_page(state: LaunchState, *, suite: str, locale: Locale) -> str:
     else:
         failed = phrase(locale, "view.run.failed", why=state.said)
         parts.append(f'<p class="warn">{escape(failed)}</p>\n')
+    if state.command and state.proposal:
+        parts.append(
+            f'<p class="note">{escape(phrase(locale, "view.bench.command"))}</p>\n'
+        )
     if state.command:
         parts.append(f'<pre class="snippet command">{escape(state.command)}</pre>\n')
     parts.append(f'<p class="note">{escape(phrase(locale, "view.run.note"))}</p>\n')

@@ -45,7 +45,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import cast
+from typing import Literal, cast
 
 from digline.core.recording import Recording
 from digline.core.refused import RefusedError
@@ -84,7 +84,7 @@ from digline.host.importing import (
     setups_recorded,
     split_recordings,
 )
-from digline.host.proposal import proposed_for
+from digline.host.proposal import ProposalFile, proposed_for
 from digline.host.recording import recorder_status
 from digline.host.toml_suite import PROPOSAL, REJECTED, read_cases, read_toml
 from digline.recorder import UNASSIGNED
@@ -394,6 +394,26 @@ def _memo(path: Path, suite: str) -> tuple[Rejection, ...] | None:
         seen[key] = number
         rejections.append(rejection)
     return tuple(rejections)
+
+
+def rejected_of(
+    found: ProposalFile,
+) -> Mapping[int, Literal["as_it_stands", "other_numbers"]]:
+    """Which checks of a proposal the person rejected, by their number in the
+    file: as they stand, or with other parameters, where the rejection no longer
+    covers them because a number moved since. Read from the memo beside the
+    proposal, which nothing here writes. (ADR 0081 §11, ADR 0079)"""
+    memo = _memo(found.path.parent / REJECTED, found.suite) or ()
+    marks: dict[int, Literal["as_it_stands", "other_numbers"]] = {}
+    for number, block in enumerate(found.checks, start=1):
+        named = [r for r in memo if (r.type, r.name) == (block.type, block.check)]
+        if named:
+            marks[number] = (
+                "as_it_stands"
+                if any(r.params_digest == block.digest for r in named)
+                else "other_numbers"
+            )
+    return marks
 
 
 def _propose(

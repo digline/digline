@@ -2803,6 +2803,7 @@ _REVIEWED_ROUND = "ADR 0067 §1 (d); a round on the reviewed answers, 2026-12-20
 _GIVEN_BEFORE = "ADR 0089 §3; a target that replays captured answers, 2026-12-20"
 _DURATION = "ADR 0088 §7; the judges' time and a run's duration, 2026-12-20"
 _UNFINISHED_SPEND = "ADR 0085 §3; a series counts an unfinished run, 2026-12-20"
+_PROPOSAL_MEASURED = "ADR 0081 §10; a proposal's checks measured, 2026-12-20"
 _STR_OPTIONAL = _k("string", optional=True)
 _AT_9: tuple[_AddedKey, ...] = (
     _AddedKey("delta", "started_applying", _BOOL, _NOT_APPLICABLE),
@@ -2895,6 +2896,17 @@ _AT_9: tuple[_AddedKey, ...] = (
     # What a run that did not finish puts in its series' sum.
     _AddedKey("series", "unfinished_counted", _INT, _UNFINISHED_SPEND),
     _AddedKey("series", "unfinished_unread", _INT, _UNFINISHED_SPEND),
+    # That a partial measurement asked a proposal's checks: digests, and absent
+    # where it asked the suite's.
+    _AddedKey(
+        "partial",
+        "proposal",
+        _k(_Obj("proposal_measured"), optional=True),
+        _PROPOSAL_MEASURED,
+    ),
+    *_shape_added(
+        "proposal_measured", {"digest": _STR, "checks": _STRINGS}, _PROPOSAL_MEASURED
+    ),
 )
 
 #: The shape of every document under `OUTPUT_VERSION = 9`: 5's base, and what
@@ -2969,5 +2981,5 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
     9,
-    "703db6332ac861f2ee37ed4d68daf625f79a46d55e7f05e98869bd0b835b65f4",
+    "5980bdb79fb9cfc31fb1dd2a6efdd4ce2d10a0b87813eb0ff0bd12c6aa61b338",
 )

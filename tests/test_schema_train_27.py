@@ -297,6 +297,30 @@ def test_how_long_a_run_of_1_10_1_took_is_not_recorded(archive: Path) -> None:
     assert {one["judges"] is None for one in sides["judge_time"]["before"]} == {True}
 
 
+def test_a_partial_measurement_of_1_10_1_asked_the_suites_checks(
+    old: Path, archive: Path
+) -> None:
+    """No digline before 27 measured a proposal, so the key is absent after the
+    step and every reader says the suite's sentence. (ADR 0081 §10)"""
+    wrote = digline_of(old, archive, "run", "--suite", "suite.py", "--case", "one")
+    key = wrote.stdout.strip()
+    assert key, wrote.stderr
+    assert cli(archive, "migrate", "--suite", "suite.py").returncode == EXIT_OK
+    path = archive / ".digline" / "acme" / "runs" / "qa" / f"{key}.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert set(document["partial"]) == {
+        "cases",
+        "samples",
+        "suite_samples",
+        "suite_config_hash",
+    }
+    run = run_from_dict(document)
+    assert run.partial is not None and run.partial.proposal is None
+    read = cli(archive, "explain", "--suite", "suite.py", "--run", key)
+    assert "A partial measurement: 1 of 3 cases" in read.stdout, read.stderr
+    assert "proposal" not in read.stdout
+
+
 def test_a_journal_of_1_10_1_is_finished_by_it_or_started_again(
     old: Path, tmp_path: Path
 ) -> None:

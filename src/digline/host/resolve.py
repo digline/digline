@@ -194,6 +194,15 @@ def refuse_partial(run: Run, *, side: str) -> None:
     if run.partial is None:
         return
     count = len(run.partial.cases)
+    if run.partial.proposal is not None:
+        raise UsageError(
+            f"{side} {key_of(run.created_at, run.config_hash)} is a partial "
+            f"measurement of a proposal's checks ({count} "
+            f"case{'' if count == 1 else 's'} × {run.partial.samples} samples), "
+            "not of the suite's: compare gives a verdict against the reference, "
+            "which is a measurement of the suite. Read it alone with `digline "
+            "explain`"
+        )
     raise UsageError(
         f"{side} {key_of(run.created_at, run.config_hash)} is a partial "
         f"measurement ({count} case{'' if count == 1 else 's'} × "

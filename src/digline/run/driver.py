@@ -909,6 +909,7 @@ def partial_mark(suite: Suite, *, pricing: str) -> Partial | None:
         samples=suite.samples,
         suite_samples=whole.samples,
         suite_config_hash=whole.config_hash(pricing=pricing),
+        proposal=suite.partial_of.proposal,
     )
 
 
