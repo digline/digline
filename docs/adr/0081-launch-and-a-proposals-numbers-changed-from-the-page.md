@@ -9,8 +9,9 @@
   `main`; Part B after schema train 27, which carries its key,
   `partial.proposal`**
 - Shipped: 1.7.0 — Part A, `view --allow-run`, `/run` and `count_refusal`.
-  Part B, a proposal's numbers changed from the page, is not built: it waits
-  for schema train 27, which carries its key, `partial.proposal`
+  Part B, a proposal's numbers changed from the page and its checks
+  measured, ships in 1.11.0, with schema train 27, which carries its key,
+  `partial.proposal`
 - Noted: 2026-12-20 (P-1977), the line above kept as written. **Part B is
   built for schema 27**, which no release carries yet; *As built*, below, says
   what it decided that this record left open

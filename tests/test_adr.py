@@ -235,22 +235,6 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "accepted as a deferral: no `distance` exists in `digline.core`, and "
         "the record says the two conditions that reopen it"
     ),
-    "0083-rejudging-another-suites-recorded-answers": (
-        "built for schema 27, which no release tag carries yet (ADR 0085)"
-    ),
-    "0085-schema-train-27": (
-        "the train it orders is under way: `SCHEMA_VERSION` is 27 and not "
-        "every passenger is aboard, and no release tag carries it"
-    ),
-    "0088-the-judges-time-and-a-runs-duration": (
-        "built for schema 27, which no release tag carries yet (ADR 0085)"
-    ),
-    "0089-a-target-that-declares-it-replays-captured-answers": (
-        "built for schema 27, which no release tag carries yet (ADR 0085)"
-    ),
-    "0092-not-applicable-a-third-outcome": (
-        "built for schema 27, which no release tag carries yet (ADR 0085)"
-    ),
 }
 
 

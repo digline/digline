@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.11.0 — unreleased
+## 1.11.0 — 2026-12-21
 
 digline **1.11.0**. **`SCHEMA_VERSION` moves from 26 to 27 and the journal's
 format from 4 to 5**, the schema train of
@@ -159,6 +159,93 @@ renamed or removed; what changes is what some of them hold, listed in
   `digline report --out` names are written as files: a link standing at one of
   those names, dangling or not, now stops the command with a sentence that
   names it, and nothing is written. Replace it with the file, or remove it.
+
+### Upgrading from 1.10
+
+- **Run `digline migrate`** on every stored run and reference before anything
+  else reads them: 1.11 refuses a document of schema 26 and names the command.
+  A digline 1.10 refuses one of schema 27, so every reader of a store moves at
+  once, CI included.
+- **Finish or abandon an interrupted run first.** A journal written by 1.10 is
+  finished by 1.10; 1.11 refuses it and says so.
+- **A series may reach its ceiling earlier**: its sum now counts the runs that
+  did not finish.
+- **`compare` exits 64** on a round of `rejudge --reviewed`, and on two runs
+  one of which asked the system while the other judged answers given before
+  it. A CI that moved a suite from a target to reviewed answers alone, or back,
+  promotes a run of the new kind.
+- **An aggregate over an `EachStep` can read a different figure**, counted on
+  the cases the rule reached. A threshold set on the older figure is set again
+  on the new one.
+- **A suite whose every check applied to nothing exits 2**, where it exited 0.
+- **pytest-digline 0.7.0 shows a check that does not apply as `PASSED`** beside
+  this core. Its next release, after this one is on PyPI, skips the row with
+  the check's reason; until then read `not_applicable` in the run, not the row.
+- **`--json`**: `OUTPUT_VERSION` is 9. No key is renamed or removed; `status`
+  may hold `not_applicable`, which has no score.
+- **digline no longer writes through a link.** Where a link stands at a file
+  digline writes, it used to write to the file the link points to. Now the
+  store's `.gitignore` and `.gitattributes` (laid out by `digline run` and the
+  other commands that write to the store), a suite's register (`digline
+  register`) and the file `digline report --out` names are refused by name,
+  and nothing is written. The cases file of `digline record import`,
+  `recorder.toml` (`digline record on` and `off`) and the recorder's own files
+  replace the link with a file. Where a link stood on purpose, put the file it
+  points to in its place.
+
+### For a program that hosts digline
+
+- **`Status` has a fourth word, `not_applicable`**, with `score` `None` and a
+  `reason`. Code that sorts a verdict into pass or fail meets a third outcome
+  that is neither; `CheckType` gains `each_step`, and `AbsenceKind`
+  `no_instrument`.
+- **`digline.core.compare` raises `UnpairableRunError`** on the two pairs above.
+  `across_kinds=True` is for a promotion, which reads no verdict from the run
+  it replaces.
+- **`digline.run.rejudge` refuses a source run of another suite** unless
+  `from_suite` says so.
+- **`measured_the_system(run)`** says whether a run asked the system, and
+  `unpairable` / `refuse_unpairable` whether two runs can be compared.
+- **Two protocols, asked for and never required**: `LearnsConfig`, for a target
+  whose configuration arrives in the application's answers, and `TimesLeg`, for
+  a journal of one's own that records how long a leg took. A journal without it
+  is still one; a run resumed from it says *at least*.
+- **New fields, each with a default**: on `Run` (`duration`, `answers`,
+  `rejudged_from_suite`, `rejudged_only`), `Partial.proposal`,
+  `SystemConfig.reported` and `reviewed`, `Verdict.recorded_pass`,
+  `Score.not_applicable_at`, and the facts the report builds from them.
+  `JOURNAL_VERSION` is 5 and `SCHEMA_VERSION` 27.
+
+### Seen working in a browser
+
+- **`digline view --allow-run`: owed, and run on the release branch** before
+  the tag, on `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, whose code this
+  entry's commits do not change. By Alessandro Prandini, on 2026-12-21, in
+  Chrome, its version not recorded: the page started with `--allow-run`, then
+  steps 3 to 6 of its walkthrough in `RELEASING.md`, each as the walkthrough
+  describes it. Step 4's wrong count was refused, and nothing was written.
+  **Step 8, the proposal's numbers, ran in a browser the same day**, by
+  Alessandro Prandini, in Chrome, its version not recorded, on the code of
+  `main` at `07581be6af2bb0e326856fbec858ff96c33978c9`, whose tree is
+  `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`'s, and went as the walkthrough
+  describes it. The second press that must be refused was made from a second
+  tab open on the same page rather than with the back button, and was
+  refused. Steps 1, 2, 7, 8 and 9 were made the same day by a session without
+  a browser, with `curl`, on `4073b516429f5f12559a8c79fc3bda624656176b` and
+  again on `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, and each answered as
+  the steps say. The same session checked with `curl` what step 6 cannot show
+  in a store whose only whole run is its baseline: beside a whole run that is
+  not the baseline and a partial measurement, the runs page offers *Keep as
+  reference* for the first and not for the second.
+- **`--allow-promote`: not owed.** The launch key, the hand-over and the promote
+  form did not change since 1.10.1. What moved is the store's refusal, which
+  now says a partial measurement was *of a proposal's checks*, and the
+  comparison a promotion reads; the `--allow-run` walkthrough meets both, at
+  steps 7 and 8.
+- **`--allow-record`: not owed.** The key, the forms, the lines under the
+  buttons and the script that keeps them equal to the form did not change: no
+  script or style moved, and `cli/recorder_pages.py` gained a sentence on *Where
+  you are* and the proposal's forms, which are `--allow-run`'s.
 
 ## digline-mcp — unreleased
 

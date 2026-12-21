@@ -1,7 +1,7 @@
 # ADR 0085 — Schema train 27
 
 - Status: accepted 2026-12-11
-- Shipped: unreleased
+- Shipped: 1.11.0
 - Date: 2026-12-11
 - Opens: `SCHEMA_VERSION` 26 → 27; `JOURNAL_VERSION` 4 → 5; `OUTPUT_VERSION`
   8 → 9. The train leaves with 1.9.0, after 1.8.0, which moves no schema.

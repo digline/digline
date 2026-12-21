@@ -8,7 +8,7 @@
   is written (P-1922). Proposed the same day by the session that wrote it,
   at his request (P-1920), and accepted before any of it is built. No code
   follows it in the prompts that accepted it
-- Shipped: unreleased
+- Shipped: 1.11.0
 - Date: 2026-12-16
 - Opens: keys on the run, the reference and the journal (§2), so
   `SCHEMA_VERSION`, `JOURNAL_VERSION` and added keys of `OUTPUT_VERSION`.

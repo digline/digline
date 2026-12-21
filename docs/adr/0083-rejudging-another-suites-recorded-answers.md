@@ -1,7 +1,7 @@
 # ADR 0083 — Re-judging another suite's recorded answers
 
 - Status: accepted 2026-12-11
-- Shipped: unreleased
+- Shipped: 1.11.0
 - Noted: 2026-12-20 (P-1975). **Built for schema 27**, which no release
   carries yet, so *Shipped* above does not move. What the code settled is
   beside §3, §5 and §9
