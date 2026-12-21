@@ -1344,7 +1344,8 @@ carries it, and `digline.report.per_sample` builds it.
 is the string `Run.metadata["series"]`, written by `digline run --series NAME`
 or `--meta series=NAME` and held to the rule a suite's name follows
 (`digline.host.checked_series`). `digline.host.series_spent(store, tenant,
-suite, name)` adds up the suite's finished runs that name it and returns a
+suite, name)` adds up what the suite's runs that name it spent, finished or
+not, and returns a
 `digline.wire.series.Series`: `name`, `runs`, how many finished, `usd`, the
 bills' two lines added up, and `every_cost_known` as above. **A run of the
 series that did not finish is in `usd`**, on the cases its journal holds:
@@ -1367,9 +1368,10 @@ unfinished_counted, unfinished_unread}`, or `null`.
 **The series' ceiling is held the same way, and can be passed the same way.**
 The run is given what is left as its `--max-cost`, so it stops after the case
 that crossed it, and the series can end above its ceiling by at most that
-case. And what a run that did not finish spent is in no sum, because its
-journal names no series and does not carry the judges' bill: a series can
-then be above its ceiling with `series_spent` saying it is below.
+case. And what a run that did not finish spent is in the sum as far as its
+journal reaches, the judges' calls included: a case interrupted half way is
+on no record, and a journal written by 1.10 or before names no series, so a
+series can then be above its ceiling with `series_spent` saying it is below.
 
 In a sum, `False` wins over `None` and `None` over `True`, across cases,
 judges and the legs of a resumed run. `None` is also what a document written
@@ -3062,6 +3064,39 @@ that is `--accept-contradiction CASE --by NAME`
   reference from before promotions were stamped, and is read
   ([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §1).
 
+### Bringing a store to the current schema, from a program that imports no suite
+
+A digline reads the schema it writes and refuses an older one with
+`DocumentRefusedError`, naming `digline migrate`; the digline before it refuses
+the newer one. So every reader of a store moves at once, CI included: 1.11
+refuses a document of schema 26, and 1.10 one of schema 27.
+
+**There is no migration of a store without its suite.** `digline migrate`
+requires `--suite`, loads it as every command does to learn its tenant and
+name, and rewrites the runs and the reference of that suite alone. No command
+and no documented function moves a whole store, or a suite named only by its
+tenant and name. A program that hosts digline and never imports a suite runs
+the command as a child process, once for each suite file whose store moves:
+
+```sh
+digline migrate --suite <suite file> --root <project root> --dry-run
+digline migrate --suite <suite file> --root <project root>
+```
+
+It prints one line per document it moved, with the schema it came from, then
+the counts, and exits `0`. A document it cannot move is named on standard
+error with the reason, the others are moved anyway, and it exits `64`.
+
+**Then commit the references.** The reference, `.digline/<tenant>/baselines/`,
+is versioned and has moved, so the migration is a change to commit. The runs
+are ignored by git and are rewritten in place.
+
+**The way back is a copy, and only a copy.** Nothing migrates a document down,
+and the older digline refuses what was moved. The reference comes back from the
+commit before the migration. The runs come back only from a copy of `runs/`
+taken before it, because git holds none. A journal is not migrated: finish or
+abandon an interrupted run with the digline that started it, before moving.
+
 ### Deleting: `delete_run`
 
 **`FileResultStore.delete_run(ref)`** removes the run `ref` names, its journal
@@ -4457,6 +4492,13 @@ why: `reviewed_round`, `run_before` (the run's answers were given before it, the
 reference asked the system), `reference_before` (the other way round), or `None`.
 `compare()` raises `UnpairableRunError`, in `REFUSALS`, with a sentence that says
 which and what to do.
+
+`refuse_unpairable(run, reference)`, from `digline.core`, is that refusal on its
+own: it returns `None` where `unpairable` does, and otherwise raises
+`UnpairableRunError`, a `ValueError`, with the sentence `compare()` raises.
+`reference` may be `None`, which is how `digline compare` asks before it looks
+for a reference: then only a round of `digline rejudge --reviewed` is refused,
+because no reference would change that answer.
 
 **What it cannot say.** A target that reads captured answers back and does not
 declare it writes a run this answers *yes* of. On a run written before 1.11,
