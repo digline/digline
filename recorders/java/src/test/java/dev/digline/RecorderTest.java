@@ -353,6 +353,24 @@ class RecorderTest {
     }
 
     @Test
+    void theCeilingMarkerIsWrittenThroughNothingAlreadyBesideIt() throws IOException {
+        Path elsewhere = Files.createDirectories(root.resolve("elsewhere"));
+        Path victim = Files.writeString(elsewhere.resolve("victim.txt"), "its own text\n");
+        Path directory = Files.createDirectories(root.resolve(".digline/acme/recordings"));
+        // The name the marker's temporary had, held by an entry naming a file elsewhere.
+        Files.createSymbolicLink(
+                directory.resolve(".ceiling-reached.json." + ProcessHandle.current().pid()), victim);
+        switchOn("acme", "on = true\nceiling = 1\n");
+        DiglineRecorder recorder = DiglineRecorder.development(root, "acme", "support");
+        recorder.record(call("q", "a"));
+        recorder.record(call("q", "a"));
+        assertEquals("its own text\n", Files.readString(victim));
+        Path marker = directory.resolve("ceiling-reached.json");
+        assertFalse(Files.isSymbolicLink(marker));
+        assertTrue(Files.readString(marker).startsWith("{\"ceiling\": 1, \"size\": "));
+    }
+
+    @Test
     void aSampleOfAlmostNothingRecordsNothing() throws IOException {
         switchOn("acme", "on = true\nsample = 1e-300\n");
         DiglineRecorder recorder = DiglineRecorder.development(root, "acme", "support");
