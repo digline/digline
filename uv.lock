@@ -709,7 +709,7 @@ requires-dist = [
 
 [[package]]
 name = "digline-mcp"
-version = "0.14.0"
+version = "0.14.1"
 source = { editable = "packages/digline-mcp" }
 dependencies = [
     { name = "digline" },
@@ -2351,7 +2351,7 @@ wheels = [
 
 [[package]]
 name = "pytest-digline"
-version = "0.7.0"
+version = "0.8.0"
 source = { editable = "packages/pytest-digline" }
 dependencies = [
     { name = "digline" },
