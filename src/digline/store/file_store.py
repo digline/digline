@@ -87,6 +87,7 @@ from digline.core.run import (
     declared_integer,
     declared_number,
     declared_version,
+    has_the_form_of_a_time,
     key_of,
     partial_from_dict,
     partial_to_dict,
@@ -1611,7 +1612,7 @@ class FileResultStore:
                 return refused(f"leg {leg} of {key} cannot be read: {exc}")
             for index, line in enumerate(lines):
                 try:
-                    raw = cast(Mapping[str, object], json.loads(line))
+                    loaded: object = json.loads(line)
                 except (ValueError, TypeError):
                     if index == len(lines) - 1:
                         # The line the kill interrupted. Every leg of a resumed
@@ -1623,7 +1624,22 @@ class FileResultStore:
                         "journal may only be truncated at its last line, which "
                         "is the one a kill interrupted"
                     )
+                # Each refused in the words of a malformed leg, never left to
+                # raise: a record that is not an object, and a leg that does
+                # not begin with its header, before which nothing it records
+                # has a leg to belong to.
+                if not isinstance(loaded, dict):
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line {index + 1}: "
+                        "a record is a JSON object"
+                    )
+                raw = cast(Mapping[str, object], loaded)
                 kind = raw.get("kind")
+                if index == 0 and kind != "header":
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line 1: a leg "
+                        "begins with its header"
+                    )
                 try:
                     if kind == "header":
                         parsed = _header_from_dict(raw)
@@ -2154,6 +2170,13 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
 
 def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
     commit = raw.get("git_commit")
+    # The two times become the resumed run's `created_at` and `resumed_at`:
+    # held to the form digline writes here, where the journal is read, so a
+    # leg that holds anything else is refused as malformed and never reaches
+    # a run. Named and not quoted: the value is the file's.
+    for name in ("created_at", "started_at"):
+        if not has_the_form_of_a_time(str(raw[name])):
+            raise ValueError(f"its header's {name} is not a time")
     return JournalHeader(
         tenant=str(raw["tenant"]),
         environment=str(raw["environment"]),
@@ -2339,8 +2362,10 @@ class FileJournal:
     def leg_ended(self, wall_ms: float) -> None:
         """This leg's time, for a leg that ends and leaves the run unwritten.
         A process killed outright writes none. (ADR 0088 §2)"""
-        # Never after `complete()`: a write would bring the journal back.
-        if self.path.exists():
+        # Never after `complete()`: a write would bring the journal back, and
+        # a handle `complete()` closed takes no write, though its leg may
+        # still be on disk where removing it failed.
+        if not self._handle.closed and self.path.exists():
             self._write({"kind": "ended", "wall_ms": wall_ms})
 
     def complete(self) -> None:

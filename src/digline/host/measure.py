@@ -466,8 +466,9 @@ def _leg_timed(journal: object, started: float) -> Generator[None]:
     except BaseException:
         if isinstance(journal, TimesLeg):
             # A time that cannot be written is not recorded: it never takes the
-            # place of what ended the leg.
-            with suppress(OSError):
+            # place of what ended the leg, whatever the journal raises, a
+            # journal of one's own included.
+            with suppress(Exception):
                 journal.leg_ended((perf_counter() - started) * 1000.0)
         raise
 
