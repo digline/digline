@@ -461,6 +461,63 @@ def test_a_leg_that_ends_after_the_run_is_written_brings_no_journal_back(
     assert store.pending("acme", "demo") == ()
 
 
+def test_what_ended_the_leg_is_what_is_raised_when_its_time_cannot_be_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`complete()` closes the leg's file and then fails to remove it: the
+    error raised is that failure, and not the one a time written to a closed
+    file would raise in its place. (ADR 0088 §2)"""
+    from time import perf_counter
+
+    from digline.host.measure import _leg_timed  # pyright: ignore[reportPrivateUsage]
+
+    store, prepared = launch(tmp_path, a_suite(), Target())
+    journal = store.open_journal(prepared.header)
+
+    def refused(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(Path, "unlink", refused)
+    with pytest.raises(PermissionError) as raised, _leg_timed(journal, perf_counter()):
+        journal.complete()
+    assert raised.value.__context__ is None
+
+
+def test_a_closed_leg_left_on_disk_takes_no_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file `complete()` closed and could not remove: its time is not
+    written, and asking for it raises nothing."""
+    store, prepared = launch(tmp_path, a_suite(), Target())
+    journal = store.open_journal(prepared.header)
+
+    def refused(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(13, "Permission denied", str(self))
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "unlink", refused)
+        with pytest.raises(PermissionError):
+            journal.complete()
+    kept = journal.path.read_bytes()
+    journal.leg_ended(1.0)
+    assert journal.path.read_bytes() == kept
+
+
+def test_a_journal_of_ones_own_that_refuses_the_time_hides_nothing(
+    tmp_path: Path,
+) -> None:
+    from time import perf_counter
+
+    from digline.host.measure import _leg_timed  # pyright: ignore[reportPrivateUsage]
+
+    class Refusing:
+        def leg_ended(self, wall_ms: float) -> None:
+            raise ValueError("no time here")
+
+    with pytest.raises(KeyboardInterrupt), _leg_timed(Refusing(), perf_counter()):
+        raise KeyboardInterrupt
+
+
 @pytest.mark.parametrize(
     ("name", "value"),
     [

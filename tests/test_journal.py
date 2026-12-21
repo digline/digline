@@ -1137,3 +1137,97 @@ def test_a_byte_that_is_not_utf8_keeps_the_codecs_message(tmp_path: Path) -> Non
 
     assert refusal.startswith("leg 1 of "), refusal
     assert "can't decode byte 0xe9" in refusal, refusal
+
+
+# -- a leg that is not one digline wrote ------------------------------------- #
+#
+# Each is refused in the words of a malformed leg, as the line that does not
+# parse is, and never raises: a record before the header, a line that is JSON
+# and not an object, a header whose times are not times.
+
+ENDED = '{"kind": "ended", "wall_ms": 1}'
+
+
+def _unwritten_header(lines: list[str]) -> list[str]:
+    return [ENDED, *lines]
+
+
+def _not_an_object(lines: list[str]) -> list[str]:
+    return [lines[0], "[1]", *lines[1:]]
+
+
+def _started_at_not_a_time(lines: list[str]) -> list[str]:
+    header = json.loads(lines[0])
+    header["started_at"] = "\u001b[2Jnot a time"
+    return [json.dumps(header), *lines[1:]]
+
+
+def _created_at_not_a_time(lines: list[str]) -> list[str]:
+    header = json.loads(lines[0])
+    header["created_at"] = "yesterday"
+    return [json.dumps(header), *lines[1:]]
+
+
+UNWRITTEN = {
+    "a record before the header": (_unwritten_header, "line 1"),
+    "a line that is not an object": (_not_an_object, "line 2"),
+    "started_at that is not a time": (_started_at_not_a_time, "line 1"),
+    "created_at that is not a time": (_created_at_not_a_time, "line 1"),
+}
+
+
+@pytest.mark.parametrize("how", list(UNWRITTEN))
+def test_a_leg_digline_did_not_write_is_refused_as_malformed(
+    tmp_path: Path, how: str
+) -> None:
+    change, where = UNWRITTEN[how]
+    key = killed(tmp_path, a_suite(), Counting(die_at=4))
+    [path] = legs(tmp_path, key)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(change(lines)) + "\n", encoding="utf-8")
+    [pending] = FileResultStore(tmp_path).pending(TENANT, SUITE)
+    assert f"is malformed at {where}" in pending.refusal, pending.refusal
+    assert "\u001b" not in pending.refusal
+
+
+def test_a_second_legs_start_that_is_not_a_time_never_reaches_the_run(
+    tmp_path: Path,
+) -> None:
+    """The time a second leg started is the run's `resumed_at`: held to a
+    time where the journal is read, so the journal is refused and no run
+    carries it to be refused at projection."""
+    key = killed(tmp_path, a_suite(), Counting(die_at=4))
+    [first] = legs(tmp_path, key)
+    lines = first.read_text(encoding="utf-8").splitlines()
+    second = first.with_name(first.name.replace(".1.jsonl", ".2.jsonl"))
+    assert second != first
+    second.write_text(
+        "\n".join(_started_at_not_a_time(lines[:1])) + "\n", encoding="utf-8"
+    )
+    [pending] = FileResultStore(tmp_path).pending(TENANT, SUITE)
+    assert "leg 2" in pending.refusal and "is malformed at line 1" in pending.refusal
+    assert pending.resumed_at == ()
+
+
+@pytest.mark.parametrize("how", list(UNWRITTEN))
+def test_the_command_refuses_it_as_it_refuses_every_journal_and_raises_nothing(
+    tmp_path: Path, how: str
+) -> None:
+    """`digline run --resume` over such a leg: the sentence of a malformed
+    journal and the exit code of the other refusals, where it used to end in
+    a traceback. The leg stays on disk, as every refused journal does."""
+    from tests.test_schema_train_27 import interrupted
+
+    from digline.cli.main import EXIT_USAGE
+
+    change, where = UNWRITTEN[how]
+    root = tmp_path / "project"
+    journal = interrupted(None, root)
+    lines = journal.read_text(encoding="utf-8").splitlines()
+    journal.write_text("\n".join(change(lines)) + "\n", encoding="utf-8")
+    kept = journal.read_bytes()
+    refused = cli(root, "run", "--suite", "suite.py", "--resume")
+    assert refused.returncode == EXIT_USAGE, refused.stdout + refused.stderr
+    assert f"is malformed at {where}" in refused.stderr, refused.stderr
+    assert "Traceback" not in refused.stderr, refused.stderr
+    assert journal.read_bytes() == kept

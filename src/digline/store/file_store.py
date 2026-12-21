@@ -47,7 +47,6 @@ import math
 import os
 import re
 import secrets
-import tempfile
 import threading
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
@@ -88,6 +87,7 @@ from digline.core.run import (
     declared_integer,
     declared_number,
     declared_version,
+    has_the_form_of_a_time,
     key_of,
     partial_from_dict,
     partial_to_dict,
@@ -99,6 +99,7 @@ from digline.core.run import (
 )
 from digline.core.stability import reviewed_stability
 from digline.core.types import Cause
+from digline.store.atomic import write_whole
 from digline.store.deletion import refusal_for_a_promoted_run
 from digline.store.promotion import (
     accepted_at_promotion,
@@ -329,16 +330,7 @@ def write_atomic(path: Path, payload: str) -> None:
     Public to the store's own modules, not exported: `migrate` rewrites runs
     and baselines in place and goes through here too (#668)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    write_whole(path, payload, mode=0o600, durable=True)
 
 
 #: The errors that mean a path is not there, as `Path.exists` read them on 3.12
@@ -667,15 +659,15 @@ class FileResultStore:
     def ensure_layout(self, tenant: str) -> None:
         """Create the structure for one perimeter and the shared `.gitignore`
         and `.gitattributes`. Idempotent, and it overwrites neither file when the
-        user has one."""
+        user has one. A link at either name is refused, and nothing is written
+        through it."""
         self.baselines_dir(tenant).mkdir(parents=True, exist_ok=True)
         self.runs_dir(tenant).mkdir(parents=True, exist_ok=True)
-        gitignore = self.root / ".gitignore"
-        if not gitignore.exists():
-            gitignore.write_text(_GITIGNORE, encoding="utf-8")
-        gitattributes = self.root / ".gitattributes"
-        if not gitattributes.exists():
-            gitattributes.write_text(_GITATTRIBUTES, encoding="utf-8")
+        for name, text in (
+            (".gitignore", _GITIGNORE),
+            (".gitattributes", _GITATTRIBUTES),
+        ):
+            _ensure_file(self.root / name, text)
 
     def baseline_path(self, tenant: str, suite: str) -> Path:
         return joined_inside(
@@ -1490,17 +1482,34 @@ class FileResultStore:
             )
         self.ensure_layout(tenant)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path = self._inside(path, "register")
-        joined = _exists(path) and path.stat().st_size > 0
+        # Checked resolved, and opened by its own name with `O_NOFOLLOW`: a
+        # directory above it may be a link (a store kept on another volume),
+        # the register itself not, even one that stays in the store, through
+        # which a line would land in another of the store's files.
+        inside = self._inside(path, "register")
+        joined = _exists(inside) and inside.stat().st_size > 0
         if joined:
-            joined = not path.read_bytes().endswith(b"\n")
+            joined = not inside.read_bytes().endswith(b"\n")
         line = json.dumps(
             _entry_to_dict(entry),
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
         )
-        descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        try:
+            descriptor = os.open(
+                path,
+                os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                0o644,
+            )
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise RegisterRefusedError(
+                    f"{path} is a link, where digline keeps the register "
+                    "itself: replace it with the file, or remove it. Nothing "
+                    "was written"
+                ) from None
+            raise
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(("\n" if joined else "") + line + "\n")
             handle.flush()
@@ -1620,7 +1629,7 @@ class FileResultStore:
                 return refused(f"leg {leg} of {key} cannot be read: {exc}")
             for index, line in enumerate(lines):
                 try:
-                    raw = cast(Mapping[str, object], json.loads(line))
+                    loaded: object = json.loads(line)
                 except (ValueError, TypeError):
                     if index == len(lines) - 1:
                         # The line the kill interrupted. Every leg of a resumed
@@ -1632,7 +1641,22 @@ class FileResultStore:
                         "journal may only be truncated at its last line, which "
                         "is the one a kill interrupted"
                     )
+                # Each refused in the words of a malformed leg, never left to
+                # raise: a record that is not an object, and a leg that does
+                # not begin with its header, before which nothing it records
+                # has a leg to belong to.
+                if not isinstance(loaded, dict):
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line {index + 1}: "
+                        "a record is a JSON object"
+                    )
+                raw = cast(Mapping[str, object], loaded)
                 kind = raw.get("kind")
+                if index == 0 and kind != "header":
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line 1: a leg "
+                        "begins with its header"
+                    )
                 try:
                     if kind == "header":
                         parsed = _header_from_dict(raw)
@@ -2161,8 +2185,50 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
     }
 
 
+def _ensure_file(path: Path, text: str) -> None:
+    """`text` at `path` where nothing stands there, and nothing where a file
+    does. Created exclusively, `O_CREAT | O_EXCL`, which fails on any entry at
+    the name, a link included, dangling or not, and never follows one: an
+    entry that is a link is refused by name, the file it names left as it is,
+    rather than read as *the user has one*.
+
+    Not through `write_whole`, which would put the file in place by a hard
+    link where it must not write over one, and a store on a filesystem with
+    none must still be laid out. The file is a few lines, written once."""
+    if path.is_symlink():
+        raise PathRefusedError(
+            f"{path} is a link, where digline keeps a file of its own: replace "
+            "it with the file, or remove it. Nothing was written"
+        )
+    if path.exists():
+        return
+    try:
+        descriptor = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o666,
+        )
+    except FileExistsError:
+        if path.is_symlink():
+            raise PathRefusedError(
+                f"{path} is a link, where digline keeps a file of its own: "
+                "replace it with the file, or remove it. Nothing was written"
+            ) from None
+        # Made by another process between the two looks: theirs stands.
+        return
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
     commit = raw.get("git_commit")
+    # The two times become the resumed run's `created_at` and `resumed_at`:
+    # held to the form digline writes here, where the journal is read, so a
+    # leg that holds anything else is refused as malformed and never reaches
+    # a run. Named and not quoted: the value is the file's.
+    for name in ("created_at", "started_at"):
+        if not has_the_form_of_a_time(str(raw[name])):
+            raise ValueError(f"its header's {name} is not a time")
     return JournalHeader(
         tenant=str(raw["tenant"]),
         environment=str(raw["environment"]),
@@ -2348,8 +2414,10 @@ class FileJournal:
     def leg_ended(self, wall_ms: float) -> None:
         """This leg's time, for a leg that ends and leaves the run unwritten.
         A process killed outright writes none. (ADR 0088 §2)"""
-        # Never after `complete()`: a write would bring the journal back.
-        if self.path.exists():
+        # Never after `complete()`: a write would bring the journal back, and
+        # a handle `complete()` closed takes no write, though its leg may
+        # still be on disk where removing it failed.
+        if not self._handle.closed and self.path.exists():
             self._write({"kind": "ended", "wall_ms": wall_ms})
 
     def complete(self) -> None:
@@ -2478,17 +2546,11 @@ class RecordingWriter:
             + "\n"
         )
         path = self._next_path(checked_name(recording.source_tenant, "tenant"))
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
         try:
             # Closed, which flushes it, and never `fsync`ed: see the class.
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-            try:
-                os.link(tmp, path)
-            except FileExistsError:
-                raise RecordingRefusedError(
-                    f"{path} already exists: a recording is never written over another"
-                ) from None
-        finally:
-            Path(tmp).unlink(missing_ok=True)
+            write_whole(path, payload, mode=0o600, over=False)
+        except FileExistsError:
+            raise RecordingRefusedError(
+                f"{path} already exists: a recording is never written over another"
+            ) from None
         return path

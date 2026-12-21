@@ -40,7 +40,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import threading
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -53,15 +52,17 @@ from digline.core import HasConfig
 from digline.core.refused import RefusedError, Written
 from digline.core.run import ProposalMeasured
 from digline.core.suggest import DIGEST_CHARS, Proposed, check_name, params_digest
+from digline.host.errors import UsageError
 from digline.host.toml_suite import (
     AGGREGATES,
     PROPOSAL,
     SuiteJudge,
     check_of,
     judges_in,
-    read_toml,
+    toml_of,
 )
 from digline.run import Suite
+from digline.store.atomic import write_whole
 
 __all__ = [
     "MODEL_TO_CHOOSE",
@@ -136,6 +137,10 @@ def _first(target: Path) -> tuple[str, str | None] | None:
             first = handle.readline()
     except OSError:
         return None
+    return _first_of(first)
+
+
+def _first_of(first: str) -> tuple[str, str | None] | None:
     found = _FIRST_LINE.match(first)
     if found is None:
         return None
@@ -257,11 +262,28 @@ class _Block:
 def read_proposal(path: Path) -> ProposalFile:
     """The proposal at `path`, its values read by `read_toml` and what the
     comments say of them read from the text. Writes nothing; a refusal of
-    `read_toml` (not UTF-8, not TOML) is a `UsageError` that locates it."""
-    document = read_toml(path)
-    text = path.read_text(encoding="utf-8")
-    first = _first(path)
+    `read_toml` (not UTF-8, not TOML) is a `UsageError` that locates it.
+
+    **The file is read once**, and its values, its comments and its digest
+    all come from those bytes: a file replaced while it is read gives one
+    proposal or the other, never the values of one under the digest of the
+    other. (ADR 0081 §8, §9)"""
+    return _proposal_of(path, _bytes_of(path))[0]
+
+
+def _bytes_of(path: Path) -> bytes:
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise UsageError(Written.of(exc, f"cannot read {path}: ", named=False)) from exc
+
+
+def _proposal_of(path: Path, raw: bytes) -> tuple[ProposalFile, Mapping[str, object]]:
+    """The proposal `raw` holds, read from `path`, and its TOML document."""
+    document = toml_of(raw, path)
+    text = raw.decode("utf-8")
     lines = text.splitlines()
+    first = _first_of(lines[0] if lines else "")
 
     header: list[str] = []
     notes: list[str] = []
@@ -350,8 +372,8 @@ def read_proposal(path: Path) -> ProposalFile:
         counterexample=counterexample,
         calibration=calibration,
         unread=tuple(unread),
-        digest=_file_digest(path.read_bytes()),
-    )
+        digest=_file_digest(raw),
+    ), document
 
 
 def _file_digest(raw: bytes) -> str:
@@ -467,20 +489,21 @@ def change_numbers(
     number its check would refuse, and a line this cannot place, as after an
     edit by hand: the text written is read back first, and it has to differ
     from the file in those numbers and in nothing else. (ADR 0081 §8)
+
+    A refusal writes nothing, and its message does not say so: the page that
+    shows it says it once, before the reason.
     """
     with _WRITING:
         if path.is_symlink():
             raise RefusedError(
-                f"{path} is a link: the file it names is edited where it is, "
-                "and nothing was written"
+                f"{path} is a link: the file it names is edited where it is"
             )
-        raw = path.read_bytes()
+        raw = _bytes_of(path)
         if _file_digest(raw) != drawn:
             raise RefusedError(
-                f"{path.name} changed since this page read it: read it again, "
-                "and nothing was written"
+                f"{path.name} changed since this page read it: read it again"
             )
-        found = read_proposal(path)
+        found, document = _proposal_of(path, raw)
         block = _numbered(found, check)
         standing = {param.key: param.value for param in block.numbers}
         wanted: dict[str, int | float] = {}
@@ -496,7 +519,6 @@ def change_numbers(
         if not wanted:
             raise RefusedError("no number differs from the file's: nothing to write")
         before = raw.decode("utf-8")
-        document = tomllib.loads(before)
         expected = _with_numbers(document, check, wanted)
         entry = expected["assertions"][check - 1]
         # Built before anything is written, so a number the check refuses is
@@ -510,16 +532,9 @@ def change_numbers(
         if text is None or not same:
             raise RefusedError(
                 f"{path.name}: the line of a number of check {check} is not the "
-                "form digline suggest writes, so it is edited by hand. Nothing "
-                "was written"
+                "form digline suggest writes, so it is edited by hand"
             )
-        temporary = path.with_name(f".{path.name}.{os.getpid()}")
-        try:
-            temporary.write_bytes(text.encode("utf-8"))
-            shutil.copymode(path, temporary)
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        write_whole(path, text, keep_mode=True)
         return tuple(wanted)
 
 
@@ -665,9 +680,8 @@ def proposed_suite(
     mark = chosen.partial_of
     if mark is None:
         raise RefusedError("a proposal is measured as a partial measurement")
-    raw = path.read_bytes()
-    found = read_proposal(path)
-    if _file_digest(raw) != drawn or found.digest != drawn:
+    found, document = _proposal_of(path, _bytes_of(path))
+    if found.digest != drawn:
         raise RefusedError(
             f"{path.name} changed since it was read, so the checks measured would "
             "not be the ones chosen. Nothing was called"
@@ -686,7 +700,7 @@ def proposed_suite(
             )
     if not checks:
         raise RefusedError("choose the checks to measure: none was chosen")
-    entries = cast("list[Mapping[str, object]]", read_toml(path)["assertions"])
+    entries = cast("list[Mapping[str, object]]", document["assertions"])
     blocks = [_numbered(found, number) for number in sorted(set(checks))]
     built: list[Any] = []
     for number in sorted(set(checks)):
