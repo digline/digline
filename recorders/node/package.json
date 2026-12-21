@@ -7,10 +7,10 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.20.0",
-    "@aws-sdk/client-bedrock-runtime": "3.1189.0",
+    "@anthropic-ai/sdk": "1.22.0",
+    "@aws-sdk/client-bedrock-runtime": "3.1193.0",
     "@smithy/node-http-handler": "4.14.2",
-    "openai": "7.72.0"
+    "openai": "7.77.0"
   },
   "scripts": {
     "test": "node --test 'test/*.test.mjs' page.test.mjs"
