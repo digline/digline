@@ -1,11 +1,10 @@
-"""A resumed run does not say every judge call was seen. (#1208)
+"""A resumed run's judges' line holds every leg's calls, and so do the ceilings.
+(#1208, ADR 0085 §3)
 
-The journal carries each case's target bill and not its judges', so a resumed
-run's judges' line holds its last leg's calls only. It used to say
-`every_call_seen: true` all the same. Now the line says it is a lower bound,
-`digline run` says why, and the report gives the figure as a lower bound: a
-run document records no resume, so the report can say the calls were not all
-seen and not that a resume is the reason.
+The journal carries each case's judges' bill beside its target's. Before, it
+carried the target's alone, so a resumed run's judges' line held its last leg's
+calls, `--max-cost` did not see what the earlier legs' judges were paid, and a
+series' sum saw nothing of a run that did not finish.
 
 Each store here is written by a real `digline run`, with a target and a judge
 that are local classes: no provider and no model is called. The judge prices
@@ -21,10 +20,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests._helpers import stamp_journal_format
 
+from digline.host import series_spent
 from digline.report import render_run_html
 from digline.store import FileResultStore
 from digline.wire import RESUMED_JUDGES
+from digline.wire.series import Series, series_said
 
 SUITE_PY = """\
 import json
@@ -109,23 +111,21 @@ def resumed(root: Path, *, judged: bool = True) -> tuple[dict[str, object], str]
     return document, finished.stderr
 
 
-def test_a_resumed_runs_judge_line_is_not_said_to_be_whole(repo: Path) -> None:
+def test_a_resumed_runs_judge_line_is_every_legs(repo: Path) -> None:
     document, said = resumed(repo)
     usage = document["usage"]
     assert isinstance(usage, dict)
-    # Three judge calls were made; the line holds the last leg's one.
-    assert usage["judge"]["calls"] == 1
-    assert usage["judge"]["every_call_seen"] is False
-    # The target's line is restated across legs, as before.
-    assert usage["target"]["calls"] == 3
-    assert usage["target"]["every_call_seen"] is True
-    assert "judge: at least 1 call, not every call seen" in said
-    assert f"digline: {RESUMED_JUDGES}" in said.splitlines()
+    # Three judge calls were made, two of them before the resume.
+    assert (usage["judge"]["calls"], usage["judge"]["every_call_seen"]) == (3, True)
+    assert usage["judge"]["spent_usd"] == pytest.approx(0.03)
+    assert (usage["target"]["calls"], usage["target"]["every_call_seen"]) == (3, True)
+    assert RESUMED_JUDGES not in said
+    assert "not every call seen" not in said
 
     store = FileResultStore(repo)
     (ref,) = store.scan_runs("acme", "bill").runs
     page = render_run_html(store.read_run(ref), locale="en")
-    assert "judge at least 0.01 USD: not every call was seen" in page
+    assert "judge 0.03 USD" in page
 
 
 def test_a_run_that_was_not_resumed_keeps_its_whole_judge_line(repo: Path) -> None:
@@ -153,14 +153,12 @@ def test_a_resumed_run_with_no_judged_check_says_nothing_of_judges(
     assert RESUMED_JUDGES not in said
 
 
-def test_a_judge_line_whose_completeness_was_not_recorded_is_a_lower_bound(
+def test_a_judge_call_that_raised_before_the_resume_is_still_missing(
     repo: Path,
 ) -> None:
     """A first leg whose judge raised on every case, and a resume whose judge
-    answers: the reused cases show no judge answering, so whether the earlier
-    leg's judge calls were all seen is not recorded, and the line says so.
-    The report printed its figure as the whole; it is a lower bound, with that
-    reason, the counterpart of *not every call was seen*."""
+    answers: the calls that raised are on no line, the journal says so, and the
+    line is a lower bound."""
     stopped = run(repo, "--json", "--max-cost", "0.03", down=True)
     assert stopped.returncode == 2, stopped.stderr
     key = json.loads(stopped.stdout)["journal"]
@@ -171,18 +169,135 @@ def test_a_judge_line_whose_completeness_was_not_recorded_is_a_lower_bound(
     (ref,) = store.scan_runs("acme", "bill").runs
     usage = store.read_run(ref).usage
     assert usage is not None
-    assert usage.judge.calls == 3
-    assert usage.judge.every_call_seen is None
-    assert usage.judge.every_cost_known is True
-    assert "judge: at least 3 calls, completeness not recorded" in finished.stderr
+    assert (usage.judge.calls, usage.judge.every_call_seen) == (3, False)
+    assert "judge: at least 3 calls, not every call seen" in finished.stderr
 
-    run_page = store.read_run(ref)
-    english = render_run_html(run_page, locale="en")
-    assert (
-        "judge at least 0.03 USD: whether every call was seen was not recorded"
-        in english
+
+def test_the_ceiling_of_a_resumed_run_counts_what_its_judges_were_paid(
+    repo: Path,
+) -> None:
+    """Two cases cost 0.06, 0.02 of it the judge's. Resumed under 0.08, the third
+    brings the run to 0.09 and stops it; counting the target's part alone it
+    would have ended at 0.07 and never known."""
+    stopped = run(repo, "--json", "--max-cost", "0.03")
+    key = json.loads(stopped.stdout)["journal"]
+    again = run(repo, "--json", "--resume", key, "--max-cost", "0.05")
+    assert again.returncode == 2, again.stderr
+    document = json.loads(again.stdout)
+    assert document["spent_usd"] == pytest.approx(0.09)
+
+
+# -- a series, and the run that did not finish ------------------------------- #
+
+
+def spent(root: Path) -> Series:
+    return series_spent(FileResultStore(root), "acme", "bill", "s")
+
+
+def test_a_series_counts_the_run_that_did_not_finish_once(repo: Path) -> None:
+    """While it is unfinished from its journal, and from its document once it is
+    written: never both, and never neither."""
+    stopped = run(repo, "--json", "--series", "s", "--max-cost", "0.05")
+    key = json.loads(stopped.stdout)["journal"]
+    found = spent(repo)
+    assert (found.runs, found.unfinished, found.unfinished_counted) == (0, 1, 1)
+    assert found.usd == pytest.approx(0.06)
+    assert found.every_cost_known is True
+
+    # Resumed with no series named, it stays in the one it started in.
+    finished = run(repo, "--resume", key)
+    assert finished.returncode == 0, finished.stderr
+    found = spent(repo)
+    assert (found.runs, found.unfinished, found.unfinished_counted) == (1, 0, 0)
+    assert found.usd == pytest.approx(0.09)
+
+
+def test_a_run_of_another_series_or_of_none_is_not_in_the_sum(repo: Path) -> None:
+    for named in (("--series", "other"), ()):
+        assert run(repo, *named, "--max-cost", "0.05").returncode == 2
+    found = spent(repo)
+    assert (found.unfinished, found.unfinished_counted) == (2, 0)
+    assert found.usd == 0.0
+    assert "did not finish" not in series_said(found, "en")
+
+
+def test_the_ceiling_of_a_series_counts_the_run_that_did_not_finish(
+    repo: Path,
+) -> None:
+    """The last open half of #1208: a run stopped at 0.06, then a run in the same
+    series with a ceiling of 0.05, refused before its first call."""
+    assert run(repo, "--series", "s", "--max-cost", "0.05").returncode == 2
+    refused = run(repo, "--series", "s", "--max-cost-series", "0.05")
+    assert refused.returncode == 64, refused.stderr
+    assert "0.0600 USD over 1 run" in refused.stderr
+    assert "is counted on the cases it recorded" in refused.stderr
+
+
+def test_a_resume_under_the_series_ceiling_does_not_count_itself_twice(
+    repo: Path,
+) -> None:
+    """0.06 spent, all of it this run's: under a series ceiling of 0.10 the run
+    may reach 0.10 whole, and it ends at 0.09. Held to the 0.04 the series has
+    left it would have stopped at once, over money it had already counted."""
+    stopped = run(repo, "--json", "--series", "s", "--max-cost", "0.05")
+    key = json.loads(stopped.stdout)["journal"]
+    finished = run(repo, "--resume", key, "--max-cost-series", "0.10")
+    assert finished.returncode == 0, finished.stderr
+    assert "with the 0.0600 USD it spent before the resume" in finished.stderr
+    assert spent(repo).usd == pytest.approx(0.09)
+
+
+def test_a_run_moved_into_a_series_brings_its_whole_bill(repo: Path) -> None:
+    """0.06 spent in another series, then resumed into `s` under 0.08: what it
+    spent is in no sum of `s`, so nothing is added back and the run may reach
+    0.08 whole, not 0.14. Its last case takes it to 0.09 and it is stopped or
+    written there, with the ceiling named as it is."""
+    stopped = run(repo, "--json", "--series", "other", "--max-cost", "0.05")
+    key = json.loads(stopped.stdout)["journal"]
+    done = run(repo, "--resume", key, "--series", "s", "--max-cost-series", "0.08")
+    assert "which leaves 0.0800 USD" in done.stderr
+    assert "spent before the resume" not in done.stderr
+
+
+def test_a_journal_that_cannot_be_read_is_said_and_never_resumed_into(
+    repo: Path,
+) -> None:
+    """Written by 1.10 or before: what it spent and for which series is not
+    known, so it is in no sum and the sentence says so. And a plain `run` names
+    what can finish it, where it used to offer a `--resume` that is refused."""
+    stopped = run(repo, "--json", "--series", "s", "--max-cost", "0.05")
+    key = json.loads(stopped.stdout)["journal"]
+    stamp_journal_format(repo, "acme", "bill", key, 4)
+    found = spent(repo)
+    assert (found.unfinished, found.unfinished_counted) == (1, 0)
+    assert (found.unfinished_unread, found.usd) == (1, 0.0)
+    assert "left a journal this digline cannot read, and is not counted" in (
+        series_said(found, "en")
     )
-    assert "judge 0.03 USD" not in english
-    assert "non è registrato se ogni chiamata sia stata vista" in render_run_html(
-        run_page, locale="it"
-    )
+
+    plain = run(repo)
+    assert plain.returncode == 0, plain.stderr
+    assert "journal format 4" in plain.stderr
+    assert "Finish this run with digline" in plain.stderr
+    assert f"--resume {key}" not in plain.stderr
+    assert "Finish it with" not in plain.stderr
+
+
+# -- how far past its ceiling a run can go ----------------------------------- #
+
+
+def test_a_stopped_run_goes_past_its_ceiling_by_less_than_one_case(
+    repo: Path,
+) -> None:
+    """The ceiling is read between two cases, so what it can miss is one case's
+    calls, the target's and the judge's: here 0.03. Over every ceiling between
+    one case and three, with the judge's calls counted as the run goes and again
+    after a resume."""
+    worst = 0.0
+    for cents in (1, 2, 3, 4, 5):
+        ceiling = cents / 100 + 0.001
+        stopped = run(repo, "--json", "--max-cost", f"{ceiling}")
+        assert stopped.returncode == 2, stopped.stderr
+        worst = max(worst, json.loads(stopped.stdout)["spent_usd"] - ceiling)
+    assert 0.0 < worst < 0.03
+    assert worst == pytest.approx(0.029)

@@ -416,6 +416,9 @@ class JudgeBase(ABC):
         self.calls = 0
         self.spent_usd = 0.0
         self.latency_ms = 0.0
+        #: Each answered call's time, in order: `latency_ms` is their sum. A run
+        #: reads the ones a case added. (ADR 0088 §2)
+        self.call_ms: list[float] = []
         #: The calls that raised, which `calls` leaves out by the rule below.
         #: Monotone like the rest. Counted so a run's judge line can say a call
         #: is missing from it: left out and unsaid, it is the undercount that
@@ -557,6 +560,7 @@ class JudgeBase(ABC):
         elapsed_ms = (perf_counter() - started) * 1000.0
         self.calls += 1
         self.latency_ms += elapsed_ms
+        self.call_ms.append(elapsed_ms)
         # Three exclusive readings of a call that answered (ADR 0004 §8.5).
         unpriced = None
         if reply.usage is not None:

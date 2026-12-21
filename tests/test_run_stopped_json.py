@@ -144,8 +144,9 @@ def test_a_series_ceiling_mid_run_and_a_series_already_spent(repo: Path) -> None
     assert spent.returncode == EXIT_USAGE, spent.stderr
     refused = json.loads(spent.stdout)
     assert (refused["reason"], refused["series"]) == ("series_ceiling", "s")
+    # The run that finished and the one the ceiling stopped. (ADR 0085 §3)
     assert (refused["spent_usd"], refused["ceiling_usd"]) == (
-        pytest.approx(0.06),
+        pytest.approx(0.06 + stopped["spent_usd"]),
         0.05,
     )
     # Refused before the first call: it opened no journal of its own.

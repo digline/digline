@@ -56,7 +56,14 @@ def sighting_json(found: Sighting) -> dict[str, object]:
         "sent": list(found.sent),
         "reported": found.reported,
         "absence": found.absence,
+        "reviewed": _reviewed(found.reviewed),
     }
+
+
+def _reviewed(keys: tuple[str, ...] | None) -> list[str] | None:
+    """Empty is *unreviewed* and null is *nothing to say*, so never one for the
+    other. (ADR 0084 §4)"""
+    return None if keys is None else list(keys)
 
 
 def span_json(span: IdentitySpan) -> dict[str, object]:
@@ -66,6 +73,7 @@ def span_json(span: IdentitySpan) -> dict[str, object]:
         "sent": list(span.sent),
         "reported": span.reported,
         "absence": span.absence,
+        "reviewed": _reviewed(span.reviewed),
         "first_seen": span.first_seen,
         "last_seen": span.last_seen,
         "runs": span.runs,
@@ -220,7 +228,14 @@ def log_json(log: IdentityLog) -> dict[str, object]:
             # Added key, `OUTPUT_VERSION` 1. (ADR 0024 §7.5)
             "spread_absence": dict(log.spread_absence),
             "replays": [
-                {"key": r.key, "created_at": r.created_at, "source": r.source}
+                {
+                    "key": r.key,
+                    "created_at": r.created_at,
+                    "source": r.source,
+                    # Null where the source is a run of this suite. Without it
+                    # `source` is looked for in the wrong one. (ADR 0083 §5)
+                    "source_suite": r.source_suite,
+                }
                 for r in log.replays
             ],
             "skipped": {str(version): n for version, n in sorted(log.skipped.items())},

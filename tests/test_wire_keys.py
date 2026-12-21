@@ -57,6 +57,7 @@ from digline.core import (
     Run,
     RunUsage,
     Score,
+    SourceSuite,
     Stability,
     SystemConfig,
     UnpairedCheck,
@@ -69,7 +70,7 @@ from digline.core import (
 )
 from digline.core.declared import Declared, NotPassing
 from digline.core.register import RecordedOutcome
-from digline.core.run import CallTotals, Partial
+from digline.core.run import CallTotals, Partial, ProposalMeasured
 from digline.report import facts, headline
 from digline.report.log import (
     SPREAD_ABSENCES,
@@ -369,6 +370,8 @@ def _run(
         digline_version="0.27.0",
         promoted_at=LATER,
         rejudged_from="2025-12-31T00-00-00-00-00-0123456789abcdef",
+        rejudged_from_suite=SourceSuite("another", ("artifacts",)),
+        answers="captured",
         usage=RunUsage(
             target=CallTotals(
                 calls=3,
@@ -485,7 +488,10 @@ def _log() -> IdentityLog:
                 unread_on_record=1,
             ),
         ),
-        replays=(Replay(key="k", created_at=LATER, source="k0"),),
+        replays=(
+            Replay(key="k", created_at=LATER, source="k0"),
+            Replay(key="k2", created_at=LATER, source="k0", source_suite="another"),
+        ),
         skipped={7: 2},
         unreadable=1,
         refused=1,
@@ -707,7 +713,7 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
             # target, since a re-judge, which these fixtures declare, names no
             # case absent. (ADR 0012 §3, as amended 2026-12-16)
             facts(
-                dataclasses.replace(now, rejudged_from=None),
+                dataclasses.replace(now, rejudged_from=None, rejudged_from_suite=None),
                 comparison,
                 declared=Declared(
                     subject=frozenset(
@@ -911,6 +917,24 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
     ref = RunRef(tenant="acme", suite="qa", key=keys[1])
     plan = CallPlan(cases=4, samples=1, tenant="acme", reused=1)
     yield "run_json", "run", run_json(ref, plan, errored_checks=0)
+    # A round on the reviewed answers says so beside the key of its source.
+    yield (
+        "run_document_json of a round on the reviewed answers",
+        "run_document",
+        run_document(dataclasses.replace(now, rejudged_only="reviewed"), Disclosure()),
+    )
+    # A run whose target declared nothing of its answers carries no key for it.
+    yield (
+        "run_document_json of a target that declares nothing",
+        "run_document",
+        run_document(dataclasses.replace(now, answers=None), Disclosure()),
+    )
+    # A re-judge of this suite's own run: the key that names another is absent.
+    yield (
+        "run_document_json re-judged from its own suite",
+        "run_document",
+        run_document(dataclasses.replace(now, rejudged_from_suite=None), Disclosure()),
+    )
     yield (
         "run_json judged",
         "run",
@@ -931,6 +955,16 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         "run_json with each case's time",
         "run",
         run_json(ref, plan, errored_checks=0, run=_timed()[0]),
+    )
+    yield (
+        "run_json of a target that replays captured answers",
+        "run",
+        run_json(
+            ref,
+            plan,
+            errored_checks=0,
+            run=dataclasses.replace(_timed()[0], answers="captured"),
+        ),
     )
     # Under projection the sentences are withheld one by one, and the key keeps
     # its shape: a list of strings. (ADR 0004 §8.0, item 2)
@@ -955,6 +989,19 @@ def documents() -> Iterator[tuple[str, str, dict[str, object]]]:
         "run_json of a partial measurement",
         "run",
         run_json(ref, plan, errored_checks=0, partial=chosen),
+    )
+    # And one whose checks were a proposal's. (ADR 0081 §10)
+    yield (
+        "run_json of a proposal's checks measured",
+        "run",
+        run_json(
+            ref,
+            plan,
+            errored_checks=0,
+            partial=dataclasses.replace(
+                chosen, proposal=ProposalMeasured("a" * 16, ("b" * 16,))
+            ),
+        ),
     )
     yield (
         "runs_json with a partial measurement",

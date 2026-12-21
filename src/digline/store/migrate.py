@@ -626,6 +626,18 @@ def _add_schema_twenty_six(raw: dict[str, Any]) -> dict[str, Any]:
     return raw
 
 
+def _add_schema_twenty_seven(raw: dict[str, Any]) -> dict[str, Any]:
+    """26 -> 27. The train of ADR 0085, and the step writes nothing for any of
+    its passengers (ADR 0085 §5).
+
+    Every key the train adds is one whose absence says *not recorded*, or *not
+    this case*, and a document before 27 carries none of them. Nothing is
+    written, because a value here would be invented: who reported a
+    configuration, how long a run took, which proposal was measured.
+    """
+    return raw
+
+
 #: from-version -> how to reach the next one, and what the step declares it
 #: does. A version absent from this table is one whose bump was not additive,
 #: and the absence is the whole statement. Every entry declares its nature, and
@@ -672,6 +684,7 @@ _STEPS: Mapping[int, Step] = {
             (_TOLERANCE_ABSENT, _TOLERANCE_NOT_A_NUMBER),
         ),
     ),
+    26: Step(_add_schema_twenty_seven, WritesNothing()),
 }
 
 #: The steps whose default states something that was not true of the run, by

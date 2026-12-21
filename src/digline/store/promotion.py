@@ -48,6 +48,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
+from digline.core.asked import measured_the_system
 from digline.core.calibration import scale_lost
 from digline.core.compare import compare
 from digline.core.declared import (
@@ -180,7 +181,12 @@ def refusals_for(
             PartialMeasurementError(
                 f"run {key} is a partial measurement "
                 f"({partial_cases(run.partial)} × {run.partial.samples} "
-                "samples): a reference is a measurement of the suite. Run the "
+                + (
+                    "samples"
+                    if run.partial.proposal is None
+                    else "samples, of a proposal's checks"
+                )
+                + "): a reference is a measurement of the suite. Run the "
                 "suite"
             )
         )
@@ -211,11 +217,13 @@ def refusals_for(
             )
         )
 
-    if run.rejudged_from is not None:
+    if "rejudged" in measured_the_system(run).facts:
+        other = run.rejudged_from_suite
+        whose = "" if other is None else f", a run of suite {other.suite!r}"
         refusals.append(
             ReplayedRunError(
                 f"run {key} was judged from the recorded answers of "
-                f"{run.rejudged_from}, not from the target. Promoting it would "
+                f"{run.rejudged_from}{whose}, not from the target. Promoting it would "
                 "make a reference out of a measurement the target never took "
                 "part in: its interval is the judge's wobble alone, and every "
                 "ordinary movement of the target would then read as beyond the "
@@ -761,7 +769,9 @@ def refusal_for_unaccepted_pins(
     a lost pin are one fact, since nothing says whether one file became the
     other. The sentence names the set either way.
     """
-    comparison = None if current is None else compare(run, current)
+    # Across kinds too: a reference is replaced by a run of the other kind as by
+    # any, and what is read here is its pins. (ADR 0089 §4)
+    comparison = None if current is None else compare(run, current, across_kinds=True)
     causes = causes_of_two(run, comparison, declared=declared)
     implicated = (
         pins_implicated(comparison)

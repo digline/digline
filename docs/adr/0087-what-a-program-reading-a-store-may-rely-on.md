@@ -177,7 +177,10 @@ and a signal the process does not catch, after which nothing can print.
 
 ## Not decided here
 
-- **What an unfinished run spent, in a series' sum.** `series_spent` adds up
+- **What an unfinished run spent, in a series' sum.** *Built 2026-12-20, on
+  schema train 27 (ADR 0085 §3): `Unfinished` gains `series` and `usage`, and
+  `series_spent` adds them up. What follows is kept as written.* `series_spent`
+  adds up
   finished runs only. A run stopped by `--max-cost` stops after the case that
   crossed it, so a series' ceiling can be passed with nothing saying so. The
   journal records the target's bill of each case, and not the judges': *corrected

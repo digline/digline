@@ -25,6 +25,10 @@
   §4. **§5.1 gains a dated note: the field rides schema train 27**, as
   `SystemConfig.reviewed`. Ten schema bumps, 17 to 26, passed without it. No
   decision moves
+- Noted: 2026-12-20 (P-1974). **§5.1's field is built for schema 27**, as
+  [ADR 0084](0084-not-recorded-and-declared-empty.md) §4 shapes it, and no
+  release carries it yet. §6 stays true of every run written before it, and of
+  a suite that declares nothing: what changed is that its run now says so
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) §2 (the
   payload stays where it is born, the verdict travels);
   [ADR 0005](0005-the-configuration-of-the-system-under-test.md) §2 (the

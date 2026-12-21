@@ -198,6 +198,10 @@ def stamp_journal_format(
         header = json.loads(lines[0])
         header["journal_version"] = version
         body = lines[1:]
+        if version < 5:
+            # No leg below 5 wrote when it ended, and a reader of one refuses a
+            # record whose kind it does not know. (ADR 0088 §2)
+            body = [line for line in body if json.loads(line)["kind"] != "ended"]
         if version < 4:
             body = [json.dumps(_with_tolerances(json.loads(line))) for line in body]
         leg.write_text("\n".join([json.dumps(header), *body]) + "\n", encoding="utf-8")

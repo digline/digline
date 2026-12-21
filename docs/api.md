@@ -22,10 +22,11 @@ motion.
 | `Verdict` `Score` `Status` `Message` | |
 | `Run` `CaseResult` `compare` `redact` `config_hash` | |
 | `case_latency` `TimingSummary` — [each case's time](#each-cases-time-case_latency) | |
+| `Duration` `JudgeTime` — [how long a run took](#how-long-a-run-took-duration-and-judge_time) | |
 | `project` `project_served` `Minter` `TokenKind` `is_token` `ProjectionRefusedError` — [the projection](#the-projection) | |
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
-| `Partial` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
+| `Partial` `ProposalMeasured` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
 | `Declared` `project_declared` `CaseKinds` — [the declaration](#the-declaration-declared-and-project_declared) | |
 | `contradicted` `Contradiction` — [where the judge contradicted a person](#where-the-judge-contradicted-a-person-contradicted) | |
 | `AssertionDelta.false_worse` `FalseWorse` — [how often a check raises a false alarm](#falseworse-what-a-checks-noise-floor-says) | |
@@ -251,10 +252,18 @@ nothing of the system, and exits `2`. A killed one is finished by `run
 --resume`, which rebuilds the selection from the journal and refuses `--case`
 or `--samples` beside it ([ADR 0076](adr/0076-a-partial-measurement.md)).
 
+**Where the checks were a proposal's**, launched from the page
+([`digline view --allow-run`](view.md#a-proposals-numbers-changed-and-measured)),
+`partial` carries one key more, `proposal: {digest, checks}`: the digest of
+`suite.proposed.toml` as it stood, and the `params_digest` of each check
+measured. None of the suite's checks is in that run. The key is absent where
+the checks were the suite's, and from every run written before 1.11.
+
 **From a program**, three names. `Run.partial` is a `Partial`, from
 `digline.core`, or `None` on a run of the suite: `cases` in the suite's
 order, `samples`, `suite_samples` and `suite_config_hash`, the `config_hash`
-of the suite it was derived from. `digline.host.refuse_partial(run,
+of the suite it was derived from; and `proposal`, a `ProposalMeasured` or
+`None`. `digline.host.refuse_partial(run,
 side=…)` is `compare`'s refusal: it returns on a run of the suite and raises
 `UsageError` on a partial measurement, naming `diff`, with `side` the word
 that opens its sentence. `digline.store.PartialMeasurementError` is what a
@@ -764,12 +773,54 @@ else, so a time exists exactly where they do: in a run of a suite that sets
 [`record_responses`](#suiterecord_responses-the-answers-for-judging-them-again),
 in that run's own document. A case whose answers carry no time, a reference
 and a redacted document return `None`, which means *not recorded* and never a
-time of zero. The judge's time is in no document, so it is not in this either.
+time of zero. The judges' time is beside it, on
+[`judge_time`](#how-long-a-run-took-duration-and-judge_time).
 
 The report, the run page and `explain` print the same reading, and
 `digline run --json` and `explain --json` carry it as `case_latency`, one
 entry per case with `target` `null` where it is not recorded. Under
 `--names project` the run's key is absent: a projection carries no answers.
+
+### How long a run took: `duration` and `judge_time`
+
+A run records how long it took, by phase, and how long its judges took on each
+case, whatever the suite records. A reference keeps both, and so do a redacted
+document and a projection: they are numbers
+([ADR 0088](adr/0088-the-judges-time-and-a-runs-duration.md)).
+
+**`Run.duration`** is a `Duration`, in milliseconds, or `None`:
+
+- **`wall_ms`**: from the start of measuring until the run is ready to be
+  written, summed over the legs that recorded one.
+- **`target_ms`**: the calls to the target, each timed around the call. It is
+  not the sum of `Response.latency_ms`, which the target reports and may leave
+  out. A call that raised is in it.
+- **`judges_ms`**: the judges' calls that answered. `None` where a judge of the
+  run kept no time, as one written as a function does.
+- **`legs_timed`**: how many legs recorded their time. There were
+  `len(run.resumed_at) + 1`. Where that is more, `wall_ms` is *at least*, and
+  every reading says so.
+- **`left_out`**: the times that were not a finite, non-negative number.
+
+There is no remainder, and none is derived.
+
+**`CaseResult.judge_time`** is a `JudgeTime`: `samples`, how many judge calls
+were timed, and their `median_ms` and `max_ms`. **`JudgeTime(0)` is a case that
+called no judge**, and it has no median. `None` is *not recorded*, as on every
+document written before 1.11: never read it as a zero.
+
+**`Run.resumed_at`** holds when each leg after the first began: empty on a run
+nobody resumed, and on a run resumed before 1.11, which did not record it.
+
+Neither time is part of a run's equality, and no exit code reads one.
+`compare` prints a line for the judges and one for the run, with both sides.
+Its judges' line gives the median of the cases' medians, because a document
+holds no judge call of its own to take a median over. `explain` and the report
+have a section for each. `compare --json` carries `duration` and `judge_time`,
+each with `now` and `before`; `explain --json` carries them and `resumed_at`.
+
+A judge of your own that keeps a list of its calls' times as `call_ms`, as
+`JudgeBase` does, is timed like the others.
 
 ### The trajectory a function target reports
 
@@ -957,13 +1008,10 @@ a target adds to a step and a run does not record is not here.
 - **One verdict for the case.** It fails where one step broke the rule.
   `Score.metadata` holds `steps_checked`, `steps_not_applicable` and, on a
   failure, `first_failed_step`, the index of the first step that broke it.
-- **Where the rule applied to no step the check passes**, and
-  `steps_checked` is 0. With `must_apply=True` it fails.
-- **`compare` says when a rule stopped applying**: it applied to a step in the
-  reference and to none in the run. The outcome stays `unchanged` and no exit
-  code moves. In `--json`, `rules_stopped_applying` counts them and each row
-  of `--json full` carries `stopped_applying`; in Python,
-  `Comparison.rules_stopped_applying` and `AssertionDelta.stopped_applying`.
+- **Where the rule applied to no step the check is
+  [`not_applicable`](#a-check-that-does-not-apply)**, and `steps_checked` is 0.
+  With `must_apply=True` it fails. Before 1.11 it passed, and a run written
+  then is read as this one is.
 - **An error, never a pass**, where the response reports no steps, where `when`
   or `rule` returns something other than a `bool` (a function that forgot its
   `return`), and where a call reported without its tool's name comes before
@@ -1225,16 +1273,12 @@ The totals cross a boundary; the per-call counts on a recorded response do not
   **`None`** where digline cannot know whether a call was made: a judged check
   whose judge is not one `judge_totals` can read, such as a judge written as a
   function, or a `Billable` judge that keeps no `raised_calls`.
-  **A resumed run's judges' line is its last leg's** (#1208). The journal
-  carries each case's target bill and not its judges', so the earlier legs'
-  judge calls are on no line. `every_call_seen` is then `False` where a case
-  reused from an earlier leg holds a judged verdict that is not `error`, and
-  `None` where none does, because a retried case may have asked a judge before
-  it errored. `digline run` says why after the bill, as
-  `digline.wire.RESUMED_JUDGES`. A run document records no resume, so the
-  report says the figure is a lower bound, *at least*, and not why. Schema
-  train 27 carries the judges' bill on each journal record
-  ([ADR 0085](adr/0085-schema-train-27.md) §3).
+  **A resumed run's judges' line holds every leg's calls** (#1208): the journal
+  carries each case's judges' bill beside its target's. A program that calls
+  `execute()` itself with `done` and `spent` passes the third, `earlier`, from
+  `Pending.earlier`. Without it the line is the last leg's, `every_call_seen`
+  is `False` or `None`, and the run records no `duration`. A run resumed by
+  1.10 or before keeps the line it was written with.
 - **`every_cost_known` is `False`** where a call is on the line and its cost is
   not known: a `Response` whose `cost_usd` is `None`, a target that returned
   something that is not a `Response`, and a provider reply whose usage the
@@ -1267,7 +1311,8 @@ is a `RefusedError` whose `done`, `declared`, `spent_usd` and `ceiling_usd`
 are the facts its sentence says; `digline run --max-cost USD` prints it with
 the `--resume` command and exits 2. **It stops after the case that crossed the
 ceiling, never inside it**, so a run can spend more than its ceiling by at
-most one case, that case's target calls and judges together. And how much one
+most one case, that case's target calls and judges together. That holds on a
+resumed run too, where what the earlier legs' judges were paid counts. And how much one
 case costs is not known before it is made: the cost is read from what the
 calls report, and nothing a target or a judge declares bounds it. A ceiling that is not a positive finite
 number is refused before the first call, by
@@ -1300,17 +1345,24 @@ is the string `Run.metadata["series"]`, written by `digline run --series NAME`
 or `--meta series=NAME` and held to the rule a suite's name follows
 (`digline.host.checked_series`). `digline.host.series_spent(store, tenant,
 suite, name)` adds up the suite's finished runs that name it and returns a
-`digline.wire.series.Series`: `name`, `runs`, `usd`, the bills' two lines
-added up, `every_cost_known` as above, and `unfinished`, the runs of the suite
-that were started and never written, which are in no sum because their
-journal records no metadata, and which
-[`unfinished_runs`](#runs-started-and-never-written-unfinished_runs) lists. `digline.host.series_ceiling(store, tenant,
+`digline.wire.series.Series`: `name`, `runs`, how many finished, `usd`, the
+bills' two lines added up, and `every_cost_known` as above. **A run of the
+series that did not finish is in `usd`**, on the cases its journal holds:
+`unfinished_counted` is how many. Resumed and written, it is counted once, as a
+run. `unfinished` is how many runs of the suite, of any series or of none, were
+started and never written, which
+[`unfinished_runs`](#runs-started-and-never-written-unfinished_runs) lists, and
+`unfinished_unread` how many of their journals this digline cannot read: one
+written by 1.10 or before names no series, so it is in no sum, and every
+sentence says so. The sum is at least what was spent: a case that was
+interrupted is on no record. `digline.host.series_ceiling(store, tenant,
 suite, name, ceiling_usd, max_cost)` reads it before the first call and
 returns a `SeriesCeiling`: `spent` is whether the series is at or above the
 ceiling, and `holds` the ceiling the run is given, what is left or `max_cost`
 where that is lower, passed as `execute(max_cost=…)`. `digline where --json`
 and `digline explain --json` carry the series the run they read names as
-`series`, `{name, runs, usd, every_cost_known, unfinished_runs}`, or `null`.
+`series`, `{name, runs, usd, every_cost_known, unfinished_runs,
+unfinished_counted, unfinished_unread}`, or `null`.
 ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 **The series' ceiling is held the same way, and can be passed the same way.**
 The run is given what is left as its `--max-cost`, so it stops after the case
@@ -1574,9 +1626,36 @@ reviewed nothing: `expect_config` without `config_path`, an empty
 
 It is recorded **beside** `config_hash` and never inside it, so adding the key
 costs no re-promotion and a declared model rotation stays comparable (ADR 0030
-§7). What is still owed: the document does not yet record *whether* a
-configuration was reviewed, so a suite that declares nothing is where it always
-was — see ADR 0030 §6.
+§7).
+
+**A run says whether the configuration was reviewed.** `SystemConfig.reviewed`
+holds the keys `expect_config` declared, which the reported configuration
+agreed with. An empty one is *not reviewed*: the suite declared none, and every
+value came from the application. `digline log` and the report say it beside the
+model, and `compare` does not move: a review is not a parameter.
+
+#### Who reported a configuration
+
+`Run.target_config` and `Run.judge_config` are each a `SystemConfig`, and
+`reported` says who said what it holds:
+
+| `reported` | Meaning |
+|---|---|
+| `"declared"` | the target or the judge has a `config`, and this is it. Empty is *declared empty* |
+| `"answer"` | it arrived in the answer, from the application: an `HttpTarget` with `config_path` |
+| `"nothing"` | a target or a judge with no `config` to declare, such as a plain function |
+| `"no_instrument"` | the judge's side only: the suite holds no judged check |
+| absent (`None`) | *not recorded*: a run written before 1.11, or one built by hand |
+
+`reviewed` is present only beside `"answer"`, and absent is *not recorded*. It
+is absent too where no answer brought a configuration. A run written before
+1.11 holds neither, `digline migrate` writes neither, and no reading says *not
+reviewed* of it ([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §3, §4).
+
+A target of your own that learns its `config` from the application's answers
+says so with `config_reviewed`, the `LearnsConfig` protocol: the keys you hold
+the answer to, empty where you hold it to none, or `None` where the target
+declares its configuration itself.
 
 `preflight` asks whether **anything is listening** before the first case, so a
 service that is down fails once with a sentence instead of once per case with a
@@ -1589,16 +1668,17 @@ callable: a target is any `(Case) -> Response`.
 
 ### What a target may also answer
 
-Two optional protocols. A target that has the method is asked; a plain function
-is left alone.
+Each is optional. A target that has the member is asked; a plain function is left
+alone.
 
 | Protocol | Asked by | For |
 |---|---|---|
 | `artifacts() -> Sequence[Path]` | the CLI, on `run` | merged into `Run.artifacts`, so `Suite(artifacts=…)` need not repeat a path the target already knows (ADR 0003). Each path absolute, the one the target read: a relative one is refused, naming the target (ADR 0045 §5) |
 | `preflight(cases) -> None` | `execute()`, once, before the first call | raises naming **every** gap at once |
 | `config -> Mapping[str, ConfigValue]` | `execute()`, before the first call **and after the last** | recorded as `Run.target_config` (ADR 0005). Asked twice so a malformed one fails before the suite is paid for, and a target that can only learn it by answering — `HttpTarget`, or any plugin recording what the provider said answered — still records one |
+| `answers = "captured"` | `execute()`, before the first call | the target reads captured answers back, and the run says it asked the system nothing (ADR 0089). Any other value is refused. A function declares it with `replays_captured(fn)` |
 
-`ProviderTarget` implements all three. `preflight` checks that each case provides
+`ProviderTarget` implements the first three. `preflight` checks that each case provides
 every variable its templates ask for, and that the model has a price — both are
 cheaper to discover before the run than on case thirty-seven with thirty-six
 paid calls behind it. It happens in the driver rather than in `Suite`, so a
@@ -2214,7 +2294,8 @@ Suite(
   not pass, and a rate that rose because a case stopped being judged would be a figure
   improved by doing less. The reason says how many.
 - **Left out, as for `Accuracy`**, and named beside the figure: a suspended case, a
-  canary, a calibration case and a reviewed answer.
+  canary, a calibration case and a reviewed answer. And a case the check
+  [does not apply](#a-check-that-does-not-apply) to, which neither passed nor failed.
 - **The count is `considered`**, with `passed`, `not_passed` and `errored_counted`
   beside it and no matrix cells. A reference counted over another number of cases is
   not compared with it, in either direction: *measured over 12 cases here and 10 in the
@@ -2465,7 +2546,8 @@ class MaxWords(AssertionBase):
         return self._binary(words <= self.limit, f"{words} words (limit {self.limit})")
 ```
 
-`AssertionBase` gives three exits: `_error(reason)`, `_binary(ok, reason)`,
+`AssertionBase` gives four exits: `_error(reason)`,
+`_not_applicable(reason, metadata=...)`, `_binary(ok, reason)` and
 `_graded(value, reason, metadata=...)`, plus `_accept(output)` which applies
 `accepts`. **Threshold and tolerance are excluded from the identity**: they are
 *how* you judge, not *what* you check, so raising a threshold leaves the
@@ -2734,7 +2816,10 @@ note is there so you do not resume a run another process is still paying for
 A program reads the same rows, with the same answer about the process,
 through [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs).
 
-**A resumed run is not marked as one, because there is nothing to mark.** It
+**A resumed run says that it was resumed, and differs in nothing else.** Its
+`resumed_at` holds when each leg after the first began, and its
+[times](#how-long-a-run-took-duration-and-judge_time) are its own. Every other
+key is the one the run would have had with nothing killing it. It
 carries the `created_at` of the run it finishes, writes the file that run was
 going to write, and states nothing that is untrue of either half. That is
 guaranteed by the refusals rather than assumed: a resume is refused, before the
@@ -3406,7 +3491,8 @@ that is not a verdict on the suite.
   `nothing_judged` and `unjudged_cases` both read. A case asked no check,
   as when every check reads a key of `expect` the case does not declare,
   holds no verdict: it is judged, and it is not one that could not be, but
-  a run of such cases only still judged nothing. Before
+  a run of such cases only still judged nothing. So is a case whose every check
+  does not apply, and a run of nothing else judged nothing either. Before
   1.6.0, a `pass` beside an `error` made a case judged for
   `nothing_judged` and unjudged for `unjudged_cases`, so a run whose judge
   was down on every case exited `0` from `digline run` while its headline
@@ -3793,6 +3879,10 @@ for row in unfinished_runs(FileResultStore(project_root), "acme", "support"):
 - **`process`** is what this process can tell of that one, read when the row
   is built. It is the answer the note of `digline run` prints, from
   `digline.host.process_state(pid, host)`.
+- **`series`** is the series the run was launched under, or `None` for none.
+- **`usage`** is what the cases journalled cost, a `RunUsage`: the target's
+  calls and the judges'. A case that was interrupted is on no record, so it is
+  at least what the run spent.
 - **`refusal`** is set for a journal this digline cannot read. Its
   `created_at` is then `None`, and it is still named, because it holds paid
   work.
@@ -3830,7 +3920,7 @@ for as long as `JOURNAL_VERSION` does not move
 - **Whether the run can be resumed.** A resume is refused when the suite, its
   cases, its files or its configuration moved since the run started, and only
   `digline run --resume`, through `prepare`, asks that.
-- **What the run spent, or which cases are done.** It gives the count.
+- **Which cases are done.** It gives the count.
 - **A journal whose run file was written.** That run is finished, so it is
   left out here. `digline run` removes such a journal and says so.
 - **Why a journal is empty.** A run killed before its first case was
@@ -4287,10 +4377,97 @@ builds those values catches `ValueError`, as before.
 `NOT_REFUSALS` is exported beside it and is not documented. It is the other
 half of the classification's bookkeeping and stays internal.
 
+## A run re-judged from another suite's answers
+
+`Run.rejudged_from` is the key of the run whose recorded answers a re-judge
+judged. From schema 27 that run may be one of another suite of the same tenant,
+and then `Run.rejudged_from_suite` says which, a `SourceSuite`:
+
+| Field | What it holds |
+|---|---|
+| `suite` | the other suite's name |
+| `verified` | what both sides recorded and was compared equal: `artifacts`, the files under test, and `target_config`, the target's configuration. What is not here is the word of whoever ran `rejudge --from-suite` |
+
+`None`, an absent key in the document, is a run of the document's own suite.
+That is every re-judge without `--from-suite` and every document written before
+schema 27, which `digline migrate` leaves without the key.
+
+**A program that reads `rejudged_from` alone sees a key and looks for it in the
+wrong suite.** It still knows that the target was not asked, which is what the
+key is there to say. But resolved in the document's own suite, that key usually
+names nothing, and the read is a *run not found*. It can also name **another
+run**: a key is a time and a `config_hash`, neither holds the suite's name, and
+two suites with the same checks can each hold a run under one key. So read the
+two together:
+
+```python
+from digline.store import RunRef
+
+
+def source_of(run):
+    """The run these answers were recorded in, or `None` for one that measured."""
+    if run.rejudged_from is None:
+        return None
+    other = run.rejudged_from_suite
+    suite = run.suite if other is None else other.suite
+    return RunRef(tenant=run.tenant, suite=suite, key=run.rejudged_from)
+```
+
+In code, `rejudge(suite, source, key=…, from_suite=…)` takes the `SourceSuite`,
+which `source_identity(source, target_config=…, artifacts=…)` returns or refuses
+with a `ReplayError`. Without it, a run of another suite is refused. The
+command, and what it checks, are in
+[`rejudge`](rejudge.md#another-suites-answers-from-suite)
+([ADR 0083](adr/0083-rejudging-another-suites-recorded-answers.md)).
+
+## Whether a run measured the system
+
+A run can judge answers that nobody asked the system for. `measured_the_system`
+in `digline.core` says whether this one did, and every reading of digline's asks
+it there. A tool that shows runs, or schedules them to watch a system, asks it
+too:
+
+```python
+from digline.core import Run, measured_the_system
+
+
+def watched(run: Run) -> str:
+    found = measured_the_system(run)
+    if found:
+        return "the system was asked"
+    return "only the judging was measured: " + ", ".join(found.facts)
+```
+
+The answer is true where the run asked the system, on at least one case. Where
+it did not, `facts` names each thing the run records that says so:
+
+| Fact | What the run records | Its `answers_from` |
+|---|---|---|
+| `rejudged` | `rejudged_from`: a stored run's answers, judged again | that run's |
+| `reviewed_round` | `rejudged_only: "reviewed"`: a round on the reviewed answers alone, always beside `rejudged` | that run's reviewed answers |
+| `captured` | `answers: "captured"`: the target declared that it reads answers back | `before_the_run` |
+| `no_case_asked` | every case is a reviewed answer or a calibration case | `before_the_run` |
+
+`answers_from` is the run's **kind**, `system` or `before_the_run`, and
+`compare` pairs two runs of one kind. A re-judge is of the kind of the run it
+replays, so it still compares with the reference that run compares with.
+
+`unpairable(run, reference)` says whether `compare()` would refuse the two, and
+why: `reviewed_round`, `run_before` (the run's answers were given before it, the
+reference asked the system), `reference_before` (the other way round), or `None`.
+`compare()` raises `UnpairableRunError`, in `REFUSALS`, with a sentence that says
+which and what to do.
+
+**What it cannot say.** A target that reads captured answers back and does not
+declare it writes a run this answers *yes* of. On a run written before 1.11,
+`captured` and `reviewed_round` were not recorded and are never reported;
+`rejudged` and `no_case_asked` were, and are
+([ADR 0089](adr/0089-a-target-that-declares-it-replays-captured-answers.md)).
+
 ## What `--json` promises
 
 `digline compare --json` and `digline run --json` print an object whose first
-key is `output_version`, currently `8`. It is bumped when the shape changes and
+key is `output_version`, currently `9`. It is bumped when the shape changes and
 is **not** `SCHEMA_VERSION`: that one versions documents already on disk and
 comes with migrations, because a run file written last month must still be
 readable. This one versions what a pipeline parses on stdout today, where
@@ -4306,6 +4483,40 @@ otherwise go on parsing it and be wrong in silence, with the version unchanged.
 boolean whose meaning moves is a bump as well. The version does not cover a
 word in a vocabulary changing, such as an outcome or a kind a consumer matches
 on: the value is still a string.
+
+**Version 9 comes with a third outcome**, a check that
+[does not apply](#a-check-that-does-not-apply) to its case, and changes what
+existing keys hold because of it. No key is renamed or removed.
+- `status` in a run document may be `not_applicable`, and its `score` is then
+  `null`. Under 8 a `null` score was always an `error`;
+- `outcome` on a delta of which one side does not apply is `unchanged`, with
+  `delta` `null`, or `regressed` where the check started applying and fails;
+- `stopped_applying`, and `rules_stopped_applying` on the headline, are read
+  from that outcome. They are true for any check, and for one that failed in
+  the reference as for one that passed. Under 8 they read an `EachStep`'s pass
+  alone;
+- an aggregate's `considered`, and the rate over it, leave out the cases the
+  check did not apply to. Under 8 an `EachStep` that applied to no step was
+  counted as passed.
+
+It adds `started_applying` and `rules_started_applying`, the inverse, and
+`not_applicable` on a check's agreement row in `explain --json` and on `diff
+--json`'s `counts`
+([ADR 0092](adr/0092-not-applicable-a-third-outcome.md) §8).
+
+It also adds [who reported a configuration](#who-reported-a-configuration):
+`reported` and `reviewed` on each configuration of a run document, and
+`reviewed` on `log --json`'s sightings and spans. `null` is *not recorded*, and
+an empty `reviewed` is *not reviewed*. `absence` there may be `no_instrument`, a
+suite with no judge, which read `declared_nothing`.
+
+**`rejudged_from` may name a run of another suite**, and that is a change in
+what the key holds. Under 8 it always named a run of the document's own suite.
+Where `rejudged_from_suite` is beside it, the key is of the suite named there
+([below](#a-run-re-judged-from-another-suites-answers)). It adds
+`rejudged_from_suite` to a run document, `{suite, verified}`, and to `compare
+--json`, the suite's name, each absent where the answers are the suite's own; and
+`source_suite` to each entry of `log --json`'s `replays`, `null` there.
 
 **Version 8 changes what `outcome` holds on an aggregate's delta whose count
 moved.** Where both documents record what it needs, such a delta is compared on
@@ -4538,7 +4749,8 @@ what each tool returns.
 ## Verdicts and comparison
 
 `Verdict(score, threshold, status, reason, tolerance, *, assertion_id)` with
-`status` in `"pass" | "fail" | "error"`. `passed` is derived. It is not possible
+`status` in `"pass" | "fail" | "error" | "not_applicable"`. `passed` is
+derived, and true for a `pass` alone. It is not possible
 to build one that contradicts itself: a `status` disagreeing with
 `score >= threshold` is refused. `assertion_id` is keyword-only and has no
 default. An empty one is refused with `UnidentifiedVerdictError`, which is in
@@ -4574,13 +4786,20 @@ arguments, a **`Verdict`** has three fields more:
   name whose types differ or are not recorded
   ([rejudge](rejudge.md#a-round-on-the-reviewed-answers-alone-reviewed);
   ADR 0067 §1 (d)).
+- `recorded_pass`: `None`, except on a verdict read from a document that an
+  earlier digline wrote as a `pass` and that is read as `not_applicable`
+  ([below](#a-check-that-does-not-apply)). It is a `RecordedPass`, with the
+  two fields of the pass that a `not_applicable` verdict cannot hold:
+  `samples`, how many, and `sample_means`. Writing the verdict back writes the
+  pass it was read from, byte for byte. Nothing compares on it.
 
 A verdict's **`Score`**, `verdict.score`, carries:
 
 - `name`: the check's name, never empty. It is what a table of results heads
   a column with. On a projected run it is a token.
 - `score`: the number, between 0 and 1, or `None` when there is no score. A
-  `None` is never a pass: the verdict that carries it is `error`.
+  `None` is never a pass: the verdict that carries it is `error` or
+  `not_applicable`.
 - `metadata`: what the assertion measured
   ([the keys sampling adds](#what-the-numbers-mean)).
 - `samples`, `sample_min` and `sample_max`: the per-sample scores and the
@@ -4589,6 +4808,54 @@ A verdict's **`Score`**, `verdict.score`, carries:
 - `sample_means`: `True` when each of `samples` is itself a mean of
   judgements, as when a sampled suite runs a `Repeated` check. Never declared:
   the fold stamps it, and only together with `samples`.
+- `errored_at` and `not_applicable_at`: the samples the scores leave out,
+  counted from 0, because they could not be judged or because the check did not
+  apply to them. Empty with one sample.
+
+### A check that does not apply
+
+A check may answer that it **does not apply** to a case: it read everything it
+needs and found nothing its rule is about. Its status is `not_applicable`, with
+no score and a mandatory reason. It did not pass and it did not fail, and it is
+not an `error`: nothing went wrong. Of the checks digline ships, `EachStep`
+says it. A check of yours says it with
+[`_not_applicable(reason)`](#custom-assertions). From 1.11.0
+([ADR 0092](adr/0092-not-applicable-a-third-outcome.md)).
+
+- **An aggregate leaves the case out**, under `not_applicable_excluded`. Where
+  the check applied to no case at all, the aggregate is `not_applicable` too
+  and moves no exit code. Where it had no case to count and one of them could
+  not be judged, or has no label, it is the `error` it always was.
+- **In a case sampled several times** the verdict is judged on the samples the
+  check applied to. `applied_samples` in the metadata says how many they were,
+  beside `samples`, and so does the reason. Where it applied to none the
+  verdict is `not_applicable`, or an `error` if one of them errored.
+- **A run in which nothing applied exits 2**, and `promote` refuses it: it
+  judged nothing.
+- **On a reviewed answer** it neither agrees with the person nor contradicts
+  them.
+
+`compare` never reads it as a movement:
+
+| Reference | Run | `outcome` | Exit |
+|---|---|---|---|
+| `pass` | `not_applicable` | `unchanged`, and the headline names the check that stopped applying | 0 |
+| `fail` | `not_applicable` | `unchanged`, never `improved`, and the headline says it failed in the reference | 0 |
+| `not_applicable` | `pass` | `unchanged`, and the headline names the check that started applying | 0 |
+| `not_applicable` | `fail` | `regressed` | 1 |
+| `not_applicable` | `not_applicable` | `unchanged` | 0 |
+
+An `error` on either side is `errored`, as always. An aggregate that is
+`not_applicable` on one side alone is `not_compared`. In Python the two facts
+are `AssertionDelta.stopped_applying` and `started_applying`, and
+`Comparison.rules_stopped_applying` and `rules_started_applying` list the rows.
+`--json` carries them under the same names.
+
+**A run written before 1.11** recorded an `EachStep` that applied to no step as
+a `pass` with `steps_checked: 0`. It is read as `not_applicable`, and
+`digline migrate` rewrites nothing of it. So a `PassRate` over the check can
+change value with no change in the system, and the comparison says how many
+cases the older figure had counted as passed.
 
 `compare(run, baseline) -> Comparison` returns one `AssertionDelta` per verdict,
 with outcome `regressed`, `improved`, `unchanged`, `new`, `missing`, `errored`
@@ -4630,8 +4897,11 @@ decides `outcome` as any delta's score does: a flip on each side's threshold,
 then the tolerance, then the sign. So a drop there reads `regressed` and
 exits 1. A flip from `pass` to `fail` over the whole runs still reads
 `regressed`, with `common` beside it. `causes`, a `Causes(added, removed,
-errored_now, errored_before)`, says what moved the count, on every aggregate
-whose count moved. Where nothing was recounted, `uncounted` says why:
+errored_now, errored_before, …)`, says what moved the count, on every aggregate
+whose count moved. From 1.11.0 it holds `not_applicable_now` and
+`not_applicable_before` too, the cases the check did not apply to, and
+`unapplied_now` and `unapplied_before`, those among them that an older figure
+counted as passed. Where nothing was recounted, `uncounted` says why:
 `unlabelled_reference` or `unlabelled_run` for a document written before 26,
 and `own` for an aggregate of the suite's own, which is said and never
 recomputed. The delta then reads `not_compared`, as in 1.6.
@@ -4866,6 +5136,8 @@ they are in none of ADR 0034 §4's classes yet. **The refusal of run metadata
 decides nothing about numbers.** Redaction with no `Disclosure` already removed
 every entry, numbers included, so a projection never has any. ADR 0034 §4
 still leaves numbers undecided everywhere else.
+
+`rejudged_only` and `answers` are digline's words and cross in clear.
 
 **`compare()` refuses a pair whose `projected` differs**, as
 **`DifferentRegimesError`**, in `REFUSALS`, the way it refuses two tenants. A

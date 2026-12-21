@@ -160,8 +160,9 @@ def test_the_origin_round_trips_and_absent_is_not_recorded() -> None:
     # 24 since `excluded_at_promotion` on a reference (ADR 0065 §1), after 23
     # for `finish` and `tools` (ADR 0057); the provenance this file holds rode
     # 22 and is unchanged by either, and by 25, a reviewed answer's record in
-    # its new shape (ADR 0067), and by 26, the train of ADR 0080.
-    assert document["schema_version"] == SCHEMA_VERSION == 26
+    # its new shape (ADR 0067), by 26, the train of ADR 0080, and by 27, the
+    # train of ADR 0085.
+    assert document["schema_version"] == SCHEMA_VERSION == 27
     verdicts = document["results"][0]["verdicts"]
     assert [v["origin"] for v in verdicts] == ["builtin", "foreign"]
     assert run_from_json(run_to_json(run)) == run
@@ -343,8 +344,19 @@ def test_the_driver_metadata_keys_are_the_ones_the_driver_writes() -> None:
     judged = fold_judgements([samples], min_agreement=0.5)
     # And the count of a check that declares `at_least`. (ADR 0067 §7)
     count = counted(folded, (1, 2))
+    # And the two a fold writes where the check did not apply to a sample.
+    # (ADR 0092 §4)
+    unapplied = Verdict(
+        score=Score(name="x", score=None),
+        threshold=0.5,
+        status="not_applicable",
+        reason="r",
+        assertion_id="c" * 16,
+    )
+    partly = combine_samples([samples[1], unapplied], min_agreement=0.5)
     written = (
         set(folded.score.metadata)
+        | set(partly.score.metadata)
         | set(judged.score.metadata)
         | set(count.score.metadata)
     )

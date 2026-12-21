@@ -1,7 +1,7 @@
 """`series` and `max_cost_series` on the `run` tool, through ADR 0011 §2's
 probe. (ADR 0073 §3, as accepted 2026-12-03)
 
-The series' finished runs are added up before the count is asked: a series
+The series' runs are added up before the count is asked: a series
 already spent is refused there and nothing is called; otherwise the probe's
 refusal says what the series spent and what it leaves beside the plan, and the
 run gets the remainder as its ceiling, stopping between two cases once it has

@@ -303,7 +303,7 @@ PATHS = {
 ```console
 $ digline run --suite authorisation.py
 $ digline compare --suite authorisation.py --run latest
-1 check got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The rule of 1 check applied to a step in the reference and to none in this run: granted · refund_while_authorised. It checked nothing here.
+1 check got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. 1 check stopped applying: granted · refund_while_authorised. It was judged in the reference, and checked nothing in this run.
 expired · refund_while_authorised · Went from passing to failing (1.000000 → 0.000000).
 ```
 
@@ -311,14 +311,16 @@ Two things happened and the comparison says both:
 
 - `expired` broke the rule, so the check got worse and `compare` exits 1. The
   run holds the step: `first_failed_step: 2`.
-- `granted` stopped refunding, so the rule applied to nothing. **The check
-  still passes**, as `Before` passes where `then` was never called, and it
-  moves no exit code. The sentence says it because a green that checked
-  nothing looks like any other green. In `compare --json` the count is
-  `rules_stopped_applying`, and the row carries `stopped_applying`.
+- `granted` stopped refunding, so the rule applied to nothing. The check is
+  then **`not_applicable`**: it neither passed nor failed, and it moves no exit
+  code. The sentence says it, because nothing was checked there. In `compare
+  --json` the count is `rules_stopped_applying`, and the row carries
+  `stopped_applying`.
 
-On `question` the rule applied to no step either time, and the run says so for
-a program too: `steps_checked` is 0 in the check's metadata.
+On `question` the rule applied to no step either time, so the check is
+`not_applicable` in both runs and `steps_checked` is 0 in its metadata. An
+aggregate over the check leaves such a case out, and a run in which no check
+applied to anything exits 2. ([`api.md`](api.md#a-check-that-does-not-apply))
 
 **Where every case must reach the step, say `must_apply=True`.** A case where
 the rule applied to nothing is then a failure, and `granted` above would be a

@@ -244,8 +244,9 @@ def _one_of(cls: str, value: str, key: str, *, both: bool) -> RefusedError:
 EXPECT_DIGEST = "expect_digest"
 
 #: The keys of an `EachStep`'s metadata that another module reads by name:
-#: `compare()` reads how many steps the rule applied to, and the fold of a
-#: case's samples must not average a step's index. (ADR 0091 §4, §5)
+#: the reader of a document written before schema 27 reads a pass with
+#: `steps_checked` at 0 as *not applicable*, and the fold of a case's samples
+#: must not average a step's index. (ADR 0091 §4, ADR 0092 §9)
 STEPS_CHECKED = "steps_checked"
 FIRST_FAILED_STEP = "first_failed_step"
 
@@ -311,7 +312,7 @@ def error_verdict(assertion: Assertion, reason: str) -> Verdict:
 class AssertionBase:
     """Shared `Verdict` constructors, and the public extension point: a
     third-party assertion inherits from here and gets the `accepts` check plus
-    the three exits (`_error`, `_graded`, `_binary`) for free.
+    the four exits (`_error`, `_not_applicable`, `_graded`, `_binary`) for free.
 
     Deliberately not a dataclass: its annotations stay plain type declarations
     and are not collected as fields by subclasses, which remain free to order
@@ -401,6 +402,27 @@ class AssertionBase:
         # The cast is safe in practice: `AssertionBase` alone is not callable,
         # but every instance reaching here is a concrete assertion that is.
         return error_verdict(cast(Assertion, self), reason)
+
+    def _not_applicable(
+        self, reason: str, metadata: Mapping[str, object] | None = None
+    ) -> Verdict:
+        """This check does not apply to this case: it read everything it needs
+        and found nothing its rule is about. No score, and a mandatory reason.
+
+        Never a way out of an error. A check that could not read what it needs
+        returns `_error`: *does not apply* is an answer, and that one has none.
+        A run in which every check says this measured nothing, and exits `2`.
+        (ADR 0092 §1, §5)
+        """
+        return Verdict(
+            score=Score(name=self.name, score=None, metadata=dict(metadata or {})),
+            threshold=self.threshold,
+            tolerance=self._tolerance(),
+            status="not_applicable",
+            reason=reason,
+            assertion_id=self.identity,
+            floor_standard_errors=declared_floor(self),
+        )
 
     def _unrenderable(self, exc: Exception) -> Verdict:
         """The judging prompt could not be composed out of these inputs.

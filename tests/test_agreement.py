@@ -373,6 +373,7 @@ def test_explain_json_carries_the_figures_and_no_held_out_case() -> None:
         "after": {"agree": 4, "passed_no": 1, "failed_yes": 1},
         "revised": 2,
         "unjudged": 1,
+        "not_applicable": 0,
         "unstable": 0,
     }
     assert agreement["composites"] == [

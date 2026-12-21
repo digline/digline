@@ -14,6 +14,7 @@ from digline.core.run import (
     CaseProgress,
     CaseResult,
     DocumentRefusedError,
+    EarlierLegs,
     Partial,
     Run,
     SystemConfig,
@@ -84,7 +85,13 @@ __all__ = [
 #: that reader refuses by name. It moves with schema 26, the train ADR 0080
 #: lists, and before the header carries the key: a version that moves later
 #: would leave a release whose journals a 1.6 reader resumes wrongly.
-JOURNAL_VERSION = 4
+#: **5 — what a resume restates, and what a partial measurement measured**
+#: (ADR 0085 §3). A reader at 4 that ignored `judge_usage` on a case would
+#: write a judges' bill short of the earlier legs, and one that ignored
+#: `partial.proposal` would resume a measurement of a proposal as one of the
+#: suite's checks: misreadings again, so that reader refuses by name. It moves
+#: with schema 27 and before either key is written, for the reason 4 gives.
+JOURNAL_VERSION = 5
 
 #: The register's own format version, independent of `SCHEMA_VERSION` and of
 #: the journal's. A register is a **format** and not a document: nothing
@@ -1074,6 +1081,11 @@ class JournalHeader:
     #: `config_hash`. (ADR 0076 §4)
     partial: Partial | None = None
     partial_min_agreement: str | None = None
+    #: The series this leg was launched under, or `None` for a run in none: what
+    #: lets a series' sum count a run that did not finish. Not read by
+    #: `differences`: the document says it in its metadata, the last leg's.
+    #: (ADR 0085 §3, #1208)
+    series: str | None = None
 
     def differences(self, other: JournalHeader) -> tuple[str, ...]:
         """Which asserted facts differ from `other`'s, in the order read.
@@ -1161,6 +1173,15 @@ class Pending:
     timed: Mapping[str, tuple[Mapping[str, float], ...]] = field(
         default_factory=dict[str, tuple[Mapping[str, float], ...]]
     )
+    #: What the earlier legs' judges were paid, over every record as `spent` is,
+    #: and how long their calls and the legs took. `None` where the journal
+    #: could not be read. (ADR 0085 §3, ADR 0088 §5)
+    earlier: EarlierLegs | None = None
+    #: When each leg after the first began, as its header recorded it: the first
+    #: entries of the finished run's `resumed_at`. (ADR 0088 §4)
+    resumed_at: tuple[str, ...] = ()
+    #: The series the newest leg was launched under, `None` for none.
+    series: str | None = None
     #: The run file already exists: the process was killed after `write_run` and
     #: before the delete. Not resumable and not evidence of anything.
     finished: bool = False
@@ -1202,6 +1223,16 @@ class Journal(Protocol):
         those two, it is paid work thrown away. (ADR 0044 §4)
         """
         ...
+
+
+@runtime_checkable
+class TimesLeg(Protocol):
+    """A journal that can write down how long its leg took, when the leg ends
+    without the run being written: stopped by its ceiling, interrupted, or
+    refused. Asked for rather than required, so a journal of one's own still is
+    one; the run resumed from it then says *at least*. (ADR 0088 §2, §5)"""
+
+    def leg_ended(self, wall_ms: float) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)

@@ -806,6 +806,15 @@ class Check(pytest.Item):
             pytest.skip(self.skipped_because)
         if _errored(self.delta.current) or self._lost():
             raise CouldNotJudge(self)
+        current = self.delta.current
+        if current is not None and current.status == "not_applicable":
+            # The check read the answer and found nothing its rule is about, so
+            # it is not a pass, whatever the reference held: skipped, with the
+            # check's own words, which reach a terminal. (ADR 0092 §10)
+            from digline.report import visible
+
+            self.skipped_because = visible(current.reason)
+            pytest.skip(self.skipped_because)
 
     def _lost(self) -> Sequence[ScaleLost]:
         """This row's calibration case, if it left its band.

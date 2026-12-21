@@ -1,7 +1,10 @@
 # ADR 0083 — Re-judging another suite's recorded answers
 
 - Status: accepted 2026-12-11
-- Shipped: unreleased
+- Shipped: 1.11.0
+- Noted: 2026-12-20 (P-1975). **Built for schema 27**, which no release
+  carries yet, so *Shipped* above does not move. What the code settled is
+  beside §3, §5 and §9
 - Date: 2026-12-11
 - Opens: one option of `digline rejudge`, `--from-suite NAME`, and one key
   of the run document, `rejudged_from_suite`, asked of schema train 27. Two
@@ -153,6 +156,23 @@ What each outcome does:
   the person's claim, and nothing here can verify it. The sentence of §5
   says *paired by case id* beside the identity clause, every time.
 
+*Noted 2026-12-20, as built.*
+- **What the provider said answered is not compared.** The target of `--suite`
+  has made no call, so it has observed no `resolved_model` and no
+  `fingerprint`. `config_deltas` would read each as `missing`, and every run of
+  a real provider would be refused for a field nobody declared.
+- **A `base_url` leaves the configuration unverified.** `config_deltas` withholds
+  it, so its outcome is `unknown`: it refuses nothing, and a configuration with
+  one `unknown` field is not in `verified`.
+- **Files on one side alone are not a difference.** A document writes no
+  distinction between a suite that declared no file and one that recorded none
+  (ADR 0084, *Not decided here*). So `artifacts` is compared where both sides
+  hold at least one, and there a file on one side is refused.
+- **A caller of `digline.run.rejudge` who declares nothing is refused** a run of
+  another suite, which the function used to take in silence.
+- **The environment is not compared**: the run carries the one `--suite`
+  declares, and the answers may have been recorded in another. Open.
+
 ### 4. What the document says
 
 *Ruled* (a key beside `rejudged_from`, schema train 27); *new* (its shape).
@@ -215,6 +235,13 @@ What each outcome does:
   suite of the document, a source in another suite is a link to nothing.
 - `log`'s spread excludes it as `rejudged`, and the register records
   `run_rejudged`, as for every re-judge.
+
+*Noted 2026-12-20, as built.* The clause on what is declared does not say
+*"neither side recorded what would show it"*: one side may have recorded it, as
+an application's reported configuration is. It ends at *declared, not verified*.
+Where one of the two was checked, the sentence says which, and says the other
+is declared. The same words are on `rejudge`'s stderr, in `explain` and in the
+report.
 
 ### 6. No rubric comparison across suites
 
@@ -280,6 +307,12 @@ This record adds two:
 
     run_document.rejudged_from_suite?: object {suite: string, verified: [string]}
     compare.rejudged_from_suite?: string
+
+*Noted 2026-12-20, as built.* **A third key**, which the list above missed:
+`log.replay.source_suite: string|null`. `log --json` carries the source of each
+replay by its key, `replays[].source`, so it has the same change of meaning as
+`rejudged_from`, and the same remedy. `compare.full` carries the same added key
+as `compare`.
 
 **`OUTPUT_VERSION` goes to 9, with schema train 27.** Where
 `rejudged_from_suite` is present, `run_document.rejudged_from` names a run

@@ -47,7 +47,6 @@ import math
 import os
 import re
 import secrets
-import tempfile
 import threading
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
@@ -75,16 +74,20 @@ from digline.core.run import (
     CaseProgress,
     CaseResult,
     DocumentRefusedError,
+    EarlierLegs,
     Exclusion,
     Run,
     SystemConfig,
     case_from_dict,
     case_to_dict,
     config_from_dict,
+    config_of_both_legs,
     config_to_dict,
     declared_boolean,
     declared_integer,
+    declared_number,
     declared_version,
+    has_the_form_of_a_time,
     key_of,
     partial_from_dict,
     partial_to_dict,
@@ -96,6 +99,7 @@ from digline.core.run import (
 )
 from digline.core.stability import reviewed_stability
 from digline.core.types import Cause
+from digline.store.atomic import write_whole
 from digline.store.deletion import refusal_for_a_promoted_run
 from digline.store.promotion import (
     accepted_at_promotion,
@@ -326,16 +330,7 @@ def write_atomic(path: Path, payload: str) -> None:
     Public to the store's own modules, not exported: `migrate` rewrites runs
     and baselines in place and goes through here too (#668)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    write_whole(path, payload, mode=0o600, durable=True)
 
 
 #: The errors that mean a path is not there, as `Path.exists` read them on 3.12
@@ -504,6 +499,22 @@ def _rejudged_from(document: Mapping[str, object]) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _replays_one_of(
+    document: Mapping[str, object], chain: set[tuple[str, str]]
+) -> bool:
+    """Whether a document replays a run on `chain`, the `(suite, key)` pairs of
+    what goes. Where it names the suite its answers came from, the pair decides,
+    because two suites can hold a run under one key; where it does not, the key
+    does, as it always has. (ADR 0083 §5)"""
+    key = _rejudged_from(document)
+    named = document.get("rejudged_from_suite")
+    held = cast("dict[str, object]", named if isinstance(named, dict) else {})
+    suite = held.get("suite")
+    if isinstance(suite, str):
+        return key is not None and (suite, key) in chain
+    return any(key == on_chain for _, on_chain in chain)
+
+
 def _header_created_at(leg: Path) -> str | None:
     """The `created_at` a leg's header carries, or `None` where it cannot be
     read: a run a delete removes as legs alone has nowhere else to say when it
@@ -648,15 +659,15 @@ class FileResultStore:
     def ensure_layout(self, tenant: str) -> None:
         """Create the structure for one perimeter and the shared `.gitignore`
         and `.gitattributes`. Idempotent, and it overwrites neither file when the
-        user has one."""
+        user has one. A link at either name is refused, and nothing is written
+        through it."""
         self.baselines_dir(tenant).mkdir(parents=True, exist_ok=True)
         self.runs_dir(tenant).mkdir(parents=True, exist_ok=True)
-        gitignore = self.root / ".gitignore"
-        if not gitignore.exists():
-            gitignore.write_text(_GITIGNORE, encoding="utf-8")
-        gitattributes = self.root / ".gitattributes"
-        if not gitattributes.exists():
-            gitattributes.write_text(_GITATTRIBUTES, encoding="utf-8")
+        for name, text in (
+            (".gitignore", _GITIGNORE),
+            (".gitattributes", _GITATTRIBUTES),
+        ):
+            _ensure_file(self.root / name, text)
 
     def baseline_path(self, tenant: str, suite: str) -> Path:
         return joined_inside(
@@ -1243,20 +1254,26 @@ class FileResultStore:
 
         # Breadth first, one level of the chain per pass: a document joins at
         # the first pass whose chain holds the key its `rejudged_from` names.
-        chain = {ref.key}
+        chain = {(ref.suite, ref.key)}
         levels: list[list[tuple[Path, RemovedRun]]] = []
         on_plan: set[Path] = set()
         while True:
             level = [
                 (path, raw)
                 for path, raw in read
-                if path not in on_plan and _rejudged_from(raw) in chain
+                if path not in on_plan and _replays_one_of(raw, chain)
             ]
             if not level:
                 break
             found = [self._plan_replay(ref, path, raw) for path, raw in level]
             on_plan.update(path for path, _ in found)
-            chain |= {removed.ref.key for _, removed in found}
+            # By the suite it declares and by the one it is filed under: which of
+            # the two a re-judge of it read is not known where they differ.
+            chain |= {
+                (suite, removed.ref.key)
+                for path, removed in found
+                for suite in (removed.ref.suite, path.parent.name)
+            }
             levels.append(found)
 
         # Legs last, once the whole plan is known, because whose they are
@@ -1465,17 +1482,34 @@ class FileResultStore:
             )
         self.ensure_layout(tenant)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path = self._inside(path, "register")
-        joined = _exists(path) and path.stat().st_size > 0
+        # Checked resolved, and opened by its own name with `O_NOFOLLOW`: a
+        # directory above it may be a link (a store kept on another volume),
+        # the register itself not, even one that stays in the store, through
+        # which a line would land in another of the store's files.
+        inside = self._inside(path, "register")
+        joined = _exists(inside) and inside.stat().st_size > 0
         if joined:
-            joined = not path.read_bytes().endswith(b"\n")
+            joined = not inside.read_bytes().endswith(b"\n")
         line = json.dumps(
             _entry_to_dict(entry),
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
         )
-        descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        try:
+            descriptor = os.open(
+                path,
+                os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                0o644,
+            )
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise RegisterRefusedError(
+                    f"{path} is a link, where digline keeps the register "
+                    "itself: replace it with the file, or remove it. Nothing "
+                    "was written"
+                ) from None
+            raise
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(("\n" if joined else "") + line + "\n")
             handle.flush()
@@ -1570,6 +1604,13 @@ class FileResultStore:
         # written before 21 carries no marker and makes it *not recorded*,
         # unless a leg already said a call was missed. (#563)
         spent = NO_CALLS
+        # The judges' bill over the same records, and every call's time, of the
+        # last record per case. (ADR 0085 §3, ADR 0088 §5)
+        judged = NO_CALLS
+        target_ms: dict[str, tuple[float | None, ...]] = {}
+        judge_ms: dict[str, tuple[float | None, ...] | None] = {}
+        walls: list[float | None] = []
+        resumed_at: list[str] = []
         timed: dict[str, tuple[Mapping[str, float], ...]] = {}
         observed_target = SystemConfig()
         observed_judge = SystemConfig()
@@ -1588,7 +1629,7 @@ class FileResultStore:
                 return refused(f"leg {leg} of {key} cannot be read: {exc}")
             for index, line in enumerate(lines):
                 try:
-                    raw = cast(Mapping[str, object], json.loads(line))
+                    loaded: object = json.loads(line)
                 except (ValueError, TypeError):
                     if index == len(lines) - 1:
                         # The line the kill interrupted. Every leg of a resumed
@@ -1600,22 +1641,49 @@ class FileResultStore:
                         "journal may only be truncated at its last line, which "
                         "is the one a kill interrupted"
                     )
+                # Each refused in the words of a malformed leg, never left to
+                # raise: a record that is not an object, and a leg that does
+                # not begin with its header, before which nothing it records
+                # has a leg to belong to.
+                if not isinstance(loaded, dict):
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line {index + 1}: "
+                        "a record is a JSON object"
+                    )
+                raw = cast(Mapping[str, object], loaded)
                 kind = raw.get("kind")
+                if index == 0 and kind != "header":
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line 1: a leg "
+                        "begins with its header"
+                    )
                 try:
                     if kind == "header":
                         parsed = _header_from_dict(raw)
                         if parsed.journal_version != JOURNAL_VERSION:
+                            # In the direction the format differs: a newer
+                            # digline cannot finish an older journal, so
+                            # *upgrade* is the advice for a newer one alone.
+                            # `!r`, because the header is a file's word.
+                            finish = (
+                                "Upgrade digline to finish this run"
+                                if parsed.journal_version > JOURNAL_VERSION
+                                else "Finish this run with digline "
+                                f"{parsed.digline_version!r}, which wrote it"
+                            )
                             return refused(
                                 f"{key} was written in journal format "
                                 f"{parsed.journal_version} and this digline "
                                 f"reads {JOURNAL_VERSION}: a journal is a work "
                                 "file, not a document, so nothing migrates it. "
-                                "Upgrade digline to finish this run, or start "
-                                "it again"
+                                f"{finish}, or start it again"
                             )
                         # The newest leg's process, read past every leg: the
                         # one that may still be running. (#478)
                         newest = parsed
+                        walls.append(None)
+                        if header is not None:
+                            resumed_at.append(parsed.started_at)
                         if header is None:
                             header = parsed
                         elif parsed.differences(header):
@@ -1624,9 +1692,14 @@ class FileResultStore:
                                 f"{', '.join(parsed.differences(header))}"
                             )
                     elif kind == "observed":
-                        observed_target = config_from_dict(
-                            cast(Mapping[str, object], raw.get("target_config") or {}),
-                            "target_config",
+                        observed_target = config_of_both_legs(
+                            observed_target,
+                            config_from_dict(
+                                cast(
+                                    Mapping[str, object], raw.get("target_config") or {}
+                                ),
+                                "target_config",
+                            ),
                         )
                         observed_judge = config_from_dict(
                             cast(Mapping[str, object], raw.get("judge_config") or {}),
@@ -1653,6 +1726,22 @@ class FileResultStore:
                         spent = spent + totals_from_dict(
                             raw["usage"], "journal 'usage'"
                         )
+                        # Mandatory at format 5, for `usage`'s reason.
+                        judged = judged + totals_from_dict(
+                            raw["judge_usage"], "journal 'judge_usage'"
+                        )
+                        target_ms[result.case_id] = _journalled_times(
+                            raw["target_ms"], "target_ms"
+                        )
+                        judge_ms[result.case_id] = (
+                            _journalled_times(raw["judge_ms"], "judge_ms")
+                            if "judge_ms" in raw
+                            else None
+                        )
+                    elif kind == "ended":
+                        # Absent from a leg that was killed: its time is not
+                        # recorded, and the run's is then *at least*.
+                        walls[-1] = declared_number(raw, "wall_ms", "journal 'ended'")
                     else:
                         # The place, never the word: what the file holds
                         # stays out of the refusal. (#350)
@@ -1679,6 +1768,14 @@ class FileResultStore:
             spent=spent,
             done=done,
             timed=timed,
+            earlier=EarlierLegs(
+                judge=judged,
+                target_ms=target_ms,
+                judge_ms=judge_ms,
+                walls=tuple(walls),
+            ),
+            resumed_at=tuple(resumed_at),
+            series=newest.series if newest is not None else None,
             errored=errored,
             causes={
                 case_id: cast(Cause, causes.get(case_id, "")) for case_id in errored
@@ -1691,6 +1788,27 @@ class FileResultStore:
                 self.run_path(RunRef(tenant=tenant, suite=suite, key=key))
             ),
         )
+
+
+def _journalled_times(raw: object, name: str) -> tuple[float | None, ...]:
+    """A case record's `target_ms` or `judge_ms`: one entry per call, a finite,
+    non-negative number, or `null` for a time that was not one. (ADR 0088 §3)"""
+    if not isinstance(raw, list):
+        raise ValueError(f"'{name}' is not a list")
+    read: list[float | None] = []
+    for value in cast("list[object]", raw):
+        if value is None:
+            read.append(None)
+        elif (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise ValueError(f"an entry of '{name}' is not a non-negative number")
+        else:
+            read.append(float(value))
+    return tuple(read)
 
 
 def _journalled_timings(raw: object) -> tuple[Mapping[str, float], ...]:
@@ -2061,11 +2179,56 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
             if header.partial is not None
             else {}
         ),
+        # Absent for a run in no series, which at format 5 is a fact and no
+        # longer *not recorded*. (ADR 0085 §3)
+        **({} if header.series is None else {"series": header.series}),
     }
+
+
+def _ensure_file(path: Path, text: str) -> None:
+    """`text` at `path` where nothing stands there, and nothing where a file
+    does. Created exclusively, `O_CREAT | O_EXCL`, which fails on any entry at
+    the name, a link included, dangling or not, and never follows one: an
+    entry that is a link is refused by name, the file it names left as it is,
+    rather than read as *the user has one*.
+
+    Not through `write_whole`, which would put the file in place by a hard
+    link where it must not write over one, and a store on a filesystem with
+    none must still be laid out. The file is a few lines, written once."""
+    if path.is_symlink():
+        raise PathRefusedError(
+            f"{path} is a link, where digline keeps a file of its own: replace "
+            "it with the file, or remove it. Nothing was written"
+        )
+    if path.exists():
+        return
+    try:
+        descriptor = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o666,
+        )
+    except FileExistsError:
+        if path.is_symlink():
+            raise PathRefusedError(
+                f"{path} is a link, where digline keeps a file of its own: "
+                "replace it with the file, or remove it. Nothing was written"
+            ) from None
+        # Made by another process between the two looks: theirs stands.
+        return
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
 
 
 def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
     commit = raw.get("git_commit")
+    # The two times become the resumed run's `created_at` and `resumed_at`:
+    # held to the form digline writes here, where the journal is read, so a
+    # leg that holds anything else is refused as malformed and never reaches
+    # a run. Named and not quoted: the value is the file's.
+    for name in ("created_at", "started_at"):
+        if not has_the_form_of_a_time(str(raw[name])):
+            raise ValueError(f"its header's {name} is not a time")
     return JournalHeader(
         tenant=str(raw["tenant"]),
         environment=str(raw["environment"]),
@@ -2109,7 +2272,17 @@ def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
             else partial_from_dict(raw["partial"], "journal header")
         ),
         partial_min_agreement=_journalled_agreement(raw.get("partial")),
+        series=_journalled_series(raw),
     )
+
+
+def _journalled_series(raw: Mapping[str, object]) -> str | None:
+    if "series" not in raw:
+        return None
+    found = raw["series"]
+    if not isinstance(found, str) or not found:
+        raise ValueError("journal header: 'series' is not a name")
+    return found
 
 
 def _journalled_agreement(raw: object) -> str | None:
@@ -2225,8 +2398,27 @@ class FileJournal:
                     if progress.timings
                     else {}
                 ),
+                # The judges' bill and each call's time, for the same reason.
+                # `judge_ms` is absent where a judge kept no time, and a `null`
+                # in either is a time that was not one. (ADR 0085 §3, ADR 0088)
+                "judge_usage": totals_to_dict(progress.judge_usage),
+                "target_ms": list(progress.target_ms),
+                **(
+                    {}
+                    if progress.judge_ms is None
+                    else {"judge_ms": list(progress.judge_ms)}
+                ),
             }
         )
+
+    def leg_ended(self, wall_ms: float) -> None:
+        """This leg's time, for a leg that ends and leaves the run unwritten.
+        A process killed outright writes none. (ADR 0088 §2)"""
+        # Never after `complete()`: a write would bring the journal back, and
+        # a handle `complete()` closed takes no write, though its leg may
+        # still be on disk where removing it failed.
+        if not self._handle.closed and self.path.exists():
+            self._write({"kind": "ended", "wall_ms": wall_ms})
 
     def complete(self) -> None:
         """The run is written; every leg goes."""
@@ -2354,17 +2546,11 @@ class RecordingWriter:
             + "\n"
         )
         path = self._next_path(checked_name(recording.source_tenant, "tenant"))
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
         try:
             # Closed, which flushes it, and never `fsync`ed: see the class.
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-            try:
-                os.link(tmp, path)
-            except FileExistsError:
-                raise RecordingRefusedError(
-                    f"{path} already exists: a recording is never written over another"
-                ) from None
-        finally:
-            Path(tmp).unlink(missing_ok=True)
+            write_whole(path, payload, mode=0o600, over=False)
+        except FileExistsError:
+            raise RecordingRefusedError(
+                f"{path} already exists: a recording is never written over another"
+            ) from None
         return path

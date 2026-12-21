@@ -6,6 +6,273 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## 1.11.0 — 2026-12-21
+
+digline **1.11.0**. **`SCHEMA_VERSION` moves from 26 to 27 and the journal's
+format from 4 to 5**, the schema train of
+[ADR 0085](docs/adr/0085-schema-train-27.md). Run `digline migrate` on every
+stored run and reference: it writes the version and nothing else, so a migrated
+run reads as it did. Until it has run, digline refuses an older document and
+names the command. A run interrupted under 1.10 is finished by 1.10 or started
+again: a journal is a work file and nothing migrates it.
+
+**`OUTPUT_VERSION` moves from 8 to 9**, for the outcome below. No key is
+renamed or removed; what changes is what some of them hold, listed in
+[`docs/api.md`](docs/api.md) under *What `--json` promises*.
+
+### Added
+
+- **A check can say it does not apply to a case: `not_applicable`.** It read
+  everything and found nothing its rule is about, so it neither passed nor
+  failed. It has no score and a mandatory reason. An aggregate leaves the case
+  out and says how many, `compare` never reads it as a movement and names the
+  checks that stopped or started applying, and a run in which nothing applied
+  exits 2. A check of your own says it with `self._not_applicable(reason)`
+  ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md)).
+- **A run says who reported each configuration, and whether an application's was
+  reviewed.** `reported` on the target's and the judge's configuration tells a
+  declaration that was empty from a plain function that has none to make, and
+  from a suite with no judge. Where an `HttpTarget` reads the configuration from
+  the answer, `reviewed` holds the keys `expect_config` declared, and `digline
+  log` and the report say *reported by the application, not reviewed* where it
+  declared none. No figure, comparison or exit code moves. A run written before
+  1.11 recorded neither, and nothing says *not reviewed* of it
+  ([ADR 0084](docs/adr/0084-not-recorded-and-declared-empty.md) §3, §4).
+- **`digline rejudge --from-suite NAME` judges the answers another suite
+  recorded.** Two suites over the same cases and the same target pay the target
+  once. digline compares the configuration and the files both sides recorded,
+  refuses a difference, and says what it could not check. The run says which
+  suite its answers came from, and so do `compare`, `explain`, `log`, `where`,
+  the report and the pages
+  ([rejudge](docs/rejudge.md), [ADR 0083](docs/adr/0083-rejudging-another-suites-recorded-answers.md)).
+- **A target can say that it reads captured answers back**:
+  `replays_captured(fn)` around a function, or `answers = "captured"` on a
+  class. The run records it, can be promoted, and `run`, `compare`, `explain`
+  and the report say that it measures the checks and the judge, not the system.
+  A suite no case of which asks a target says the same, with nothing to declare
+  ([ADR 0089](docs/adr/0089-a-target-that-declares-it-replays-captured-answers.md)).
+- **`measured_the_system(run)`** in `digline.core`, for a tool that reads runs:
+  whether this one asked the system, and what says that it did not
+  ([api](docs/api.md#whether-a-run-measured-the-system)).
+- **A run records how long it took and how long its judges took**, by phase on
+  the run and on each case, whatever the suite records. A reference keeps them.
+  `compare` prints both sides, so *the system got slower* and *the judge got
+  slower* are two lines; `explain` and the report have the sections, and
+  `--json` carries `duration` and `judge_time`. No exit code reads a time
+  ([api](docs/api.md#how-long-a-run-took-duration-and-judge_time),
+  [ADR 0088](docs/adr/0088-the-judges-time-and-a-runs-duration.md)).
+- **A resumed run says that it was resumed**: `resumed_at` holds when each leg
+  after the first began, and a leg that was killed before it could write its time
+  makes the run's *at least*.
+- **`LearnsConfig`**: a target of your own that learns its `config` from the
+  application's answers says so, and which keys it held them to.
+- **A proposal's numbers, changed and measured from the page.** Under
+  `digline view --allow-run`, the *Proposal* page writes a check's threshold,
+  tolerance and limits into `suite.proposed.toml`, and nothing else in it, and
+  measures the checks you choose with the suite's target and judge. The run is
+  a partial measurement that says so, `partial.proposal`, and `promote` and
+  `compare` refuse it
+  ([ADR 0081](docs/adr/0081-launch-and-a-proposals-numbers-changed-from-the-page.md),
+  Part B).
+
+### Changed
+
+- **A series' sum, and its ceiling, count a run that did not finish** (#1208),
+  on the cases its journal holds, the judges' calls among them. A run stopped by
+  `--max-cost` was in no sum, so a series could pass its ceiling with nothing
+  saying so. **A series that did not reach its ceiling under 1.10 may reach it
+  now.** A resume that names no series stays in the one its run started in. In
+  `--json`, `usd` holds the new sum, and `unfinished_counted` and
+  `unfinished_unread` say what is in it and what is not. A journal written by
+  1.10 names no series: it is in no sum, and every sentence says so.
+- **`compare` exits 64 where it gave a verdict, in two cases.** A round of
+  `rejudge --reviewed`, which measures the judge and not the suite; and two runs
+  one of which asked the system while the other judged answers given before it.
+  The message says which, and sends to `digline explain`. **If your CI compares
+  a suite that moved from a target to reviewed answers alone, or back, promote a
+  run of the new kind.** `digline-mcp` and `pytest-digline` carry the same
+  refusal.
+- **`explain` on a round of `rejudge --reviewed` exits 0 where the judge agrees
+  with the person.** It exited 2 whenever the suite had another case. It is 1
+  where the judge contradicts a person and 2 where it could not judge. A round
+  written before 1.11 does not record that it is one: `explain` exits on it as
+  it did, and `compare` refuses it all the same, against a reference that asked
+  the system, because none of its cases did.
+- **`rejudged_from` may name a run of another suite**, where
+  `rejudged_from_suite` is beside it. A program that looks for the key in the
+  document's own suite finds nothing, or another run: read the two together
+  ([api](docs/api.md#a-run-re-judged-from-another-suites-answers)).
+- **`digline.run.rejudge` refuses a run of another suite** unless it is told
+  with `from_suite`. It wrote a key its reader looked for in the wrong suite.
+- **`EachStep` says it where its rule applied to no step**, which was a `pass`
+  with `steps_checked: 0`. `must_apply=True` still makes it a failure. The
+  signature, the identity and the `config_hash` do not move, so a suite keeps
+  its reference. A run already written is read the same way, and `digline
+  migrate` rewrites nothing of it.
+- **A `PassRate`, or any aggregate, over an `EachStep` can change value with no
+  change in the system.** Ten cases, eight of which never reached the rule and
+  one of which broke it, read 0.9 and read 0.5 now: one of two. The comparison
+  with an older reference is made on the cases both runs judged, and says how
+  many the older figure had counted as passed. **If you set the threshold on
+  the older figure, set it again**: it was set on cases the rule did not
+  measure. Run the suite, read the new figure and the cases it counts, and
+  declare the threshold on those.
+- **A suite whose every check is an `EachStep` that applied to nothing exits
+  2**, where it exited 0. It measured nothing. If every case is meant to reach
+  the rule, `must_apply=True` says so and fails.
+
+- **`digline log` says *no judge*** of a suite that holds no judged check, where
+  it said *declared no configuration*. `absence` in `--json` is
+  `no_instrument` there.
+
+### Fixed
+
+- **A resumed run bills the judge calls of every leg** (#1208). Its judges' line
+  held the last leg's calls and said it was a lower bound. `--max-cost` on a
+  resume now counts them too: it read the earlier legs' target calls alone, so a
+  resumed run could go further past its ceiling than one case. A run goes past
+  its ceiling by less than one case's calls, the target's and the judges', as it
+  did with no resume.
+- **`digline run` no longer offers a `--resume` it would refuse.** Beside a
+  journal in another format it printed *Finish it with `digline run … --resume`*;
+  it now says which digline can finish it.
+- **A run resumed with no call left to make keeps the configuration its
+  application reported.** Killed after the last answer, it recorded an empty
+  one, and `compare` read the model as unknown.
+- **A journal in an older format says who can finish it.** `digline run
+  --resume` refused one with *Upgrade digline to finish this run*, which is
+  right for a newer journal and wrong for an older one. It now names the
+  digline that wrote it.
+- **Sturdier writes and reads.** Every file digline replaces whole, a
+  proposal's numbers from `digline view`, a cases file `digline import` writes,
+  the recorder's switch and its counts, is now written one way, through a fresh
+  file of its own beside it, and never through anything already standing there.
+  A proposal measured from the page is read once, so its checks and the digest
+  recorded come from the same bytes. A journal leg that does not begin with its
+  header, holds a line that is not an object, or gives a start that is not a
+  time, is refused as malformed, with the exit code of the other refusals,
+  where it used to end in a traceback or reach the run. A leg that ends on an
+  error keeps that error when its time cannot be written. And a proposal's
+  number the page refuses says *nothing was written* once.
+- **A link where digline keeps a file of its own is refused by name.** The
+  store's `.gitignore` and `.gitattributes`, a suite's register, and the file
+  `digline report --out` names are written as files: a link standing at one of
+  those names, dangling or not, now stops the command with a sentence that
+  names it, and nothing is written. Replace it with the file, or remove it.
+
+### Upgrading from 1.10
+
+- **Run `digline migrate`** on every stored run and reference before anything
+  else reads them: 1.11 refuses a document of schema 26 and names the command.
+  A digline 1.10 refuses one of schema 27, so every reader of a store moves at
+  once, CI included.
+- **Finish or abandon an interrupted run first.** A journal written by 1.10 is
+  finished by 1.10; 1.11 refuses it and says so.
+- **A series may reach its ceiling earlier**: its sum now counts the runs that
+  did not finish.
+- **`compare` exits 64** on a round of `rejudge --reviewed`, and on two runs
+  one of which asked the system while the other judged answers given before
+  it. A CI that moved a suite from a target to reviewed answers alone, or back,
+  promotes a run of the new kind.
+- **An aggregate over an `EachStep` can read a different figure**, counted on
+  the cases the rule reached. A threshold set on the older figure is set again
+  on the new one.
+- **A suite whose every check applied to nothing exits 2**, where it exited 0.
+- **pytest-digline 0.7.0 shows a check that does not apply as `PASSED`** beside
+  this core. Its next release, after this one is on PyPI, skips the row with
+  the check's reason; until then read `not_applicable` in the run, not the row.
+- **`--json`**: `OUTPUT_VERSION` is 9. No key is renamed or removed; `status`
+  may hold `not_applicable`, which has no score.
+- **digline no longer writes through a link.** Where a link stands at a file
+  digline writes, it used to write to the file the link points to. Now the
+  store's `.gitignore` and `.gitattributes` (laid out by `digline run` and the
+  other commands that write to the store), a suite's register (`digline
+  register`) and the file `digline report --out` names are refused by name,
+  and nothing is written. The cases file of `digline record import`,
+  `recorder.toml` (`digline record on` and `off`) and the recorder's own files
+  replace the link with a file. Where a link stood on purpose, put the file it
+  points to in its place.
+
+### For a program that hosts digline
+
+- **`Status` has a fourth word, `not_applicable`**, with `score` `None` and a
+  `reason`. Code that sorts a verdict into pass or fail meets a third outcome
+  that is neither; `CheckType` gains `each_step`, and `AbsenceKind`
+  `no_instrument`.
+- **`digline.core.compare` raises `UnpairableRunError`** on the two pairs above.
+  `across_kinds=True` is for a promotion, which reads no verdict from the run
+  it replaces.
+- **`digline.run.rejudge` refuses a source run of another suite** unless
+  `from_suite` says so.
+- **`measured_the_system(run)`** says whether a run asked the system, and
+  `unpairable` / `refuse_unpairable` whether two runs can be compared.
+- **Two protocols, asked for and never required**: `LearnsConfig`, for a target
+  whose configuration arrives in the application's answers, and `TimesLeg`, for
+  a journal of one's own that records how long a leg took. A journal without it
+  is still one; a run resumed from it says *at least*.
+- **New fields, each with a default**: on `Run` (`duration`, `answers`,
+  `rejudged_from_suite`, `rejudged_only`), `Partial.proposal`,
+  `SystemConfig.reported` and `reviewed`, `Verdict.recorded_pass`,
+  `Score.not_applicable_at`, and the facts the report builds from them.
+  `JOURNAL_VERSION` is 5 and `SCHEMA_VERSION` 27.
+
+### Seen working in a browser
+
+- **`digline view --allow-run`: owed, and run on the release branch** before
+  the tag, on `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, whose code this
+  entry's commits do not change. By Alessandro Prandini, on 2026-12-21, in
+  Chrome, its version not recorded: the page started with `--allow-run`, then
+  steps 3 to 6 of its walkthrough in `RELEASING.md`, each as the walkthrough
+  describes it. Step 4's wrong count was refused, and nothing was written.
+  **Step 8, the proposal's numbers, ran in a browser the same day**, by
+  Alessandro Prandini, in Chrome, its version not recorded, on the code of
+  `main` at `07581be6af2bb0e326856fbec858ff96c33978c9`, whose tree is
+  `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`'s, and went as the walkthrough
+  describes it. The second press that must be refused was made from a second
+  tab open on the same page rather than with the back button, and was
+  refused. Steps 1, 2, 7, 8 and 9 were made the same day by a session without
+  a browser, with `curl`, on `4073b516429f5f12559a8c79fc3bda624656176b` and
+  again on `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, and each answered as
+  the steps say. The same session checked with `curl` what step 6 cannot show
+  in a store whose only whole run is its baseline: beside a whole run that is
+  not the baseline and a partial measurement, the runs page offers *Keep as
+  reference* for the first and not for the second.
+- **`--allow-promote`: not owed.** The launch key, the hand-over and the promote
+  form did not change since 1.10.1. What moved is the store's refusal, which
+  now says a partial measurement was *of a proposal's checks*, and the
+  comparison a promotion reads; the `--allow-run` walkthrough meets both, at
+  steps 7 and 8.
+- **`--allow-record`: not owed.** The key, the forms, the lines under the
+  buttons and the script that keeps them equal to the form did not change: no
+  script or style moved, and `cli/recorder_pages.py` gained a sentence on *Where
+  you are* and the proposal's forms, which are `--allow-run`'s.
+
+## digline-mcp 0.14.1 — 2026-12-21
+
+A patch: one tool's description, no tool, parameter or key moved. The floor
+stays `digline>=1.10.0,<2`: the new sentence asks the agent to read the sum,
+and is true beside every core the range admits. Published by the tag
+`pytest-digline-v0.8.0`, with pytest-digline 0.8.0.
+
+- **`run` tells an agent to read whether a series' sum holds the runs that did
+  not finish**, where it said that they were in no sum. From digline 1.11 they
+  are (#1208).
+
+## pytest-digline 0.8.0 — 2026-12-21
+
+A minor: a row's outcome changes, and the floor rises to the core that
+writes the outcome, `digline>=1.11.0,<2`. Published by the tag
+`pytest-digline-v0.8.0`, with digline-mcp 0.14.1.
+
+- **A check that does not apply to a case is a skipped row**, with the
+  verdict's own reason under `-rs`, and so is an aggregate over a check that
+  applied to no case. It is not a pass: the check found nothing its rule is
+  about. Under `must_apply=True` the check fails, and its row with it. A
+  session in which nothing applied skips every row and ends `1`. The 0.7.0 on
+  PyPI shows such a row as `PASSED`, beside any core that writes the outcome:
+  take this release with digline 1.11.0
+  ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md) §10).
+
 ## 1.10.1 — 2026-12-18
 
 digline **1.10.1**. **A patch, by the enumeration in `RELEASING.md`, *Choosing

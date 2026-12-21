@@ -363,9 +363,10 @@ One card each — parameters, typical values, what to watch out for — in
 
 - **The judge is yours.** The core never calls a model API: you inject a
   function or a provider plugin's judge, and in your tests a deterministic one.
-- **Three states, not two** — `pass`, `fail`, `error`. An error is neither green
-  nor a regression: it means *could not judge*, and a run containing one cannot
-  become the baseline.
+- **More than two states** — beside `pass` and `fail`, `error` and
+  `not_applicable`. An error is neither green nor a regression: it means *could
+  not judge*, and a run containing one cannot become the baseline. A check that
+  does not apply to a case is in no count of what passed.
 - **Two kinds of noise, two answers.** `Suite.samples` asks the target more than
   once — the same input answered differently. `Repeated` grades the same output
   more than once — the judge changing its mind. `min_agreement` becomes
@@ -483,7 +484,7 @@ tests, and what a change has to show before it lands.
 
 ## Status
 
-`1.10.1`. The offline cycle — write the suite, run, compare, promote,
+`1.11.0`. The offline cycle — write the suite, run, compare, promote,
 report, and commit what a person decided — is complete, covered by tests, and
 used daily on a real project, and
 since 0.5.0 the suite may be written as data as well as in Python. From 1.0.0 a

@@ -537,7 +537,8 @@ tree being tagged, and not the page as a whole:
    0.x since, on 1.0.0, and on 1.1.1, after its tag, … It ran on 1.5.0, …
    It ran on 1.6.0 after its tag, … And it ran on 1.8.0 before its tag, …
    It ran on 1.9.0 before its tag, … It ran on 1.10.0 before its tag, …
-   It ran on 1.10.1 before its tag"*,
+   It ran on 1.10.1 before its tag, …
+   It ran on 1.11.0 before its tag"*,
    then *"A pass that found something
    is in the changelog, beside the fix it led to. One that found nothing
    often left no line there, and its report is kept in the maintainers'
@@ -1323,8 +1324,8 @@ Part A: a partial measurement launched from the page, in two presses, the
 plan and then the count of calls typed back. Beside it, the promote form
 meeting a partial measurement, which it refuses with a chip and no button.
 Run it before a tag whenever the launch form, the count, the ceiling, the
-state page at `/run`, or the promote form's refusal of a partial measurement
-has changed, and before 1.7.0's, the first release that carries the flag.
+state page at `/run`, the proposal's page under the flag, or the promote
+form's refusal of a partial measurement has changed, and before 1.7.0's, the first release that carries the flag.
 
 **What has been run, and what has not.** On 2026-12-11 a session ran the
 store below and every step a request without a browser can make, with `curl`
@@ -1427,16 +1428,47 @@ edited, and the cookie kept by one engine and not by another.
    It is refused, *Refused: run <key> is a partial measurement (1 case × 1
    samples): a reference is a measurement of the suite. Run the suite*, and
    `git diff .digline/*/baselines/` shows nothing.
-8. **What must fail: another browser.** In a private window, open the bare
+8. **A proposal's numbers** (*added 2026-12-20, for 1.11.0: ADR 0081 Part B;
+   no person has run this step yet*; *run 2026-12-21, before 1.11.0's tag, by
+   Alessandro, in Chrome, on the code of `07581be6af2bb0e326856fbec858ff96c33978c9`,
+   as written, the second press made from a second tab open on the page rather
+   than with the back button, and refused*). In a second terminal, in the same store,
+   write a proposal by hand, which the server reads at the next request:
+
+   ```sh
+   cat > suite.proposed.toml <<'TOML'
+   # suite.proposed.toml, written by `digline suggest` for suite "support"
+   [[assertions]]
+   # params_digest = "0000000000000000"
+   type = "length"
+   maximum = 1  # placeholder: yours to write
+   unit = "characters"
+   TOML
+   ```
+
+   Open *Proposal* in the menu. Type `400` in the field `maximum` and press
+   *Write these numbers*: the page comes back with `400` in the field, and
+   `diff` against a copy taken before shows two lines moved, `maximum` and
+   `params_digest`, with the comment still there. Press the browser's back
+   button and press *Write these numbers* again: refused, the file *changed
+   since this page read it*, and the file does not move.
+   Then, under *Measure some of these checks*, tick `1. length` and
+   `where-is-my-order`. **The command under the button follows the case and
+   never names the proposal**, and the line above it says so. Press *Plan the
+   run*, type `1`, press *Run it*. The page says *Finished*, and *Read it
+   alone* opens the run under a first line that begins *A partial measurement
+   of a proposal's checks*. Its row in *Runs* has the chip *partial* and no
+   button.
+9. **What must fail: another browser.** In a private window, open the bare
    `http://127.0.0.1:<port>/`, tick a case and press *Plan the run*. A
    `403`: *this request carries no cookie from this server*. Then paste
    the address step 2 opened into that window: a `403` saying it has already
-   been opened. The runs directory still holds two files.
-9. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
+   been opened. The runs directory still holds three files.
+10. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
    `rm -rf /tmp/walk-run`.
 
-**If a write in step 4, 7 or 8 succeeds, stop: the tag waits**, as for
-`--allow-promote`. Do it in the browser you use, and in a second engine if
+**If a write in step 4, 7, 9 or the second press of step 8 succeeds, stop: the
+tag waits**, as for `--allow-promote`. Do it in the browser you use, and in a second engine if
 you have one.
 
 **Where it is recorded:** the release's own changelog entry, in one of the
@@ -2992,6 +3024,84 @@ tag* updates it on every tag, and step 6 is what puts the capture's reading in
 it — including the sentence that says the capture ran and found nothing, which
 is the one a quiet log cannot supply.
 
+- **v1.11.0 — a minor, schema 27, the core alone on its tag, and the
+  image.** Read by the session that cut the tag, from the APIs and the logs,
+  between 12:24Z and 12:52Z on 2026-12-21. Cut in two pull requests: #1258,
+  the schema train, merged at 10:42:48Z as
+  `07581be6af2bb0e326856fbec858ff96c33978c9`; #1259, the release, merged at
+  12:23:42Z as `027dfac383956b41a2e8350450d96938e569c83a`.
+  `tools/tag_names.py "digline 1.11.0"` on that merge commit named one
+  package, exit 0. The tag object is
+  `8b5ca55050de3bcef34d10c67afd398c3fd608b1`, its tagger date 12:24:57Z, and
+  `publish` (`50800098402`) was created at 12:25:02Z.
+  - **Attempt 1 ended red, in the provenance alone.** In the `generator` job,
+    *Create and sign provenance* ran ten minutes and ended at 12:44:06Z on
+    `verify: creating verifier: 504 Gateway Timeout`. The job still read
+    `success` and attached nothing. `upload-assets` found an empty path, and
+    `final` read `failure`. Every other job was green, the GitHub Release,
+    the site's rebuild and the MCP registry's job among them. The release
+    then carried the two signatures and no `v1.11.0.intoto.jsonl`.
+  - **Attempt 2**, the `generator` job re-run at 12:48:05Z as *A re-run*
+    under *Provenance on the GitHub release* says, read `success`. Its three
+    jobs ended at 12:49:21Z, and the release carries
+    `v1.11.0.intoto.jsonl` (22084 bytes) and one signature for each of the
+    two files. Nothing was deleted first, because nothing had been attached.
+    **This session did not run `slsa-verifier`** on it, because the machine
+    it worked from has none.
+  - **The gate.** This session did not read the run's `approvals` record.
+    `TestPyPI, then install from it` ended at 12:29:03Z and the `PyPI` job
+    started at 12:31:20Z, inside the 30 minutes. Release follow-up #1270
+    ticked *the publish run records an approved*.
+  - **The counts.** Twelve files were built, and `twine check` read `PASSED`
+    on each. TestPyPI's selection and PyPI's own were the same: `publish` for
+    the two files of digline 1.11.0, `skip` for the other ten. The `imported`
+    line named digline, digline_anthropic, digline_bedrock, digline_mcp,
+    digline_openai and pytest_digline, and the quickstart planned 3 calls to
+    its target.
+  - **The MCP registry.** The job found digline-mcp 0.14.0 already held and
+    skipped the publish.
+  - **`docker-publish` (`50800097100`, step 2)** read `success` on attempt 1.
+    The quickstart job's runner-side wait served `digline==1.11.0` after
+    390s, at 12:31:56Z. Inside its build the four pins were `served` after
+    0s, and `Successfully installed` named digline 1.11.0, digline-anthropic
+    0.11.1, digline-openai 0.9.0 and digline-bedrock 0.12.0 in the same
+    `RUN`. In the multi-arch build the amd64 leg was `CACHED` from the
+    quickstart's build, so it proves nothing of its own. arm64 ran, its pins
+    were `served` after 0s, and it made the same install. The smoke test read
+    `quickstart ok`. At 12:51:54Z the registry read one digest for `1.11.0`,
+    `1.11` and `latest`,
+    `sha256:c60b2b6e64ca71e95f6989759ef1acc2230bf965adae7e10998ff5f4055056d5`.
+    The control, `1.10.1`, read 1.10.1's `f6ecc78c`. This session did not
+    run the image as root for `find` or `dpkg-query`.
+  - **The image's scan**: `docker-publish`'s last job dispatched
+    `image-scan` (`50802180442`, `success`), which read that digest on both
+    architectures. Its counts and alerts were read as step 2 asks and
+    reported to the maintainer; this entry does not repeat them.
+  - **The capture (step 6)**: the capture ran, the pair was present for every
+    pin in both builds, and it had nothing to explain. `wait` and `pip` read
+    the same serial and the same etag for each pin. For digline the serial
+    was 45467197, in the quickstart's build and in the arm64 leg. The
+    runner-side wait read 1.10.1's serial, 45340424, on every poll from
+    12:25:26Z to 12:31:26Z, and 45467197 at 12:31:56Z.
+  - **The examples (steps 3 and 5)**: this pull request moves the eight
+    locks to digline 1.11.0 with `--upgrade-package digline`, written by uv
+    0.13.7. Only digline moved. `tools/example_locks.py` read 8 of 8 on
+    Python 3.14. The schema moved, so the thirteen floors rose to
+    `digline>=1.11.0,<2`, and every committed example baseline reads 27.
+    Eleven reports were rendered against the published 1.11.0. Each run was
+    made from a clean tree at the locks' commit, and each report names that
+    commit and none `-dirty`. `prompt-first` is held by judgement, as a live
+    measurement. `rag`'s comparison says checks got worse, as its 1.10.1
+    report did. The dispatch of `ci.yml` waits for this pull request's merge.
+  - **The action (step 7)**: digline-action#48 moves the default image to
+    1.11.0 and migrates its fixtures to schema 27; its tag and `v1` follow
+    its merge, by the maintainer. Read on
+    #1270, `main` and `v1` of digline-action both default to 1.10.1.
+  - **The plugins**: two were owed, pytest-digline 0.8.0 with its floor at
+    1.11.0, and digline-mcp 0.14.1. #1271 releases both and waits for the
+    maintainer's yes before its tag. Every plugin PyPI serves admits digline
+    1.11.0, the line release-followup ticked on #1270.
+
 - **v1.10.1 — a patch, the core alone on its tag, and the image.** Read by
   the session that cut the tag, from the APIs and the logs, between 17:41Z
   and 18:00Z on 2026-12-18. Cut in two pull requests: #1245, the bump, merged
@@ -3014,10 +3124,13 @@ is the one a quiet log cannot supply.
     line named digline, digline_anthropic, digline_bedrock, digline_mcp,
     digline_openai and pytest_digline, and the quickstart planned and made 3
     calls to its target.
-  - **The provenance was not verified** by this session: no `slsa-verifier`
-    run. The release carries `v1.10.1.intoto.jsonl` and one signature for
-    each of the two files. Read from PyPI's JSON API, digline 1.10.1 requires
-    `jsonschema>=4.21`.
+  - **The provenance was verified**, after the rest of this entry was
+    written: at 18:17:02Z `slsa-verifier` v2.7.1 read `PASSED`, exit 0, on the
+    wheel and on the sdist downloaded from PyPI, built at
+    `8559264395018bbbc5c8be3699a58034d46d1c15`. The control, the same check
+    with `--source-tag v1.10.0`, failed with exit 1. The release carries
+    `v1.10.1.intoto.jsonl` and one signature for each of the two files. Read
+    from PyPI's JSON API, digline 1.10.1 requires `jsonschema>=4.21`.
   - **The MCP registry.** The job found digline-mcp 0.14.0 already held and
     skipped the publish.
   - **`docker-publish` (`50352197314`, step 2)** read `success` on attempt 1.

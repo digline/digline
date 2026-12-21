@@ -700,7 +700,9 @@ def test_the_reading_puts_it_first_before_a_moved_judge() -> None:
     baseline = band_run((0.5, 0.5), created_at=CREATED)
     run = band_run((1.0, 1.0))
     kinds = [getattr(f, "kind", None) for f in facts(run, compare(run, baseline))]
-    assert kinds[0] == "calibration"
+    # After the sentence that says what the run measures, which is not a caveat
+    # and stands above every one. (ADR 0089 §3)
+    assert kinds[:2] == ["given_before", "calibration"]
 
 
 def test_the_wire_carries_the_fact() -> None:
@@ -813,7 +815,8 @@ def test_the_migration_to_twelve_writes_nothing() -> None:
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
     # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
     # (#1062): the migrated document is the current one.
-    assert SCHEMA_VERSION == 26
+    # 26 -> 27 writes nothing: the train of ADR 0085, each key absent.
+    assert SCHEMA_VERSION == 27
     assert upgrade_document(at_eleven) == current
 
 

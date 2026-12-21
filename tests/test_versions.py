@@ -550,6 +550,10 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.10.1": (
+            "the release before 1.11.0, told as history: its paragraph in the "
+            "Status block and the delta-pass step's quotation"
+        ),
         "1.10.0": (
             "the release before 1.10.1, told as history: its paragraph in the "
             "Status block and the delta-pass step's quotation"
@@ -1349,6 +1353,15 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.1.0": (
+            "'some of them present since 1.1.0' — the release from which the "
+            "writes the delta-pass over 1.11.0 found had followed a link: a "
+            "record of how far back they go, not a claim about the current one"
+        ),
+        "1.10.1": (
+            "'It ran on 1.10.1 before its tag' — the patch whose delta-pass "
+            "read what had been added since 1.10.0, told as history"
+        ),
         "1.10.0": (
             "'It ran on 1.10.0 before its tag' — the release whose delta-pass "
             "found nothing that crosses the perimeter, told as history"
@@ -1551,9 +1564,6 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_examples.py, which is where a third-party version belongs",
     },
     "examples/langchain4j/README.md": {
-        "1.7.0": "the floor of the pin the example installs under, "
-        "`digline>=1.7.0,<2`, quoted from its pyproject.toml: the floor that "
-        "rose with its lock after 1.7.0's tag, not a claim of the current release",
         "0.21.0": "the release `expect_config` arrived in, named where the "
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
@@ -2067,6 +2077,14 @@ _OWN_TAG_AFTER_1_3_0 = "released on its own tag after digline 1.3.0's"
 #: digline-bedrock after digline-anthropic's too, because it depends on it.
 #: Each plugin's release pull request deletes its own line.
 _OWN_TAG_AFTER_1_5_0 = "released on its own tag after digline 1.5.0's"
+#:
+#: *1.11.0, as `RELEASING.md`'s *Owed to the next version* rows of P-1973 and
+#: P-1976 say.* digline-mcp and pytest-digline keep `— unreleased` across the
+#: core's tag: the release pull request of 1.11.0 moves no plugin's version,
+#: and each is released in a pull request of its own once the index serves
+#: digline 1.11.0, pytest-digline with its floor raised to it.
+#: Each plugin's release pull request deletes its own line.
+_OWN_TAG_AFTER_1_11_0 = "released on its own tag after digline 1.11.0's"
 UNRELEASED_ON_PURPOSE: dict[str, str] = {}
 
 

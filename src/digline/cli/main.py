@@ -27,6 +27,8 @@ live here and in `docs/adr/`.
 from __future__ import annotations
 
 import argparse
+import errno
+import functools
 import json
 import math
 import os
@@ -36,20 +38,24 @@ import sys
 import threading
 import traceback
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from digline import __version__
 from digline.cli.output import emit, flush, own_stdout, say
-from digline.cli.view import Launchable, LiveSuite, Runner, serve
+from digline.cli.view import Launchable, LiveSuite, ProposalChoice, Runner, serve
 from digline.core import (
     DISPOSITIONS,
     Run,
+    SourceSuite,
+    SystemConfig,
     Written,
     compare,
     key_of,
     nothing_judged,
+    refuse_unpairable,
     rubric_comparison,
 )
 from digline.core.declared import not_passing
@@ -90,6 +96,9 @@ from digline.host import (
     pricing_for,
     promote,
     promotion_notes,
+    proposal_places,
+    proposed_suite,
+    read_artifacts,
     read_run,
     record,
     record_compare,
@@ -113,6 +122,7 @@ from digline.host import (
     suite_runs,
     switch_off,
     switch_on,
+    target_for,
     tenants_under,
     unfinished_of,
     unignored,
@@ -157,19 +167,27 @@ from digline.report.partial import partial_line
 from digline.report.per_sample import compare_per_sample
 from digline.report.render import (
     false_alarm_lines,
+    given_before_fact,
+    identity_fact,
     nothing_judged_text,
+    source_said,
     tolerance_fraction_lines,
     unfailed_lines,
+    unpaired_said,
 )
 from digline.report.timings import (
     case_time_heading,
     case_time_lines,
+    compare_duration_lines,
     compare_timing_lines,
+    duration_lines,
+    judge_time_lines,
     run_timing_lines,
     timing_heading,
 )
 from digline.run import (
     CostCeilingReached,
+    Replay,
     ReplayError,
     Suite,
     planned_calls,
@@ -178,7 +196,9 @@ from digline.run import (
     rejudge_reviewed,
     reviewed_left_out,
     reviewed_round,
+    source_identity,
     suite_notes,
+    target_config,
 )
 from digline.store import (
     FileResultStore,
@@ -214,7 +234,6 @@ from digline.wire import (
     log_json,
     record_compare_json,
     recorder_status_json,
-    resumed_judges_note,
     run_check_json,
     run_exit_code,
     run_json,
@@ -313,6 +332,7 @@ def _series_ceiling(
     store: ResultStore,
     suite: Suite,
     metadata: Mapping[str, object],
+    resume: Pending | None,
 ) -> SeriesCeiling | None:
     """The series' ceiling where `--max-cost-series` is given, read from the
     store before the first call, or `None`. (ADR 0073 §3)"""
@@ -326,6 +346,7 @@ def _series_ceiling(
             series_named(metadata),
             args.max_cost_series,
             args.max_cost,
+            resuming=resume,
         )
     except RefusedError as exc:
         raise UsageError(Written.of(exc, "--max-cost-series: ", named=False)) from exc
@@ -453,10 +474,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     # A killed partial measurement is finished as the same one: its header
     # says which cases and how many samples. (ADR 0076 §4)
-    suite = _resumed_partial(suite, resume)
+    suite = _resumed_partial(suite, resume, suite_file_of(args.suite, loaded.module))
     # The series is read before the plan: the estimate names it where the run
     # it reads is of another. (ADR 0073)
     metadata = _series_meta(args)
+    # A resume that names no series keeps the run in the one it started in:
+    # otherwise what it spent would leave that sum on the day it is written.
+    # (ADR 0085 §3)
+    if resume is not None and resume.series and SERIES_KEY not in metadata:
+        metadata = {**metadata, SERIES_KEY: resume.series}
     named = metadata.get(SERIES_KEY)
 
     # What the run will be and what it is likely to cost, decided before any
@@ -502,12 +528,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     # bound, and never compared with --max-cost. (ADR 0064 §1)
     say(f"digline: {planned.estimate.sentence()}", err=True)
     # The series this run belongs to, and its ceiling where one is given: the
-    # finished runs that name the series added up, read before the first
+    # runs that name the series added up, read before the first
     # call. Spent, the run is refused with 64, a request never acted on;
     # otherwise the remainder is this run's --max-cost, or the --max-cost
     # given where that is lower, and the stop during the run is ADR 0064's,
     # exit 2. (ADR 0073 §3)
-    ceiling = _series_ceiling(args, store, suite, metadata)
+    ceiling = _series_ceiling(args, store, suite, metadata, resume)
     max_cost: float | None = args.max_cost
     if ceiling is not None:
         if ceiling.spent:
@@ -655,14 +681,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         # must not land in the shell variable below. (ADR 0025 §9)
         for line in usage_lines(measured.run.usage):
             say(f"digline: {line}", err=True)
-        # A resumed run's judges' line is its last leg's, and the line's own
-        # markers say so: this says why. (#1208)
-        if (
-            note := resumed_judges_note(
-                measured.run, resumed=prepared.resume is not None
-            )
-        ) is not None:
-            say(f"digline: {note}", err=True)
         # Why a cost is not known, after the bill that says it is not: the
         # sentence the plugin or the price list wrote for the person who ran
         # the command, once each. It used to reach that person as the reason
@@ -687,6 +705,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         # (ADR 0059 §1, amended 2026-11-05)
         for note in contradiction_notes(measured.run):
             say(f"digline: {note}.", err=True)
+        # That the run asked the system nothing, before any other command says
+        # it. (ADR 0089 §3)
+        if given := given_before_fact(measured.run, "en"):
+            say(f"digline: {given}", err=True)
         # Only the key on stdout, so a shell can capture it:
         #   KEY=$(digline run --suite …)
         say(measured.ref.key)
@@ -920,17 +942,32 @@ def _partial(args: argparse.Namespace, suite: Suite) -> Suite:
         raise UsageError(Written.of(exc, "", named=False)) from exc
 
 
-def _resumed_partial(suite: Suite, resume: Pending | None) -> Suite:
+def _resumed_partial(suite: Suite, resume: Pending | None, suite_file: Path) -> Suite:
     """The partial measurement a journal's header records, rebuilt from the
     suite as declared, or `suite` where it records none. (ADR 0076 §4)"""
     if resume is None or resume.header is None or resume.header.partial is None:
         return suite
     recorded = resume.header.partial
     try:
-        return suite.partial(
+        chosen = suite.partial(
             cases=list(recorded.cases),
             samples=recorded.samples,
             min_agreement=resume.header.partial_min_agreement,
+        )
+        if recorded.proposal is None:
+            return chosen
+        # The checks it was measuring are in the proposal's file and nowhere
+        # else: read back as they stood, or refused. (ADR 0081 §5, §10)
+        (place,) = proposal_places(suite_file, Path("."), Path("."))
+        if not place.is_file():
+            raise RefusedError(
+                f"it was measuring checks of {place}, which is not there"
+            )
+        return proposed_suite(
+            chosen,
+            place,
+            drawn=recorded.proposal.digest,
+            digests=recorded.proposal.checks,
         )
     except RefusedError as exc:
         raise UsageError(
@@ -1043,6 +1080,11 @@ def _resume(
 
     if requested is None:
         for item in live:
+            # One this digline cannot read cannot be resumed by it either: the
+            # sentence that says what can finish it, and no `--resume` here.
+            if item.refusal:
+                say(f"note: {item.refusal}", err=True)
+                continue
             say(
                 f"note: run {item.key} was started and never written "
                 f"({len(item.done)} case(s) journalled). {_whose(item)} "
@@ -1075,6 +1117,35 @@ def _resume(
     return chosen
 
 
+def _from_another_suite(
+    args: argparse.Namespace, suite: Suite, store: FileResultStore
+) -> tuple[str, Run]:
+    """`rejudge --from-suite`: the run named, in the suite it is of.
+
+    The other suite is named and never loaded: what a re-judge reads of it is
+    the stored run, so nothing of its declaration is needed and its module is
+    not imported. (ADR 0083 §1)
+    """
+    if args.from_suite == suite.name:
+        raise UsageError(
+            f"--from-suite names {suite.name!r}, which is the suite of --suite: "
+            "leave it out, and rejudge reads that suite's own runs"
+        )
+    if args.reviewed:
+        raise UsageError(
+            "--from-suite and --reviewed ask for two things: a round on the "
+            "reviewed answers compares a check with itself, corrected, and two "
+            "suites' checks that share a name are two checks. Leave one out"
+        )
+    # `latest`, the notes and the address are the same functions, asked of the
+    # other name: they read a suite's tenant and name, and nothing it declares.
+    other = replace(suite, name=args.from_suite)
+    resolved = resolve_key(store, other, args.run)
+    if resolved.note:
+        say(f"note: suite {other.name!r}: {resolved.note}", err=True)
+    return resolved.key, read_run(store, other, resolved.key)
+
+
 def cmd_rejudge(args: argparse.Namespace) -> int:
     """Judge a stored run's recorded answers again, and write a run that says so.
 
@@ -1091,8 +1162,11 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
     created_at = utc_now_iso()
 
     suite, loaded, store = _load(args)
-    key = _resolve(store, suite, args.run)
-    source = read_run(store, suite, key)
+    if args.from_suite is None:
+        key = _resolve(store, suite, args.run)
+        source = read_run(store, suite, key)
+    else:
+        key, source = _from_another_suite(args, suite, store)
     # Before the first judge is paid, as `measure` does for `run`. (#621)
     refuse_unreadable_baseline(
         store, suite, accepting_schema=args.accepting_baseline_schema
@@ -1114,6 +1188,31 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
             planned = reviewed_round(suite, source)
         except ReplayError as exc:
             raise UsageError(Written.of(exc, "", named=False)) from exc
+    # The refusals of a replay first, then whether the two suites ask one target:
+    # a run of another system, refused before a judge is paid, or what was
+    # checked and what is the person's word, said on stderr. (ADR 0083 §2, §3)
+    from_suite: SourceSuite | None = None
+    if args.from_suite is not None:
+        target = target_for(loaded, args.target, args.suite)
+        artifacts = read_artifacts(
+            suite, target, Path(args.suite).resolve().parent, root=Path(args.root)
+        )
+        try:
+            Replay(suite, source)
+            from_suite = source_identity(
+                source,
+                target_config=SystemConfig()
+                if target is None
+                else target_config(target),
+                artifacts=artifacts,
+            )
+        except ReplayError as exc:
+            raise UsageError(Written.of(exc, "", named=False)) from exc
+        say(
+            f"digline: the answers are those of {source_said(key, source.suite, 'en')}"
+            f", paired by case id. {identity_fact(from_suite, 'en')}",
+            err=True,
+        )
     plan = planned_calls(planned, judge_samples=judge_samples)
     say(f"digline: {plan.sentence(replayed=True)}", err=True)
     # What `run` says before the first call, said here too: a re-judge loads the
@@ -1132,7 +1231,11 @@ def cmd_rejudge(args: argparse.Namespace) -> int:
         )
 
     unpriced: list[str] = []
-    judge_again = rejudge_reviewed if args.reviewed else rejudge
+    judge_again = (
+        rejudge_reviewed
+        if args.reviewed
+        else functools.partial(rejudge, from_suite=from_suite)
+    )
     try:
         run = judge_again(
             suite,
@@ -1206,6 +1309,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
     # Before anything is compared, and before the reference is looked for: a
     # partial measurement on either side is read by `diff`. (ADR 0076 §3)
     refuse_partial(run, side="run")
+    # And a round on the reviewed answers, here for the same reason: without a
+    # reference, the refusal below would send the person to promote one.
+    # `compare()` asks the same function again, with both sides.
+    refuse_unpairable(run, None)
     baseline = need_baseline(store, suite)
     refuse_partial(baseline, side="the baseline")
     _warn_if_ahead(run, baseline)
@@ -1298,6 +1405,12 @@ def cmd_compare(args: argparse.Namespace) -> int:
     if timed:
         say()
         for line in timed:
+            say(line)
+    # And how long the judges and the run took, both sides. (ADR 0088 §7)
+    took = compare_duration_lines(run, baseline, locale=args.locale)
+    if took:
+        say()
+        for line in took:
             say(line)
     return exit_code(head)
 
@@ -1915,7 +2028,10 @@ def _runner(args: argparse.Namespace) -> Runner:
     base += _where(args, target=True)
 
     def plan(
-        cases: Sequence[str], samples: int | None, min_agreement: str | None
+        cases: Sequence[str],
+        samples: int | None,
+        min_agreement: str | None,
+        proposal: ProposalChoice | None,
     ) -> Launchable:
         commit = git_commit(Path(args.root))
         now = utc_now_iso()
@@ -1923,6 +2039,13 @@ def _runner(args: argparse.Namespace) -> Runner:
         chosen = suite.partial(
             cases=list(cases) or None, samples=samples, min_agreement=min_agreement
         )
+        if proposal is not None:
+            (place,) = proposal_places(
+                suite_file_of(args.suite, loaded.module), Path("."), Path(".")
+            )
+            chosen = proposed_suite(
+                chosen, place, drawn=proposal.drawn, checks=proposal.checks
+            )
         target = load_target(args.target, loaded, args.suite)
         planned = plan_run(
             chosen,
@@ -2050,6 +2173,10 @@ def cmd_explain(args: argparse.Namespace) -> int:
     if read.run.partial is not None:
         say(partial_line(read.run.partial, len(suite.cases), args.locale))
         say()
+    # And why a suite with a reference is read without it. (ADR 0089 §4)
+    elif read.unpaired is not None:
+        say(unpaired_said(read.unpaired, args.locale))
+        say()
     for line in explain_text(
         read.facts,
         locale=args.locale,
@@ -2077,7 +2204,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
         say(phrase(args.locale, "false_worse.title"))
         for line in alarms:
             say(f"  {line}")
-    # The series the run names, and what its finished runs spent, after the
+    # The series the run names, and what its runs spent, after the
     # facts: a sum over runs, not a fact about this one. (ADR 0073 §3)
     if read.series is not None:
         say()
@@ -2090,13 +2217,18 @@ def cmd_explain(args: argparse.Namespace) -> int:
         say(timing_heading(read.run, locale=args.locale))
         for line in timed:
             say(f"  {line}")
-    # Each case's target time, from the answers the run recorded, and the
-    # line that says the judge's is recorded nowhere: always said, so a run
-    # that recorded no answer says so rather than saying nothing.
-    say()
-    say(case_time_heading(read.run, locale=args.locale))
-    for line in case_time_lines(read.run, locale=args.locale):
-        say(f"  {line}")
+    # How long the run took by phase, and its legs; then each case's target time,
+    # from the answers the run recorded, and its judges': always said, so a run
+    # that recorded none says so rather than saying nothing. (ADR 0088 §7)
+    for heading, lines in (
+        (phrase(args.locale, "duration.heading"), duration_lines),
+        (case_time_heading(read.run, locale=args.locale), case_time_lines),
+        (phrase(args.locale, "judge_time.heading"), judge_time_lines),
+    ):
+        say()
+        say(heading)
+        for line in lines(read.run, locale=args.locale):
+            say(f"  {line}")
     # The judge's words, after the facts and in the terminal alone: read off
     # the run, never a fact, never in --json. (ADR 0012 §4, as amended
     # 2026-11-12)
@@ -2157,9 +2289,26 @@ def cmd_report(args: argparse.Namespace) -> int:
         # A verdict about an argument, not a crash: the option and its path,
         # the errno's text, no class name, as `toml_suite` says of a cases file
         # it could not read. (#672)
+        # Written where the person named, and through no link standing there:
+        # truncated in place, so a device such as `/dev/stdout` still takes
+        # it, and `O_NOFOLLOW` refuses a link at the name, which a checkout
+        # can carry.
+        out = Path(args.out)
         try:
-            Path(args.out).write_text(result.document, encoding="utf-8")
+            descriptor = os.open(
+                out,
+                os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
+                0o666,
+            )
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(result.document)
         except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise UsageError(
+                    f"--out {args.out}: is a link, and the report is written to "
+                    "a file and never through a link. Name the file it points "
+                    "to, or another. Nothing was written"
+                ) from None
             raise UsageError(
                 Written.of(
                     exc, f"--out {args.out}: could not be written: ", named=False
@@ -2754,7 +2903,7 @@ def _where_at(args: argparse.Namespace, root_arg: str) -> int:
                 checks=", ".join(found.idle_checks),
             )
         )
-    # And the newest run's series, with what its finished runs spent: a fact
+    # And the newest run's series, with what its runs spent: a fact
     # beside the state, as the check above is. (ADR 0073 §3)
     if found.series is not None:
         say(series_said(found.series, args.locale))
@@ -3288,7 +3437,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         metavar="USD",
         help=(
-            "with --series: refuse the run if the series' finished runs have "
+            "with --series: refuse the run if the series' runs have "
             "spent USD or more, otherwise give the run what is left as its "
             "--max-cost, or --max-cost where that is lower"
         ),
@@ -3302,6 +3451,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     common(rej_p)
     rej_p.add_argument("--run", required=True, metavar="KEY", help=RUN_HELP)
+    rej_p.add_argument(
+        "--from-suite",
+        metavar="NAME",
+        help=(
+            "judge a run of another suite of this tenant, by the suite's name and "
+            "not its file: --run is then that suite's. Both must ask one target"
+        ),
+    )
     rej_p.add_argument("--target", help=TARGET_HELP)
     rej_p.add_argument(
         "--judge-samples",
@@ -3549,9 +3706,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "serve the form that launches a partial measurement of the suite, "
-            "a few cases at the samples chosen, and POST /run, for the browser "
-            "that opens the address it prints; needs --suite and --max-cost, "
-            "and without it the page runs nothing"
+            "a few cases at the samples chosen, and POST /run, and the proposal's "
+            "page, which changes the numbers in suite.proposed.toml and measures "
+            "its checks, for the browser that opens the address it prints; needs "
+            "--suite and --max-cost, and without it the page runs nothing"
         ),
     )
     view_p.add_argument(

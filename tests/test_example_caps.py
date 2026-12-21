@@ -264,6 +264,8 @@ RELEASED: dict[str, int] = {
     "1.10.0": 26,
     # No schema step: 1.10.1 writes schema 26.
     "1.10.1": 26,
+    # The schema train of ADR 0085: 27, and the journal at 5.
+    "1.11.0": 27,
 }
 
 #: `digline>=0.4,<0.5` → the `0.5`. Only the upper bound: the floor is a

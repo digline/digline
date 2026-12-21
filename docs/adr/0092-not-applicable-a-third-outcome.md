@@ -4,7 +4,7 @@
   listed below (P-1958), before its code. What this record adds to them is
   marked *decided here*. Ruled the same day (P-1959): decision 12, and
   accepted as written, §4, the aggregate's row of §7 and the two keys beside it
-- Shipped: unreleased
+- Shipped: 1.11.0
 - Date: 2026-12-18
 - Opens: a word in `Status`, so `SCHEMA_VERSION`; two counts (§2, §4); and a
   change in what a count of passed checks holds, so `OUTPUT_VERSION` 8 → 9
@@ -228,6 +228,11 @@ samples it applied.
 
 **`migrate` rewrites no verdict** (ADR 0055, ADR 0056). What a run recorded is
 what it found, and the reading is the reader's.
+
+*Noted 2026-12-19, as built.* The document is read into the new outcome once,
+where it is parsed, so no reader after that knows the old form. `Verdict`
+keeps that it was a pass in `recorded_pass`, and writing the verdict back
+writes the pass.
 
 **A `PassRate` over the check can change value**, with no change in the
 system: cases it counted as passed are left out. The comparison with an older

@@ -99,13 +99,25 @@ first run, who has no baseline and does not yet know what one is.
 could not be judged. It is reading the same comparison, against the same
 approved reference, that `compare` gates on.
 
-With no baseline it can never exit `1` — "worse" is a relation and there is
-nothing here to be worse than — but `2` survives, because a case the suite
+With no baseline it exits `1` in one case, a reviewed answer the judge
+contradicted: what a person said needs no reference. Every other `1` is a
+relation, and there is nothing here to be worse than. `2` survives, because a case the suite
 could not judge is a fact about the harness rather than about a reference.
 
 This is the opposite of [`digline diff`](diff.md), which always exits 0, and
 the difference is the reference: a verdict exists only against one that a
 person approved.
+
+**Three runs are read alone although the suite has a reference**, and the
+reading says why before anything else. `compare` refuses each of them with `64`:
+
+- a partial measurement ([ADR 0076](adr/0076-a-partial-measurement.md));
+- a round of `rejudge --reviewed`, whose exit code is about the reviewed answers
+  it holds and nothing else
+  ([rejudge](rejudge.md#a-round-on-the-reviewed-answers-alone-reviewed));
+- a run that asked the system nothing, against a reference that did, or the
+  other way round
+  ([calibration](calibration.md#a-run-that-asks-the-system-nothing)).
 
 ## A run that does not reconcile
 
@@ -297,13 +309,18 @@ produces them, so nothing here replays this block.
     }
   ],
   "note": "",
-  "output_version": 8,
+  "output_version": 9,
   "reading": "comparison",
   "run_key": "2026-10-21T07-41-16-853431-00-00-c9092e23876f6e60",
   "series": null,
   "timings": null
 }
 ```
+
+`duration`, `judge_time` and `resumed_at` are how long the run took by phase,
+how long each case's judges took, and when each leg after the first began
+([api](api.md#how-long-a-run-took-duration-and-judge_time)). They are `null` or
+empty where the run did not record them. The output above was cut before them.
 
 `note` is what resolving `latest` stepped over, the line printed on stderr, and
 empty here because nothing was. It is never a fact about the run: it says which
@@ -316,9 +333,10 @@ there only where `reading` is `comparison`: where it is `run`, no reference was 
 `compare --json` carries `run_key` beside its `baseline_key` for the same reason.
 
 `series` is the series the run read names, `digline run --series`, with what
-its finished runs spent: `name`, `runs`, `usd`, `every_cost_known` and
-`unfinished_runs`, the runs of the suite that did not finish and are in no
-sum. `null` here, because this run names none; the text says it on a line of
+its runs spent: `name`, `runs`, `usd`, `every_cost_known`, and three counts of
+runs that did not finish. `unfinished_runs` is how many the suite has,
+`unfinished_counted` how many of them are of this series and in `usd`, and
+`unfinished_unread` how many left a journal this digline cannot read. `null` here, because this run names none; the text says it on a line of
 its own after the facts. ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
 
 Three shapes, and you discriminate on `about` first and then on `kind`: two of
@@ -346,7 +364,10 @@ made of can be kept back, which is why this is the one part of the reading that
 is complete at a boundary.
 
 `reading` is `"comparison"` or `"run"` and is stated rather than left to be
-inferred: a run whose comparison found nothing and a run with no reference at
+inferred. `answers` is `"captured"` where the target declared that it read its
+answers back, and absent otherwise; the tally `given_before` says that every
+answer was given before the run, for that reason or because no case asks the
+target. A run whose comparison found nothing and a run with no reference at
 all produce different readings, and the difference must not be something you
 deduce from an absence.
 

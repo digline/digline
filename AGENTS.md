@@ -217,7 +217,9 @@ check. A case is judged when none of its verdicts is `error`, so a case
 with an `error` beside a `pass` is errored. Before
 1.6.0, that case counted as judged for this cause, and `digline run` exited
 `0` on a run whose judge was down on every case. A case asked no check holds
-no verdict: it is judged, and measured nothing. A suite of
+no verdict: it is judged, and measured nothing. So is a case whose every
+check is `not_applicable`: such a check neither passed nor failed, and a run
+of nothing else judged nothing. A suite of
 canaries and calibration cases only is judged by them. An unpaired check is
 what a bar moved inside `Repeated` looks like, and also a check edited, or one
 replaced beside another of the same name: neither side was counted, so a fall
@@ -255,7 +257,7 @@ is whichever install is first on your shell's `PATH`. A run records the digline
 that wrote it (`digline_version`). A comparison, a view and an explanation
 record nothing, so ask the same executable: `uv run digline --version`. It
 holds for that command only, because your shell can change before the next
-one. When it differs from the release these rules describe (**1.10.1**), say so
+one. When it differs from the release these rules describe (**1.11.0**), say so
 beside the result. A difference is a hypothesis, not a cause: before blaming
 it, re-run the same command on the release these rules describe.
 

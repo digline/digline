@@ -249,6 +249,15 @@ What it costs, said beside the recommendation:
 
 - The series in the journal's header, so a ceiling sees the runs that did
   not finish (ADR 0017).
+  *Built 2026-12-20, on schema train 27 ([ADR 0085](0085-schema-train-27.md)
+  §3), the sections above kept as written.* The journal names the series and
+  bills each case's judges, so a series' sum holds what a run that did not
+  finish spent on the cases it recorded, and the qualification of §3 now counts
+  the journals that cannot be read. A resume that names no series keeps its
+  run's. Under a series' ceiling, what the resumed run had spent already is in
+  the sum and in its own bill, so it is added back to what the run may reach:
+  otherwise it would be counted twice. The cost named above, *"a person stopped
+  by `--max-cost` and starting again from scratch"*, is closed.
 - A series ceiling a suite declares, beside the one a command line passes,
   as ADR 0064 left the run's.
 - `rejudge` in a series. It spends the judges' calls and writes a run

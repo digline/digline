@@ -20,6 +20,7 @@ from digline.run.driver import (
     judges,
     price_digest_of,
     refuse_cost_ceiling,
+    replays_captured,
     target_config,
 )
 from digline.run.replay import (
@@ -30,6 +31,7 @@ from digline.run.replay import (
     replayable_cases,
     reviewed_left_out,
     reviewed_round,
+    source_identity,
 )
 from digline.run.suite import (
     BlindTolerance,
@@ -55,6 +57,7 @@ __all__ = [
     "CallPlan",
     "Case",
     "HasArtifacts",
+    "replays_captured",
     "HasConfig",
     "Mapper",
     "Preflight",
@@ -83,5 +86,6 @@ __all__ = [
     "reviewed_left_out",
     "reviewed_round",
     "replayable_cases",
+    "source_identity",
     "target_config",
 ]

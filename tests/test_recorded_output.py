@@ -108,6 +108,8 @@ def test_the_default_produces_the_document_it_produced_before() -> None:
     )
     for case in recording["results"]:
         del case["responses"]
+    # Two executions: how long each took is not the same. (ADR 0088 §4)
+    assert plain.pop("duration").keys() == recording.pop("duration").keys()
     assert plain == recording
 
 

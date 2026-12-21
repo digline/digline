@@ -45,6 +45,7 @@ from digline.core import (
     Run,
     ScaleLost,
     Scope,
+    SourceSuite,
     Stability,
     SuiteDelta,
     SystemConfig,
@@ -58,6 +59,7 @@ from digline.core import (
     contradicted,
     counted_cases,
     key_of,
+    measured_the_system,
     meets,
     misnamed,
     on_the_line,
@@ -89,6 +91,7 @@ from digline.report.render import (
     field_verb,
     fmt_score,
     fmt_value,
+    identity_fact,
     on_the_line_count,
     reference_failing_fact,
     rubric_lines,
@@ -137,6 +140,14 @@ type CheckKind = Literal[
     "missing",
     "errored",
     "failing",
+    # A check that does not apply to its case, in a run read alone; and, in a
+    # comparison, one judged in the reference that does not apply here, and the
+    # reverse where it passes here. Three kinds of their own, because
+    # `unchanged` says a score stayed where it was and here there is no score on
+    # one side. Where it fails here it is `regressed`. (ADR 0092 §7)
+    "not_applicable",
+    "stopped_applying",
+    "started_applying",
     "suspended",
     # A reviewed answer the judge contradicted a person about: what the run
     # found on that case, whichever way the verdict went, so it is said
@@ -181,6 +192,10 @@ type TallyKind = Literal[
     # section's own test — the report says it, and a reading that omitted it
     # would describe a measurement where there was a replay. (ADR 0015 §8)
     "rejudged",
+    # An amendment for the same reason: every answer was given before the run,
+    # so a reading that omitted it would describe a measurement of the system in
+    # a run that asked the system nothing. (ADR 0089 §3)
+    "given_before",
     # The tenth, the same amendment from the other record: a reading that
     # omitted it would describe a run whose exit code it could not account for.
     # (ADR 0016 §8)
@@ -279,6 +294,12 @@ type TallyKind = Literal[
     # and not a regression, so it moves no exit code. (ADR 0012 §3, as amended
     # 2026-12-16; ADR 0049 §3; ADR 0076)
     "absent",
+    # The sixteenth amendment, of 2026-12-19, from ADR 0092: how many checks do
+    # not apply to their case. They are among the checks above and neither
+    # passed nor failed, so a reading that left them out would let a green that
+    # checked nothing read as any other. Read off the run alone, silent at
+    # zero, and it moves no exit code.
+    "not_applicable",
 ]
 
 
@@ -360,6 +381,10 @@ class CheckFact:
     #: input, and the check's name is on the fact. (ADR 0059 §1, amended
     #: 2026-11-05)
     on_the_steps: bool = False
+    #: Only on a row whose check does not apply on one side: whether the side
+    #: that was judged passed, for the sentence that names the failure a
+    #: reference held. Off the wire, like `counted`. (ADR 0092 §7)
+    judged_passed: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -440,6 +465,12 @@ class TallyFact:
     #: Only on `absent`: the declared cases the run does not carry, sorted.
     #: The count is their number. (P-1915)
     absent_cases: Sequence[str] = ()
+    #: Only on `rejudged`, and only where the answers are another suite's: which,
+    #: and what was checked of the target the two share. (ADR 0083 §5)
+    source_suite: SourceSuite | None = None
+    #: Only on `rejudged`: whether the re-judge is a round on the reviewed
+    #: answers alone. (ADR 0067 §1 (d), as amended 2026-12-18)
+    reviewed_only: bool = False
 
 
 type Fact = CheckFact | SettingFact | TallyFact
@@ -501,7 +532,16 @@ def facts(
     case could be judged* is not said beside it. `None` states no such fact.
     (P-1915)
     """
-    out: list[Fact] = [*_tallies(run, comparison, declared)]
+    out: list[Fact] = [
+        # Above every caveat too, a lost scale included: those qualify what was
+        # measured, and this says what it is a measurement of. (ADR 0089 §3)
+        *(
+            [TallyFact("given_before", state=True)]
+            if measured_the_system(run).answers_from == "before_the_run"
+            else []
+        ),
+        *_tallies(run, comparison, declared),
+    ]
     # Last of the counts, and from the run alone: it reads the verdicts above
     # against the person's, and qualifies none of them. (ADR 0067 §1 (c))
     reading = reviewed_agreement(run, composites, stability)
@@ -535,7 +575,18 @@ def _tallies(
     out: list[Fact] = [
         # First, because it qualifies every count under it: these verdicts were
         # produced from answers that were replayed, not measured.
-        *([TallyFact("rejudged", state=True)] if run.rejudged_from is not None else []),
+        *(
+            [
+                TallyFact(
+                    "rejudged",
+                    state=True,
+                    source_suite=run.rejudged_from_suite,
+                    reviewed_only=run.rejudged_only is not None,
+                )
+            ]
+            if run.rejudged_from is not None
+            else []
+        ),
         TallyFact("cases", count=tally.cases),
         TallyFact("checks", count=tally.checks),
         # Directly before the unjudged count it explains, as in the headline,
@@ -548,6 +599,13 @@ def _tallies(
         *(
             [TallyFact("absent", count=len(absent), absent_cases=absent)]
             if (absent := absent_cases(run, declared))
+            else []
+        ),
+        # Straight after what it qualifies: the checks above, and whether each
+        # case could be judged. (ADR 0092)
+        *(
+            [TallyFact("not_applicable", count=tally.not_applicable)]
+            if tally.not_applicable
             else []
         ),
         TallyFact("suspended", count=tally.suspended),
@@ -866,6 +924,13 @@ def _check_fact(delta: AssertionDelta) -> CheckFact:
     kind: CheckKind = "within_noise" if delta.within_noise else delta.outcome
     now = delta.current
     before = delta.baseline
+    # A qualifier on the outcome again, and a sentence of its own. One that
+    # started applying and fails stays `regressed`: that is what it did.
+    # (ADR 0092 §7)
+    if delta.stopped_applying:
+        kind = "stopped_applying"
+    elif delta.started_applying and delta.outcome != "regressed":
+        kind = "started_applying"
     # One side is always present — `compare()` emits no delta with neither —
     # and the identity is the same on both, which is what paired them.
     named = now if now is not None else before
@@ -917,6 +982,13 @@ def _check_fact(delta: AssertionDelta) -> CheckFact:
         causes=delta.causes,
         uncounted=delta.uncounted,
         counted=_counted(delta),
+        judged_passed=(
+            before is not None and before.status == "pass"
+            if delta.stopped_applying
+            else now is not None and now.status == "pass"
+            if delta.started_applying
+            else None
+        ),
         unjudged=(
             errored_counts(now, before)
             if delta.denominator_moved and now is not None and before is not None
@@ -939,7 +1011,7 @@ def _counted(delta: AssertionDelta) -> Denominator | None:
 def _checks_alone(run: Run) -> list[Fact]:
     """A run with no reference: what it found, not what moved.
 
-    Three states and not four. A check that passed is in the tally and nowhere
+    A check that passed is in the tally and nowhere
     else — naming every green check would bury the ones that are not, and the
     document this is held against files them in a section that is closed.
     A reviewed answer the judge contradicted leads, whichever way its verdict
@@ -1004,6 +1076,34 @@ def _checks_alone(run: Run) -> list[Fact]:
             ),
         )
         for found in errored_verdicts(run)
+    )
+    # Named, every one: nothing was checked there, and a run read alone has no
+    # other line that would say it. (ADR 0092, *Consequences*)
+    out.extend(
+        CheckFact(
+            "not_applicable",
+            "case",
+            case.case_id,
+            verdict.score.name,
+            verdict.assertion_id,
+            threshold=verdict.threshold,
+        )
+        for case in run.results
+        for verdict in case.verdicts
+        if verdict.status == "not_applicable"
+    )
+    out.extend(
+        CheckFact(
+            "not_applicable",
+            "run",
+            "",
+            verdict.score.name,
+            verdict.assertion_id,
+            threshold=verdict.threshold,
+            counted=checked_denominator(verdict, case_count(run)),
+        )
+        for verdict in run.aggregate
+        if verdict.status == "not_applicable"
     )
     out.extend(_suspensions(run))
     return out
@@ -1104,6 +1204,10 @@ def judge_words(
         for verdict in case.verdicts:
             if not verdict.judged or not verdict.reason:
                 continue
+            # In every sample it said the same: that it does not apply.
+            # (ADR 0092 §4)
+            if verdict.status == "not_applicable":
+                continue
             metadata = verdict.score.metadata
             samples = metadata.get("samples")
             several = isinstance(samples, int) and samples >= 2
@@ -1171,7 +1275,9 @@ def _disagreeing_answers(
     - **One score per sample judged**: each judged sample's verdict is its
       score against the threshold, and the answers in the minority are shown,
       every judged one where the two sides are even. The samples that errored
-      are the ones `Score.errored_at` names, and are not shown. (ADR 0080 §3)
+      are the ones `Score.errored_at` names, and are not shown. Nor are those
+      the check did not apply to, `Score.not_applicable_at`: they voted for
+      neither side. (ADR 0080 §3, ADR 0092 §4)
     - **Otherwise** the scores cannot be put against the answers: a run
       written before schema 26 kept the scores of the samples that were
       judged and not which ones errored. Every answer is shown, numbered,
@@ -1190,7 +1296,7 @@ def _disagreeing_answers(
         )
     metadata = verdict.score.metadata
     scores = metadata.get("scores")
-    errored = set(verdict.score.errored_at)
+    errored = {*verdict.score.errored_at, *verdict.score.not_applicable_at}
     # The samples the scores belong to, in order: every one but those that
     # errored. Before schema 26 nothing said which errored, so the scores line
     # up only where none did. (ADR 0080 §3)
@@ -1444,6 +1550,11 @@ def explain_text(
     return tuple(lines)
 
 
+def _none_applied(counts: dict[str, int]) -> bool:
+    """Whether every check of the run does not apply to its case."""
+    return 0 < counts.get("not_applicable", 0) == counts.get("checks", 0)
+
+
 def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
     match fact.kind:
         case "unjudged":
@@ -1454,6 +1565,10 @@ def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
             # The suspensions, on their own line, say why. (#576)
             judged = counts.get("cases", 0) - counts.get("suspended", 0) - fact.count
             if fact.count == 0 and judged <= 0:
+                return ""
+            # Nor where no check applied to any case: the next line says so,
+            # and *every case was judged* beside it is its opposite. (ADR 0092)
+            if fact.count == 0 and _none_applied(counts):
                 return ""
             # Nor over a run that lacks a declared case, which the next line
             # names: that case was not judged either. (P-1915)
@@ -1489,8 +1604,16 @@ def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
                 f"explain.tally.on_the_line.{'one' if fact.count == 1 else 'many'}",
                 count=fact.count,
             )
+        case "given_before":
+            return phrase(locale, "fact.given_before")
         case "rejudged":
-            return phrase(locale, "explain.tally.rejudged")
+            if fact.reviewed_only:
+                return phrase(locale, "explain.tally.rejudged.reviewed")
+            other = fact.source_suite
+            if other is None:
+                return phrase(locale, "explain.tally.rejudged")
+            said = phrase(locale, "explain.tally.rejudged.suite", suite=other.suite)
+            return f"{said} {identity_fact(other, locale)}"
         case "canary":
             return phrase(locale, "explain.tally.canary")
         case "echoed":
@@ -1504,6 +1627,13 @@ def _tally_line(fact: TallyFact, locale: Locale, counts: dict[str, int]) -> str:
             )
         case "absent":
             return absent_fact(fact.absent_cases, locale)
+        case "not_applicable":
+            how = (
+                "all" if _none_applied(counts) else "one" if fact.count == 1 else "many"
+            )
+            return phrase(
+                locale, f"explain.tally.not_applicable.{how}", count=fact.count
+            )
         case "awaiting":
             return phrase(
                 locale,
@@ -1833,6 +1963,17 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
     common = _common_said(fact, where, locale)
     if common and fact.denominator_moved:
         return common + causes_text(fact.causes, locale)
+    if fact.kind == "not_compared" and (fact.before is None or fact.after is None):
+        # The check the aggregate counts applied to no case on one side, so
+        # there is one figure and nothing to set beside it. (ADR 0092 §7)
+        side = "run" if fact.after is None else "reference"
+        return phrase(
+            locale,
+            f"explain.check.not_compared.{side}",
+            where=where,
+            before=before,
+            now=now,
+        ) + causes_text(fact.causes, locale)
     if fact.denominator_moved or fact.kind == "not_compared":
         said = phrase(
             locale,
@@ -1855,6 +1996,21 @@ def _check_said(fact: CheckFact, locale: Locale, *, compared: bool) -> str:
         )
 
     match fact.kind:
+        case "regressed" if fact.judged_passed is False:
+            return phrase(
+                locale, "explain.check.started_applying.fail", where=where, now=now
+            )
+        case "stopped_applying" | "started_applying":
+            word = "pass" if fact.judged_passed else "fail"
+            return phrase(
+                locale,
+                f"explain.check.{fact.kind}.{word}",
+                where=where,
+                before=before,
+                now=now,
+            )
+        case "not_applicable":
+            return phrase(locale, "explain.check.not_applicable", where=where)
         case "regressed" | "improved":
             said = phrase(
                 locale,

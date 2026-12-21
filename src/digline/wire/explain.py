@@ -36,8 +36,10 @@ from digline.report.explain import CheckFact, Fact, SettingFact, TallyFact
 from digline.wire.compare import (
     before_interval_json,
     case_latency_json,
+    duration_json,
     expected_json,
     false_worse_json,
+    judge_time_json,
     shape_json,
     timing_json,
 )
@@ -271,6 +273,7 @@ def agreement_json(
                 "after": _tally_json(row.after),
                 "revised": row.revised,
                 "unjudged": row.unjudged,
+                "not_applicable": row.not_applicable,
                 "unstable": row.unstable,
             }
             for row in reading.rows
@@ -373,7 +376,7 @@ def explain_json(
     `show_held_out` is `explain --show-held-out`: the agreement reading names
     its held-out cases, never their reasons. (ADR 0067 §1 (e))
 
-    `series` is the series the run names and what its finished runs spent,
+    `series` is the series the run names and what its runs spent,
     `null` where it names none. An added key. (ADR 0073 §3)
 
     `expected_false_worse` is how many of the checks with a noise floor a
@@ -417,6 +420,11 @@ def explain_json(
         # a case that recorded none, and for the whole key where no run was
         # passed. An added key under 8.
         "case_latency": None if run is None else case_latency_json(run),
+        # And its judges' time, and how long the run took with its legs: `null`
+        # where no run was passed, as above. (ADR 0088 §7)
+        "judge_time": None if run is None else judge_time_json(run),
+        "duration": None if run is None else duration_json(run),
+        "resumed_at": None if run is None else list(run.resumed_at),
         # The expected count of checks reported worse on a clean run, as on
         # `compare --json`; `null` with no comparison. An added key under 8.
         # (ADR 0090, decision d)
@@ -430,6 +438,10 @@ def explain_json(
         payload["exit_one_causes"] = list(exit_one_causes)
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)
+        # What the target declared of its answers, absent where it declared
+        # nothing. (ADR 0089 §3)
+        if run.answers is not None:
+            payload["answers"] = run.answers
     if baseline is not None:
         payload["baseline_key"] = key_of(baseline.created_at, baseline.config_hash)
     return neutralised(payload)

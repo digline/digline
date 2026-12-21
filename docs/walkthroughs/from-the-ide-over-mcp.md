@@ -119,7 +119,7 @@ with the tenant alone, `{"tenant": "acme"}`, it answered:
 
 ```json
 {
-  "output_version": 8,
+  "output_version": 9,
   "tenant": "acme",
   "suite": "category",
   "state": "no_suite_yet",
@@ -284,7 +284,7 @@ $ diff suite.proposed.toml suite.toml
 
 ```json
 {
-  "output_version": 8,
+  "output_version": 9,
   "tenant": "acme",
   "suite": "category",
   "declaration": {
@@ -432,7 +432,9 @@ compared: the run's checks and judge with the suite's in force, by their configu
 
 A second `run`, then `compare`, answered *"Nothing got worse compared with
 the reference. Every case could be judged. No case is suspended. The suite's
-checks are unchanged from the reference."*, with `"exit_code": 0`.
+checks are unchanged from the reference. This run asked the system nothing:
+every answer it judged was given before the run. It measures the checks and
+the judge, not the system."*, with `"exit_code": 0`.
 
 ## Day two: when the judge contradicts a person
 
@@ -479,7 +481,7 @@ says. Of its answer:
 
 ```json
 {
-  "sentence": "The judge contradicted a person on 1 reviewed answer, and the case fails: cap-9886a52f697cd007-1d630127 for llm_rubric, failed where the person said yes. Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The cases changed since the reference: 1 added (cap-9886a52f697cd007-1d630127). The cases both hold are compared as before.",
+  "sentence": "The judge contradicted a person on 1 reviewed answer, and the case fails: cap-9886a52f697cd007-1d630127 for llm_rubric, failed where the person said yes. Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The cases changed since the reference: 1 added (cap-9886a52f697cd007-1d630127). The cases both hold are compared as before. This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.",
   "worse": false,
   "exit_code": 1,
   "reviewed_passed_no": 0,
@@ -516,6 +518,7 @@ The command a person types for the same reading says the same, in prose:
 ```console
 $ digline explain --suite suite.toml --run latest
 What ran
+This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.
 The judge contradicted a person on 1 reviewed answer, and the case fails: cap-9886a52f697cd007-1d630127 for llm_rubric, failed where the person said yes. It is counted in no aggregate, and the target was not asked for it.
 5 cases ran.
 5 checks ran.
@@ -536,9 +539,20 @@ Nothing in this group.
 What moved
 cap-9886a52f697cd007-1d630127 · llm_rubric failed at 0.000000, and a person said yes to the answer: the judge contradicts the person, and the case fails.
 
+How long the run took
+  the run: 61.4 ms
+  the target's calls: none
+  the judges' calls: 48.7 ms
+
 Time per case, the target's
   Not recorded: this document carries no recorded answers. A run of a suite that sets record_responses keeps the target's time with each answer, in that run's own document and in no other.
-  The judge's time is not recorded: no document carries it.
+
+Time per case, the judges'
+  cap-b4d31f002325c701-1d630127: median 0.9 ms, worst 4.6 ms (9 calls)
+  cap-c9c4382ee542663e-b4af39d5: median 0.8 ms, worst 1.2 ms (9 calls)
+  cap-ee0ce4060b13a8c5-9af21132: median 0.8 ms, worst 1.1 ms (9 calls)
+  cap-cb302b3d659efb86-d9298a10: median 0.9 ms, worst 1.3 ms (9 calls)
+  cap-9886a52f697cd007-1d630127: median 1.6 ms, worst 2.0 ms (9 calls)
 ```
 
 The person said a return is a refund, and the judge, asked three times, said

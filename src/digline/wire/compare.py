@@ -45,6 +45,8 @@ def accepted_json(item: AcceptedContradiction) -> dict[str, object]:
 __all__ = [
     "before_interval_json",
     "case_latency_json",
+    "duration_json",
+    "judge_time_json",
     "compare_json",
     "config_json",
     "delta_json",
@@ -206,10 +208,12 @@ def delta_json(delta: AssertionDelta) -> dict[str, object]:
         # The case's expectation changed since the reference, read from the
         # two digests and never from a value. An added key. (ADR 0069 §2)
         "expectation_changed": delta.expectation_changed,
-        # An `EachStep`'s rule applied in the reference and to no step in this
-        # run: `outcome` reads `unchanged` and nothing was checked. An added
-        # key. (ADR 0091 §5)
+        # The check was judged in the reference and does not apply in this run:
+        # `outcome` reads `unchanged` and nothing was checked. And the inverse,
+        # whose `outcome` is `regressed` where it fails here. (ADR 0091 §5,
+        # ADR 0092 §7)
         "stopped_applying": delta.stopped_applying,
+        "started_applying": delta.started_applying,
         # The aggregate on the cases both runs judged, where its count moved
         # and both documents let it be recounted; `null` everywhere else. Where
         # it is an object, `outcome` was decided on it. (ADR 0078 §4)
@@ -295,11 +299,47 @@ def case_latency_json(run: Run) -> list[dict[str, object]]:
     of its recorded answers' `latency_ms`, or `null` where it recorded none,
     which is *not recorded* and never a time of zero. A reference and a
     redacted document carry no answers, so every case of theirs reads `null`.
-    The judge's time has no key: no document records it."""
+    The judges' time is beside it, under `judge_time`."""
     return [
         {"case_id": case.case_id, "target": timing_json(case_latency(case))}
         for case in run.results
     ]
+
+
+def judge_time_json(run: Run) -> list[dict[str, object]]:
+    """Each case's judge calls, in the run's order: how many, the median and the
+    worst. `null` for a case whose time was not recorded, and `samples` `0` with
+    the two others `null` for one that called no judge. (ADR 0088 §7)"""
+    return [
+        {
+            "case_id": case.case_id,
+            "judges": None
+            if (time := case.judge_time) is None
+            else {
+                "samples": time.samples,
+                "median_ms": time.median_ms,
+                "max_ms": time.max_ms,
+            },
+        }
+        for case in run.results
+    ]
+
+
+def duration_json(run: Run) -> dict[str, object] | None:
+    """How long the run took, by phase, or `null` where it was not recorded.
+    `legs` is how many there were: above `legs_timed`, `wall_ms` is *at least*.
+    (ADR 0088 §5, §7)"""
+    took = run.duration
+    if took is None:
+        return None
+    return {
+        "wall_ms": took.wall_ms,
+        "target_ms": took.target_ms,
+        "judges_ms": took.judges_ms,
+        "legs": len(run.resumed_at) + 1,
+        "legs_timed": took.legs_timed,
+        "left_out": took.left_out,
+    }
 
 
 def timing_json(summary: TimingSummary | None) -> dict[str, object] | None:
@@ -381,6 +421,14 @@ def compare_json(
     # front end in this repository passes one. An added key. (#448)
     if run is not None:
         payload["run_key"] = key_of(run.created_at, run.config_hash)
+        # Whose answers they are, where `rejudged` is true and they are another
+        # suite's. (ADR 0083 §9)
+        # That the target declared its answers captured, on the two runs: they
+        # are of one kind, or they were not compared. (ADR 0089 §3, §4)
+        if run.answers is not None:
+            payload["answers"] = run.answers
+        if run.rejudged_from_suite is not None:
+            payload["rejudged_from_suite"] = run.rejudged_from_suite.suite
     # What resolving the run stepped over: `Resolved.note`, empty for a key
     # typed by hand. Its sharpest case is a baseline promoted from a run newer
     # than the one `latest` picked, where a `worse` is the past held against
@@ -391,6 +439,17 @@ def compare_json(
     # The declared timings, both sides, in every shape: read, never an exit
     # code. An added key under 8. (ADR 0077 §5)
     payload["timings"] = timings_json(comparison)
+    # And how long each side's judges and the run itself took, read the same
+    # way. Absent for a caller that passes no `run`. (ADR 0088 §7)
+    if run is not None:
+        payload["duration"] = {
+            "now": duration_json(run),
+            "before": duration_json(baseline),
+        }
+        payload["judge_time"] = {
+            "now": judge_time_json(run),
+            "before": judge_time_json(baseline),
+        }
     # How many checks with a noise floor a clean run is expected to report
     # worse, in every shape: a reading, never an exit code. An added key under
     # 8. (ADR 0090, decision d)

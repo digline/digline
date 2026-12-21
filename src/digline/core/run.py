@@ -16,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal, cast, get_args
 
 from digline.core.aggregate import Label, RunAssertion, split_grouped_name
+from digline.core.assertions import STEPS_CHECKED
 from digline.core.calibration import CalibrationBand
 from digline.core.protocols import Assertion
 from digline.core.refused import NameRef, RefusedError, Said, Withheld, Written
@@ -38,6 +39,7 @@ from digline.core.types import (
     Origin,
     Output,
     OutputKind,
+    RecordedPass,
     ResultAbsence,
     Score,
     Status,
@@ -72,10 +74,24 @@ __all__ = [
     "RecordedToolCall",
     "Run",
     "RunUsage",
+    "CONFIG_SOURCES",
+    "ConfigSource",
+    "IDENTITY_FIELDS",
+    "IdentityField",
+    "ANSWERS",
+    "AnswersWord",
+    "REJUDGED_ONLY",
+    "RejudgedOnly",
+    "SourceSuite",
     "SystemConfig",
     "CaseProgress",
     "TimingSummary",
+    "JudgeTime",
+    "Duration",
+    "EarlierLegs",
+    "judge_time",
     "Partial",
+    "ProposalMeasured",
     "partial_from_dict",
     "partial_to_dict",
     "artifacts_sha",
@@ -85,6 +101,7 @@ __all__ = [
     "config_from_dict",
     "config_hash",
     "config_to_dict",
+    "config_of_both_legs",
     "record_finish",
     "record_output",
     "record_steps",
@@ -349,7 +366,17 @@ __all__ = [
 #    omits `tolerance` where none was declared; before 26 it wrote one always,
 #    so a `0` did not say whether it was declared (#1062). Each key of the
 #    train is written by the commit that brings its passenger.
-SCHEMA_VERSION = 26
+#
+# 27: the schema train of ADR 0085, which lists its passengers and the
+#    records that decide them. The step writes nothing: absent is *not
+#    recorded*, for every key the train adds. Each key is written by the pull
+#    request that brings its passenger.
+#
+#    `not_applicable`, a word of a verdict's status (ADR 0092). `reported` and
+#    `reviewed` on a configuration: who said it, and which keys of one the
+#    application reported the suite had declared (ADR 0084 §3, §4). Outside
+#    `config_hash`, as the configuration is.
+SCHEMA_VERSION = 27
 
 
 class DocumentRefusedError(ValueError):
@@ -617,6 +644,58 @@ def identity_of(provider: str, model: str) -> str:
     return f"{provider}/{model}"
 
 
+#: What a target may declare of the answers it returns: that they were captured
+#: before the run. (ADR 0089 §2)
+type AnswersWord = Literal["captured"]
+
+ANSWERS: frozenset[str] = frozenset(get_args(AnswersWord.__value__))
+
+#: What a re-judge narrowed itself to: the source's reviewed answers.
+#: (ADR 0067 §1 (d), as amended 2026-12-18)
+type RejudgedOnly = Literal["reviewed"]
+
+REJUDGED_ONLY: frozenset[str] = frozenset(get_args(RejudgedOnly.__value__))
+
+#: What the identity of two suites' target is read on, where a run re-judges
+#: another suite's answers. (ADR 0083 §3)
+type IdentityField = Literal["artifacts", "target_config"]
+
+IDENTITY_FIELDS: frozenset[str] = frozenset(get_args(IdentityField.__value__))
+
+
+@dataclass(frozen=True, slots=True)
+class SourceSuite:
+    """The other suite whose run a re-judge's answers came from, beside
+    `Run.rejudged_from`, which names the run. (ADR 0083 §4)"""
+
+    #: The source suite's name, in the same tenant.
+    suite: str
+    #: What was recorded on both sides and compared equal. Whatever is not here
+    #: is the person's word that the two suites ask one target: empty is their
+    #: word on all of it.
+    verified: tuple[IdentityField, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.suite:
+            raise ValueError("SourceSuite.suite must not be empty")
+        if set(cast(tuple[object, ...], self.verified)) - IDENTITY_FIELDS:
+            raise ValueError(
+                "SourceSuite.verified holds a word that is not one of digline's: "
+                f"{', '.join(sorted(IDENTITY_FIELDS))}"
+            )
+        object.__setattr__(self, "verified", tuple(sorted(set(self.verified))))
+
+
+#: Who said what a configuration holds. `declared`: the instrument itself, and
+#: it may have declared nothing. `answer`: the measured application, in its
+#: answer. `nothing`: an instrument that has no configuration to declare.
+#: `no_instrument`, of a judge alone: the suite holds no judged check.
+#: (ADR 0084 §3.1)
+type ConfigSource = Literal["declared", "answer", "nothing", "no_instrument"]
+
+CONFIG_SOURCES: frozenset[str] = frozenset(get_args(ConfigSource.__value__))
+
+
 @dataclass(frozen=True, slots=True)
 class SystemConfig:
     """The parameters that decided how the system answered, as it declared them.
@@ -645,9 +724,9 @@ class SystemConfig:
     `max_tokens`, and inventing a merged one would describe a judge nobody
     built.
 
-    An empty one means the target declared nothing — a plain function, an
-    `HttpTarget`, a run written before ADR 0005. Absent stays absent, and absent
-    is never a change.
+    An empty one is not a fact by itself: `reported` says whether nothing was
+    declared, or nobody recorded what was. Absent stays absent, and absent is
+    never a change.
     """
 
     values: Mapping[str, ConfigValue] = field(default_factory=dict[str, "ConfigValue"])
@@ -669,8 +748,17 @@ class SystemConfig:
     #: recorded*: a configuration written before schema 22 or built by hand,
     #: which a projection never reads as digline's. (ADR 0034 §17.2; #323)
     named: frozenset[str] | None = field(default=None, kw_only=True)
+    #: Who said it. `None` is *not recorded*: every document before schema 27,
+    #: and one built by hand. (ADR 0084 §3.1)
+    reported: ConfigSource | None = field(default=None, kw_only=True)
+    #: The keys the suite declared of a configuration the application reported,
+    #: and that it therefore agreed with. Empty is *unreviewed*. `None` is *not
+    #: recorded*, and the only value where `reported` is not `answer`.
+    #: (ADR 0084 §4)
+    reviewed: tuple[str, ...] | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        self._check_source()
         # Sorted and de-duplicated here rather than by every caller: it is a
         # *set* that happens to be written as a tuple, and two runs listing the
         # same judges in two orders must produce the same document.
@@ -754,6 +842,44 @@ class SystemConfig:
                 "graded this' twice"
             )
 
+    def _check_source(self) -> None:
+        """`reported` and `reviewed`, against each other and what is held."""
+        source = cast(object, self.reported)
+        if source is not None and source not in CONFIG_SOURCES:
+            # Named by the field and never by the value, which a document's
+            # holder wrote: `check_type` is refused the same way.
+            raise ValueError(
+                "SystemConfig.reported is not one of digline's words for who "
+                f"reported a configuration: {', '.join(sorted(CONFIG_SOURCES))}"
+            )
+        if source in ("nothing", "no_instrument") and self.recorded:
+            raise ValueError(
+                f"SystemConfig says {source!r} reported it and holds a "
+                "configuration: somebody did"
+            )
+        if self.reviewed is None:
+            return
+        if source != "answer":
+            raise ValueError(
+                "SystemConfig.reviewed is set on a configuration the "
+                "application did not report: only what arrived in an answer is "
+                "there to be reviewed"
+            )
+        keys = cast(object, self.reviewed)
+        if not isinstance(keys, tuple) or not all(
+            isinstance(key, str) for key in cast(tuple[object, ...], keys)
+        ):
+            raise ValueError(
+                "SystemConfig.reviewed must be a tuple of the configuration's keys"
+            )
+        # A set written as a tuple, as `identities` is.
+        object.__setattr__(self, "reviewed", tuple(sorted(set(self.reviewed))))
+        if set(self.reviewed) - set(self.values) - self.withheld:
+            raise ValueError(
+                "SystemConfig.reviewed names a key the configuration does not "
+                "hold: what was not reported agreed with nothing"
+            )
+
     @property
     def recorded(self) -> bool:
         """Whether this side has a configuration at all.
@@ -803,6 +929,8 @@ class SystemConfig:
             projected=self.projected,
             # A key moved to `withheld` is the same key, digline's word or not.
             named=self.named,
+            reported=self.reported,
+            reviewed=self.reviewed,
         )
 
 
@@ -1337,6 +1465,37 @@ def record_timings(metadata: Mapping[str, object]) -> dict[str, float] | None:
     return timings
 
 
+#: A digest as digline writes one: the first 16 hexadecimal characters of a
+#: SHA-256.
+_DIGEST = re.compile(r"[0-9a-f]{16}")
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalMeasured:
+    """That the checks a partial measurement asked were a proposal's, and not
+    the suite's. (ADR 0081 §10)
+
+    `digest` is the file's, `suite.proposed.toml` as it stood when the run was
+    planned, and `checks` the `params_digest` of each check measured, in the
+    file's order: what ties the run to the numbers a person was trying. The
+    numbers themselves are where every check's are, the threshold and the
+    tolerance on each verdict. Digests alone, so nothing of the file crosses.
+    """
+
+    digest: str
+    checks: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.checks:
+            raise ValueError("ProposalMeasured.checks must name at least one check")
+        for value in (self.digest, *self.checks):
+            if not _DIGEST.fullmatch(value):
+                raise ValueError(
+                    "ProposalMeasured holds something that is not a digest of "
+                    "16 hexadecimal characters"
+                )
+
+
 @dataclass(frozen=True, slots=True)
 class Partial:
     """What a partial measurement chose at launch: the cases, the samples, and
@@ -1351,12 +1510,16 @@ class Partial:
     where the suite asks 3* without the suite; `suite_config_hash` is the
     suite's as declared at launch, which ties the measurement to the state of
     the suite it was taken from. No free text: a reason would be payload.
+    `proposal` is there only where the checks asked were a proposal's, with the
+    suite's cases, target and judge. Absent, they were the suite's.
+    (ADR 0081 §10)
     """
 
     cases: tuple[str, ...]
     samples: int
     suite_samples: int
     suite_config_hash: str
+    proposal: ProposalMeasured | None = None
 
     def __post_init__(self) -> None:
         if not self.cases:
@@ -1375,7 +1538,39 @@ def partial_to_dict(partial: Partial) -> dict[str, object]:
         "samples": partial.samples,
         "suite_samples": partial.suite_samples,
         "suite_config_hash": partial.suite_config_hash,
+        # Absent where the checks were the suite's, which is true of every
+        # document written before the key. (ADR 0081 §10, ADR 0085 §5)
+        **(
+            {}
+            if partial.proposal is None
+            else {
+                "proposal": {
+                    "digest": partial.proposal.digest,
+                    "checks": list(partial.proposal.checks),
+                }
+            }
+        ),
     }
+
+
+def _proposal_from_dict(raw: object, where: str) -> ProposalMeasured:
+    """`partial.proposal`, refused and never coerced: a reader that dropped what
+    it could not read would take a proposal's checks for the suite's."""
+    at = f"{where}: 'partial.proposal'"
+    if not isinstance(raw, Mapping):
+        raise DocumentRefusedError(f"{at} is a JSON {_json_type(raw)}, not an object")
+    held = cast("Mapping[str, object]", raw)
+    digest, checks = held.get("digest"), held.get("checks")
+    if (
+        not isinstance(digest, str)
+        or not isinstance(checks, list)
+        or not all(isinstance(c, str) for c in cast("list[object]", checks))
+    ):
+        raise DocumentRefusedError(f"{at} is not a digest and a list of digests")
+    try:
+        return ProposalMeasured(digest=digest, checks=tuple(cast("list[str]", checks)))
+    except ValueError as exc:
+        raise DocumentRefusedError(Written.of(exc, f"{at}: ", named=False)) from exc
 
 
 def partial_from_dict(raw: object, where: str) -> Partial:
@@ -1401,6 +1596,9 @@ def partial_from_dict(raw: object, where: str) -> Partial:
         samples=declared_integer(held, "samples", f"{where} 'partial'"),
         suite_samples=declared_integer(held, "suite_samples", f"{where} 'partial'"),
         suite_config_hash=digest,
+        proposal=(
+            _proposal_from_dict(held["proposal"], where) if "proposal" in held else None
+        ),
     )
 
 
@@ -1436,6 +1634,87 @@ class TimingSummary:
                 "TimingSummary.median_ms is above its max_ms: a median is "
                 "never above the worst"
             )
+
+
+@dataclass(frozen=True, slots=True)
+class JudgeTime:
+    """The judges' time on one case: how many of their calls were timed, and the
+    median and the worst of them, in milliseconds. (ADR 0088 §2)
+
+    Not payload: numbers, recorded whatever the suite records. `samples` zero is
+    a zero declared, a case that called no judge, and it has no median and no
+    worst. A case whose judges' time nobody recorded has no `JudgeTime` at all.
+    """
+
+    samples: int
+    median_ms: float | None = None
+    max_ms: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.samples < 0:
+            raise ValueError("JudgeTime.samples must not be negative")
+        if self.samples == 0:
+            if self.median_ms is not None or self.max_ms is not None:
+                raise ValueError("JudgeTime of no call has no median and no worst")
+            return
+        if self.median_ms is None or self.max_ms is None:
+            raise ValueError("JudgeTime of a call has a median and a worst")
+        # The three rules a timing's summary already has, asked of it.
+        TimingSummary(self.samples, self.median_ms, self.max_ms)
+
+
+@dataclass(frozen=True, slots=True)
+class Duration:
+    """How long a run took, by phase, in milliseconds. (ADR 0088 §2)
+
+    `wall_ms` is summed over the legs that recorded one, `legs_timed` of them;
+    how many legs there were is `Run.resumed_at`'s length plus one. `target_ms`
+    is the target's calls, each timed around the call, and `judges_ms` the
+    judges' calls, `None` where a judge of the run kept no time: each is summed
+    over the record the run holds of each case, so the calls of a case that was
+    retried on resume are in neither. No third phase is derived. `left_out`
+    counts the times that were not a finite, non-negative number.
+    """
+
+    wall_ms: float
+    target_ms: float
+    judges_ms: float | None
+    legs_timed: int = 1
+    left_out: int = 0
+
+    def __post_init__(self) -> None:
+        for value in (self.wall_ms, self.target_ms, self.judges_ms):
+            if value is not None and not is_time(value):
+                raise ValueError(
+                    "Duration holds a time that is not a finite, non-negative "
+                    "number of milliseconds"
+                )
+        if self.legs_timed < 1:
+            raise ValueError("Duration.legs_timed must be at least 1")
+        if self.left_out < 0:
+            raise ValueError("Duration.left_out must not be negative")
+
+
+def is_time(value: float) -> bool:
+    """Whether a number of milliseconds is a time: a clock can step back, and a
+    division can give NaN. (ADR 0088 §3)"""
+    return math.isfinite(value) and value >= 0
+
+
+def judge_time(calls: Sequence[float | None] | None) -> JudgeTime | None:
+    """The summary of one case's judge calls, `None` in the list for a call whose
+    time was not one. `None` back where the time was not recorded, or where every
+    call's was left out. (ADR 0088 §3)"""
+    if calls is None:
+        return None
+    if not calls:
+        return JudgeTime(0)
+    found = summarise_timings(
+        ({"judge": ms} for ms in calls if ms is not None), ("judge",)
+    ).get("judge")
+    if found is None:
+        return None
+    return JudgeTime(found.samples, found.median_ms, found.max_ms)
 
 
 def summarise_timings(
@@ -1828,6 +2107,11 @@ class CaseResult:
     #: projection makes it a token, the kind an aggregate's group already is.
     #: (ADR 0078 §1)
     group: str | None = None
+    #: The judges' time on this case, `JudgeTime(0)` where it called none and
+    #: `None` where nobody recorded it, as on every document before 27. Out of
+    #: the equality: a time differs between two executions of one measurement,
+    #: and two runs that answered and judged alike are equal. (ADR 0088 §2)
+    judge_time: JudgeTime | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         if not self.case_id:
@@ -2137,6 +2421,31 @@ class CaseProgress:
     #: summarises every leg, and the answers of the earlier legs are gone with
     #: their process. (ADR 0077 §3)
     timings: tuple[Mapping[str, float], ...] = ()
+    #: What this case's judge calls consumed, for the reason `usage` has: a
+    #: resumed run bills every leg's. (ADR 0085 §3, #1208)
+    judge_usage: CallTotals = field(default_factory=CallTotals)
+    #: How long each of this case's target calls and judge calls took, in
+    #: milliseconds, `None` for a time that was not one; `judge_ms` is `None` as
+    #: a whole where a judge kept no time. (ADR 0088 §2)
+    target_ms: tuple[float | None, ...] = ()
+    judge_ms: tuple[float | None, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EarlierLegs:
+    """What the legs before this one spent on the judges and how long they took,
+    as the journal recorded it: handed to `execute()` beside `done` and `spent`.
+    (ADR 0085 §3, ADR 0088 §5)
+
+    `judge` is summed over every record, as `spent` is. `target_ms` and
+    `judge_ms` are the last record's of each case, the one `done` keeps. `walls`
+    holds one entry per leg, `None` for a leg that was killed before it wrote
+    its time."""
+
+    judge: CallTotals
+    target_ms: Mapping[str, tuple[float | None, ...]]
+    judge_ms: Mapping[str, tuple[float | None, ...] | None]
+    walls: tuple[float | None, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -2296,6 +2605,22 @@ class Run:
     #: replay has no target variance and its interval would freeze a noise floor
     #: measured without the noise. (ADR 0015 §6, §7)
     rejudged_from: str | None = None
+    #: The other suite that run is of, and what was checked of the target the
+    #: two share. `None` beside a `rejudged_from` is a run of this suite, which
+    #: is what every document before schema 27 says by omitting it. The key
+    #: alone does not address the run: two suites of one tenant can hold a run
+    #: under the same key. (ADR 0083 §4, §9)
+    rejudged_from_suite: SourceSuite | None = None
+    #: What the re-judge narrowed itself to, beside `rejudged_from` and never
+    #: without it: `rejudge --reviewed` writes `reviewed`, and nothing else does.
+    #: `None` is *not such a round*, or *not recorded* on a run written before
+    #: schema 27. (ADR 0067 §1 (d), as amended 2026-12-18)
+    rejudged_only: RejudgedOnly | None = None
+    #: That the target declared it reads captured answers back, so this run
+    #: asked the system nothing. `None` is *not declared*, and *not recorded*
+    #: before schema 27: never a measurement vouched for. Read through
+    #: `measured_the_system`. (ADR 0089 §2)
+    answers: AnswersWord | None = None
     #: When this document was promoted to be the baseline, as the promoter
     #: stamped it. Empty on a run — a run has not been promoted — and empty on a
     #: baseline promoted before this field existed, which is *not recorded* and
@@ -2367,6 +2692,11 @@ class Run:
     #: promotion, as `usage` does; a projection tokenises the names. Outside
     #: `config_hash`. (ADR 0077 §3)
     timings: Mapping[str, TimingSummary] | None = None
+    #: How long the run took, by phase. `None` is *not recorded*: every document
+    #: before 27, and a run resumed without its earlier legs' times. Kept by a
+    #: promotion and by `redact()`, as the bill is. Out of the equality, for
+    #: `CaseResult.judge_time`'s reason. (ADR 0088 §2)
+    duration: Duration | None = field(default=None, compare=False)
     #: The cases and the samples a partial measurement chose at launch, and
     #: the suite it was taken from. `None` on a run of the suite, and on every
     #: document before schema 26: absent is *a run of the suite*. Never on a
@@ -2413,6 +2743,32 @@ class Run:
                 "rejudged_from: the judge's range is measured on answers that do "
                 "not move, which only a replay has"
             )
+        if self.rejudged_from_suite is not None:
+            if self.rejudged_from is None:
+                raise ValueError(
+                    "Run.rejudged_from_suite is set on a run that declares no "
+                    "rejudged_from: it says which suite that run is of, and "
+                    "there is no run"
+                )
+            if self.rejudged_from_suite.suite == self.suite:
+                raise ValueError(
+                    "Run.rejudged_from_suite names the run's own suite: absent "
+                    "is what says the answers came from a run of it"
+                )
+        # As `object`: a caller that type-checks nothing, and a document.
+        only, answers = cast(object, self.rejudged_only), cast(object, self.answers)
+        if only is not None:
+            if not isinstance(only, str) or only not in REJUDGED_ONLY:
+                raise ValueError("Run.rejudged_only is not a word of digline's")
+            if self.rejudged_from is None:
+                raise ValueError(
+                    "Run.rejudged_only is set on a run that declares no "
+                    "rejudged_from: it narrows a re-judge, and there is none"
+                )
+        if answers is not None and (
+            not isinstance(answers, str) or answers not in ANSWERS
+        ):
+            raise ValueError("Run.answers is not a word of digline's")
         for case in self.results:
             _check_band_binds(case)
             _check_review_binds(case)
@@ -2428,6 +2784,15 @@ class Run:
                     f"Run.projected is {self.projected} but {what} says "
                     f"{config.projected}: a configuration is projected exactly "
                     "when the run it sits in is"
+                )
+        for what, config, never in (
+            ("target_config", self.target_config, "no_instrument"),
+            ("judge_config", self.judge_config, "answer"),
+        ):
+            if config.reported == never:
+                raise ValueError(
+                    f"Run.{what} says {never!r} reported it, which only the "
+                    "other side's configuration can say"
                 )
         if self.projected:
             _check_projected(self)
@@ -2510,7 +2875,6 @@ class Run:
 #: digline's own vocabulary (ADR 0034 §4, class (a)). Checked on a projected
 #: document, where a string without its form is a name that should have been a
 #: token. (Delta-pass over 0.25.0, F-4)
-_DIGEST = re.compile(r"[0-9a-f]{16}")
 _RUN_KEY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9-]*Z?)?-[0-9a-f]{16}")
 _VERSION = re.compile(
     r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?(?:\.(?:post|dev)[0-9]+)?"
@@ -2529,6 +2893,14 @@ _TIME = re.compile(
 
 def _is_time(text: str) -> bool:
     return _TIME.fullmatch(text) is not None
+
+
+def has_the_form_of_a_time(text: str) -> bool:
+    """Whether `text` has the form digline writes a time in, the one a
+    projection asks of `created_at` and `resumed_at`: for a reader of a file
+    digline wrote, which refuses one that holds anything else where it reads
+    it, rather than carry it into a run. Not exported."""
+    return _is_time(text)
 
 
 def _check_projected(run: Run) -> None:
@@ -3048,6 +3420,8 @@ def _redact_verdict(verdict: Verdict, disclosure: Disclosure) -> Verdict:
             # Indices, a fact about the fold and never about the case: they
             # cross where the samples do. (ADR 0080 §3)
             errored_at=verdict.score.errored_at,
+            # And the samples the check did not apply to. (ADR 0092 §4)
+            not_applicable_at=verdict.score.not_applicable_at,
         ),
         threshold=verdict.threshold,
         status=verdict.status,
@@ -3067,6 +3441,9 @@ def _redact_verdict(verdict: Verdict, disclosure: Disclosure) -> Verdict:
         check_type=verdict.check_type,
         # An identity, which crosses as `assertion_id` does. (ADR 0078 §1)
         over=verdict.over,
+        # Two numbers about the fold, so a redacted copy writes the pass its
+        # source recorded. (ADR 0092 §9)
+        recorded_pass=verdict.recorded_pass,
     )
 
 
@@ -3232,6 +3609,8 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
                 # both. (ADR 0078 §1)
                 label=case.label,
                 group=case.group,
+                # Carried: numbers, about our own judges. (ADR 0088 §2)
+                judge_time=case.judge_time,
             )
             for case in run.results
         ),
@@ -3284,6 +3663,11 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
         # and travels. Withholding it would hide from a reader that the answers
         # were replayed, which is the one thing this field exists to say.
         rejudged_from=run.rejudged_from,
+        # The committing party's own string, as `suite` is, and digline's words.
+        rejudged_from_suite=run.rejudged_from_suite,
+        # digline's words, both.
+        rejudged_only=run.rejudged_only,
+        answers=run.answers,
         # When a person signed this off is a fact about our own process, not
         # about the end company's data, so it travels like `digline_version`.
         promoted_at=run.promoted_at,
@@ -3317,6 +3701,8 @@ def redact(run: Run, disclosure: Disclosure = NOTHING_EXTRA) -> Run:
         # code declares. The per-answer timings are payload and go with the
         # responses above. (ADR 0077 §3)
         timings=run.timings,
+        # And how long it took, for the same reason. (ADR 0088 §2)
+        duration=run.duration,
         # Carried: a mark about our own process, ids a redaction carries as
         # every case id, and numbers. (ADR 0076 §2)
         partial=run.partial,
@@ -3345,6 +3731,7 @@ def without_responses(run: Run) -> Run:
 
 
 def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
+    verdict = _as_recorded(verdict)
     payload: dict[str, object] = {
         "assertion": verdict.score.name,
         "assertion_id": verdict.assertion_id,
@@ -3376,6 +3763,9 @@ def _verdict_to_dict(verdict: Verdict, *, redacted: bool) -> dict[str, object]:
     # disagreement, beside `metadata["scores"]`. (ADR 0080 §3)
     if verdict.score.errored_at:
         payload["errored_at"] = list(verdict.score.errored_at)
+    # The same, for the samples the check did not apply to. (ADR 0092 §4)
+    if verdict.score.not_applicable_at:
+        payload["not_applicable_at"] = list(verdict.score.not_applicable_at)
     # Omitted, not emptied: a redacted document must carry nothing from which
     # the reason could be guessed, not even its length.
     if not redacted:
@@ -3458,7 +3848,7 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
     # derivable, and a noise floor quietly built from one end would admit
     # movement in a direction nobody measured.
     samples = _declared_samples(raw, where)
-    return Verdict(
+    verdict = Verdict(
         score=Score(
             name=str(_required(raw, "assertion", where)),
             # `null` is how an errored verdict writes no score; anything else
@@ -3471,7 +3861,8 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
             sample_min=_optional_number(raw, "sample_min", where),
             sample_max=_optional_number(raw, "sample_max", where),
             sample_means=_sample_means(raw),
-            errored_at=_errored_at(raw, where),
+            errored_at=_sample_indices(raw, "errored_at", where),
+            not_applicable_at=_sample_indices(raw, "not_applicable_at", where),
         ),
         threshold=declared_number(raw, "threshold", where),
         # Absent is *none declared*, `None`, which the step from 25 makes of
@@ -3491,6 +3882,66 @@ def _verdict_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> Verdict:
         origin=_origin_from(raw, where),
         check_type=_check_type_from(raw, where),
         over=_over_from(raw, where),
+    )
+    return _read_as_not_applicable(verdict) if _checked_nothing(verdict) else verdict
+
+
+def _checked_nothing(verdict: Verdict) -> bool:
+    """Whether this is the pass an `EachStep` recorded before schema 27 where
+    its rule applied to no step.
+
+    Only where digline wrote the metadata: a key of the same name on a suite's
+    own check means what the suite says it means. Over several samples the
+    count is a mean, so only a zero says the rule applied in none of them.
+    (ADR 0092 §9)
+    """
+    checked = verdict.score.metadata.get(STEPS_CHECKED)
+    return (
+        verdict.status == "pass"
+        and verdict.origin == "builtin"
+        and isinstance(checked, int | float)
+        and not isinstance(checked, bool)
+        and checked == 0
+        and all(score == 1.0 for score in (verdict.score.score, *verdict.score.samples))
+    )
+
+
+def _read_as_not_applicable(verdict: Verdict) -> Verdict:
+    """That pass, as the word it would be recorded under now. What it held is
+    kept beside it, so `_as_recorded` can write it back. (ADR 0092 §9)"""
+    score = verdict.score
+    return replace(
+        verdict,
+        status="not_applicable",
+        score=Score(
+            name=score.name,
+            score=None,
+            metadata=score.metadata,
+            errored_at=score.errored_at,
+        ),
+        recorded_pass=RecordedPass(len(score.samples), score.sample_means),
+    )
+
+
+def _as_recorded(verdict: Verdict) -> Verdict:
+    """`verdict` as its document held it: the inverse of the reading above, and
+    the verdict itself everywhere else. (ADR 0092 §9)"""
+    was = verdict.recorded_pass
+    if was is None:
+        return verdict
+    bound = 1.0 if was.samples else None
+    return replace(
+        verdict,
+        status="pass",
+        score=replace(
+            verdict.score,
+            score=1.0,
+            samples=(1.0,) * was.samples,
+            sample_min=bound,
+            sample_max=bound,
+            sample_means=was.sample_means,
+        ),
+        recorded_pass=None,
     )
 
 
@@ -3548,7 +3999,7 @@ _STATUSES: frozenset[str] = frozenset(get_args(Status.__value__))
 
 
 def _status_from(raw: Mapping[str, Any], where: str) -> Status:
-    """One of digline's three words, and anything else refused by name. Left
+    """One of digline's four words, and anything else refused by name. Left
     to `Verdict`, a word it does not know was repeated in the refusal, and a
     refusal names the field, never what the file holds. (#350)"""
     word = _required(raw, "status", where)
@@ -3598,13 +4049,15 @@ def _sample_means(raw: Mapping[str, Any]) -> bool:
     return True
 
 
-def _errored_at(raw: Mapping[str, Any], where: str) -> tuple[int, ...]:
-    """The samples that errored, or `()` where the key is absent: none did, or
-    the document was written before 26, where nothing recorded it. Anything
-    but a non-empty list of integers is refused by name. (ADR 0080 §3)"""
-    if "errored_at" not in raw:
+def _sample_indices(raw: Mapping[str, Any], key: str, where: str) -> tuple[int, ...]:
+    """The samples a score leaves out, under `errored_at` or
+    `not_applicable_at`, or `()` where the key is absent: none was, or the
+    document was written before the schema that records it, 26 for the first
+    and 27 for the second. Anything but a non-empty list of integers is refused
+    by name. (ADR 0080 §3, ADR 0092 §4)"""
+    if key not in raw:
         return ()
-    value = raw["errored_at"]
+    value = raw[key]
     if (
         not isinstance(value, list)
         or not value
@@ -3614,8 +4067,7 @@ def _errored_at(raw: Mapping[str, Any], where: str) -> tuple[int, ...]:
         )
     ):
         raise ValueError(
-            f"{where}: 'errored_at' is a non-empty list of sample indices, "
-            f"got {value!r}"
+            f"{where}: {key!r} is a non-empty list of sample indices, got {value!r}"
         )
     return tuple(cast(list[int], value))
 
@@ -3653,6 +4105,21 @@ def run_to_dict(run: Run) -> dict[str, object]:
         # Absent on a run that measured, present on a replay. Absent is the
         # ordinary case, so the ordinary document is unchanged. (ADR 0015 §6)
         **({"rejudged_from": run.rejudged_from} if run.rejudged_from else {}),
+        # Absent where that run is of this suite. (ADR 0083 §4)
+        **(
+            {}
+            if run.rejudged_from_suite is None
+            else {
+                "rejudged_from_suite": {
+                    "suite": run.rejudged_from_suite.suite,
+                    "verified": list(run.rejudged_from_suite.verified),
+                }
+            }
+        ),
+        # Each absent where there is nothing to say. (ADR 0067 §1 (d); ADR 0089
+        # §2)
+        **({} if run.rejudged_only is None else {"rejudged_only": run.rejudged_only}),
+        **({} if run.answers is None else {"answers": run.answers}),
         # Present only on a baseline, and only on one promoted by a caller that
         # supplied the time. Absent is both "this is a run" and "nobody
         # recorded it", and neither is a date. (ADR 0014 §3)
@@ -3706,6 +4173,12 @@ def run_to_dict(run: Run) -> dict[str, object]:
             {"timings": _timings_to_dict(run.timings)}
             if run.timings is not None
             else {}
+        ),
+        # Absent is *not recorded*. (ADR 0088 §2)
+        **(
+            {}
+            if run.duration is None
+            else {"duration": _duration_to_dict(run.duration)}
         ),
         # Absent on a run of the suite, which is what a document before schema
         # 26 says: absent is *a run of the suite*. (ADR 0076 §2)
@@ -3827,8 +4300,9 @@ def config_to_dict(config: SystemConfig) -> dict[str, object]:
     records the configuration a run declared and the identity it observed, and
     it records them with the document's own serializer. (ADR 0017 §3)
 
-    A configuration nobody declared is `{}` — which is what a run written before
-    ADR 0005 gains on migration, and what a plain-function target records today.
+    `{}` is what a run written before ADR 0005 gains on migration, and says
+    nothing of what was declared. From schema 27 `reported` is written on both
+    sides of every run, and does. (ADR 0084 §3)
     """
     payload: dict[str, object] = {}
     if config.identities:
@@ -3842,6 +4316,11 @@ def config_to_dict(config: SystemConfig) -> dict[str, object]:
     # 0034 §17.2)
     if config.named is not None:
         payload["named"] = sorted(config.named)
+    if config.reported is not None:
+        payload["reported"] = config.reported
+    # Written empty too: empty is *unreviewed*, absent is *not recorded*.
+    if config.reviewed is not None:
+        payload["reviewed"] = list(config.reviewed)
     return payload
 
 
@@ -3866,6 +4345,9 @@ def config_from_dict(
             ),
             projected=projected,
             named=_named_from(raw.get("named"), where),
+            # `SystemConfig` refuses a word that is not one of the four.
+            reported=cast("ConfigSource | None", raw.get("reported")),
+            reviewed=_reviewed_from(raw.get("reviewed"), where),
         )
     except ValueError as exc:
         raise ValueError(f"{where}: {exc}") from exc
@@ -3881,6 +4363,61 @@ def _named_from(raw: object, where: str) -> frozenset[str] | None:
     ):
         raise ValueError(f"{where}: `named` must be a list of keys, not {raw!r}")
     return frozenset(cast(list[str], raw))
+
+
+def _one_word(raw: Mapping[str, Any], key: str, words: frozenset[str]) -> str | None:
+    """A key that holds one of digline's words, or is absent. `in`, for
+    `usage`'s reason: a null is neither."""
+    if key not in raw:
+        return None
+    value: object = raw[key]
+    if not isinstance(value, str) or value not in words:
+        raise ValueError(f"run: `{key}` must be one of {', '.join(sorted(words))}")
+    return value
+
+
+def _source_suite_from(raw: object) -> SourceSuite:
+    """`rejudged_from_suite` as the document wrote it, refused in any other
+    shape. (ADR 0083 §4)"""
+    held = cast("dict[str, object]", raw if isinstance(raw, dict) else {})
+    suite, verified = held.get("suite"), held.get("verified")
+    if not isinstance(suite, str) or not isinstance(verified, list):
+        raise ValueError(
+            "run: `rejudged_from_suite` must be an object with `suite`, a name, "
+            "and `verified`, a list"
+        )
+    if not all(isinstance(word, str) for word in cast(list[object], verified)):
+        raise ValueError("run: `rejudged_from_suite.verified` must be a list of words")
+    # `SourceSuite` refuses a word that is not one of the two.
+    return SourceSuite(suite, tuple(cast("list[IdentityField]", verified)))
+
+
+def config_of_both_legs(earlier: SystemConfig, later: SystemConfig) -> SystemConfig:
+    """What a run of two legs records of a configuration the application reports.
+
+    The later leg's, reviewed as far as both were: `expect_config` is outside
+    `config_hash`, so it may change between two legs, and the run holds the
+    answers of both. The earlier leg's where the later heard no answer, because
+    it had no call left to make. (ADR 0084 §4)
+    """
+    if later.reported == "answer" and not later.recorded:
+        return earlier if earlier.recorded else later
+    if earlier.reviewed is None or later.reviewed is None:
+        return later
+    both = set(earlier.reviewed) & set(later.reviewed)
+    return replace(later, reviewed=tuple(both))
+
+
+def _reviewed_from(raw: object, where: str) -> tuple[str, ...] | None:
+    """`reviewed` as the document wrote it, refused in any other shape: a
+    string would be read as a tuple of its characters."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not all(
+        isinstance(key, str) for key in cast(list[object], raw)
+    ):
+        raise ValueError(f"{where}: `reviewed` must be a list of keys")
+    return tuple(cast(list[str], raw))
 
 
 def _artifact_to_dict(artifact: Artifact) -> dict[str, object]:
@@ -3969,7 +4506,72 @@ def case_to_dict(case: CaseResult, *, redacted: bool) -> dict[str, object]:
         payload["label"] = case.label
     if case.group is not None:
         payload["group"] = case.group
+    # Absent is *not recorded*; a case that called no judge writes its zero.
+    # (ADR 0088 §2)
+    if case.judge_time is not None:
+        payload["judge_time"] = _judge_time_to_dict(case.judge_time)
     return payload
+
+
+def _judge_time_to_dict(time: JudgeTime) -> dict[str, object]:
+    if time.median_ms is None or time.max_ms is None:
+        return {"samples": time.samples}
+    return {
+        "samples": time.samples,
+        "median_ms": _num(time.median_ms),
+        "max_ms": _num(time.max_ms),
+    }
+
+
+def _judge_time_from(raw: Mapping[str, Any], where: str) -> JudgeTime | None:
+    if "judge_time" not in raw:
+        return None
+    found = raw["judge_time"]
+    if not isinstance(found, Mapping):
+        raise ValueError(f"{where}: `judge_time` is not an object")
+    held = cast(Mapping[str, Any], found)
+    inside = f"{where} judge_time"
+    samples = declared_integer(held, "samples")
+    if samples == 0 and not {"median_ms", "max_ms"} & set(held):
+        return JudgeTime(0)
+    return JudgeTime(
+        samples,
+        declared_number(held, "median_ms", inside),
+        declared_number(held, "max_ms", inside),
+    )
+
+
+def _duration_to_dict(duration: Duration) -> dict[str, object]:
+    return {
+        "wall_ms": _num(duration.wall_ms),
+        "target_ms": _num(duration.target_ms),
+        # Absent where a judge kept no time: not recorded, never a zero.
+        **(
+            {}
+            if duration.judges_ms is None
+            else {"judges_ms": _num(duration.judges_ms)}
+        ),
+        "legs_timed": duration.legs_timed,
+        "left_out": duration.left_out,
+    }
+
+
+def _duration_from(raw: object) -> Duration:
+    if not isinstance(raw, Mapping):
+        raise ValueError("run: `duration` is not an object")
+    held = cast(Mapping[str, Any], raw)
+    where = "run duration"
+    return Duration(
+        wall_ms=declared_number(held, "wall_ms", where),
+        target_ms=declared_number(held, "target_ms", where),
+        judges_ms=(
+            None
+            if "judges_ms" not in held
+            else declared_number(held, "judges_ms", where)
+        ),
+        legs_timed=declared_integer(held, "legs_timed"),
+        left_out=declared_integer(held, "left_out"),
+    )
 
 
 def reviewed_to_dict(reviewed: Reviewed) -> dict[str, object]:
@@ -4645,6 +5247,7 @@ def case_from_dict(raw: Mapping[str, Any], *, redacted: bool) -> CaseResult:
         error_kind=_error_kind_from(raw, where),
         label=_label_from(raw, where),
         group=_group_from(raw, where),
+        judge_time=_judge_time_from(raw, where),
     )
 
 
@@ -5080,6 +5683,17 @@ def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
         rejudged_from=(
             None if raw.get("rejudged_from") is None else str(raw["rejudged_from"])
         ),
+        # `in`, for `usage`'s reason: absent is a run of this suite, and a null
+        # would be read as one.
+        rejudged_from_suite=(
+            None
+            if "rejudged_from_suite" not in raw
+            else _source_suite_from(raw["rejudged_from_suite"])
+        ),
+        rejudged_only=cast(
+            "RejudgedOnly | None", _one_word(raw, "rejudged_only", REJUDGED_ONLY)
+        ),
+        answers=cast("AnswersWord | None", _one_word(raw, "answers", ANSWERS)),
         promoted_at=str(raw.get("promoted_at") or ""),
         resumed_at=tuple(
             str(stamp) for stamp in cast(Sequence[Any], raw.get("resumed_at") or ())
@@ -5116,6 +5730,7 @@ def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
         # `in` for `usage`'s reason: absent is *not recorded*, a null is
         # refused. (ADR 0077 §3)
         timings=None if "timings" not in raw else _timings_from(raw["timings"]),
+        duration=None if "duration" not in raw else _duration_from(raw["duration"]),
         # `in` for `usage`'s reason: absent is *a run of the suite*, a null is
         # refused. (ADR 0076 §2)
         partial=(

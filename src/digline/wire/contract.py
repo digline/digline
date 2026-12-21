@@ -420,6 +420,33 @@ __all__ = [
 #:    `REGISTER_VERSION` 1; `log`'s `register_entry` carries no such key, as
 #:    it carries neither `nothing_judged` nor `unpaired`.
 #:
+#: 8 is written beside `_AT_8`, below.
+#:
+#: 9: **a bump for a third outcome, and what existing keys hold because of it**
+#:    (ADR 0092 §8). A check may answer that it does not apply to a case. No
+#:    key is renamed or removed and no type changes.
+#:    - **`status`**, in a run document, may hold `not_applicable`, with a
+#:      `null` score that is not an error. Under 8 a `null` score was one.
+#:    - **A delta's `outcome`**, on `compare.full`, reads `unchanged` on a pair
+#:      of which one side does not apply, with `delta` `null`, unless the check
+#:      started applying and fails, which is `regressed`.
+#:    - **A delta's `stopped_applying`**, and the headline's
+#:      `rules_stopped_applying`, read the outcome: true for a failure in the
+#:      reference as for a pass, and for any check, where 8 read an
+#:      `EachStep`'s pass alone.
+#:    - **An aggregate's `considered`** leaves out the cases the check did not
+#:      apply to, which an `EachStep`'s pass under 8 was counted among.
+#:
+#:    It adds `started_applying`, `rules_started_applying`, `not_applicable` on
+#:    a check's agreement row and on `diff`'s counts, and, of a configuration,
+#:    `reported` and `reviewed` (ADR 0084), in `_AT_9`. `rejudged_from` may name
+#:    a run of another suite, and `rejudged_from_suite` beside it says which
+#:    (ADR 0083): a key whose meaning moved, the second reason for the number.
+#:    The bump folds `_ADDED`
+#:    into `_BASE` as the bumps to 6 and 7 did: the keys added under 8 are
+#:    `_ADDED_UNDER_8`, with the provenance written beside each, and `_ADDED`
+#:    and `_ADDED_WORDS` are empty.
+#:
 #: **This record grows by an added key. No count of the keys is written, and no
 #: enumeration of a set that can be found by looking — but the criterion is
 #: narrower than either, and most counts in this repository are fine.**
@@ -452,7 +479,7 @@ __all__ = [
 #: *Since 2026-10-02 (#312), the paragraph above kept as written:* when you add
 #: a key, the record is an entry in `_ADDED` at the end of this module, and a
 #: test refuses the key until it is there. A paragraph here may still say why.
-OUTPUT_VERSION = 8
+OUTPUT_VERSION = 9
 
 EXIT_OK = 0
 EXIT_WORSE = 1
@@ -804,7 +831,7 @@ class _AddedWord:
     ref: str
 
 
-#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 8`, with
+#: Every word added to a map's key vocabulary under `OUTPUT_VERSION = 9`, with
 #: the issue or ADR that added it. Appended to, never edited, like `_ADDED`. The
 #: word added under 2, `projected` on `log.spread_absence`, is in `_BASE`'s
 #: vocabulary (#669). None was added under 3, none under 5, none under 6 and
@@ -837,6 +864,7 @@ _BOOL = _k("boolean")
 _STR_OR_NULL = _k("string", "null")
 _NUM_OR_NULL = _k("number", "null")
 _STRINGS = _k(_arr("string"))
+_STRINGS_OR_NULL = _k(_arr("string"), "null")
 #: `ConfigValue` on the wire: what a configuration field, or a setting fact,
 #: may hold.
 _SCALAR = _k("string", "integer", "number", "boolean", "null")
@@ -2412,7 +2440,7 @@ _ADDED_UNDER_6: tuple[_AddedKey, ...] = (
         _REFERENCE_FAILING,
     ),
     _AddedKey("compare.full", "added_failing_cases", _STRINGS, _REFERENCE_FAILING),
-    # The series the run read names and what its finished runs spent, on
+    # The series the run read names and what its runs spent, on
     # `where` and `explain`; `null` where it names none. (ADR 0073 §3)
     *(
         _AddedKey(shape, "series", _k(_Obj("series"), "null"), _SERIES)
@@ -2501,17 +2529,6 @@ _PARTIAL: tuple[_AddedKey, ...] = (
     ),
 )
 
-#: The shape of every document under `OUTPUT_VERSION = 8`: 5's base, what 5
-#: added after it was pinned, what 6 moved, what 6 added after it was pinned,
-#: and what 8 moved and added. 7 moved meaning and one word `Outcome` owns, so
-#: it adds no table here, and nothing was added under it. **It does not move**
-#: under `OUTPUT_VERSION = 8` once a release has written 8: an added key then
-#: goes in `_ADDED`, and anything else is a bump.
-_BASE: Mapping[str, Mapping[str, _Key]] = _derive(
-    _BASE_AT_5,
-    (*_ADDED_UNDER_5, *_AT_6, *_ADDED_UNDER_6, *_AT_8, *_TIMINGS, *_PARTIAL),
-)
-
 #: Each case's target time on the surfaces, from the recorded answers.
 _CASE_TIME = "the target's time for each case, from its recorded answers"
 
@@ -2522,11 +2539,6 @@ _REFERENCE = "ADR 0086; a reference checked without its run, 2026-12-12"
 _RUN_CHECK = "ADR 0087 §4; the plan run --check says, 2026-12-14"
 _RUN_STOPPED = "ADR 0087 §5; a run that stopped before it was written, 2026-12-14"
 
-#: Every key added under `OUTPUT_VERSION = 8` since its `_BASE` was pinned, one
-#: entry each, with the issue or ADR that added it. Appended to, never edited:
-#: changing an entry's types is a change a consumer can see, and the rule for
-#: that is a bump. Empty until a release has written 8
-#: (`test_a_bump_since_the_last_release_leaves_added_empty`).
 _ABSENT = "ADR 0049 §3, ADR 0076; a declared case the run does not carry, P-1915"
 #: ADR 0090: what a check's noise floor says about its own false alarms.
 _FALSE_WORSE = "ADR 0090; a check's noise floor and its own false alarms, 2026-12-16"
@@ -2535,7 +2547,10 @@ _SPREADS = "ADR 0090, as noted 2026-12-17; the run's spread beside the reference
 _EXIT_ONE = "ADR 0012 §2, as amended 2026-12-17; the causes of an exit 1"
 #: ADR 0091 §5: a rule that applied in the reference and to no step here.
 _STOPPED = "ADR 0091 §5; a rule that stopped applying, 2026-12-18"
-_ADDED: tuple[_AddedKey, ...] = (
+#: Every key added under `OUTPUT_VERSION = 8` after its base was pinned, one
+#: entry each, with the issue or ADR that added it, as `_ADDED` held them when
+#: the bump to 9 folded them. Kept as written, like `_ADDED_UNDER_6`.
+_ADDED_UNDER_8: tuple[_AddedKey, ...] = (
     # Each case's target time, from the run's recorded answers: the median and
     # the worst of their `latency_ms`, `null` for a case that recorded none.
     # On `explain`, `null` as a whole where no run was passed; on `run`,
@@ -2779,6 +2794,147 @@ _ADDED: tuple[_AddedKey, ...] = (
     _AddedKey("compare.full", "rules_stopped_applying", _INT, _STOPPED),
 )
 
+#: What `OUTPUT_VERSION = 9` added, with a third outcome: what it moved is
+#: meaning, and is in the record above.
+_NOT_APPLICABLE = "ADR 0092 §8; a check that does not apply, 2026-12-19"
+_REPORTED = "ADR 0084 §3, §4; who reported a configuration, 2026-12-20"
+_ANOTHER_SUITE = "ADR 0083 §4, §9; a re-judge of another suite's run, 2026-12-20"
+_REVIEWED_ROUND = "ADR 0067 §1 (d); a round on the reviewed answers, 2026-12-20"
+_GIVEN_BEFORE = "ADR 0089 §3; a target that replays captured answers, 2026-12-20"
+_DURATION = "ADR 0088 §7; the judges' time and a run's duration, 2026-12-20"
+_UNFINISHED_SPEND = "ADR 0085 §3; a series counts an unfinished run, 2026-12-20"
+_PROPOSAL_MEASURED = "ADR 0081 §10; a proposal's checks measured, 2026-12-20"
+_STR_OPTIONAL = _k("string", optional=True)
+_AT_9: tuple[_AddedKey, ...] = (
+    _AddedKey("delta", "started_applying", _BOOL, _NOT_APPLICABLE),
+    _AddedKey("compare", "rules_started_applying", _INT, _NOT_APPLICABLE),
+    _AddedKey("compare.full", "rules_started_applying", _INT, _NOT_APPLICABLE),
+    _AddedKey("fact.tally.agreement.check", "not_applicable", _INT, _NOT_APPLICABLE),
+    _AddedKey("diff.counts", "not_applicable", _INT, _NOT_APPLICABLE),
+    # Who reported a configuration, and which keys of one the application
+    # reported the suite had declared: null is *not recorded*.
+    _AddedKey("system_config", "reported", _STR_OR_NULL, _REPORTED),
+    _AddedKey("system_config", "reviewed", _STRINGS_OR_NULL, _REPORTED),
+    _AddedKey("log.sighting", "reviewed", _STRINGS_OR_NULL, _REPORTED),
+    _AddedKey("log.span", "reviewed", _STRINGS_OR_NULL, _REPORTED),
+    # Which suite a re-judge's `rejudged_from`, or a replay's `source`, is of.
+    _AddedKey(
+        "run_document",
+        "rejudged_from_suite",
+        _k(_Obj("source_suite"), optional=True),
+        _ANOTHER_SUITE,
+    ),
+    *_shape_added(
+        "source_suite", {"suite": _STR, "verified": _STRINGS}, _ANOTHER_SUITE
+    ),
+    _AddedKey("compare", "rejudged_from_suite", _STR_OPTIONAL, _ANOTHER_SUITE),
+    _AddedKey("compare.full", "rejudged_from_suite", _STR_OPTIONAL, _ANOTHER_SUITE),
+    _AddedKey("log.replay", "source_suite", _STR_OR_NULL, _ANOTHER_SUITE),
+    # What a re-judge narrowed itself to, and what a target declared of its
+    # answers: digline's words, absent where there is nothing to say.
+    _AddedKey("run_document", "rejudged_only", _STR_OPTIONAL, _REVIEWED_ROUND),
+    _AddedKey("run_document", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("run", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("compare", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("compare.full", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    _AddedKey("explain", "answers", _STR_OPTIONAL, _GIVEN_BEFORE),
+    # How long a run took by phase, and each case's judges: null is *not
+    # recorded*, and a `judges` with `samples` 0 is a case that called none.
+    _AddedKey("explain", "duration", _k(_Obj("duration"), "null"), _DURATION),
+    _AddedKey("explain", "judge_time", _k(_arr(_Obj("judge_time")), "null"), _DURATION),
+    _AddedKey("explain", "resumed_at", _STRINGS_OR_NULL, _DURATION),
+    *(
+        _AddedKey(shape, key, _k(_Obj(sides), optional=True), _DURATION)
+        for shape in ("compare", "compare.full")
+        for key, sides in (
+            ("duration", "duration_sides"),
+            ("judge_time", "judge_time_sides"),
+        )
+    ),
+    *_shape_added(
+        "duration",
+        {
+            "wall_ms": _NUM,
+            "target_ms": _NUM,
+            "judges_ms": _k("number", "null"),
+            "legs": _INT,
+            "legs_timed": _INT,
+            "left_out": _INT,
+        },
+        _DURATION,
+    ),
+    *_shape_added(
+        "duration_sides",
+        {
+            "now": _k(_Obj("duration"), "null"),
+            "before": _k(_Obj("duration"), "null"),
+        },
+        _DURATION,
+    ),
+    *_shape_added(
+        "judge_time",
+        {"case_id": _STR, "judges": _k(_Obj("judges_time"), "null")},
+        _DURATION,
+    ),
+    *_shape_added(
+        "judge_time_sides",
+        {
+            "now": _k(_arr(_Obj("judge_time"))),
+            "before": _k(_arr(_Obj("judge_time"))),
+        },
+        _DURATION,
+    ),
+    *_shape_added(
+        "judges_time",
+        {
+            "samples": _INT,
+            "median_ms": _k("number", "null"),
+            "max_ms": _k("number", "null"),
+        },
+        _DURATION,
+    ),
+    # What a run that did not finish puts in its series' sum.
+    _AddedKey("series", "unfinished_counted", _INT, _UNFINISHED_SPEND),
+    _AddedKey("series", "unfinished_unread", _INT, _UNFINISHED_SPEND),
+    # That a partial measurement asked a proposal's checks: digests, and absent
+    # where it asked the suite's.
+    _AddedKey(
+        "partial",
+        "proposal",
+        _k(_Obj("proposal_measured"), optional=True),
+        _PROPOSAL_MEASURED,
+    ),
+    *_shape_added(
+        "proposal_measured", {"digest": _STR, "checks": _STRINGS}, _PROPOSAL_MEASURED
+    ),
+)
+
+#: The shape of every document under `OUTPUT_VERSION = 9`: 5's base, and what
+#: each version since moved and added. 7 moved meaning and one word `Outcome`
+#: owns, so it adds no table here, and nothing was added under it. **It does
+#: not move** under `OUTPUT_VERSION = 9` once a release has written 9: an added
+#: key then goes in `_ADDED`, and anything else is a bump.
+_BASE: Mapping[str, Mapping[str, _Key]] = _derive(
+    _BASE_AT_5,
+    (
+        *_ADDED_UNDER_5,
+        *_AT_6,
+        *_ADDED_UNDER_6,
+        *_AT_8,
+        *_TIMINGS,
+        *_PARTIAL,
+        *_ADDED_UNDER_8,
+        *_AT_9,
+    ),
+)
+
+#: Every key added under `OUTPUT_VERSION = 9` since its `_BASE` was pinned, one
+#: entry each, with the issue or ADR that added it. Appended to, never edited:
+#: changing an entry's types is a change a consumer can see, and the rule for
+#: that is a bump. Empty until a release has written 9
+#: (`test_a_bump_since_the_last_release_leaves_added_empty`).
+_ADDED: tuple[_AddedKey, ...] = ()
+
 #: The contract as it stands: `_BASE` with every `_ADDED` entry in it. Derived,
 #: so the two parts above are the only places a key is written.
 _SHAPES: Mapping[str, Mapping[str, _Key]] = _derive(_BASE, _ADDED, _ADDED_WORDS)
@@ -2824,6 +2980,6 @@ def _digest(shapes: Mapping[str, Mapping[str, _Key]]) -> str:  # pyright: ignore
 #: both: a `_BASE` that moved under the same version is a rename, a removal or
 #: a type change that did not bump.
 _BASE_DIGEST: tuple[int, str] = (
-    8,
-    "f2c10da02eb12c7bd3d3890f5efc33bbb7852ee93067d7636e9aa5a248c24a8a",
+    9,
+    "5980bdb79fb9cfc31fb1dd2a6efdd4ce2d10a0b87813eb0ff0bd12c6aa61b338",
 )

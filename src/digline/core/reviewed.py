@@ -250,7 +250,9 @@ def contradicted(run: Run) -> tuple[Contradiction, ...]:
     **An errored verdict does not fire it.** That case is unjudged, which is
     already exit `2` and already said, and a judge that could not answer has
     neither agreed nor disagreed. A suspended case has no verdict and says
-    nothing either.
+    nothing either. **Nor does a check that does not apply**: it is neither the
+    person's verdict nor the other one, so a *no* is not met by it, and is not
+    said to be. (ADR 0092 §6)
 
     The verdict binds by `assertion_id`, and `Run` refuses a reviewed answer
     that binds none, so empty means *every judge agreed*, never *nothing was
@@ -270,7 +272,7 @@ def contradicted(run: Run) -> tuple[Contradiction, ...]:
             # gate reads it. (ADR 0067 §1 (a))
             continue
         for verdict in case.verdicts:
-            if verdict.status == "error":
+            if verdict.status in ("error", "not_applicable"):
                 continue
             expected = reviewed.expects_pass(verdict.assertion_id)
             if expected is None:
@@ -342,6 +344,9 @@ class CheckAgreement:
     #: The answers whose verdict on this check is unstable (§3): in neither
     #: figure, as an unjudged one is, and named apart by the reading.
     unstable: int = 0
+    #: The answers this check does not apply to: in neither figure, and counted
+    #: apart, because it neither agreed nor disagreed. (ADR 0092 §6)
+    not_applicable: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -451,6 +456,7 @@ def reviewed_agreement(
     moved: dict[tuple[str, bool], int] = {}
     errored: dict[tuple[str, bool], int] = {}
     unsteady: dict[tuple[str, bool], int] = {}
+    not_applied: dict[tuple[str, bool], int] = {}
     disagreements: list[Disagreement] = []
     names: dict[str, str] = {}
     answers = {False: 0, True: 0}
@@ -474,6 +480,10 @@ def reviewed_agreement(
             if verdict.status == "error":
                 moved[key] = moved.get(key, 0) + (first != expected)
                 errored[key] = errored.get(key, 0) + 1
+                continue
+            if verdict.status == "not_applicable":
+                moved[key] = moved.get(key, 0) + (first != expected)
+                not_applied[key] = not_applied.get(key, 0) + 1
                 continue
             if stability.is_unstable(case.case_id, verdict.assertion_id):
                 unsteady[key] = unsteady.get(key, 0) + 1
@@ -504,6 +514,7 @@ def reviewed_agreement(
             revised=moved.get((identity, role), 0),
             unjudged=errored.get((identity, role), 0),
             unstable=unsteady.get((identity, role), 0),
+            not_applicable=not_applied.get((identity, role), 0),
         )
         for role in (False, True)
         for identity in names
@@ -535,7 +546,9 @@ def _mismatches(
     """Each reviewed answer about the whole answer, with a verdict, on which a
     composite is not the conjunction of its criteria. An answer on which the
     composite or any of its criteria errored, or did not run, is passed over:
-    there is no conjunction to read. (ADR 0067 §5)"""
+    there is no conjunction to read. (ADR 0067 §5) A criterion that does not
+    apply is left out of the conjunction, and where the composite or every
+    criterion does not apply there is none either. (ADR 0092 §6)"""
     found: list[CompositeMismatch] = []
     for case in run.results:
         reviewed = case.reviewed
@@ -549,11 +562,18 @@ def _mismatches(
                 for identity in involved
             ):
                 continue
+            criteria = [
+                identity
+                for identity in composite.criteria
+                if by_id[identity].status != "not_applicable"
+            ]
+            if not criteria or by_id[composite.assertion_id].status == "not_applicable":
+                continue
             passed = by_id[composite.assertion_id].status == "pass"
             failed = tuple(
                 by_id[identity].score.name
-                for identity in composite.criteria
-                if by_id[identity].status != "pass"
+                for identity in criteria
+                if by_id[identity].status == "fail"
             )
             if passed == (not failed):
                 continue

@@ -32,7 +32,7 @@ import os
 import stat
 import tomllib
 from collections.abc import Mapping, Sequence
-from dataclasses import MISSING, Field, dataclass, fields
+from dataclasses import MISSING, Field, dataclass, fields, is_dataclass
 from pathlib import Path
 from typing import Any, cast
 
@@ -492,6 +492,33 @@ def assistant_of(coordinate: str, *, where: str, max_tokens: int) -> object:
     return _instrument(coordinate, "judge", where, "model", max_tokens=max_tokens)
 
 
+@dataclass(frozen=True, slots=True)
+class SuiteJudge:
+    """A judge already set up, in the place of its coordinates: how a check of a
+    proposal is built with the suite's own. No TOML holds one. (ADR 0081 §9)"""
+
+    judge: object
+
+
+def judges_in(checks: Sequence[object]) -> list[object]:
+    """Every judge `checks` hold, read by the type each field declares, so a
+    judge written as a function is found too. Once per object."""
+    found: list[object] = []
+    stack = list(checks)
+    while stack:
+        current = stack.pop(0)
+        if not is_dataclass(current) or isinstance(current, type):
+            continue
+        for name, declared in _init_fields(type(current)).items():
+            value = getattr(current, name)
+            if _annotation(declared) == "Judge":
+                if all(value is not seen for seen in found):
+                    found.append(value)
+            else:
+                stack.append(value)
+    return found
+
+
 def check_of(entry: Mapping[str, object], where: str) -> Any:
     """One `[[assertions]]` table, built as the loader builds it."""
     built, _ = _one(entry, where)
@@ -513,6 +540,13 @@ def read_toml(path: Path) -> Mapping[str, object]:
         raw = path.read_bytes()
     except OSError as exc:
         raise UsageError(Written.of(exc, f"cannot read {path}: ", named=False)) from exc
+    return toml_of(raw, path)
+
+
+def toml_of(raw: bytes, path: Path) -> Mapping[str, object]:
+    """The TOML document `raw` holds, as `read_toml` reads the file at `path`:
+    for a reader that has the bytes already and must read nothing twice. Not
+    exported."""
     # The byte offset and nothing more: `bytes.decode` is a builtin, so its
     # message would be attributed to digline by its frame, and it quotes the
     # byte it could not decode (ADR 0043 §6).
@@ -764,6 +798,8 @@ def _instrument(
     keys that adds the settings it is set up with (ADR 0068 §1). `max_tokens`
     as an argument is given by `digline suggest` alone, whose assistant writes
     more than a verdict."""
+    if isinstance(value, SuiteJudge):
+        return value.judge
     settings: dict[str, object] = {}
     pricing_key = "judge_pricing"
     if isinstance(value, Mapping):
@@ -993,8 +1029,18 @@ def _absent(path: Path) -> bool:
     return False
 
 
+def cases_in_text(text: str, path: Path) -> list[Case]:
+    """The cases `text` holds, read as `read_cases` reads the file at `path`
+    once `text` is written there: a writer asks it before it writes, so a
+    file that would not read is never put in place. Not exported."""
+    return _built_cases(_decoded(text, path), path)
+
+
 def _cases(path: Path, where: str) -> list[Case]:
-    payload = _cases_payload(path, where)
+    return _built_cases(_cases_payload(path, where), path)
+
+
+def _built_cases(payload: object, path: Path) -> list[Case]:
     if isinstance(payload, UsageError):
         raise payload
     if not isinstance(payload, list):
@@ -1053,6 +1099,12 @@ def _cases_payload(path: Path, where: str) -> object:
     # `ValueError` is a path no file can have, such as one with a NUL in it.
     except (OSError, ValueError) as exc:
         return UsageError(Written.of(exc, unread, named=False))
+    return _decoded(raw, path)
+
+
+def _decoded(raw: str, path: Path) -> object:
+    """The JSON `raw` holds, or the refusal of it, returned as
+    `_cases_payload` returns its own and for its reason."""
     try:
         return json.loads(raw)
     except json.JSONDecodeError as exc:

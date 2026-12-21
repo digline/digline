@@ -99,6 +99,7 @@ A re-judged run says so, in the document, in the headline sentence, in
 | `created_at`, `git_commit`, `digline_version` | fresh: this evaluation is happening now |
 | `config_hash` | the current suite's — the rules moving is the point |
 | `rejudged_from` | the key of the run the answers came from |
+| `rejudged_from_suite` | the suite that run is of, where it is [another's](#another-suites-answers-from-suite); absent otherwise |
 
 **A rejudge always judges the whole run, never some of its cases.** The judge's
 configuration above is measured now and is one for the whole document, so a
@@ -196,7 +197,14 @@ rubric was edited between the run and the round.
   stderr. A run with no reviewed answer is refused.
 - **Still whole.** The round judges every reviewed answer the run holds, never
   some of them, so the line above holds for it too.
-- **It writes a run that declares `rejudged_from`**, and like every replay it
+- **It is read with `digline explain`, and `compare` refuses it** with `64`.
+  The round measures the judge against a person, and a reference measures the
+  suite. `explain` reads it alone, whether or not the suite has a reference, and
+  exits `1` where the judge contradicts a person, `2` where it could not judge
+  an answer, `0` otherwise. A round written before 1.11 does not say it is one:
+  `explain` exits `2` on it if the suite has other cases.
+- **It writes a run that declares `rejudged_from`** and `rejudged_only:
+  "reviewed"`, and like every replay it
   is not promotable ([ADR 0015](adr/0015-the-recorded-output-and-the-declared-re-judge.md)
   §7, below).
 - **The two rubrics, compared.** At the end the round says what it changed
@@ -215,6 +223,65 @@ rubric was edited between the run and the round.
   made from and prints the same lines, its `--json` carries them as the
   `rubrics` tally, and the report has a section of its own
   ([explain](explain.md#a-re-judge-against-the-run-it-was-made-from)).
+
+## Another suite's answers: `--from-suite`
+
+Two suites that measure two aspects of one output, whether a reply is correct
+and whether it keeps to a policy, declare the same cases and the same target,
+and each `digline run` pays the target for itself. `--from-suite` judges with
+one suite the answers the other recorded:
+
+```console
+$ digline rejudge --suite eval/policy.py --from-suite correctness --run latest
+digline: the answers are those of 2026-12-20T09-12-40-018244-00-00-6f2a1c4e5b7d9a01 of suite 'correctness', paired by case id. The target's configuration and files were checked against that run's.
+```
+
+No test replays the lines above: they show the form of the answer. The option
+takes the **suite's name**, the one it declares, and not its file: what is read
+is a stored run, so the other suite is never loaded. `--run` is a key or
+`latest` **of that suite**, in the same tenant and under the same root
+([ADR 0083](adr/0083-rejudging-another-suites-recorded-answers.md)).
+
+**The two suites must ask one target, and digline checks what both recorded.**
+- The configuration the target of `--suite` declares is compared with the one
+  the run recorded, and the files `--suite` has under test with the files the
+  run had. A value, a key or a file that differs is refused: the answers would
+  be another system's.
+- What one side did not record is not a difference. It is **your word**, and the
+  run, `compare`, `explain` and the report say *declared, not verified*. A
+  target that is a plain function declares no configuration, so its
+  configuration is always your word, and so is that of a target which learns
+  it from the answers.
+- A `base_url` is never compared in clear, so a configuration that holds one is
+  your word too. What the provider said answered is not read: the target of
+  `--suite` has made no call.
+- **That two cases of one id ask one question is your word always.** A run does
+  not record a case's variables, so nothing can check it.
+
+**What it writes** is a run of `--suite`, over the cases `--suite` declares. A
+case the other suite alone asked is not read. Beside `rejudged_from` it holds
+`rejudged_from_suite`: the other suite's name, and what was checked. Everything
+else is as in the table above, and so is what every reading does with a
+re-judge: it is not promotable, `latest` steps over it, no reading says that its
+cases changed or names the ones it lacks, and deleting the run the answers came
+from deletes it, in this suite's directory.
+
+**The bill.** The target's line is zero calls and the judge's is what it spent.
+A `CostBudget` or a `LatencyBudget` of `--suite` judges what the answers cost
+and took when they were recorded, since they are the same answers.
+
+**What makes no sense is refused with 64, before a judge is paid:**
+- `--from-suite` naming the suite of `--suite`, which is `rejudge` without it;
+- `--from-suite` beside `--reviewed`: a round on the reviewed answers compares a
+  check with itself, corrected, and two suites' checks that share a name are
+  two checks. No reading compares their rubrics;
+- a suite with no run, a key that suite does not hold, or a name that is not one;
+- another system's answers, as above;
+- each of the six refusals below, a case `--suite` declares and that suite never
+  asked among them.
+
+The run is written under the environment `--suite` declares, and nothing
+compares it with the environment the answers were recorded in.
 
 ## The six refusals
 

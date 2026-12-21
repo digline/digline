@@ -248,7 +248,8 @@ def test_the_step_to_fifteen_writes_nothing() -> None:
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
     # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
     # (#1062): the migrated document is the current one.
-    assert SCHEMA_VERSION == 26
+    # 26 -> 27 writes nothing: the train of ADR 0085, each key absent.
+    assert SCHEMA_VERSION == 27
     assert (
         upgrade_document({**as_written_before_26(current), "schema_version": 14})
         == current
