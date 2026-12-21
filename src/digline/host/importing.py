@@ -71,7 +71,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -88,7 +87,7 @@ from digline.core.run import (
     restore_output,
 )
 from digline.core.types import OutputKind
-from digline.host.toml_suite import read_cases, within_perimeter
+from digline.host.toml_suite import cases_in_text, read_cases, within_perimeter
 from digline.recorder import UNASSIGNED
 from digline.run.suite import (
     CaptureSource,
@@ -98,6 +97,7 @@ from digline.run.suite import (
     Revised,
     Suite,
 )
+from digline.store.atomic import write_whole
 from digline.store.file_store import FileResultStore
 from digline.wire.recorder import SuiteRecordings
 from digline.wire.recordings import Listed, ListedGroup, Shape
@@ -1305,10 +1305,8 @@ def _replace_entry(path: Path, case_id: str, entry: Mapping[str, object]) -> Non
             text = text[:at] + replaced + text[end:]
             break
         at = end
-    temporary = path.with_name(f".{path.name}.{os.getpid()}")
-    temporary.write_text(text, encoding="utf-8")
-    read_cases(temporary)  # the file still reads, or nothing is replaced
-    os.replace(temporary, path)
+    cases_in_text(text, path)  # the file still reads, or nothing is replaced
+    write_whole(path, text)
 
 
 def _raw_entry(path: Path, case_id: str) -> dict[str, object]:
@@ -1482,9 +1480,7 @@ def _append(path: Path, entries: Sequence[Mapping[str, object]]) -> None:
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = "[\n" + ",\n".join(written) + "\n]\n"
-    temporary = path.with_name(f".{path.name}.{os.getpid()}")
-    temporary.write_text(text, encoding="utf-8")
-    os.replace(temporary, path)
+    write_whole(path, text)
 
 
 def imported_since(

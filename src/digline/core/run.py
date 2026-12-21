@@ -2895,6 +2895,14 @@ def _is_time(text: str) -> bool:
     return _TIME.fullmatch(text) is not None
 
 
+def has_the_form_of_a_time(text: str) -> bool:
+    """Whether `text` has the form digline writes a time in, the one a
+    projection asks of `created_at` and `resumed_at`: for a reader of a file
+    digline wrote, which refuses one that holds anything else where it reads
+    it, rather than carry it into a run. Not exported."""
+    return _is_time(text)
+
+
 def _check_projected(run: Run) -> None:
     """Refuse a run that declares itself projected and holds a string the
     projection does not let through.

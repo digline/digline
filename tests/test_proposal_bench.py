@@ -289,6 +289,38 @@ def test_the_checks_are_the_proposals_and_everything_else_the_suites(
     assert moved.config_hash() != derived.config_hash()
 
 
+def test_a_file_replaced_while_it_is_measured_is_measured_as_it_was_read(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file is read once, and the checks and the digests recorded come
+    from those bytes: a writer that replaces it the moment after leaves the
+    run measuring what its digest names, and not what the file holds next."""
+    import digline.host.proposal as proposal
+
+    at(repo).write_text(
+        PROPOSAL.replace("maximum = 0", "maximum = 40"), encoding="utf-8"
+    )
+    first = read_proposal(at(repo))
+    reading = proposal._bytes_of  # pyright: ignore[reportPrivateUsage]
+
+    def then_replaced(path: Path) -> bytes:
+        raw = reading(path)
+        path.write_text(
+            PROPOSAL.replace("maximum = 0", "maximum = 100000"), encoding="utf-8"
+        )
+        return raw
+
+    monkeypatch.setattr(proposal, "_bytes_of", then_replaced)
+    chosen = loaded(repo).partial(cases=["capital-it"])
+    derived = proposed_suite(chosen, at(repo), drawn=first.digest, checks=[1])
+    assert "maximum = 100000" in at(repo).read_text(encoding="utf-8")
+    assert getattr(derived.assertions[0], "maximum") == 40  # noqa: B009
+    assert derived.partial_of is not None
+    assert derived.partial_of.proposal == ProposalMeasured(
+        digest=first.digest, checks=(first.checks[0].digest,)
+    )
+
+
 @pytest.mark.parametrize(
     ("checks", "why"),
     [
@@ -444,6 +476,8 @@ def test_a_number_is_changed_from_the_page_and_read_back(repo: Path) -> None:
         # The same press again was drawn against the file before it.
         status, page, _ = post(server, PAGE, fields)
         assert status == 400 and "changed since this page read it" in page
+        # Said once, by the page, and not again by the reason it shows.
+        assert page.lower().count("nothing was written") == 1, page
         for wrong in (fields[1:], [("check", "x"), *fields[1:]]):
             assert post(server, PAGE, wrong)[0] == 400
         assert post(server, f"/proposal/{TENANT}/other/", fields)[0] == 404

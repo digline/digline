@@ -143,6 +143,17 @@ renamed or removed; what changes is what some of them hold, listed in
   --resume` refused one with *Upgrade digline to finish this run*, which is
   right for a newer journal and wrong for an older one. It now names the
   digline that wrote it.
+- **Sturdier writes and reads.** Every file digline replaces whole, a
+  proposal's numbers from `digline view`, a cases file `digline import` writes,
+  the recorder's switch and its counts, is now written one way, through a fresh
+  file of its own beside it, and never through anything already standing there.
+  A proposal measured from the page is read once, so its checks and the digest
+  recorded come from the same bytes. A journal leg that does not begin with its
+  header, holds a line that is not an object, or gives a start that is not a
+  time, is refused as malformed, with the exit code of the other refusals,
+  where it used to end in a traceback or reach the run. A leg that ends on an
+  error keeps that error when its time cannot be written. And a proposal's
+  number the page refuses says *nothing was written* once.
 
 ## digline-mcp — unreleased
 

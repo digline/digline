@@ -47,7 +47,6 @@ import math
 import os
 import re
 import secrets
-import tempfile
 import threading
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
@@ -88,6 +87,7 @@ from digline.core.run import (
     declared_integer,
     declared_number,
     declared_version,
+    has_the_form_of_a_time,
     key_of,
     partial_from_dict,
     partial_to_dict,
@@ -99,6 +99,7 @@ from digline.core.run import (
 )
 from digline.core.stability import reviewed_stability
 from digline.core.types import Cause
+from digline.store.atomic import write_whole
 from digline.store.deletion import refusal_for_a_promoted_run
 from digline.store.promotion import (
     accepted_at_promotion,
@@ -329,16 +330,7 @@ def write_atomic(path: Path, payload: str) -> None:
     Public to the store's own modules, not exported: `migrate` rewrites runs
     and baselines in place and goes through here too (#668)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    write_whole(path, payload, mode=0o600, durable=True)
 
 
 #: The errors that mean a path is not there, as `Path.exists` read them on 3.12
@@ -1620,7 +1612,7 @@ class FileResultStore:
                 return refused(f"leg {leg} of {key} cannot be read: {exc}")
             for index, line in enumerate(lines):
                 try:
-                    raw = cast(Mapping[str, object], json.loads(line))
+                    loaded: object = json.loads(line)
                 except (ValueError, TypeError):
                     if index == len(lines) - 1:
                         # The line the kill interrupted. Every leg of a resumed
@@ -1632,7 +1624,22 @@ class FileResultStore:
                         "journal may only be truncated at its last line, which "
                         "is the one a kill interrupted"
                     )
+                # Each refused in the words of a malformed leg, never left to
+                # raise: a record that is not an object, and a leg that does
+                # not begin with its header, before which nothing it records
+                # has a leg to belong to.
+                if not isinstance(loaded, dict):
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line {index + 1}: "
+                        "a record is a JSON object"
+                    )
+                raw = cast(Mapping[str, object], loaded)
                 kind = raw.get("kind")
+                if index == 0 and kind != "header":
+                    return refused(
+                        f"leg {leg} of {key} is malformed at line 1: a leg "
+                        "begins with its header"
+                    )
                 try:
                     if kind == "header":
                         parsed = _header_from_dict(raw)
@@ -2163,6 +2170,13 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
 
 def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
     commit = raw.get("git_commit")
+    # The two times become the resumed run's `created_at` and `resumed_at`:
+    # held to the form digline writes here, where the journal is read, so a
+    # leg that holds anything else is refused as malformed and never reaches
+    # a run. Named and not quoted: the value is the file's.
+    for name in ("created_at", "started_at"):
+        if not has_the_form_of_a_time(str(raw[name])):
+            raise ValueError(f"its header's {name} is not a time")
     return JournalHeader(
         tenant=str(raw["tenant"]),
         environment=str(raw["environment"]),
@@ -2348,8 +2362,10 @@ class FileJournal:
     def leg_ended(self, wall_ms: float) -> None:
         """This leg's time, for a leg that ends and leaves the run unwritten.
         A process killed outright writes none. (ADR 0088 §2)"""
-        # Never after `complete()`: a write would bring the journal back.
-        if self.path.exists():
+        # Never after `complete()`: a write would bring the journal back, and
+        # a handle `complete()` closed takes no write, though its leg may
+        # still be on disk where removing it failed.
+        if not self._handle.closed and self.path.exists():
             self._write({"kind": "ended", "wall_ms": wall_ms})
 
     def complete(self) -> None:
@@ -2478,17 +2494,11 @@ class RecordingWriter:
             + "\n"
         )
         path = self._next_path(checked_name(recording.source_tenant, "tenant"))
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
         try:
             # Closed, which flushes it, and never `fsync`ed: see the class.
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-            try:
-                os.link(tmp, path)
-            except FileExistsError:
-                raise RecordingRefusedError(
-                    f"{path} already exists: a recording is never written over another"
-                ) from None
-        finally:
-            Path(tmp).unlink(missing_ok=True)
+            write_whole(path, payload, mode=0o600, over=False)
+        except FileExistsError:
+            raise RecordingRefusedError(
+                f"{path} already exists: a recording is never written over another"
+            ) from None
         return path
