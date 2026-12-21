@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from digline.host.environment import seconds_now
+from digline.store.atomic import write_whole
 from digline.store.file_store import (
     FileResultStore,
     PathRefusedError,
@@ -183,7 +184,6 @@ def marking(
     place = directory_of(root, tenant)
     pid = os.getpid()
     path = place / f"{pid}-{run_id}.json"
-    partial = place / f".{path.name}.partial"
     text = (
         json.dumps(
             {"run_id": run_id, "pid": pid, "started_at": started_at, "suite": suite}
@@ -195,12 +195,11 @@ def marking(
     for attempt in (1, 2):
         place.mkdir(parents=True, exist_ok=True)
         try:
-            partial.write_text(text, encoding="utf-8")
+            write_whole(path, text)
             break
         except FileNotFoundError:
             if attempt == 2:
                 raise
-    os.replace(partial, path)
     stop = threading.Event()
 
     def beat() -> None:

@@ -1022,8 +1022,18 @@ def _absent(path: Path) -> bool:
     return False
 
 
+def cases_in_text(text: str, path: Path) -> list[Case]:
+    """The cases `text` holds, read as `read_cases` reads the file at `path`
+    once `text` is written there: a writer asks it before it writes, so a
+    file that would not read is never put in place. Not exported."""
+    return _built_cases(_decoded(text, path), path)
+
+
 def _cases(path: Path, where: str) -> list[Case]:
-    payload = _cases_payload(path, where)
+    return _built_cases(_cases_payload(path, where), path)
+
+
+def _built_cases(payload: object, path: Path) -> list[Case]:
     if isinstance(payload, UsageError):
         raise payload
     if not isinstance(payload, list):
@@ -1082,6 +1092,12 @@ def _cases_payload(path: Path, where: str) -> object:
     # `ValueError` is a path no file can have, such as one with a NUL in it.
     except (OSError, ValueError) as exc:
         return UsageError(Written.of(exc, unread, named=False))
+    return _decoded(raw, path)
+
+
+def _decoded(raw: str, path: Path) -> object:
+    """The JSON `raw` holds, or the refusal of it, returned as
+    `_cases_payload` returns its own and for its reason."""
     try:
         return json.loads(raw)
     except json.JSONDecodeError as exc:

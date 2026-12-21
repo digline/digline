@@ -47,7 +47,6 @@ import math
 import os
 import re
 import secrets
-import tempfile
 import threading
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
@@ -99,6 +98,7 @@ from digline.core.run import (
 )
 from digline.core.stability import reviewed_stability
 from digline.core.types import Cause
+from digline.store.atomic import write_whole
 from digline.store.deletion import refusal_for_a_promoted_run
 from digline.store.promotion import (
     accepted_at_promotion,
@@ -329,16 +329,7 @@ def write_atomic(path: Path, payload: str) -> None:
     Public to the store's own modules, not exported: `migrate` rewrites runs
     and baselines in place and goes through here too (#668)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    write_whole(path, payload, mode=0o600, durable=True)
 
 
 #: The errors that mean a path is not there, as `Path.exists` read them on 3.12
@@ -2478,17 +2469,11 @@ class RecordingWriter:
             + "\n"
         )
         path = self._next_path(checked_name(recording.source_tenant, "tenant"))
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
         try:
             # Closed, which flushes it, and never `fsync`ed: see the class.
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-            try:
-                os.link(tmp, path)
-            except FileExistsError:
-                raise RecordingRefusedError(
-                    f"{path} already exists: a recording is never written over another"
-                ) from None
-        finally:
-            Path(tmp).unlink(missing_ok=True)
+            write_whole(path, payload, mode=0o600, over=False)
+        except FileExistsError:
+            raise RecordingRefusedError(
+                f"{path} already exists: a recording is never written over another"
+            ) from None
         return path
