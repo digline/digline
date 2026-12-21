@@ -27,6 +27,7 @@ live here and in `docs/adr/`.
 from __future__ import annotations
 
 import argparse
+import errno
 import functools
 import json
 import math
@@ -2293,12 +2294,6 @@ def cmd_report(args: argparse.Namespace) -> int:
         # it, and `O_NOFOLLOW` refuses a link at the name, which a checkout
         # can carry.
         out = Path(args.out)
-        if out.is_symlink():
-            raise UsageError(
-                f"--out {args.out}: is a link, and the report is written to a "
-                "file and never through a link. Name the file it points to, or "
-                "another. Nothing was written"
-            )
         try:
             descriptor = os.open(
                 out,
@@ -2308,6 +2303,12 @@ def cmd_report(args: argparse.Namespace) -> int:
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                 handle.write(result.document)
         except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise UsageError(
+                    f"--out {args.out}: is a link, and the report is written to "
+                    "a file and never through a link. Name the file it points "
+                    "to, or another. Nothing was written"
+                ) from None
             raise UsageError(
                 Written.of(
                     exc, f"--out {args.out}: could not be written: ", named=False

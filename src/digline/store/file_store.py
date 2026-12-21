@@ -1482,30 +1482,34 @@ class FileResultStore:
             )
         self.ensure_layout(tenant)
         path.parent.mkdir(parents=True, exist_ok=True)
-        # The register itself is a file and never a link, even one that stays
-        # in the store: appended through a link, a line would land in another
-        # of the store's files. `O_NOFOLLOW` below holds it when a link arrives
-        # after this look.
-        if path.is_symlink():
-            raise RegisterRefusedError(
-                f"{path} is a link, where digline keeps the register itself: "
-                "replace it with the file, or remove it. Nothing was written"
-            )
-        path = self._inside(path, "register")
-        joined = _exists(path) and path.stat().st_size > 0
+        # Checked resolved, and opened by its own name with `O_NOFOLLOW`: a
+        # directory above it may be a link (a store kept on another volume),
+        # the register itself not, even one that stays in the store, through
+        # which a line would land in another of the store's files.
+        inside = self._inside(path, "register")
+        joined = _exists(inside) and inside.stat().st_size > 0
         if joined:
-            joined = not path.read_bytes().endswith(b"\n")
+            joined = not inside.read_bytes().endswith(b"\n")
         line = json.dumps(
             _entry_to_dict(entry),
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
         )
-        descriptor = os.open(
-            path,
-            os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
-            0o644,
-        )
+        try:
+            descriptor = os.open(
+                path,
+                os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                0o644,
+            )
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise RegisterRefusedError(
+                    f"{path} is a link, where digline keeps the register "
+                    "itself: replace it with the file, or remove it. Nothing "
+                    "was written"
+                ) from None
+            raise
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(("\n" if joined else "") + line + "\n")
             handle.flush()
