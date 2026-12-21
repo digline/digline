@@ -247,13 +247,22 @@ renamed or removed; what changes is what some of them hold, listed in
   script or style moved, and `cli/recorder_pages.py` gained a sentence on *Where
   you are* and the proposal's forms, which are `--allow-run`'s.
 
-## digline-mcp — unreleased
+## digline-mcp 0.14.1 — 2026-12-21
+
+A patch: one tool's description, no tool, parameter or key moved. The floor
+stays `digline>=1.10.0,<2`: the new sentence asks the agent to read the sum,
+and is true beside every core the range admits. Published by the tag
+`pytest-digline-v0.8.0`, with pytest-digline 0.8.0.
 
 - **`run` tells an agent to read whether a series' sum holds the runs that did
   not finish**, where it said that they were in no sum. From digline 1.11 they
   are (#1208).
 
-## pytest-digline — unreleased
+## pytest-digline 0.8.0 — 2026-12-21
+
+A minor: a row's outcome changes, and the floor rises to the core that
+writes the outcome, `digline>=1.11.0,<2`. Published by the tag
+`pytest-digline-v0.8.0`, with digline-mcp 0.14.1.
 
 - **A check that does not apply to a case is a skipped row**, with the
   verdict's own reason under `-rs`, and so is an aggregate over a check that
