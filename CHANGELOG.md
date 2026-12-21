@@ -220,16 +220,20 @@ renamed or removed; what changes is what some of them hold, listed in
 
 - **`digline view --allow-run`: owed, and run on the release branch** before
   the tag, on `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, whose code this
-  entry's commits do not change. By Alessandro Prandini, on 2026-12-21, in a
-  browser whose name and version were not recorded: the page started with
-  `--allow-run`, then steps 3 to 6 of its walkthrough in `RELEASING.md`, each
-  as the walkthrough describes it. Step 4's wrong count was refused, and
-  nothing was written. Steps 1, 2, 7, 8 and 9 were made the same day by a
-  session without a browser, with `curl`, on
-  `4073b516429f5f12559a8c79fc3bda624656176b` and again on
-  `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, and each
-  answered as the steps say. No person has run step 8, the proposal's numbers,
-  in a browser. The same session checked with `curl` what step 6 cannot show
+  entry's commits do not change. By Alessandro Prandini, on 2026-12-21, in
+  Chrome, its version not recorded: the page started with `--allow-run`, then
+  steps 3 to 6 of its walkthrough in `RELEASING.md`, each as the walkthrough
+  describes it. Step 4's wrong count was refused, and nothing was written.
+  **Step 8, the proposal's numbers, ran in a browser the same day**, by
+  Alessandro Prandini, in Chrome, its version not recorded, on the code of
+  `main` at `07581be6af2bb0e326856fbec858ff96c33978c9`, whose tree is
+  `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`'s, and went as the walkthrough
+  describes it. The second press that must be refused was made from a second
+  tab open on the same page rather than with the back button, and was
+  refused. Steps 1, 2, 7, 8 and 9 were made the same day by a session without
+  a browser, with `curl`, on `4073b516429f5f12559a8c79fc3bda624656176b` and
+  again on `7788b4bc6e7e2eb148ab409ff47cfdcacc68952d`, and each answered as
+  the steps say. The same session checked with `curl` what step 6 cannot show
   in a store whose only whole run is its baseline: beside a whole run that is
   not the baseline and a partial measurement, the runs page offers *Keep as
   reference* for the first and not for the second.

@@ -1431,7 +1431,10 @@ edited, and the cookie kept by one engine and not by another.
    samples): a reference is a measurement of the suite. Run the suite*, and
    `git diff .digline/*/baselines/` shows nothing.
 8. **A proposal's numbers** (*added 2026-12-20, for 1.11.0: ADR 0081 Part B;
-   no person has run this step yet*). In a second terminal, in the same store,
+   no person has run this step yet*; *run 2026-12-21, before 1.11.0's tag, by
+   Alessandro, in Chrome, on the code of `07581be6af2bb0e326856fbec858ff96c33978c9`,
+   as written, the second press made from a second tab open on the page rather
+   than with the back button, and refused*). In a second terminal, in the same store,
    write a proposal by hand, which the server reads at the next request:
 
    ```sh
