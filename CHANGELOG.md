@@ -20,6 +20,17 @@ again: a journal is a work file and nothing migrates it.
 renamed or removed; what changes is what some of them hold, listed in
 [`docs/api.md`](docs/api.md) under *What `--json` promises*.
 
+### Security
+
+- **digline wrote through a link planted beside a file it replaces**
+  (advisory [GHSA-x4wm-c7hq-9f42](https://github.com/digline/digline/security/advisories/GHSA-x4wm-c7hq-9f42)). Several writers
+  replaced a file by writing a temporary file beside it, named after the
+  writing process's id, and renaming it into place, and the temporary was
+  opened in a way that follows a symbolic link. Whoever could place a link at
+  that name made digline overwrite the file the link names with digline's own
+  content. The correction is *Sturdier writes and reads*, under *Fixed*.
+  Affected from **1.1.0**; low.
+
 ### Added
 
 - **A check can say it does not apply to a case: `not_applicable`.** It read
@@ -252,7 +263,7 @@ renamed or removed; what changes is what some of them hold, listed in
 A patch: one tool's description, no tool, parameter or key moved. The floor
 stays `digline>=1.10.0,<2`: the new sentence asks the agent to read the sum,
 and is true beside every core the range admits. Published by the tag
-`pytest-digline-v0.8.0`, with pytest-digline 0.8.0.
+`digline-mcp-v0.14.1`, with pytest-digline 0.8.0.
 
 - **`run` tells an agent to read whether a series' sum holds the runs that did
   not finish**, where it said that they were in no sum. From digline 1.11 they
@@ -262,7 +273,7 @@ and is true beside every core the range admits. Published by the tag
 
 A minor: a row's outcome changes, and the floor rises to the core that
 writes the outcome, `digline>=1.11.0,<2`. Published by the tag
-`pytest-digline-v0.8.0`, with digline-mcp 0.14.1.
+`digline-mcp-v0.14.1`, with digline-mcp 0.14.1.
 
 - **A check that does not apply to a case is a skipped row**, with the
   verdict's own reason under `-rs`, and so is an aggregate over a check that
@@ -9259,9 +9270,16 @@ is stated per entry rather than left to be inferred.
   `run_paths()` returned a glob where its sibling `scan_runs` guards the
   identical one, and the baseline path was appended behind nothing but an
   `exists()`. `migrate_file` ends in `write_text`, which follows a link. The
-  route a pull request carries is `baselines/<suite>.json`, which is committed;
-  a link under `runs/` is the same defect reached with local write access only,
-  because `*/runs/` is gitignored. Affected from **0.1.0**.
+  route a pull request carries is `baselines/<suite>.json`, which is committed.
+  A link under `runs/` is the same defect: `*/runs/` is gitignored, but an
+  ignore rule keeps a path out of a plain `git add` only, and a link added with
+  `git add -f` is committed and reaches every clone like any other file.
+  Affected from **0.1.0**.
+
+  *Corrected 2026-12-21.* The sentence above is corrected in place. It read
+  *"a link under `runs/` is the same defect reached with local write access
+  only, because `*/runs/` is gitignored."* A forced add commits a path the
+  ignore rule names.
 
 - **A malformed stored document exited 1, which means "worse".** `EXIT_WORSE`
   is the contract a CI job reads, and a crash exits 1 too, so a corrupt or

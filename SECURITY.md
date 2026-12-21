@@ -96,7 +96,10 @@ it is drawn in one place:
   (low, the recorder and the proxy writing or printing a credential); and
   the delta-pass over 1.5.0, fixed in digline-mcp 0.11.1,
   [GHSA-333p-3wrq-vcc9](https://github.com/digline/digline/security/advisories/GHSA-333p-3wrq-vcc9)
-  (low, `where` naming case ids under `--names project`).
+  (low, `where` naming case ids under `--names project`); and the delta-pass
+  over 1.11.0, fixed in 1.11.0,
+  [GHSA-x4wm-c7hq-9f42](https://github.com/digline/digline/security/advisories/GHSA-x4wm-c7hq-9f42)
+  (low, writes through a link planted beside a file digline replaces).
 
   *Looking at whatever a sentence had to be precise about* — the denominator
   article, fixed across 0.15.1 to 0.15.3,
@@ -206,7 +209,9 @@ no advisory. It ran on 1.11.0 before its tag, over the surfaces added since
 1.10.1, the page that changes a proposal's numbers first. It found writes that
 followed a link standing in place of a file, some of them present since 1.1.0,
 and five errors in how a journal and a proposal are read, all corrected in
-1.11.0. A pass
+1.11.0. The writes that followed a link are
+[GHSA-x4wm-c7hq-9f42](https://github.com/digline/digline/security/advisories/GHSA-x4wm-c7hq-9f42)
+(low). A pass
 that found something is in the changelog, beside the fix it led to. One that
 found nothing often left no line there, and its report is kept in the
 maintainers' notes, which are not public. The pass
