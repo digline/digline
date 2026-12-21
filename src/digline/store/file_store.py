@@ -659,15 +659,15 @@ class FileResultStore:
     def ensure_layout(self, tenant: str) -> None:
         """Create the structure for one perimeter and the shared `.gitignore`
         and `.gitattributes`. Idempotent, and it overwrites neither file when the
-        user has one."""
+        user has one. A link at either name is refused, and nothing is written
+        through it."""
         self.baselines_dir(tenant).mkdir(parents=True, exist_ok=True)
         self.runs_dir(tenant).mkdir(parents=True, exist_ok=True)
-        gitignore = self.root / ".gitignore"
-        if not gitignore.exists():
-            gitignore.write_text(_GITIGNORE, encoding="utf-8")
-        gitattributes = self.root / ".gitattributes"
-        if not gitattributes.exists():
-            gitattributes.write_text(_GITATTRIBUTES, encoding="utf-8")
+        for name, text in (
+            (".gitignore", _GITIGNORE),
+            (".gitattributes", _GITATTRIBUTES),
+        ):
+            _ensure_file(self.root / name, text)
 
     def baseline_path(self, tenant: str, suite: str) -> Path:
         return joined_inside(
@@ -1482,17 +1482,34 @@ class FileResultStore:
             )
         self.ensure_layout(tenant)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path = self._inside(path, "register")
-        joined = _exists(path) and path.stat().st_size > 0
+        # Checked resolved, and opened by its own name with `O_NOFOLLOW`: a
+        # directory above it may be a link (a store kept on another volume),
+        # the register itself not, even one that stays in the store, through
+        # which a line would land in another of the store's files.
+        inside = self._inside(path, "register")
+        joined = _exists(inside) and inside.stat().st_size > 0
         if joined:
-            joined = not path.read_bytes().endswith(b"\n")
+            joined = not inside.read_bytes().endswith(b"\n")
         line = json.dumps(
             _entry_to_dict(entry),
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
         )
-        descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        try:
+            descriptor = os.open(
+                path,
+                os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                0o644,
+            )
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise RegisterRefusedError(
+                    f"{path} is a link, where digline keeps the register "
+                    "itself: replace it with the file, or remove it. Nothing "
+                    "was written"
+                ) from None
+            raise
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(("\n" if joined else "") + line + "\n")
             handle.flush()
@@ -2166,6 +2183,41 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
         # longer *not recorded*. (ADR 0085 §3)
         **({} if header.series is None else {"series": header.series}),
     }
+
+
+def _ensure_file(path: Path, text: str) -> None:
+    """`text` at `path` where nothing stands there, and nothing where a file
+    does. Created exclusively, `O_CREAT | O_EXCL`, which fails on any entry at
+    the name, a link included, dangling or not, and never follows one: an
+    entry that is a link is refused by name, the file it names left as it is,
+    rather than read as *the user has one*.
+
+    Not through `write_whole`, which would put the file in place by a hard
+    link where it must not write over one, and a store on a filesystem with
+    none must still be laid out. The file is a few lines, written once."""
+    if path.is_symlink():
+        raise PathRefusedError(
+            f"{path} is a link, where digline keeps a file of its own: replace "
+            "it with the file, or remove it. Nothing was written"
+        )
+    if path.exists():
+        return
+    try:
+        descriptor = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o666,
+        )
+    except FileExistsError:
+        if path.is_symlink():
+            raise PathRefusedError(
+                f"{path} is a link, where digline keeps a file of its own: "
+                "replace it with the file, or remove it. Nothing was written"
+            ) from None
+        # Made by another process between the two looks: theirs stands.
+        return
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
 
 
 def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:

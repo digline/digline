@@ -154,6 +154,11 @@ renamed or removed; what changes is what some of them hold, listed in
   where it used to end in a traceback or reach the run. A leg that ends on an
   error keeps that error when its time cannot be written. And a proposal's
   number the page refuses says *nothing was written* once.
+- **A link where digline keeps a file of its own is refused by name.** The
+  store's `.gitignore` and `.gitattributes`, a suite's register, and the file
+  `digline report --out` names are written as files: a link standing at one of
+  those names, dangling or not, now stops the command with a sentence that
+  names it, and nothing is written. Replace it with the file, or remove it.
 
 ## digline-mcp — unreleased
 

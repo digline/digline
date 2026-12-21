@@ -27,6 +27,7 @@ live here and in `docs/adr/`.
 from __future__ import annotations
 
 import argparse
+import errno
 import functools
 import json
 import math
@@ -2288,9 +2289,26 @@ def cmd_report(args: argparse.Namespace) -> int:
         # A verdict about an argument, not a crash: the option and its path,
         # the errno's text, no class name, as `toml_suite` says of a cases file
         # it could not read. (#672)
+        # Written where the person named, and through no link standing there:
+        # truncated in place, so a device such as `/dev/stdout` still takes
+        # it, and `O_NOFOLLOW` refuses a link at the name, which a checkout
+        # can carry.
+        out = Path(args.out)
         try:
-            Path(args.out).write_text(result.document, encoding="utf-8")
+            descriptor = os.open(
+                out,
+                os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
+                0o666,
+            )
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(result.document)
         except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise UsageError(
+                    f"--out {args.out}: is a link, and the report is written to "
+                    "a file and never through a link. Name the file it points "
+                    "to, or another. Nothing was written"
+                ) from None
             raise UsageError(
                 Written.of(
                     exc, f"--out {args.out}: could not be written: ", named=False

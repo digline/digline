@@ -31,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -841,11 +842,21 @@ public final class DiglineRecorder {
         Path directory = root.resolve(STORE).resolve(tenantNow).resolve(RECORDINGS);
         try {
             Files.createDirectories(directory);
-            Path temporary = directory.resolve("." + CEILING_MARKER + "." + ProcessHandle.current().pid());
-            Files.writeString(temporary, "{\"ceiling\": " + ceiling + ", \"size\": " + size + "}\n",
-                    StandardCharsets.UTF_8);
-            Files.move(temporary, directory.resolve(CEILING_MARKER),
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            // A file of its own, made here: created exclusively under a fresh
+            // name, through no entry already standing beside the marker, as
+            // digline.store.atomic.write_whole writes in Python.
+            Path temporary = directory.resolve("." + CEILING_MARKER + "." + hex(8) + ".tmp");
+            try {
+                Files.write(temporary,
+                        ("{\"ceiling\": " + ceiling + ", \"size\": " + size + "}\n")
+                                .getBytes(StandardCharsets.UTF_8),
+                        StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
+                        LinkOption.NOFOLLOW_LINKS);
+                Files.move(temporary, directory.resolve(CEILING_MARKER),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
         } catch (IOException | RuntimeException ignored) {
             // A marker that cannot be written is not an error the application hears of.
         }
