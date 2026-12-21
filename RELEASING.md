@@ -661,6 +661,7 @@ after the tag, on the site, and its *Then* says so.
 | `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. *Changed 2026-12-04 (P-1778), by Alessandro's ruling:* the *Then* said *"a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row"*. The Handbook is six pages per language, which are not done at a cut. | 1.1.1 | by hand, no release attached: a session runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
 | `digline-mcp` | *Added 2026-12-20 (P-1976).* The section `## digline-mcp — unreleased` of `CHANGELOG.md`: `run`'s description no longer says that a run that did not finish is in no series' sum, which digline 1.11 makes false. 0.14.0 on PyPI still says it. | a patch, the next after 0.14.0: one description, no tool and no parameter; the new sentence is true beside every core its range admits | the release pull request of this package, after the index serves the core's 1.11.0, raised by a session and merged by Alessandro |
 | `pytest-digline` | *Added 2026-12-19 (P-1973).* The section `## pytest-digline — unreleased` of `CHANGELOG.md`: a row whose verdict is `not_applicable` is skipped with its reason. The 0.7.0 on PyPI admits the core that writes the outcome and shows `PASSED`. Nothing it imports is new, so no test asks for the floor: it rises because [ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md) §10 says so. | a minor, the next after 0.7.0: a row's outcome changes, and the floor rises to the core's 1.11.0 | the release pull request of this package, after the index serves the core's 1.11.0, raises the floor to `digline>=1.11.0,<2`, moves the version, dates the heading, and deletes this row |
+| `digline` | *Added 2026-12-21.* `digline promote` refuses a run in which no check applied, which is right, and says it the wrong way: each case is marked *(could not be judged)* and the refusal adds the remedy for one, *fix the case or remove it from the suite*, where the case was judged and its checks said they did not apply. The branch is condition 10 in `src/digline/store/promotion.py`, which marks every case that is neither absent, suspended nor asked no check as one that could not be judged; a case whose every verdict is `not_applicable` is judged ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md) §1, §5). Measured on 1.11.0 with a suite of one case and one check that never applies: `NothingJudgedError`, exit 64, *judged none of the 1 case(s) its suite measures: where-is-my-order (could not be judged). … For a case that could not be judged, fix the case or remove it from the suite.* | the next minor: a refusal's sentence a person reads changes, and nothing it refuses | a session, in the next minor's work |
 
 Empty is the normal state here too. A row left after its package's release is a
 row nobody finished.
@@ -1448,12 +1449,21 @@ edited, and the cookie kept by one engine and not by another.
    TOML
    ```
 
-   Open *Proposal* in the menu. Type `400` in the field `maximum` and press
-   *Write these numbers*: the page comes back with `400` in the field, and
-   `diff` against a copy taken before shows two lines moved, `maximum` and
-   `params_digest`, with the comment still there. Press the browser's back
-   button and press *Write these numbers* again: refused, the file *changed
-   since this page read it*, and the file does not move.
+   Open *Proposal* in the menu, and open it again in a second tab. In the
+   first, type `400` in the field `maximum` and press *Write these numbers*:
+   the page comes back with `400` in the field, and `diff` against a copy
+   taken before shows two lines moved, `maximum` and `params_digest`, with the
+   comment still there. In the second tab, which read the file before it
+   moved, type `500` and press *Write these numbers*: refused, the file
+   *changed since this page read it*, and the file does not move.
+   *Corrected 2026-12-21, after 1.11.0's tag.* This said to press the
+   browser's back button and write again. The pages are served `no-store`, so
+   a browser may ask the server for the page again, read the new digest, and
+   be refused for another reason, *no number differs from the file's: nothing
+   to write*: that is also a refusal with nothing written, and it is not the
+   check of a page that read the file before it moved. Both answers were
+   measured with `curl`, not in a browser; what one browser's back button
+   does was not.
    Then, under *Measure some of these checks*, tick `1. length` and
    `where-is-my-order`. **The command under the button follows the case and
    never names the proposal**, and the line above it says so. Press *Plan the
