@@ -540,6 +540,13 @@ def read_toml(path: Path) -> Mapping[str, object]:
         raw = path.read_bytes()
     except OSError as exc:
         raise UsageError(Written.of(exc, f"cannot read {path}: ", named=False)) from exc
+    return toml_of(raw, path)
+
+
+def toml_of(raw: bytes, path: Path) -> Mapping[str, object]:
+    """The TOML document `raw` holds, as `read_toml` reads the file at `path`:
+    for a reader that has the bytes already and must read nothing twice. Not
+    exported."""
     # The byte offset and nothing more: `bytes.decode` is a builtin, so its
     # message would be attributed to digline by its frame, and it quotes the
     # byte it could not decode (ADR 0043 §6).
