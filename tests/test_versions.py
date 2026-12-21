@@ -1564,9 +1564,6 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_examples.py, which is where a third-party version belongs",
     },
     "examples/langchain4j/README.md": {
-        "1.7.0": "the floor of the pin the example installs under, "
-        "`digline>=1.7.0,<2`, quoted from its pyproject.toml: the floor that "
-        "rose with its lock after 1.7.0's tag, not a claim of the current release",
         "0.21.0": "the release `expect_config` arrived in, named where the "
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
