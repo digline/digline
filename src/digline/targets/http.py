@@ -302,6 +302,15 @@ class HttpTarget:
         """
         return dict(self._config)
 
+    @property
+    def config_reviewed(self) -> Sequence[str] | None:
+        """The keys `expect_config` declares, which every answer's configuration
+        is held to, or empty where it declares none. `None` without
+        `config_path`: no configuration is read from an answer. (ADR 0084 §4)"""
+        if self.config_path is None:
+            return None
+        return tuple(self.expect_config or ())
+
     def _record(self, found: object) -> None:
         """Keep the first configuration reported, and hold every later answer
         to it.

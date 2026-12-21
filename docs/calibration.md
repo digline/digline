@@ -24,7 +24,14 @@ partly right.
 
 ```python
 from digline.core import Accuracy, JudgeReply, LlmRubric, Precision, Repeated
-from digline.run import Calibration, Case, Response, ReviewedAnswer, Suite
+from digline.run import (
+    Calibration,
+    Case,
+    Response,
+    ReviewedAnswer,
+    Suite,
+    replays_captured,
+)
 
 QUESTION = "How long does a refund take?"
 
@@ -130,6 +137,7 @@ suite = Suite(
 )
 
 
+@replays_captured  # it reads answers back, and the run says so
 def target(case: Case) -> Response:
     return Response(output=str(case.vars["answer"]), input=QUESTION)
 ```
@@ -138,6 +146,7 @@ def target(case: Case) -> Response:
 $ digline run --suite suite.py
 $ digline explain --suite suite.py --run latest
 What ran
+This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.
 1 calibration case scored outside its declared band: mostly-right for llm_rubric at 0.950000, above 0.600000–0.900000. The judged scores in this run are not placed on the scale they are compared on. It is counted in no aggregate, and the target was not asked for it.
 The judge contradicted a person on 1 reviewed answer, and the case fails: said-no for llm_rubric, passed where the person said no. It is counted in no aggregate, and the target was not asked for it.
 9 cases ran.
@@ -160,13 +169,42 @@ bad-1 · llm_rubric is under its bar at 0.000000. The bar is 0.700000.
 bad-2 · llm_rubric is under its bar at 0.000000. The bar is 0.700000.
 unsure · llm_rubric could not be judged.
 
+How long the run took
+  the run: 10.6 ms
+  the target's calls: 0.1 ms
+  the judges' calls: not recorded, a judge of this run kept no time
+
 Time per case, the target's
   Not recorded: this document carries no recorded answers. A run of a suite that sets record_responses keeps the target's time with each answer, in that run's own document and in no other.
-  The judge's time is not recorded: no document carries it.
+
+Time per case, the judges'
+  Not recorded: this document carries no judges' time.
 ```
 
 `explain` exits `1`: a reviewed answer was contradicted, and that outranks
 the `2` that a lost band and an unjudged case would give on their own.
+
+## A run that asks the system nothing
+
+The suite above calibrates a judge on answers written beforehand, so its target
+reads them back and asks nobody. It says so with `@replays_captured`, and every
+reading says in turn that the run measures the checks and the judge, not the
+system ([ADR 0089](adr/0089-a-target-that-declares-it-replays-captured-answers.md)).
+
+- **A target function** is wrapped: `target = replays_captured(read_back)`, or
+  the decorator. **A target class** declares the attribute `answers =
+  "captured"` beside what else it declares. A `suite.toml` has no form for it,
+  because both its targets call a system.
+- **A suite of reviewed answers and calibration cases alone** needs no
+  declaration: its cases say it.
+- **Such a run can be promoted**, and its reference gates the judge and the
+  checks. `compare` pairs a run only with a reference of its kind: a run that
+  asked the system and one that did not exit `64`, and the message says which
+  is which. `digline explain` reads such a run on its own.
+
+**digline cannot tell for you.** A target that reads answers back and does not
+declare it writes a run that reads as a measurement of the system. Nothing
+detects it.
 
 ## Does the judge agree with a person? Reviewed answers
 

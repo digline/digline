@@ -113,8 +113,10 @@ from digline.host.promotion import (
 )
 from digline.host.proposal import (
     ProposalFile,
+    change_numbers,
     found_proposal,
     proposal_places,
+    proposed_suite,
     read_proposal,
     suggest_lines,
     suite_file_of,
@@ -161,6 +163,7 @@ from digline.host.suggest import (
     PROPOSAL,
     SUITE_RULE,
     Suggested,
+    rejected_of,
     suggest_for,
     suggest_new,
 )
@@ -190,6 +193,9 @@ __all__ = [
     "ProposalFile",
     "found_proposal",
     "proposal_places",
+    "change_numbers",
+    "proposed_suite",
+    "rejected_of",
     "read_proposal",
     "suggest_lines",
     "suite_file_of",

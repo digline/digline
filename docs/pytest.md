@@ -70,7 +70,7 @@ not part of it: the plugin adds them afterwards, in
 name it with `-k`, for instance `-k "how-do-i-return and contains"`, or
 deselect the others with `--deselect`.
 
-## The four states
+## The five states
 
 | digline | pytest | |
 |---|---|---|
@@ -78,8 +78,13 @@ deselect the others with `--deselect`.
 | got worse | `FAILED` | a statement about behaviour that got worse |
 | could not be judged | `ERROR` | an error is neither green nor a regression ([ADR 0001](adr/0001-verdict-not-score.md)) |
 | suspended | `SKIPPED` | a decision somebody made, not an outcome — with the reason the suite declared |
+| does not apply | `SKIPPED` | the check found nothing in that case its rule is about, so it neither passed nor failed — with the verdict's own reason ([ADR 0092](adr/0092-not-applicable-a-third-outcome.md)) |
 
-The last one is the reason this bridge is worth crossing. A suspension never
+`-rs` lists the two kinds of skip with their reasons. A check that did not apply
+and has to is declared `must_apply=True`: it is then a failure, and so is its
+row. An aggregate over a check that applied to no case is skipped too.
+
+The suspension is the reason this bridge is worth crossing. A suspension never
 fails, so on the exit-code route it disappears into `0`: the run is smaller than
 the suite and nothing in the number says so. pytest has had a state for *a
 decision rather than an outcome* since it was written.
@@ -100,8 +105,9 @@ eval/suite.py: digline exits 2, so this session does not end green.
 ```
 
 That is the case for what fails no row: a pinned file that drifted, and a run
-that judged nothing because every case the suite measures is suspended, where
-each case is still `SKIPPED` with its reason. There is no flag. A status that
+that judged nothing, because every case the suite measures is suspended or because
+no check applied to any of them, where each row is still `SKIPPED` with its
+reason. There is no flag. A status that
 is already not `0` — a failing row, a usage error, an interruption — is left as
 it is. ([ADR 0049](adr/0049-a-run-that-judged-nothing-does-not-pass.md) §7)
 

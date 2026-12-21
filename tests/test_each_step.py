@@ -29,7 +29,7 @@ from digline.core import (
     redact,
     run_to_json,
 )
-from digline.core.compare import stopped_applying
+from digline.core.compare import started_applying, stopped_applying
 from digline.core.run import RecordedStep, record_steps
 from digline.core.types import JudgeReply
 from digline.report import headline
@@ -136,9 +136,10 @@ def test_the_state_is_computed_from_the_steps_before_and_not_the_step() -> None:
     assert seen == [(0, 0), (1, 1), (2, 2), (3, 3)]
 
 
-def test_a_rule_that_applied_to_no_step_passes_and_says_zero() -> None:
+def test_a_rule_that_applied_to_no_step_does_not_apply_and_says_zero() -> None:
     verdict = judged(RULE, QUESTION)
-    assert verdict.status == "pass"
+    assert (verdict.status, verdict.score.score) == ("not_applicable", None)
+    assert not verdict.passed
     assert verdict.score.metadata == {"steps_checked": 0, "steps_not_applicable": 2}
     assert verdict.reason == (
         "the rule applied to none of the 2 step(s): nothing was checked"
@@ -322,11 +323,18 @@ def test_each_sample_says_what_it_found() -> None:
     assert both.reason.count("1 sample: ") == 2
 
 
-def test_the_verdict_records_no_type_until_the_schema_moves() -> None:
-    """A reader of schema 26 refuses a run holding a word it does not know.
-    (ADR 0091 §6)"""
-    assert check_type(RULE) is None
-    assert '"check_type"' not in run_to_json(running(KEPT))
+def test_the_verdict_records_its_type_from_schema_27() -> None:
+    """A reader of 26 would refuse the word, and refuses a 27 on its version
+    first. (ADR 0091 §6, ADR 0092 §9)"""
+    assert check_type(RULE) == "each_step"
+    assert '"check_type": "each_step"' in run_to_json(running(KEPT))
+
+
+def test_the_identity_and_the_config_hash_are_the_ones_1_10_computes() -> None:
+    """Pinned: computed by digline 1.10.1, so a suite keeps its reference.
+    (ADR 0092 §9)"""
+    assert (RULE.identity, MUST.identity) == ("330f3828a7bf1087", "2b76886105c44cbb")
+    assert suite(RULE).config_hash() == "44a1bbe7b1e26eda"
 
 
 # -- the comparison ------------------------------------------------------------------ #
@@ -343,15 +351,17 @@ def test_a_rule_that_stopped_applying_is_said_and_stays_unchanged() -> None:
     [delta] = comparison.deltas
     assert (delta.outcome, delta.stopped_applying) == ("unchanged", True)
     assert not head.worse and not head.unjudged
+    # The run's one check did not apply, so it measured nothing. (ADR 0092 §5)
+    assert head.nothing_judged
     assert (
-        "The rule of 1 check applied to a step in the reference and to none in "
-        "this run: refund · authorised_refund. It checked nothing here."
+        "1 check stopped applying: refund · authorised_refund. It was judged in "
+        "the reference, and checked nothing in this run."
     ) in head.sentence
-    assert check_line(delta, locale="en").endswith(
-        " Its rule applied to no step in this run."
+    assert "Stopped applying: it passed in the reference at 1.000000" in check_line(
+        delta, locale="en"
     )
     italian = headline(comparison, now, before, locale="it", declared=None)
-    assert "La regola di 1 controllo si applicava" in italian.sentence
+    assert "1 controllo ha smesso di applicarsi" in italian.sentence
     document = compare_json(comparison, head, baseline=before, full=True)
     assert document["rules_stopped_applying"] == 1
     [row] = cast("list[dict[str, object]]", document["deltas"])
@@ -366,7 +376,7 @@ def test_a_rule_that_stopped_applying_is_said_and_stays_unchanged() -> None:
 def test_nothing_is_said_where_the_rule_did_not_stop(now: Any, before: Any) -> None:
     comparison, head = compared(running(now), running(before))
     assert not comparison.rules_stopped_applying
-    assert "rule" not in head.sentence
+    assert "stopped applying" not in head.sentence
 
 
 def test_under_must_apply_the_same_move_is_a_regression() -> None:
@@ -374,7 +384,7 @@ def test_under_must_apply_the_same_move_is_a_regression() -> None:
         running(QUESTION, check=MUST), running(KEPT, check=MUST)
     )
     [delta] = comparison.deltas
-    assert (delta.outcome, delta.stopped_applying) == ("regressed", True)
+    assert (delta.outcome, delta.stopped_applying) == ("regressed", False)
     assert head.worse
 
 
@@ -397,11 +407,13 @@ def test_a_redacted_side_still_says_it_and_holds_no_text() -> None:
     }
 
 
-def test_a_suites_own_key_of_the_same_name_is_not_read() -> None:
+def test_the_fact_is_read_from_the_outcome_and_not_from_the_metadata() -> None:
+    """Whoever wrote the metadata: the word is the check's. (ADR 0092 §7)"""
     now, before = only(running(QUESTION)), only(running(KEPT))
-    assert stopped_applying(now, before)
-    assert not stopped_applying(now, replace(before, origin="foreign"))
-    assert not stopped_applying(replace(now, origin=None), before)
+    assert stopped_applying(now, before) and started_applying(before, now)
+    assert stopped_applying(now, replace(before, origin="foreign"))
+    assert not stopped_applying(now, now) and not started_applying(now, now)
+    assert not stopped_applying(None, before) and not started_applying(now, None)
 
 
 # -- a reviewed answer ------------------------------------------------------------- #

@@ -11,10 +11,11 @@ the layer both front ends already sit on (ADR 0011 §7, ADR 0017 §11).
 from __future__ import annotations
 
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
+from time import perf_counter
 from typing import Literal, Protocol
 
 from digline import __version__
@@ -27,9 +28,15 @@ from digline.core import (
     SystemConfig,
 )
 from digline.core.ratio import ratio_as_written
-from digline.core.run import SCHEMA_VERSION, key_of
+from digline.core.run import (
+    SCHEMA_VERSION,
+    EarlierLegs,
+    config_of_both_legs,
+    key_of,
+)
 from digline.host.environment import this_process
 from digline.host.gate import marking
+from digline.host.series import series_named
 from digline.recorder import collecting, running
 from digline.run import (
     CallPlan,
@@ -58,6 +65,7 @@ from digline.store import (
     TenantMismatchError,
 )
 from digline.store.file_store import FileResultStore
+from digline.store.protocol import TimesLeg
 from digline.targets import Completion, HasObserved, ProviderTarget
 
 __all__ = [
@@ -109,6 +117,11 @@ class Prepared:
     timed: Mapping[str, tuple[Mapping[str, float], ...]] = field(
         default_factory=dict[str, tuple[Mapping[str, float], ...]]
     )
+    #: What the earlier legs paid their judges and how long they took, so the
+    #: finished run bills and times every leg. (ADR 0085 §3, ADR 0088 §5)
+    earlier: EarlierLegs | None = None
+    #: When each leg after the first began, this one the last. (ADR 0088 §4)
+    resumed_at: tuple[str, ...] = ()
 
     @property
     def created_at(self) -> str:
@@ -279,6 +292,8 @@ def prepare(
         resume=resume,
         retrying=retrying,
         timed={case_id: resume.timed.get(case_id, ()) for case_id in keep},
+        earlier=resume.earlier,
+        resumed_at=(*resume.resumed_at, now),
     )
 
 
@@ -441,6 +456,23 @@ class _Derived(Enum):
     FROM_STORE = "from the store"
 
 
+@contextmanager
+def _leg_timed(journal: object, started: float) -> Generator[None]:
+    """Write the leg's time in its journal where the leg ends and the run is not
+    written: a ceiling, an interruption, a refusal. `BaseException`, because
+    Ctrl-C is one, and re-raised unchanged. (ADR 0088 §2)"""
+    try:
+        yield
+    except BaseException:
+        if isinstance(journal, TimesLeg):
+            # A time that cannot be written is not recorded: it never takes the
+            # place of what ended the leg, whatever the journal raises, a
+            # journal of one's own included.
+            with suppress(Exception):
+                journal.leg_ended((perf_counter() - started) * 1000.0)
+        raise
+
+
 def _marker_root(
     given: Path | None | Literal[_Derived.FROM_STORE], store: JournallingStore
 ) -> Path | None:
@@ -510,7 +542,12 @@ def measure(
     )
     if prepared.resume is not None:
         seed_observed(suite, target, prepared.resume)
-    journal = store.open_journal(prepared.header)
+    # The journal names the series from the metadata the document will carry, so
+    # what an unfinished run spent is in its series' sum whichever front end
+    # launched it. (ADR 0085 §3, #1208)
+    journal = store.open_journal(
+        replace(prepared.header, series=series_named(run_metadata or {}))
+    )
     unpriced: list[str] = []
     undeclared: list[str] = []
     # Inside `running()`: the recorder, on or off, writes nothing of a run's
@@ -532,7 +569,8 @@ def measure(
     # over a run already stored, instead of losing one whose calls were paid
     # for. Left behind, the marker is what a killed run leaves, and it goes
     # stale (`host.gate`).
-    with marker:
+    started = perf_counter()
+    with marker, _leg_timed(journal, started):
         with running():
             run = execute(
                 suite,
@@ -551,7 +589,18 @@ def measure(
                 around_target=around_target(target),
                 max_cost=max_cost,
                 timed=prepared.timed,
+                earlier=prepared.earlier,
                 on_undeclared_timing=undeclared.append,
+            )
+        if prepared.resume is not None:
+            run = replace(
+                run,
+                target_config=config_of_both_legs(
+                    prepared.resume.observed_target, run.target_config
+                ),
+                # One per leg after the first, each the clock its launch read.
+                # (ADR 0018 §3, ADR 0088 §4)
+                resumed_at=prepared.resumed_at,
             )
         ref = store.write_run(run)
         journal.complete()

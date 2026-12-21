@@ -9,6 +9,9 @@
   `16221256`. ADR 0085 says in three places that §2 leaves with 1.8.0, and
   the line above says it did not. The line above is the one that holds.
   ADR 0085 takes the same note
+- Noted: 2026-12-20 (P-1974). **§3 and §4 are built for schema 27**, which no
+  release carries yet, so *Shipped* above does not move. §2 stays off the
+  train. What the code settled is beside §3.2 and §4
 - Date: 2026-12-11
 - Opens: two fields of `SystemConfig`, `reported` and `reviewed`, asked of
   schema train 27; `JOURNAL_VERSION` with the same train, because the journal
@@ -222,6 +225,19 @@ with no `reported` is not recorded, whatever the writer.
     step wrote. It says *not recorded* of both, which is less than is true of
     the first and never more than is true of either.
 
+*Noted 2026-12-20, as built.* Two rows this list did not have.
+- `"answer"` with `{}` reads *"no answering model was reported"*: the
+  application was asked and no answer brought a configuration, which is not a
+  declaration of none.
+- A target that learns its configuration says so through a protocol of its own,
+  `LearnsConfig`, whose `config_reviewed` is `None` where the target declares
+  its configuration itself. An `HttpTarget` without `config_path` has a
+  `config`, which is empty, so it is `"declared"`.
+
+Both fields cross in `run_document`, and `reviewed` in `log --json`, as keys
+added under `OUTPUT_VERSION` 9, which is not released: they are in its folded
+base and not in `_ADDED` (§3.4).
+
 #### 3.3 What an old store sees
 
 A run of schema 7 migrated through `_add_configs` holds `{}` and no writer.
@@ -275,6 +291,17 @@ application, not reviewed"* beside the target's model where `reviewed` is
 `[]`, and *"reported by the application; reviewed: provider, model"*
 where it names keys. `compare` does not move: a review is not a parameter,
 and ADR 0030 §5.1 refused to render it as a configuration delta.
+
+*Noted 2026-12-20, as built.* Three things this section did not say.
+- `reviewed` is absent too where no answer brought a configuration: no key
+  agreed with anything, and no value in the run came from anybody.
+- A resumed run holds the answers of every leg, and `expect_config` is outside
+  `config_hash`, so it may change between two legs. The run writes the keys
+  every leg declared. A leg that had no call left heard no configuration, and
+  the run keeps the one the leg before it heard.
+- In `log`, two spans part where the review changed. The spread does not: two
+  runs that differ in their review alone measured one system, and parting them
+  would drop every run of 26 from the first comparison after the upgrade.
 
 **For an old store:** an `HttpTarget` run of 26 reads as today, with no
 review sentence, because its review was not recorded. Nothing is written

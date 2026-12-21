@@ -83,6 +83,10 @@ class CaseOutcome:
     asked it. Its verdict is `None` without the case being suspended, and
     counting it as suspended would say somebody set it aside. (ADR 0069 §5,
     noted 2026-12-01)
+
+    A verdict that is `not_applicable` is left out as well, and is no flag
+    here: the case was asked, and the verdict itself says the check did not
+    apply to what it answered. (ADR 0092 §2)
     """
 
     case_id: str
@@ -124,6 +128,10 @@ class Matrix:
     #: declare none of. Counted for the canary's reason, beside it, and never
     #: as suspended. (ADR 0069 §5, noted 2026-12-01)
     not_asked_excluded: int = 0
+    #: Cases the check did not apply to, which it found by reading the answer:
+    #: apart from the count above, which is declared in the case and known
+    #: before the run. (ADR 0092 §2)
+    not_applicable_excluded: int = 0
 
     @property
     def considered(self) -> int:
@@ -169,13 +177,19 @@ class Matrix:
                 if self.not_asked_excluded
                 else {}
             ),
+            # Silent at zero, for the same reason. (ADR 0092 §2)
+            **(
+                {"not_applicable_excluded": self.not_applicable_excluded}
+                if self.not_applicable_excluded
+                else {}
+            ),
         }
 
 
 def build_matrix(outcomes: Sequence[CaseOutcome]) -> Matrix:
     tp = fp = tn = fn = 0
     suspended = errored = unlabelled = canary = calibration = reviewed = 0
-    not_asked = 0
+    not_asked = not_applicable = 0
     for outcome in outcomes:
         # Before every other branch, and before the label check in particular: a
         # canary carries no label and is exempt from needing one, so testing it
@@ -201,6 +215,10 @@ def build_matrix(outcomes: Sequence[CaseOutcome]) -> Matrix:
             suspended += 1
         elif outcome.verdict.status == "error":
             errored += 1
+        # Before the label check, as the exclusions above it are: a case the
+        # check did not apply to is in no cell whatever its label. (ADR 0092 §2)
+        elif outcome.verdict.status == "not_applicable":
+            not_applicable += 1
         elif outcome.label is None:
             unlabelled += 1
         elif outcome.label == "positive":
@@ -224,6 +242,7 @@ def build_matrix(outcomes: Sequence[CaseOutcome]) -> Matrix:
         calibration,
         reviewed,
         not_asked,
+        not_applicable,
     )
 
 
@@ -362,6 +381,39 @@ class RunAssertionBase:
             assertion_id=self.identity,
         )
 
+    def _nothing_to_measure(
+        self, what: str, said: str, left_out: Matrix, metadata: dict[str, object]
+    ) -> Verdict:
+        """The verdict of an aggregate with no case to count.
+
+        **`not_applicable` where the check applied to none of its cases**: at
+        least one was left out for that, and none because it could not be
+        judged or has no label. Nothing went wrong, so it is no error, and it
+        moves no exit code. With one of those two the answer is still owed, and
+        it is the `error` an empty denominator always was. A case the suite
+        itself leaves out, suspended, a canary, a calibration case, a reviewed
+        answer or one not asked, changes neither. (ADR 0092 §3; ADR 0002 §10)
+        """
+        if (
+            left_out.not_applicable_excluded
+            and not left_out.errored_excluded
+            and not left_out.unlabelled_excluded
+        ):
+            return Verdict(
+                score=Score(name=self.name, score=None, metadata=metadata),
+                threshold=float(self.threshold),
+                tolerance=float(self.tolerance),
+                status="not_applicable",
+                reason=(
+                    f"{what} does not apply: the check it counts applied to no "
+                    f"case ({said})"
+                ),
+                assertion_id=self.identity,
+            )
+        return self._error_with(
+            f"nothing to measure: {what} has an empty denominator ({said})", metadata
+        )
+
     def _graded(self, value: float, reason: str, matrix: Matrix) -> Verdict:
         # ADR 0009 §1, and this site is the reason the record exists: the
         # rounding arrived here in 0.6.0 as a crash fix (`55e9d2f`) and was a
@@ -389,12 +441,11 @@ class RunAssertionBase:
             + matrix.calibration_excluded
             + matrix.reviewed_excluded
             + matrix.not_asked_excluded
+            + matrix.not_applicable_excluded
         )
         if matrix.considered + matrix.unlabelled_excluded == 0 and excluded:
-            return self._error(
-                f"nothing to measure: {self.name} has an empty denominator "
-                f"({self._excluded(matrix)})",
-                matrix,
+            return self._nothing_to_measure(
+                self.name, self._excluded(matrix), matrix, matrix.as_metadata()
             )
         return self._graded_with(at_precision(value), reason, matrix.as_metadata())
 
@@ -439,16 +490,25 @@ class RunAssertionBase:
             text += f", {matrix.reviewed_excluded} reviewed"
         if matrix.not_asked_excluded:
             text += f", {matrix.not_asked_excluded} not asked"
+        if matrix.not_applicable_excluded:
+            text += f", {matrix.not_applicable_excluded} not applicable"
         return text
 
     def _ratio(
         self, numerator: int, denominator: int, label: str, matrix: Matrix
     ) -> Verdict:
         if denominator == 0:
-            return self._error(
-                f"nothing to measure: {label} has an empty denominator "
-                f"({self._excluded(matrix)})",
-                matrix,
+            if matrix.considered:
+                # Some case was counted, and none in the cells this figure
+                # divides by: a precision where the system kept nothing. The
+                # check did apply, so the answer is owed. (ADR 0092 §3)
+                return self._error(
+                    f"nothing to measure: {label} has an empty denominator "
+                    f"({self._excluded(matrix)})",
+                    matrix,
+                )
+            return self._nothing_to_measure(
+                label, self._excluded(matrix), matrix, matrix.as_metadata()
             )
         value = numerator / denominator
         return self._graded(
@@ -602,6 +662,10 @@ class PassRate(RunAssertionBase):
     - **Left out as for `Accuracy`:** a suspended case, a canary, a
       calibration case and a reviewed answer. They are not evidence about the
       population this rate measures.
+    - **A case the check did not apply to is left out too**, under
+      `not_applicable_excluded`: it neither passed nor failed. Where the check
+      applied to no case, the rate is `not_applicable` itself. (ADR 0092 §2,
+      §3)
     - **The count is written as `considered`**, the cases the rate was computed
       over, so a comparison against a reference counted over another number of
       cases reads as not a movement, in both directions (ADR 0012 §3). There
@@ -644,6 +708,7 @@ class PassRate(RunAssertionBase):
                 or outcome.reviewed
                 or outcome.not_asked
                 or verdict is None
+                or verdict.status == "not_applicable"
             ):
                 left_out.append(outcome)
             elif verdict.status == "error":
@@ -669,10 +734,7 @@ class PassRate(RunAssertionBase):
         )
         said = self._counted_said(counted, errored, exclusions)
         if counted == 0:
-            return self._error_with(
-                f"nothing to measure: {self.name} has an empty denominator ({said})",
-                metadata,
-            )
+            return self._nothing_to_measure(self.name, said, exclusions, metadata)
         value = passed / counted
         return self._graded_with(
             at_precision(value),
@@ -695,6 +757,8 @@ class PassRate(RunAssertionBase):
             text += f", {left_out.reviewed_excluded} reviewed"
         if left_out.not_asked_excluded:
             text += f", {left_out.not_asked_excluded} not asked"
+        if left_out.not_applicable_excluded:
+            text += f", {left_out.not_applicable_excluded} not applicable"
         return text
 
 
@@ -844,7 +908,20 @@ def _at(verdict: Verdict, index: int) -> Verdict:
     storage precision here, and it is spelled that way so the next reader does
     not have to establish that before trusting it.
     """
-    score = verdict.score.samples[index]
+    if index in verdict.score.not_applicable_at:
+        # What this sample said on its own, and no vote. (ADR 0092 §4)
+        return Verdict(
+            score=Score(name=verdict.score.name, score=None),
+            threshold=verdict.threshold,
+            tolerance=verdict.tolerance,
+            status="not_applicable",
+            reason=f"the check did not apply to sample {index + 1}",
+            assertion_id=verdict.assertion_id,
+        )
+    # The scores leave out the samples the check did not apply to, so the one
+    # at `index` comes as many places earlier as there are of them before it.
+    skipped = sum(1 for at in verdict.score.not_applicable_at if at < index)
+    score = verdict.score.samples[index - skipped]
     return Verdict(
         score=Score(name=verdict.score.name, score=score),
         threshold=verdict.threshold,
@@ -868,10 +945,16 @@ def per_sample_outcomes(
 
     A case with no verdict was suspended, and a case whose verdict errored could
     not be judged at all — neither has samples and both pass straight through,
-    to be excluded by `build_matrix` exactly as they are in the folded run.
+    to be excluded by `build_matrix` exactly as they are in the folded run. So
+    does a case the check applied to in no sample.
+
+    A sample the check did not apply to is counted among a case's samples and
+    put back in its place, so a case the rule reached in two samples of three
+    does not delete the interval of every aggregate. (ADR 0092 §4)
     """
     counts = {
         len(outcome.verdict.score.samples)
+        + len(outcome.verdict.score.not_applicable_at)
         for outcome in outcomes
         # A canary is left out of the length check as well as out of the matrix,
         # and this is the trap the flag would otherwise walk into: a canary
@@ -882,7 +965,7 @@ def per_sample_outcomes(
         # errored cases already get here, for the same reason: they are not in
         # the count being aligned. (ADR 0016 §4)
         if outcome.verdict is not None
-        and outcome.verdict.status != "error"
+        and outcome.verdict.status in ("pass", "fail")
         and not outcome.canary
         # And the calibration case for the same trap: it samples the judge alone,
         # and nothing obliges its count to match. (ADR 0024 §4.4)

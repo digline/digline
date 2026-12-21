@@ -1656,6 +1656,7 @@ def _flush_shared(shared: _Shared, only: str | None = None) -> None:
 def _write_counts(shared: _Shared, tenant: str, suites: dict[str, Any]) -> None:
     import json
 
+    from digline.store.atomic import write_whole
     from digline.store.file_store import (
         COUNTS_FILENAME,
         FileResultStore,
@@ -1668,12 +1669,9 @@ def _write_counts(shared: _Shared, tenant: str, suites: dict[str, Any]) -> None:
         writer = shared.writer
     place = writer.place(tenant)
     path = place / COUNTS_FILENAME
-    temporary = place / f"{COUNTS_FILENAME}.{os.getpid()}.tmp"
-    temporary.write_text(
-        json.dumps({"pid": os.getpid(), "suites": suites}, sort_keys=True) + "\n",
-        encoding="utf-8",
+    write_whole(
+        path, json.dumps({"pid": os.getpid(), "suites": suites}, sort_keys=True) + "\n"
     )
-    os.replace(temporary, path)
 
 
 def _call_site() -> str | None:
@@ -1895,6 +1893,8 @@ def _mark_ceiling(root: Path, tenant: str, ceiling: int, size: int) -> None:
     application hears of."""
     import json
 
+    from digline.store.atomic import write_whole
+
     directory = _joined_inside(root, _STORE, tenant, _RECORDINGS)
     marker = directory / _CEILING_MARKER
     # Not through a link out of the store: the same rule the writer holds.
@@ -1903,11 +1903,7 @@ def _mark_ceiling(root: Path, tenant: str, ceiling: int, size: int) -> None:
         return
     try:
         directory.mkdir(parents=True, exist_ok=True)
-        temporary = directory / f".{_CEILING_MARKER}.{os.getpid()}"
-        temporary.write_text(
-            json.dumps({"ceiling": ceiling, "size": size}) + "\n", encoding="utf-8"
-        )
-        os.replace(temporary, marker)
+        write_whole(marker, json.dumps({"ceiling": ceiling, "size": size}) + "\n")
     except OSError:
         pass
 

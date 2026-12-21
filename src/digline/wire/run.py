@@ -68,9 +68,12 @@ def contradiction_notes(run: Run, *, mint: Minter | None = None) -> tuple[str, .
     return (contradicted_said(found, "en"),)
 
 
-#: Said after the bill of a resumed run that holds a judged verdict: why its
-#: judges' line is a lower bound. Terminal text, under ADR 0087 §2's rule for
-#: a sentence: the promise is on the line's `every_call_seen`. (#1208)
+#: Why the judges' line of a resumed run was a lower bound, through 1.10. No
+#: command says it since 1.11: the journal records what each case's judges
+#: spent, and a resumed run's line holds every leg's (ADR 0085 §3). Kept for a
+#: caller of `execute()` that hands down `done` and `spent` and no `earlier`.
+#: Terminal text, under ADR 0087 §2's rule for a sentence: the promise is on
+#: the line's `every_call_seen`. (#1208)
 RESUMED_JUDGES = (
     "judge: the run was resumed, and the judge's calls of the legs before the "
     "resume are not counted: the journal does not record what a judge spent"
@@ -78,7 +81,8 @@ RESUMED_JUDGES = (
 
 
 def resumed_judges_note(run: Run, *, resumed: bool) -> str | None:
-    """`RESUMED_JUDGES` where `run` was resumed and holds a judged verdict,
+    """`RESUMED_JUDGES` where `run` was resumed without its earlier legs' judges'
+    bill and holds a judged verdict,
     whose judges' line then holds its last leg's calls only; `None`
     otherwise. `resumed` is the caller's: a run document records no resume,
     so only the command that resumed it can say why. (#1208)"""
@@ -355,6 +359,10 @@ def run_json(
     # answers that were. An added key under 8.
     if run is not None and mint is None:
         payload["case_latency"] = case_latency_json(run)
+    # What the target declared of its answers, under projection too: the word
+    # is digline's. Absent where it declared nothing. (ADR 0089 §3)
+    if run is not None and run.answers is not None:
+        payload["answers"] = run.answers
     if unpriced is not None:
         payload["unpriced"] = [
             Withheld("cost_reason", sentence, quoted=False).rendered(mint)
@@ -649,6 +657,28 @@ def run_document(
             # boolean; a caller reading one run had nothing.
             # (ADR 0011 §5, amended 2026-09-19)
             "rejudged_from": run.rejudged_from or "",
+            # What the re-judge narrowed itself to, and what the target declared
+            # of its answers, each absent where there is nothing to say.
+            # (ADR 0067 §1 (d); ADR 0089 §3)
+            **(
+                {}
+                if run.rejudged_only is None
+                else {"rejudged_only": run.rejudged_only}
+            ),
+            **({} if run.answers is None else {"answers": run.answers}),
+            # Which suite that key is of, where it is another's, and what was
+            # checked of the target. Absent, the key is of this suite, as it
+            # always was. (ADR 0083 §4, §9)
+            **(
+                {}
+                if run.rejudged_from_suite is None
+                else {
+                    "rejudged_from_suite": {
+                        "suite": run.rejudged_from_suite.suite,
+                        "verified": list(run.rejudged_from_suite.verified),
+                    }
+                }
+            ),
             "results": [
                 {
                     "case_id": case.case_id,
@@ -819,6 +849,10 @@ def _config_document(config: SystemConfig) -> dict[str, object]:
         "values": dict(sorted(kept.values.items())),
         "withheld": sorted(kept.withheld),
         "identities": list(kept.identities),
+        # Null is *not recorded* on both, and an empty `reviewed` is
+        # *unreviewed*. (ADR 0084 §3, §4)
+        "reported": kept.reported,
+        "reviewed": None if kept.reviewed is None else list(kept.reviewed),
     }
 
 

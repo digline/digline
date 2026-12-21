@@ -4,7 +4,7 @@ touches the outside world, it receives it injected.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from typing import Protocol, runtime_checkable
 
@@ -24,6 +24,7 @@ __all__ = [
     "ClaimJudge",
     "DeclaresPrice",
     "HasConfig",
+    "LearnsConfig",
     "Judge",
     "JudgeAbstained",
 ]
@@ -86,6 +87,25 @@ class HasConfig(Protocol):
         send it, the provider's default applied" and "we sent nothing for it"
         are different facts, and only absence states the first one honestly.
         """
+        ...
+
+
+@runtime_checkable
+class LearnsConfig(Protocol):
+    """A target whose `config` arrives in the answer, from the application it
+    measures, and is not declared by the target itself. (ADR 0005 §8)
+
+    Asked for, never required, like `HasConfig`. What it changes is what the run
+    says of the configuration: that the measured party reported it, and which of
+    its keys the suite had declared. Without it a configuration is recorded as
+    one the target declared. (ADR 0084 §3.1, §4)
+    """
+
+    @property
+    def config_reviewed(self) -> Sequence[str] | None:
+        """The keys the suite declared, which the reported configuration had to
+        agree with: empty where it declared none, so nobody reviewed it. `None`
+        where this target reads no configuration from an answer."""
         ...
 
 

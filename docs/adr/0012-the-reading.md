@@ -527,6 +527,43 @@ three shapes:
     §1 (d)). It moves no exit code (ADR 0049 §3), and `promote` still refuses
     such a run (ADR 0065 §2).
 
+  *Amended 2026-12-19, by [ADR 0092](0092-not-applicable-a-third-outcome.md)
+  §7, the sixteenth amendment.* **`not_applicable` joins the list**: how many
+  checks do not apply to their case. And a check gains three kinds:
+  `not_applicable`, in a run read alone; `stopped_applying` and
+  `started_applying`, in a comparison.
+  - **Why they pass this section's test.** The report says each of them, and a
+    reading that left them out would count a check that checked nothing among
+    those that passed, which is what the outcome was made to stop.
+  - **Why three kinds and not a flag beside `unchanged`.** `unchanged` says a
+    score stayed where it was, and here one side has no score. A check that
+    started applying and fails keeps the kind `regressed`, because that is what
+    it did, and its sentence says the rest.
+  - **Where they read from.** The outcomes of the two runs, and the run alone
+    for the count. They move no exit code of their own.
+
+  *Amended 2026-12-20, by [ADR 0089](0089-a-target-that-declares-it-replays-captured-answers.md)
+  §3 and §5, the seventeenth amendment.* **`given_before` joins the list**:
+  every answer of the run was given before it.
+  - **Why it passes this section's test.** The report says it at its head, and a
+    reading that left it out would describe as a measurement of the system a run
+    that asked the system nothing.
+  - **What it carries, and what it does not.** A state and no count. No run key:
+    there is none.
+  - **Where it reads from.** The target's declaration on the run, or its cases,
+    through `measured_the_system`. First in the list, before `rejudged`. It moves
+    no exit code.
+
+  And `rejudged`, of a round of `rejudge --reviewed`, says in its sentence that
+  the round holds the reviewed answers alone (ADR 0067 §1 (d)).
+
+  *Noted 2026-12-20, by [ADR 0088](0088-the-judges-time-and-a-runs-duration.md)
+  §7.* **How long the run took, and its judges' time per case, are sections after
+  the facts and not facts**, where the declared timings and the target's time per
+  case already are (ADR 0077 §5): read, never judged, and no exit code. So the
+  list does not move. The report prints the same sections from the same
+  functions, and `explain --json` carries them as keys beside `facts`.
+
 Not one wide type with fifteen optional fields, and not ten types with one each.
 Three is what the data has, and a union of three discriminated by `kind` is what
 lets both renderers dispatch with `match` — Python's structural pattern match,

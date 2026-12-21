@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -31,6 +30,7 @@ from digline.host.importing import (
 )
 from digline.host.loader import Loaded
 from digline.recorder import SWITCH_KEYS, RecorderStartError, Switch, parse_switch
+from digline.store.atomic import write_whole
 from digline.store.file_store import (
     COUNTS_FILENAME,
     RECORDER_FILENAME,
@@ -134,9 +134,7 @@ def _toml(values: dict[str, object]) -> str:
 def _write(path: Path, text: str) -> None:
     """Whole or not at all: written beside it and renamed over it, so the
     recorder, which may read it at any moment, never reads half a file."""
-    temporary = path.with_name(f".{path.name}.{os.getpid()}")
-    temporary.write_text(text, encoding="utf-8")
-    os.replace(temporary, path)
+    write_whole(path, text)
 
 
 def recorder_status(

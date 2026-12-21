@@ -102,9 +102,9 @@ def shape(comparison: Comparison) -> tuple[Shape, ...]:
 
     Over the cases that count: not a canary, not a calibration case, not a
     reviewed answer, whose yes or no asks for an extreme (ADR 0059 §1), and a
-    verdict that was judged rather than errored. A suspended case has no
-    verdict and so no delta. Ordered by check name, then identity, so two
-    readings of one comparison are equal.
+    verdict that was judged, not one that errored or did not apply. A suspended
+    case has no verdict and so no delta. Ordered by check name, then identity,
+    so two readings of one comparison are equal.
     """
     counted = [
         delta
@@ -147,11 +147,11 @@ def shape(comparison: Comparison) -> tuple[Shape, ...]:
         now, before = delta.current, delta.baseline
         if now is not None and now.judged:
             _, side = runs.setdefault(now.assertion_id, (now.score.name, ShapeSide()))
-            if now.status != "error":
+            if now.status in ("pass", "fail"):
                 _count(side, now, unstamped_fold=now.assertion_id in reference_folds)
         if before is not None and before.judged:
             side = references.setdefault(before.assertion_id, ShapeSide())
-            if before.status != "error":
+            if before.status in ("pass", "fail"):
                 _count(side, before, unstamped_fold=before.assertion_id in folds)
     return tuple(
         Shape(name, identity, side, references.get(identity))

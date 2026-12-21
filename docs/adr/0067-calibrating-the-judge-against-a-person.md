@@ -287,6 +287,9 @@ above kept as written. Not built: it rides schema train 27
 - **Its exit code**: `1` where the judge contradicts a person, `2` where it
   could not judge, `0` otherwise. Where both hold it is `1`, the precedence
   every reading has.
+- *Built 2026-12-20 (P-1976), on schema train 27, with ADR 0089.* `compare()`
+  itself refuses the round, on either side and with no reference too, through
+  the one function that decides ADR 0089 §4's refusal.
 - **The cases that count in a round are the reviewed answers it holds**, and
   not the ones the suite declares. This is the one thing the code owes beyond
   the field. `run_exit_code` gives the three codes already, but reads *judged

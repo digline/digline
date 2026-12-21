@@ -366,7 +366,8 @@ def test_the_step_to_fourteen_writes_nothing() -> None:
     # 25 -> 26 removes a per-case `tolerance` of 0 and writes nothing else
     # (ADR 0080 §2, §5), and this tree omits a tolerance never declared
     # (#1062): the migrated document is the current one.
-    assert SCHEMA_VERSION == 26
+    # 26 -> 27 writes nothing: the train of ADR 0085, each key absent.
+    assert SCHEMA_VERSION == 27
     assert (
         upgrade_document({**as_written_before_26(current), "schema_version": 13})
         == current
@@ -626,6 +627,10 @@ def test_this_reader_refuses_a_format_one_journal_by_name(tmp_path: Path) -> Non
 
     (pending,) = store.pending("acme", "qa")
     assert "journal format 1" in pending.refusal, pending.refusal
+    # Older than this digline reads: an upgrade cannot finish it, and the
+    # digline that wrote it can.
+    assert "Upgrade" not in pending.refusal, pending.refusal
+    assert "which wrote it, or start it again" in pending.refusal, pending.refusal
     assert not pending.done, "a refused journal hands over no cases"
 
 

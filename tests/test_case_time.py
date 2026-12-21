@@ -34,7 +34,6 @@ NONE_EN = (
     "suite that sets record_responses keeps the target's time with each "
     "answer, in that run's own document and in no other."
 )
-JUDGE_EN = "The judge's time is not recorded: no document carries it."
 
 
 class Timed:
@@ -84,7 +83,6 @@ def test_the_median_and_the_worst_are_not_swapped() -> None:
     run = _run([10.0, 90.0, 20.0], samples=3)
     assert case_time_lines(run, locale="en") == (
         "c1: median 20.0 ms, worst 90.0 ms (3 samples)",
-        JUDGE_EN,
     )
     timed = run_json_document(run)
     assert timed == [
@@ -103,7 +101,6 @@ def test_a_case_with_no_recorded_time_says_not_recorded() -> None:
     assert case_time_lines(run, locale="en") == (
         "c1: median 42.0 ms, worst 42.0 ms (1 samples)",
         "c2: not recorded, no answer of it carries a time",
-        JUDGE_EN,
     )
     assert run_json_document(run)[1] == {"case_id": "c2", "target": None}
     page = render_run_html(run, locale="en")
@@ -128,7 +125,6 @@ def test_a_time_that_is_not_a_finite_non_negative_number_is_not_recorded(
     assert case_time_lines(run, locale="en") == (
         "c1: not recorded, no answer of it carries a time",
         "c2: median 12.0 ms, worst 12.0 ms (1 samples)",
-        JUDGE_EN,
     )
     assert run_json_document(run) == [
         {"case_id": "c1", "target": None},
@@ -151,7 +147,7 @@ def _refused(name: str) -> object:
 
 def test_a_suite_that_records_no_answer_says_how_to_record_one() -> None:
     run = _run([42.0], record=False)
-    assert case_time_lines(run, locale="en") == (NONE_EN, JUDGE_EN)
+    assert case_time_lines(run, locale="en") == (NONE_EN,)
     assert run_json_document(run) == [{"case_id": "c1", "target": None}]
     page = render_run_html(run, locale="en")
     assert "record_responses" in page
@@ -159,17 +155,19 @@ def test_a_suite_that_records_no_answer_says_how_to_record_one() -> None:
 
 
 def test_a_reference_shows_no_times() -> None:
-    """A reference is a redacted document: it carries no answer, so no time,
-    whatever the run it was promoted from recorded."""
+    """A reference is a redacted document: it carries no answer, so no time of a
+    case's target, whatever the run it was promoted from recorded. How long that
+    run took and its judges' time it does keep. (ADR 0088 §2)"""
     run = _run([42.0, 51.0], cases=2)
     reference = run_from_json(run_to_json(redact(run)))
-    assert case_time_lines(reference, locale="en") == (NONE_EN, JUDGE_EN)
+    assert case_time_lines(reference, locale="en") == (NONE_EN,)
     folded = explain_json((), reading="run", exit_code=0, run=reference)
     assert folded["case_latency"] == [
         {"case_id": "c1", "target": None},
         {"case_id": "c2", "target": None},
     ]
-    assert " ms" not in render_run_html(reference, locale="en")
+    assert " ms, worst" not in render_run_html(reference, locale="en")
+    assert reference.duration is not None
 
 
 def test_under_projection_the_run_key_is_absent() -> None:
@@ -192,7 +190,6 @@ def test_italian() -> None:
     run = _run([10.0, 90.0, 20.0], samples=3)
     assert case_time_lines(run, locale="it") == (
         "c1: mediana 20.0 ms, peggiore 90.0 ms (3 campioni)",
-        "Il tempo del giudice non è registrato: nessun documento lo porta.",
     )
 
 

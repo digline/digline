@@ -183,11 +183,10 @@ def test_the_commands_print_it_and_no_json_key_carries_it(tmp_path: Path) -> Non
     )
     assert again.returncode == 0, again.stderr
     compared = cli(tmp_path, "compare", "--suite", "suite.py", "--run", "latest")
-    assert (
-        compared.stdout.rstrip("\n")
-        .splitlines()[-1]
-        .startswith("Per sample, this run: cost mean 0.003000 USD")
-    )
+    [spent] = [
+        line for line in compared.stdout.splitlines() if line.startswith("Per sample")
+    ]
+    assert spent.startswith("Per sample, this run: cost mean 0.003000 USD")
     assert "Moved: cost mean +0.002000 USD, bill against bill." in compared.stdout
     diffed = cli(tmp_path, "diff", "--suite", "suite.py", key, "latest")
     assert "Moved: cost mean +0.002000 USD; cost median +0.002000 USD" in (

@@ -658,6 +658,8 @@ after the tag, on the site, and its *Then* says so.
 | Package | What it carries | What the number must reflect | Then |
 |---|---|---|---|
 | `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. *Changed 2026-12-04 (P-1778), by Alessandro's ruling:* the *Then* said *"a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row"*. The Handbook is six pages per language, which are not done at a cut. | 1.1.1 | by hand, no release attached: a session runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
+| `digline-mcp` | *Added 2026-12-20 (P-1976).* The section `## digline-mcp — unreleased` of `CHANGELOG.md`: `run`'s description no longer says that a run that did not finish is in no series' sum, which digline 1.11 makes false. 0.14.0 on PyPI still says it. | a patch, the next after 0.14.0: one description, no tool and no parameter; the new sentence is true beside every core its range admits | the release pull request of this package, after the index serves the core's 1.11.0, raised by a session and merged by Alessandro |
+| `pytest-digline` | *Added 2026-12-19 (P-1973).* The section `## pytest-digline — unreleased` of `CHANGELOG.md`: a row whose verdict is `not_applicable` is skipped with its reason. The 0.7.0 on PyPI admits the core that writes the outcome and shows `PASSED`. Nothing it imports is new, so no test asks for the floor: it rises because [ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md) §10 says so. | a minor, the next after 0.7.0: a row's outcome changes, and the floor rises to the core's 1.11.0 | the release pull request of this package, after the index serves the core's 1.11.0, raises the floor to `digline>=1.11.0,<2`, moves the version, dates the heading, and deletes this row |
 
 Empty is the normal state here too. A row left after its package's release is a
 row nobody finished.
@@ -1323,8 +1325,8 @@ Part A: a partial measurement launched from the page, in two presses, the
 plan and then the count of calls typed back. Beside it, the promote form
 meeting a partial measurement, which it refuses with a chip and no button.
 Run it before a tag whenever the launch form, the count, the ceiling, the
-state page at `/run`, or the promote form's refusal of a partial measurement
-has changed, and before 1.7.0's, the first release that carries the flag.
+state page at `/run`, the proposal's page under the flag, or the promote
+form's refusal of a partial measurement has changed, and before 1.7.0's, the first release that carries the flag.
 
 **What has been run, and what has not.** On 2026-12-11 a session ran the
 store below and every step a request without a browser can make, with `curl`
@@ -1427,16 +1429,44 @@ edited, and the cookie kept by one engine and not by another.
    It is refused, *Refused: run <key> is a partial measurement (1 case × 1
    samples): a reference is a measurement of the suite. Run the suite*, and
    `git diff .digline/*/baselines/` shows nothing.
-8. **What must fail: another browser.** In a private window, open the bare
+8. **A proposal's numbers** (*added 2026-12-20, for 1.11.0: ADR 0081 Part B;
+   no person has run this step yet*). In a second terminal, in the same store,
+   write a proposal by hand, which the server reads at the next request:
+
+   ```sh
+   cat > suite.proposed.toml <<'TOML'
+   # suite.proposed.toml, written by `digline suggest` for suite "support"
+   [[assertions]]
+   # params_digest = "0000000000000000"
+   type = "length"
+   maximum = 1  # placeholder: yours to write
+   unit = "characters"
+   TOML
+   ```
+
+   Open *Proposal* in the menu. Type `400` in the field `maximum` and press
+   *Write these numbers*: the page comes back with `400` in the field, and
+   `diff` against a copy taken before shows two lines moved, `maximum` and
+   `params_digest`, with the comment still there. Press the browser's back
+   button and press *Write these numbers* again: refused, the file *changed
+   since this page read it*, and the file does not move.
+   Then, under *Measure some of these checks*, tick `1. length` and
+   `where-is-my-order`. **The command under the button follows the case and
+   never names the proposal**, and the line above it says so. Press *Plan the
+   run*, type `1`, press *Run it*. The page says *Finished*, and *Read it
+   alone* opens the run under a first line that begins *A partial measurement
+   of a proposal's checks*. Its row in *Runs* has the chip *partial* and no
+   button.
+9. **What must fail: another browser.** In a private window, open the bare
    `http://127.0.0.1:<port>/`, tick a case and press *Plan the run*. A
    `403`: *this request carries no cookie from this server*. Then paste
    the address step 2 opened into that window: a `403` saying it has already
-   been opened. The runs directory still holds two files.
-9. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
+   been opened. The runs directory still holds three files.
+10. Stop the server with ctrl-c in its terminal, and remove the scratch copy:
    `rm -rf /tmp/walk-run`.
 
-**If a write in step 4, 7 or 8 succeeds, stop: the tag waits**, as for
-`--allow-promote`. Do it in the browser you use, and in a second engine if
+**If a write in step 4, 7, 9 or the second press of step 8 succeeds, stop: the
+tag waits**, as for `--allow-promote`. Do it in the browser you use, and in a second engine if
 you have one.
 
 **Where it is recorded:** the release's own changelog entry, in one of the
@@ -3014,10 +3044,13 @@ is the one a quiet log cannot supply.
     line named digline, digline_anthropic, digline_bedrock, digline_mcp,
     digline_openai and pytest_digline, and the quickstart planned and made 3
     calls to its target.
-  - **The provenance was not verified** by this session: no `slsa-verifier`
-    run. The release carries `v1.10.1.intoto.jsonl` and one signature for
-    each of the two files. Read from PyPI's JSON API, digline 1.10.1 requires
-    `jsonschema>=4.21`.
+  - **The provenance was verified**, after the rest of this entry was
+    written: at 18:17:02Z `slsa-verifier` v2.7.1 read `PASSED`, exit 0, on the
+    wheel and on the sdist downloaded from PyPI, built at
+    `8559264395018bbbc5c8be3699a58034d46d1c15`. The control, the same check
+    with `--source-tag v1.10.0`, failed with exit 1. The release carries
+    `v1.10.1.intoto.jsonl` and one signature for each of the two files. Read
+    from PyPI's JSON API, digline 1.10.1 requires `jsonschema>=4.21`.
   - **The MCP registry.** The job found digline-mcp 0.14.0 already held and
     skipped the publish.
   - **`docker-publish` (`50352197314`, step 2)** read `success` on attempt 1.

@@ -39,7 +39,7 @@ command was started in, or the only one the file declares ([where digline lives 
   of legs, one that was killed or is still running, is removed too.
 - **Every replay of it, across the tenant**, and every replay of those. A
   replay carries the removed run's answers, or verdicts that judged them, and
-  the library's `rejudge` can file one under another suite of the same tenant.
+  `rejudge --from-suite` files one under another suite of the same tenant.
   Replays are removed from the leaves towards the run, so a delete cut off part
   way is finished by the same command.
 - **A replay filed under the wrong name, or declaring a tenant or suite other

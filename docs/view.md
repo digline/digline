@@ -15,7 +15,8 @@ it again loses nothing. Stop it with Ctrl-C.
 - **It only reads, unless you start it with a flag that says otherwise.**
   `--allow-promote` adds the button that keeps a run as the reference,
   `--allow-record` the recorder's switch and the review's yes and no, and
-  `--allow-run` a form that launches a few cases. Each is
+  `--allow-run` a form that launches a few cases, and the numbers of a
+  proposal. Each is
   [described below](#promotion-and-the-flag-that-enables-it), and each works
   only for the browser that opens the address the server prints.
 - **`--port`** chooses the port. `--port 0` lets the operating system choose,
@@ -120,7 +121,7 @@ page writes nothing, and shows these commands on this comparison only.
 
 ## A run read alone
 
-The same address shows a run on its own in two cases, and the page says
+The same address shows a run on its own in four cases, and the page says
 which.
 
 - **No reference yet.** The verdict reads *No reference to compare against*:
@@ -132,6 +133,11 @@ which.
   partial measurement, because the reference measures the whole suite. To
   compare, run the suite whole, `digline run` without `--case` and
   `--samples`, and compare that run.
+- **A round of `rejudge --reviewed`**, with the same verdict line: it measures
+  the judge against a person, and the reference measures the suite.
+- **A run of another kind than the reference**: one of the two asked the system
+  for its answers and the other judged answers given before it
+  ([calibration](calibration.md#a-run-that-asks-the-system-nothing)).
 
   Under the title, a partial measurement says what it chose, and that its
   configuration is its own: the samples and the floor it was launched with
@@ -280,7 +286,7 @@ still to import; then the switch, its values, where the recorder writes, and
 the recordings by suite.
 
 **Proposal** — the file [`digline suggest`](suggest.md) wrote,
-`suite.proposed.toml`, read and never loaded: what it declares, each check
+`suite.proposed.toml`, read and never loaded as a suite: what it declares, each check
 with why it is there, each value marked as *a placeholder: yours to write* or
 *from the assistant, not measured*, the counterexample and the calibration
 skeleton, and the command that writes one, shown and never run. Where there
@@ -395,10 +401,11 @@ $ digline view --suite eval/suite.py --allow-run --max-cost 0.5
 digline view on http://127.0.0.1:7373/?launch=… — partial measurements launched from the page under --allow-run, each stopped above 0.5 USD, for the first browser that opens this address; --allow-promote to promote — ctrl-c to stop
 ```
 
-The flag serves one thing: a [partial measurement](api.md#a-partial-measurement-run-case-and-samples)
+The flag serves two things: a [partial measurement](api.md#a-partial-measurement-run-case-and-samples)
 launched from the page, a few cases at the samples you choose, the run
-`digline run --case ID… --samples N` makes. It needs `--suite` and
-`--max-cost`.
+`digline run --case ID… --samples N` makes, and
+[a proposal's numbers](#a-proposals-numbers-changed-and-measured). It needs
+`--suite` and `--max-cost`.
 
 - **Under the runs, a form**: the cases the suite declares, a field for the
   samples, and one for the floor, where those samples cannot reach the
@@ -420,6 +427,37 @@ launched from the page, a few cases at the samples you choose, the run
 - **The suite's code runs inside the server.** What it prints goes to the
   terminal that started it, and a crash in it reaches the page as a
   sentence.
+
+### A proposal's numbers, changed and measured
+
+Under the same flag, the *Proposal* page lets you try the checks
+[`digline suggest`](suggest.md) proposed before you adopt them.
+
+- **Each check's numbers are fields**: its threshold, its tolerance, its
+  limits, as the file gives them. *Write these numbers* changes those values in
+  `suite.proposed.toml` and the `params_digest` line beside them, and no other
+  byte. The comment beside a value stays, so a number you wrote can still sit
+  beside *placeholder: yours to write*. It is refused where the file changed
+  since the page read it, where the file is a link, where a line was rewritten
+  by hand in a form the page does not recognise, and where the check would
+  refuse the number or could not fail with it.
+- **A check you rejected says so**, read from `suite.rejected.toml`, which the
+  page never writes: as it stands, or with other parameters, in which case the
+  rejection does not cover it any more.
+- **Measuring** asks the checks you tick, and not the suite's, on the cases
+  and samples you choose, with the suite's target. A judged check asks the
+  suite's judge, and is refused where the suite has none, or more than one;
+  so is one whose rubric `digline suggest` left to be written, and an
+  aggregate. The plan, the count typed back and the ceiling are the ones
+  above.
+- **The run says whose checks they were**: a partial measurement whose
+  `partial.proposal` holds the digest of the file and of each check, so
+  `promote` and `compare` refuse it. Two measurements at different numbers are
+  two configurations, so `diff` does not pair them: read each alone.
+- **No command measures a proposal.** The line under the button is the suite's
+  own partial measurement, and the page says that the proposal's numbers are
+  not in it. One that stopped before its last case is finished with the
+  `--resume` command the page shows, while the file is as it was.
 
 It is the one flag of `view` that spends money. Like the other two, it works
 only for the browser that opened the printed address, it is spelled in full,

@@ -86,12 +86,14 @@ from types import ModuleType
 from digline.cli import recorder_pages
 from digline.cli.output import flush, say
 from digline.core import RefusedError, Run, key_of
+from digline.core.asked import unpairable
 from digline.host import (
     REFUSALS,
     Planned,
     ProposalFile,
     SuiteRuns,
     UsageError,
+    change_numbers,
     compared,
     count_refusal,
     found_proposal,
@@ -105,6 +107,7 @@ from digline.host import (
     read_proposal,
     record_compare,
     recorder_status,
+    rejected_of,
     revise,
     revise_file,
     run_planned,
@@ -368,11 +371,23 @@ class Launchable:
     declared: int
 
 
+@dataclass(frozen=True, slots=True)
+class ProposalChoice:
+    """Which checks of the proposal a form chose, by their number in the file,
+    and the digest of the file its page showed. (ADR 0081 §9)"""
+
+    drawn: str
+    checks: tuple[int, ...]
+
+
 #: How a front end plans a partial measurement for the page: the cases, the
-#: samples, the floor, as the form carries them. It loads the suite as it
+#: samples, the floor, as the form carries them, and the checks of a proposal
+#: where the form chose some. It loads the suite as it
 #: stands, the way `digline run` would, and raises what `Suite.partial` and
 #: the readers of a suite's files refuse.
-Planner = Callable[[Sequence[str], "int | None", "str | None"], Launchable]
+Planner = Callable[
+    [Sequence[str], "int | None", "str | None", "ProposalChoice | None"], Launchable
+]
 
 
 class Runner:
@@ -422,6 +437,7 @@ class Runner:
                 cases=plan.cases,
                 samples=plan.samples,
                 command=command,
+                proposal=_of_a_proposal(launchable),
             )
         thread = threading.Thread(
             target=self._run,
@@ -438,7 +454,11 @@ class Runner:
         prepared = launchable.planned.prepared
         plan = prepared.plan
         base = pages.LaunchState(
-            state="running", cases=plan.cases, samples=plan.samples, command=command
+            state="running",
+            cases=plan.cases,
+            samples=plan.samples,
+            command=command,
+            proposal=_of_a_proposal(launchable),
         )
         try:
             measured = run_planned(
@@ -469,6 +489,11 @@ class Runner:
             )
         with self._lock:
             self._state = ended
+
+
+def _of_a_proposal(launchable: Launchable) -> bool:
+    partial = launchable.planned.prepared.header.partial
+    return partial is not None and partial.proposal is not None
 
 
 def _diff_against(store: ResultStore, key: str, run: Run) -> str:
@@ -1221,7 +1246,8 @@ class ViewHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if baseline is None or run.partial is not None:
+        unpaired = None if baseline is None else unpairable(run, baseline)
+        if baseline is None or run.partial is not None or unpaired is not None:
             # A partial measurement is read alone, as `digline report` reads
             # it: the reference is a measurement of the suite. (ADR 0076 §3)
             #
@@ -1230,7 +1256,9 @@ class ViewHandler(BaseHTTPRequestHandler):
             # server, and a refusal here left the aggregates as the only thing
             # to promote from.
             self._page(
-                pages.run_page(run, locale=locale, suite=self.suite.name),
+                pages.run_page(
+                    run, locale=locale, suite=self.suite.name, unpaired=unpaired
+                ),
                 locale=locale,
             )
             return
@@ -1643,8 +1671,10 @@ class ViewHandler(BaseHTTPRequestHandler):
         for the suite, read only, from `digline.host.proposal`, where suggest
         writes it: beside the suite's file on a server started with one, in
         the store's root and the server's directory on one started without.
-        GET alone: no route of the page writes it, and no button asks a
-        model. (ADR 0063, the read-only view ruled 2026-11-09)"""
+        No button asks a model. (ADR 0063, the read-only view ruled
+        2026-11-09) Under `--allow-run` the page also carries a form for each
+        check's numbers and one that plans a measurement of its checks: the
+        writes are `_post_proposal`'s and `_post_run`'s. (ADR 0081 §8, §9)"""
         parts = self._segments(path, "/proposal/", 2)
         if parts is None or parts[2]:
             self._error(404, f"no such page: {path}")
@@ -1694,9 +1724,31 @@ class ViewHandler(BaseHTTPRequestHandler):
                 shown_path=None if at is None else str(at),
                 invalid=invalid,
                 locale=locale,
+                bench=self._bench(locale, found),
             ),
             here="proposal",
             locale=locale,
+        )
+
+    def _bench(
+        self, locale: Locale, found: ProposalFile | None
+    ) -> recorder_pages.Bench | None:
+        """What lets the proposal's page change a number and measure its
+        checks, on a server that launches runs, or `None` on any other."""
+        launch = self._launch_form()
+        if launch is None or found is None or not found.checks:
+            return None
+        rejected: Mapping[int, str] = {}
+        unread = ""
+        try:
+            rejected = rejected_of(found)
+        except REFUSALS as exc:
+            unread = str(exc)
+        return recorder_pages.Bench(
+            address=pages.proposal_address(self.tenant, self.suite.name),
+            launch=launch,
+            rejected=rejected,
+            memo_unread=unread,
         )
 
     def _root_flags(self) -> list[str]:
@@ -1832,6 +1884,7 @@ class ViewHandler(BaseHTTPRequestHandler):
         act = {
             "promote": "promotes",
             "run": "launches a partial measurement",
+            "proposal": "changes a proposal's numbers",
         }.get(route[0], "writes the recorder's switch and a suite's cases")
         refused = self._without_the_session(act)
         if refused:
@@ -1849,6 +1902,9 @@ class ViewHandler(BaseHTTPRequestHandler):
         if route[0] == "run":
             assert self.runner is not None
             self._post_run(locale, self.runner, form)
+            return
+        if route[0] == "proposal":
+            self._post_proposal(locale, form)
             return
         if route[0] == "review":
             tenant = self._tenant(locale, route[1], write=True)
@@ -1926,6 +1982,20 @@ class ViewHandler(BaseHTTPRequestHandler):
             # Under `--allow-run` alone: without it `/run` is the 404 every
             # unknown path gets. (ADR 0081 §2)
             return ("run", "") if self.runner is not None else None
+        if path.startswith("/proposal/"):
+            # Under the same flag, and for this server's suite alone: a proposal
+            # with no suite is never run, so its numbers are not the page's to
+            # change. (ADR 0081 §8, §9)
+            parts = self._segments(path, "/proposal/", 2)
+            if (
+                parts is not None
+                and not parts[2]
+                and self.runner is not None
+                and self._suite is not None
+                and (parts[0], parts[1]) == (self.tenant, self._suite.name)
+            ):
+                return ("proposal", parts[0])
+            return None
         if not self.allow_record:
             return None
         if path.startswith("/recorder/"):
@@ -2089,6 +2159,39 @@ class ViewHandler(BaseHTTPRequestHandler):
             base=self.runner.base,
         )
 
+    def _post_proposal(self, locale: Locale, form: Mapping[str, Sequence[str]]) -> None:
+        """The numbers of one check of the proposal, as the form carries them,
+        through `change_numbers`; a 303 to the page, which reads the file back.
+        An empty field is refused: the file's numbers are in the form as it is
+        served. (ADR 0081 §8)"""
+        at = found_proposal(
+            proposal_places(
+                suite_file_of(self.suite_arg, self.module),
+                Path(self.root or "."),
+                Path.cwd(),
+            ),
+            self.suite.name,
+        )
+        check = (form.get("check") or [""])[0]
+        if at is None or not (check.isascii() and check.isdigit()):
+            self._error(400, pages.phrase(locale, "view.bench.no_check"))
+            return
+        try:
+            change_numbers(
+                at,
+                check=int(check),
+                values={
+                    name.removeprefix("number:"): values[0]
+                    for name, values in form.items()
+                    if name.startswith("number:")
+                },
+                drawn=(form.get("drawn") or [""])[0],
+            )
+        except REFUSALS as exc:
+            self._refused(locale, str(exc))
+            return
+        self._see_other(pages.proposal_address(self.tenant, self.suite.name), locale)
+
     def _post_run(
         self, locale: Locale, runner: Runner, form: Mapping[str, Sequence[str]]
     ) -> None:
@@ -2108,6 +2211,11 @@ class ViewHandler(BaseHTTPRequestHandler):
         case at the suite's samples, which is a run of the suite (§3); a
         second run while one is in flight (§6); and whatever `Suite.partial`
         refuses (ADR 0076 §1).
+
+        **`proposal` in the form is the file's digest**, and then the checks
+        asked are the proposal's, chosen by number in `check`. Every case at the
+        suite's samples is then no run of the suite, so it is not refused as
+        one. (ADR 0081 §9)
         """
         for name in ("max_cost", "max-cost", "ceiling"):
             if name in form:
@@ -2130,9 +2238,19 @@ class ViewHandler(BaseHTTPRequestHandler):
                 return
             samples = int(samples_said)
         floor = (form.get("min_agreement") or [""])[0].strip()
+        proposal: ProposalChoice | None = None
+        if "proposal" in form:
+            numbers = form.get("check", [])
+            if not numbers or not all(n.isascii() and n.isdigit() for n in numbers):
+                self._error(400, pages.phrase(locale, "view.bench.no_check"))
+                return
+            proposal = ProposalChoice(
+                drawn=form["proposal"][0], checks=tuple(int(n) for n in numbers)
+            )
         offered = {c.id for c in self.suite.cases if c.suspended is None}
         if (
-            set(cases) == offered
+            proposal is None
+            and set(cases) == offered
             and samples in (None, self.suite.samples)
             and not floor
         ):
@@ -2140,7 +2258,7 @@ class ViewHandler(BaseHTTPRequestHandler):
             return
         calls_said = form.get("calls")
         try:
-            launchable = runner.plan(cases, samples, floor or None)
+            launchable = runner.plan(cases, samples, floor or None, proposal)
         except Exception as exc:  # noqa: BLE001 — the suite's code is the user's
             # A refusal of the selection, or a suite that no longer loads: a
             # 400 with its sentence, never a connection closed. (ADR 0081,
@@ -2165,6 +2283,9 @@ class ViewHandler(BaseHTTPRequestHandler):
                     cases=cases,
                     samples=samples_said,
                     min_agreement=floor,
+                    proposal=None
+                    if proposal is None
+                    else (proposal.drawn, proposal.checks),
                 ),
                 locale=locale,
             )

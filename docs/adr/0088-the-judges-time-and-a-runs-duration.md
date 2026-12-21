@@ -273,6 +273,41 @@ for §5's *at least*.
 - `--json` of `compare` and `explain`: `duration` and `judge_time`, added
   keys.
 
+### 8. As built
+
+*Added 2026-12-20, with the code, on schema train 27.*
+
+- **`wall_ms` ends when the run is ready to be written**, not when it is: a
+  document cannot hold the time its own writing took. The leg's time in the
+  journal is written where a leg ends and leaves the run unwritten: a ceiling,
+  an interruption, a refusal. The last leg's is in the document, and its journal
+  is gone.
+- **`compare`'s judges' line is not a median over the calls.** A document holds
+  each case's median and no call, so the line §7 gives as an example cannot be
+  computed from two documents. It says *the median case*, the median of the
+  cases' medians, the worst call and how many calls: *"judges: the median case
+  410.0 ms → 980.0 ms, worst call 1200.0 → 3100.0 ms (calls: 60 and 60)"*.
+- **`judges_ms` is absent where a judge kept no time**, and so is that case's
+  `judge_time`: a judge written as a function, or one that keeps no `call_ms`.
+  A sum of the others would read as whole. `JudgeBase` gains `call_ms`, each
+  answered call's time, of which `latency_ms` is the sum. A call that raised is
+  not in it, as it is not in `latency_ms`.
+- **§5's sentence contradicts itself on a retried case**, and the code follows
+  the third point: *"the sums of every case record of every leg"* and *"the
+  calls of the replaced record are in no phase sum"* cannot both hold. The
+  phases are summed over the record kept of each case. The bill counts every
+  record.
+- **The times are out of a run's equality**, as a Python value: two runs that
+  answered and judged alike are equal. They are in the document, and a
+  comparison of two documents byte for byte leaves them out by name, as §4 says.
+- **A program that resumes through `execute()`** passes `earlier`, from the
+  journal, beside `done` and `spent`. Without it the run records no `duration`.
+- **`explain --json` carries `resumed_at`** beside the two keys of §7, because
+  the legs are in the section `explain` prints.
+- **A document of 26** carries neither key, and the migration writes none. A
+  journal of 1.10 is refused by name, so no run resumed here lacks its earlier
+  legs' times for that reason.
+
 ## Consequences
 
 - *"The system got slower"* and *"the judge got slower"* become two lines.

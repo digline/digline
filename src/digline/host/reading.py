@@ -29,6 +29,7 @@ from digline.core import (
     RubricComparison,
     Run,
     Stability,
+    Unpairable,
     causes_of_one,
     causes_of_one_alone,
     compare,
@@ -38,6 +39,7 @@ from digline.core import (
     redact,
     reviewed_stability,
     rubric_comparison,
+    unpairable,
     withhold_artifacts,
 )
 from digline.host.errors import UsageError
@@ -85,7 +87,7 @@ class Explained:
     facts: tuple[Fact, ...]
     reading: Literal["comparison", "run"]
     exit_code: int
-    #: The series the run names, and what its finished runs spent; `None`
+    #: The series the run names, and what its runs spent; `None`
     #: where it names none, and under a projection, which names no series:
     #: the reading is the store's owner's. (ADR 0073 §3)
     series: Series | None = None
@@ -97,6 +99,9 @@ class Explained:
     #: Why `exit_code` is 1, by the one function it is read with; empty
     #: where it is not. (ADR 0012 §2, as amended 2026-12-17)
     exit_one_causes: tuple[CauseOfOne, ...] = ()
+    #: Why a suite with a reference is read alone: `unpairable`'s word, `None`
+    #: where there is no reference or the two were compared. (ADR 0089 §4)
+    unpaired: Unpairable | None = None
 
 
 def explained(
@@ -137,11 +142,15 @@ def explained(
         others = tuple(project_served(other, table) for other in others)
     rubrics = _rubrics(source, run)
     stability = _stability(run, others, unread)
-    if baseline is None or run.partial is not None:
+    unpaired = None if baseline is None else unpairable(run, baseline)
+    if baseline is None or run.partial is not None or unpaired is not None:
         # A lost scale needs no reference either: it compares a score with a
         # declared band, not with a past. (ADR 0024 §4.5)
         # And a partial measurement is read alone: the reference is a
         # measurement of the suite, which it is not. (ADR 0076 §3)
+        # So are a round on the reviewed answers, which measures the judge
+        # against a person, and a run of the other kind: `compare` refuses
+        # both and sends here. (ADR 0067 §1 (d), ADR 0089 §4)
         return Explained(
             run,
             None,
@@ -156,6 +165,7 @@ def explained(
             run_exit_code(run, declared=declared),
             series,
             exit_one_causes=causes_of_one_alone(run),
+            unpaired=unpaired,
         )
     comparison = compare(run, baseline)
     head = headline(comparison, run, baseline, locale="en", declared=declared)
@@ -182,8 +192,9 @@ def _source(store: ResultStore, suite: Suite, run: Run) -> Run | str | None:
     """The run `run` was re-judged from, where it is a re-judge holding a
     reviewed answer: the run, or its key where the store no longer holds it,
     which the reading then says. `None` where there is nothing to compare.
-    (ADR 0067 §1 (d))"""
-    if run.rejudged_from is None:
+    (ADR 0067 §1 (d)) Nor where the answers are another suite's. (ADR 0083
+    §6)"""
+    if run.rejudged_from is None or run.rejudged_from_suite is not None:
         return None
     if not any(case.reviewed is not None for case in run.results):
         return None
@@ -267,7 +278,8 @@ def reported(
     # runs: names, identities and statuses, no reason. (ADR 0067 §3)
     stability = _stability(read, *_others(store, suite, read))
 
-    if baseline is None or read.partial is not None:
+    unpaired = None if baseline is None else unpairable(read, baseline)
+    if baseline is None or read.partial is not None or unpaired is not None:
         # A partial measurement is read alone, under a first line that says
         # what it is: the reference is a measurement of the suite, which it is
         # not. (ADR 0076 §3)
@@ -291,6 +303,7 @@ def reported(
             redacted=redacted,
             rubrics=rubrics,
             stability=stability,
+            unpaired=unpaired,
         )
 
     run = read
@@ -347,6 +360,7 @@ def _reported_single(
     redacted: bool,
     rubrics: RubricComparison | None = None,
     stability: Stability | None = None,
+    unpaired: Unpairable | None = None,
 ) -> Reported:
     """The run on its own, and an exit code that claims no more than it can.
 
@@ -369,6 +383,7 @@ def _reported_single(
         composites=suite.composites(),
         rubrics=rubrics,
         stability=stability,
+        unpaired=unpaired,
     )
     # And so does a lost scale: a band is declared, not referenced. (ADR 0024
     # §4.5)

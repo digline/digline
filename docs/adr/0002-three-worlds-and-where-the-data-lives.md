@@ -457,6 +457,11 @@ list. What the test cannot see is stated in its own docstring.*
    calls it "the fourth condition on promotion" and sits it "with the other three" — while
    its own `Assumes:` line, 255 lines up in the same file, still cited this section as
    "promotion has three conditions".*
+   *Noted 2026-12-20, by [ADR 0089](0089-a-target-that-declares-it-replays-captured-answers.md)
+   §4: the refusal is of a run that declares `rejudged_from`, and is not extended to a run
+   whose target declared that it reads captured answers back, or no case of which asked
+   the target. Its interval has no target in it either, and the harm is kept out
+   elsewhere: `compare` pairs a run only with a reference of its kind.*
 5. **`UncalibratedRunError`** — a calibration case scored outside its declared band. The
    numbers exist and are not measurements.
    *Added by [ADR 0024](0024-the-judge-as-an-instrument.md) §4.5, which calls it "the

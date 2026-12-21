@@ -405,8 +405,8 @@ digline run --suite support.py --series prompt-v3 --max-cost-series 6
 
 `--series NAME` writes the name in the run's metadata, as
 `--meta series=NAME` does; a run given neither is in no series. Before the
-first call, `--max-cost-series` adds up what the series' finished runs spent,
-the target's calls and the judges'. At or above the ceiling the run is
+first call, `--max-cost-series` adds up what the series' runs spent,
+the target's calls and the judges', a run that did not finish among them. At or above the ceiling the run is
 refused, exit 64, and nothing is called: *series prompt-v3 has spent 6.1200
 USD over 3 runs, at or above its ceiling of 6.0000 USD, which leaves 0.0000
 USD: nothing was called*. Otherwise what is left becomes this run's
@@ -416,9 +416,13 @@ with a line naming the series and what it had left. `digline where`,
 `digline explain` and the suite's page in `digline view` say what the series
 of the run they read has spent, and over how many runs.
 
-**What the sum cannot see.** A run that did not finish, stopped by a
-ceiling or crashed, wrote no run document, so it is in no sum: every line
-that states one says how many runs of the suite did not finish. A call whose
+**A run that did not finish is in the sum**, stopped by a ceiling or crashed,
+on the cases it had finished, and the line says how many such runs it counts.
+Finish it with `--resume` and it stays in its series, counted once.
+
+**What the sum cannot see.** A case that was interrupted half way is on no
+record. A run interrupted under 1.10 or before left a journal that names no
+series: it is in no sum, and the line says how many there are. A call whose
 cost was not known adds nothing, as above, and the line says *at least*. And
 a run deleted with `digline delete` takes its spend out of the sum: the
 ceiling is your own budget, not a control over anybody else.

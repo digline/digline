@@ -65,6 +65,7 @@ from mcp.types import CallToolResult
 from tests._helpers import baseline_in, cli, copy_tracked, git
 
 from digline.core import (
+    CONFIG_SOURCES,
     NAMED_CONFIG_KEYS,
     WITHHELD_WORDS,
     NameRef,
@@ -308,6 +309,10 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         # (b) the committing party's own strings (ADR 0054 §9)
         "$.tenant": ("b", gate.anything),
         "$.suite": ("b", gate.anything),
+        # The other suite a re-judge's answers came from. (ADR 0083 §11)
+        "$.rejudged_from_suite.suite": ("b", gate.anything),
+        "$.rejudged_from_suite": ("b", gate.anything),
+        "$.replays[].source_suite": ("b", gate.anything),
         "$.environment": ("b", gate.anything),
         "$.git_commit": ("b", gate.anything),
         "$.rows[].environment": ("b", gate.anything),
@@ -324,6 +329,9 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.aggregate[].assertion": ("c", gate.check),
         "$.rows[].aggregate[].assertion": ("c", gate.check),
         "$.target_config.values{}": ("a|c", gate.config_key),
+        # Who reported it, one of digline's four words. (ADR 0084 §3)
+        "$.target_config.reported": ("a", CONFIG_SOURCES.__contains__),
+        "$.judge_config.reported": ("a", CONFIG_SOURCES.__contains__),
         "$.deltas[].assertion": ("c", gate.check),
         "$.deltas[].case_id": ("c", gate.case),
         "$.shape[].assertion": ("c", gate.check),
@@ -332,6 +340,10 @@ def strings(gate: Gate) -> dict[str, tuple[str, Check]]:
         "$.facts[].assertion": ("c", gate.check),
         "$.facts[].case_id": ("c", gate.case),
         "$.case_latency[].case_id": ("c", gate.case),
+        # Beside them, how long each case's judges took. (ADR 0088 §7)
+        "$.judge_time[].case_id": ("c", gate.case),
+        "$.judge_time.now[].case_id": ("c", gate.case),
+        "$.judge_time.before[].case_id": ("c", gate.case),
         "$.facts[].name": ("c", gate.check),
         "$.facts[].before": ("c", gate.token),
         "$.facts[].shape.assertion": ("c", gate.check),

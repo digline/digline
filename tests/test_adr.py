@@ -236,26 +236,20 @@ UNRELEASED_RECORDS: dict[str, str] = {
         "the record says the two conditions that reopen it"
     ),
     "0083-rejudging-another-suites-recorded-answers": (
-        "accepted before its code: `--from-suite` and `rejudged_from_suite` "
-        "exist in no file, and ride schema train 27 (ADR 0085)"
+        "built for schema 27, which no release tag carries yet (ADR 0085)"
     ),
     "0085-schema-train-27": (
-        "the train it orders has not started: `SCHEMA_VERSION` is 26 and "
-        "`_STEPS` has no step keyed on 26"
+        "the train it orders is under way: `SCHEMA_VERSION` is 27 and not "
+        "every passenger is aboard, and no release tag carries it"
     ),
     "0088-the-judges-time-and-a-runs-duration": (
-        "accepted before its code: no `duration` and no `judge_time` exist on "
-        "a run, a reference or a journal record, and they ride schema train 27 "
-        "(ADR 0085)"
+        "built for schema 27, which no release tag carries yet (ADR 0085)"
     ),
     "0089-a-target-that-declares-it-replays-captured-answers": (
-        "accepted before its code: no target member `answers` and no "
-        "`replays_captured` exist, no run records `answers`, and it rides "
-        "schema train 27 (ADR 0085)"
+        "built for schema 27, which no release tag carries yet (ADR 0085)"
     ),
     "0092-not-applicable-a-third-outcome": (
-        "accepted before its code: `Status` has no `not_applicable`, and it "
-        "rides schema train 27 (ADR 0085)"
+        "built for schema 27, which no release tag carries yet (ADR 0085)"
     ),
 }
 

@@ -410,7 +410,7 @@ the run can spend more than 0.50 USD by at most one case, and what one case
 costs is not known before it is made. The ceiling is the command line's, not the file's:
 a suite does not declare one. ([ADR 0064](adr/0064-a-runs-cost-estimated-before-and-capped-during.md))
 So is a ceiling over several runs: `--series NAME
---max-cost-series USD` adds up the finished runs that name the series before
+--max-cost-series USD` adds up the runs that name the series before
 the first call, refuses the run with 64 where they reached the ceiling, and
 otherwise gives it what is left as its `--max-cost`.
 ([ADR 0073](adr/0073-the-cost-of-a-series-of-runs.md))
@@ -763,12 +763,11 @@ is not agreement: you asked, and got none of an answer.
     **A suite that declares no `expect_config` is in exactly the position it was
     before**, which is every suite that has not adopted the key: `provider` and
     `model` are values your application chose, they travel in clear, and nobody
-    checked them. Worse, a *reader of the run* cannot tell the two apart — the
-    fact that a configuration was reviewed is not yet recorded in the document.
-    [ADR 0030](adr/0030-the-configuration-an-application-reports.md) §5.1 owes
-    that field to a schema bump and §6 says plainly what stays open until then.
-    Declaring the paths above does not close it; declaring `expect_config` closes
-    it for your suite only.
+    checked them. The run says so: `digline log` and the report read *reported by
+    the application, not reviewed* beside the model
+    ([ADR 0084](adr/0084-not-recorded-and-declared-empty.md) §4). A run written
+    before 1.11 did not record it, and says nothing. Declaring the paths above
+    does not close it; declaring `expect_config` closes it for your suite only.
 
 `[target.body]` is shaped like the payload itself. A leaf string that starts
 with `case.` reads from the case; anything else is a literal:

@@ -154,13 +154,13 @@ own initiative.
 
 `series` names the series this run belongs to, as `digline run --series` does:
 the runs a person makes toward one measurement. `max_cost_series` is a ceiling
-over that series in USD. Before the count is asked, the series' finished runs
-are added up: at or above the ceiling the run is refused and nothing is called;
+over that series in USD. Before the count is asked, what the series' runs spent
+is added up: at or above the ceiling the run is refused and nothing is called;
 otherwise the probe's refusal says what the series has spent and what is left,
 and the run stops, between two cases, once it has measured more than that. Pass
 it when the person gave you a budget for the hunt, and say the figure; never
-raise a ceiling to get past it. A run that did not finish is not in the sum,
-and the sentence says so.
+raise a ceiling to get past it. The sentence says whether the runs that did not
+finish are in the sum: read it before you say what is left.
 
 `cases` and `samples` make the run a **partial measurement**, as `digline run
 --case ID --samples N` does: those cases alone, each `samples` times. Its

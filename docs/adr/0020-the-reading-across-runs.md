@@ -59,6 +59,11 @@
   true of a projected document, so the absence is the one true thing to say,
   as ADR 0034 §15 requires. It is checked after rows 2 and 3 and before rows
   4–7, and it is not among the absences the canary sentence is about
+- Amended: 2026-12-20 — §3 gains a **ninth absence: a suite with no judge**, by
+  [ADR 0084](0084-not-recorded-and-declared-empty.md) §3.2. It read *declared no
+  configuration*, as if a judge had been there and said nothing. It is read from
+  the document's own word, so only of a run written at schema 27 or later, and
+  `digline log`'s lines gain who reported a target's configuration
 - Assumes: [ADR 0001](0001-verdict-not-score.md) §1 (three states);
   [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) §2 (the payload
   stays where it is born, the verdict travels);
