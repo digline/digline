@@ -537,7 +537,8 @@ tree being tagged, and not the page as a whole:
    0.x since, on 1.0.0, and on 1.1.1, after its tag, … It ran on 1.5.0, …
    It ran on 1.6.0 after its tag, … And it ran on 1.8.0 before its tag, …
    It ran on 1.9.0 before its tag, … It ran on 1.10.0 before its tag, …
-   It ran on 1.10.1 before its tag"*,
+   It ran on 1.10.1 before its tag, …
+   It ran on 1.11.0 before its tag"*,
    then *"A pass that found something
    is in the changelog, beside the fix it led to. One that found nothing
    often left no line there, and its report is kept in the maintainers'
@@ -1430,7 +1431,10 @@ edited, and the cookie kept by one engine and not by another.
    samples): a reference is a measurement of the suite. Run the suite*, and
    `git diff .digline/*/baselines/` shows nothing.
 8. **A proposal's numbers** (*added 2026-12-20, for 1.11.0: ADR 0081 Part B;
-   no person has run this step yet*). In a second terminal, in the same store,
+   no person has run this step yet*; *run 2026-12-21, before 1.11.0's tag, by
+   Alessandro, in Chrome, on the code of `07581be6af2bb0e326856fbec858ff96c33978c9`,
+   as written, the second press made from a second tab open on the page rather
+   than with the back button, and refused*). In a second terminal, in the same store,
    write a proposal by hand, which the server reads at the next request:
 
    ```sh
