@@ -43,8 +43,9 @@ _METHODS = frozenset({"write_text", "write_bytes"})
 DECLARED: dict[str, dict[str, tuple[int, str]]] = {
     "cli/main.py": {
         "cmd_report": (
-            1,
-            "`--out`, the path the person named, written where they named it",
+            2,
+            "`--out`, the path the person named, truncated in place so a device "
+            "still takes it, and `O_NOFOLLOW`: a link at the name is refused",
         ),
     },
     "cli/output.py": {
@@ -53,23 +54,20 @@ DECLARED: dict[str, dict[str, tuple[int, str]]] = {
     "host/suggest.py": {
         "_propose": (
             1,
-            "mode `x`: created only where nothing stands, a link included, "
-            "and never over a proposal a person wrote",
+            "mode `x`, `O_CREAT | O_EXCL`: created only where nothing stands, a "
+            "link included, and never over a proposal a person wrote",
         ),
     },
     "store/file_store.py": {
-        "FileResultStore.ensure_layout": (
-            2,
-            "the store's `.gitignore` and `.gitattributes`, written once where "
-            "the user has none",
-        ),
         "FileResultStore.append_register": (
             2,
-            "a line appended to the register, which `_inside` holds to the store first",
+            "a line appended to the register, which is refused where it is a "
+            "link and opened with `O_NOFOLLOW`",
         ),
         "FileJournal.__init__": (
             2,
-            "a journal leg, `O_CREAT | O_EXCL`: created, never replaced",
+            "a journal leg, `O_CREAT | O_EXCL`: created, never replaced, and "
+            "never where anything stands, a link included",
         ),
     },
 }
@@ -347,3 +345,152 @@ def test_two_writers_on_two_threads_never_share_a_temporary(tmp_path: Path) -> N
         thread.join()
     assert not errors
     assert len(set(target.read_text(encoding="utf-8").splitlines())) == 1
+
+
+# -- a link where digline keeps a file of its own ------------------------------ #
+#
+# A checkout carries a link like any file. Where one stands at a name digline
+# writes, digline refuses by name and writes nothing, rather than write where
+# it points.
+
+
+def _committed_link(repo: Path, at: Path, to: Path) -> None:
+    from tests._helpers import git
+
+    at.parent.mkdir(parents=True, exist_ok=True)
+    at.symlink_to(to)
+    git(repo, "add", "-A", "-f")
+    git(repo, "commit", "-qm", "a link")
+
+
+@pytest.mark.parametrize("name", [".gitignore", ".gitattributes"])
+@pytest.mark.parametrize("dangling", [True, False], ids=["dangling", "to-a-file"])
+def test_a_link_at_the_stores_own_files_is_refused_and_nothing_is_created(
+    repo: Path, tmp_path: Path, name: str, dangling: bool
+) -> None:
+    import subprocess
+
+    from tests._helpers import cli
+
+    victim = tmp_path / "elsewhere" / "victim.txt"
+    victim.parent.mkdir()
+    if not dangling:
+        victim.write_text("its own text\n", encoding="utf-8")
+    _committed_link(repo, repo / ".digline" / name, victim)
+    listed = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "-s", "--", ".digline"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert listed.startswith("120000"), listed
+
+    done = cli(repo, "run", "--suite", "suite_qa.py")
+    assert done.returncode != 0, done.stdout
+    assert f"{name} is a link" in done.stderr, done.stderr
+    assert "Nothing was written" in done.stderr, done.stderr
+    assert "Traceback" not in done.stderr, done.stderr
+    if dangling:
+        assert not victim.exists()
+    else:
+        assert victim.read_text(encoding="utf-8") == "its own text\n"
+
+
+def test_the_stores_own_files_are_still_written_where_nothing_stands(
+    tmp_path: Path,
+) -> None:
+    from digline.store import FileResultStore
+
+    store = FileResultStore(tmp_path)
+    store.ensure_layout("acme")
+    gitignore = tmp_path / ".digline" / ".gitignore"
+    assert "*/runs/" in gitignore.read_text(encoding="utf-8")
+    gitignore.write_text("mine\n", encoding="utf-8")
+    store.ensure_layout("acme")
+    assert gitignore.read_text(encoding="utf-8") == "mine\n"
+
+
+def test_a_link_at_the_register_is_refused_even_inside_the_store(
+    tmp_path: Path,
+) -> None:
+    """Inside the store the containment check passes, and an appended line
+    would land in another of the store's files: one that reads as an empty
+    register, here, so that the read before the write does not refuse it."""
+    from dataclasses import fields
+
+    from digline.core.register import RecordedOutcome, RegisterEntry
+    from digline.store import FileResultStore, RegisterRefusedError
+
+    store = FileResultStore(tmp_path)
+    store.ensure_layout("acme")
+    other = store.baselines_dir("acme") / "kept.jsonl"
+    other.write_bytes(b"")
+    register = store.register_path("acme", "qa")
+    register.parent.mkdir(parents=True, exist_ok=True)
+    register.symlink_to(other)
+    counts = {
+        f.name: (False if f.type.startswith("bool") else 0)
+        for f in fields(RecordedOutcome)
+    }
+    entry = RegisterEntry(
+        recorded_at="2026-01-03T09:00:00+00:00",
+        digline_version="test",
+        disposition="accepted",
+        run_key="2026-01-03T09-00-00Z-0123456789abcdef",
+        run_created_at="2026-01-03T09:00:00+00:00",
+        run_config_hash="0123456789abcdef",
+        run_environment="dev",
+        run_digline_version="test",
+        run_rejudged=False,
+        baseline_key="none",
+        baseline_config_hash="",
+        baseline_promoted_at="",
+        outcome=RecordedOutcome(**counts),  # pyright: ignore[reportArgumentType]
+        exit_code=0,
+    )
+    with pytest.raises(RegisterRefusedError, match="is a link"):
+        store.append_register("acme", "qa", entry)
+    assert other.read_bytes() == b""
+
+
+def test_a_link_at_out_is_refused_and_the_file_it_names_is_kept(
+    repo: Path, tmp_path: Path
+) -> None:
+    from tests._helpers import cli, run_key
+
+    key = run_key(repo)
+    victim = tmp_path / "elsewhere" / "victim.txt"
+    victim.parent.mkdir()
+    victim.write_text("its own text\n", encoding="utf-8")
+    _committed_link(repo, repo / "report.html", victim)
+    done = cli(
+        repo,
+        "report",
+        "--suite",
+        "suite_qa.py",
+        "--run",
+        key,
+        "--locale",
+        "en",
+        "--out",
+        "report.html",
+    )
+    assert done.returncode != 0, done.stdout
+    assert "--out report.html: is a link" in done.stderr, done.stderr
+    assert victim.read_text(encoding="utf-8") == "its own text\n"
+    # The control: a file at that name is written.
+    (repo / "report.html").unlink()
+    written = cli(
+        repo,
+        "report",
+        "--suite",
+        "suite_qa.py",
+        "--run",
+        key,
+        "--locale",
+        "en",
+        "--out",
+        "report.html",
+    )
+    assert written.returncode == 0, written.stderr
+    assert (repo / "report.html").read_text(encoding="utf-8").startswith("<!")
