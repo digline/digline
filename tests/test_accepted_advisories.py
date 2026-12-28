@@ -10,10 +10,11 @@ both directions:
 - a line in the section with no row in the file would be a declaration the
   audit does not honour, and the issue would carry it every week.
 
-"Named" is the GHSA identifier, anywhere in the section. So a section that one
-day names an advisory it declares *fixed* would need a row too, and this test
-would say so the first time, loudly: that is a decision to take then, not a
-case to guess at now.
+"Named" is the GHSA identifier, anywhere in the section, **except in an entry
+that says its locks moved**: *moved from X to Y* declares the advisory out of
+range, so the audit no longer finds it, and a row for it would be one that can
+go. Such an entry has no row, and the locks are held to the version it says
+instead. (Decided when nltk's two rows went, on 2026-12-28.)
 """
 
 from __future__ import annotations
@@ -44,31 +45,53 @@ def _rows() -> set[str]:
     return {row.ghsa for row in read_accepted(ACCEPTED.read_text(encoding="utf-8"))}
 
 
-def test_every_row_of_the_file_is_declared_in_the_section() -> None:
-    missing = _rows() - set(GHSA.findall(_section()))
-    assert not missing, (
+def disagreements(section: str, rows: set[str]) -> tuple[list[str], list[str]]:
+    """(rows the section does not declare, advisories it declares with no row).
+
+    An advisory whose entry says the locks moved is out of its range: it is
+    owed no row, and a row for it is one the page does not declare accepted.
+    """
+    moved = {ghsa for _package, ghsa, _version in moves(section)}
+    declared = set(GHSA.findall(section)) - moved
+    return sorted(rows - declared), sorted(declared - rows)
+
+
+def test_the_file_and_the_section_name_the_same_advisories() -> None:
+    undeclared, unaccepted = disagreements(_section(), _rows())
+    assert not undeclared, (
         f"accepted in {ACCEPTED.name} and not declared in SECURITY.md's "
-        f"*Advisories against a dependency*: {sorted(missing)}"
+        f"*Advisories against a dependency*: {undeclared}"
     )
-
-
-def test_every_advisory_the_section_names_is_a_row_of_the_file() -> None:
-    missing = set(GHSA.findall(_section())) - _rows()
-    assert not missing, (
+    assert not unaccepted, (
         f"declared in SECURITY.md's *Advisories against a dependency* and not "
-        f"accepted in {ACCEPTED.name}: {sorted(missing)}"
+        f"accepted in {ACCEPTED.name}: {unaccepted}"
     )
+
+
+ONE, TWO = "GHSA-8mgp-746c-j5xp", "GHSA-xmj3-9gf7-h52w"
+STANDS = f"- **alpha, [{ONE}](https://osv.dev/{ONE}): never shipped.** Why.\n"
+MOVED = (
+    f"- **beta, [{TWO}](https://osv.dev/{TWO}): out of the range.** Both locks\n"
+    "  moved\n  from 1.0 to 1.1 by hand.\n"
+)
+
+
+def test_the_comparison_sees_each_way_the_two_can_differ() -> None:
+    """The file may hold no row at all, and then the test above compares two
+    empty sets: this is its control."""
+    assert disagreements(STANDS + MOVED, {ONE}) == ([], [])
+    assert disagreements(STANDS + MOVED, set()) == ([], [ONE])
+    assert disagreements(MOVED, {ONE}) == ([ONE], [])
+    assert disagreements(STANDS + MOVED, {ONE, TWO}) == ([TWO], [])
 
 
 def test_every_row_names_a_lock_this_repository_has() -> None:
-    rows = read_accepted(ACCEPTED.read_text(encoding="utf-8"))
-    assert rows
-    for row in rows:
+    for row in read_accepted(ACCEPTED.read_text(encoding="utf-8")):
         assert (ROOT / row.manifest).is_file(), row
 
 
 def test_the_section_names_at_least_one_advisory() -> None:
-    """The two tests above pass on two empty sets: this is their control."""
+    """A section nobody could find would agree with a file with no row."""
     assert GHSA.findall(_section())
 
 
@@ -82,10 +105,9 @@ _ENTRY = re.compile(r"^- \*\*([A-Za-z0-9_.-]+), \[(GHSA[^\]]+)\]", re.M)
 _MOVED = re.compile(r"moved from ([0-9][^ *]*) to ([0-9][^ *.]*(?:\.[0-9]+)*)")
 
 
-def _moves() -> list[tuple[str, str, str]]:
+def moves(section: str) -> list[tuple[str, str, str]]:
     """(package, GHSA, version) for every entry that says its locks moved to a
-    version, read from the page."""
-    section = _section()
+    version, read from the section."""
     starts = [match.start() for match in _ENTRY.finditer(section)]
     found: list[tuple[str, str, str]] = []
     for start, end in zip(starts, [*starts[1:], len(section)], strict=True):
@@ -98,34 +120,35 @@ def _moves() -> list[tuple[str, str, str]]:
     return found
 
 
-def _locked(manifest: str, package: str) -> str | None:
+def _locks() -> list[str]:
+    """Every lock the weekly audit reads."""
+    found = [ROOT / "uv.lock", *sorted((ROOT / "examples").glob("*/uv.lock"))]
+    return [path.relative_to(ROOT).as_posix() for path in found]
+
+
+def _locked(manifest: str, package: str) -> list[str]:
     import tomllib
 
     lock = tomllib.loads((ROOT / manifest).read_text(encoding="utf-8"))
-    versions = [p["version"] for p in lock["package"] if p["name"] == package]
-    return versions[0] if versions else None
+    return [p["version"] for p in lock["package"] if p["name"] == package]
 
 
 def test_every_lock_is_at_least_at_the_version_the_page_says_it_moved_to() -> None:
     """The page says the locks moved to a version, and the locks are held to
     it: a lock taken back below it reads the sentence false, and this is red.
-    A lock above it is not a contradiction, so it passes. The locks are the
-    ones the advisory's rows name, so the sentence and the file stay one fact.
-    (#691)"""
+    A lock above it is not a contradiction, so it passes. Every lock that holds
+    the package is read, not a list written beside the sentence. (#691)"""
     from packaging.version import Version
 
     behind: list[str] = []
-    for package, ghsa, version in _moves():
-        manifests = sorted(
-            row.manifest
-            for row in read_accepted(ACCEPTED.read_text(encoding="utf-8"))
-            if row.ghsa == ghsa
-        )
-        assert manifests, f"{ghsa} names no lock in {ACCEPTED.name}"
-        for manifest in manifests:
-            locked = _locked(manifest, package)
-            if locked is None or Version(locked) < Version(version):
-                behind.append(f"{manifest}: {package} {locked}, below {version}")
+    for package, ghsa, version in moves(_section()):
+        held = [(m, v) for m in _locks() for v in _locked(m, package)]
+        assert held, f"no lock holds {package}, so its entry ({ghsa}) can go"
+        behind += [
+            f"{manifest}: {package} {locked}, below {version}"
+            for manifest, locked in held
+            if Version(locked) < Version(version)
+        ]
     assert not behind, (
         "SECURITY.md says these locks moved to a version they are below:\n  "
         + "\n  ".join(behind)
@@ -134,4 +157,4 @@ def test_every_lock_is_at_least_at_the_version_the_page_says_it_moved_to() -> No
 
 def test_the_page_says_at_least_one_lock_moved() -> None:
     """The control: a pattern that read no sentence would hold every lock."""
-    assert _moves(), "no entry of the section says its locks moved to a version"
+    assert moves(_section()), "no entry of the section says its locks moved"

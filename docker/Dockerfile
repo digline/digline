@@ -16,15 +16,12 @@
 # question an advisory asks. The digest is the multi-arch index, so the amd64
 # and arm64 builds both resolve from it. Dependabot opens the bump — the tag in
 # the comment is what a human reads, the digest is what the build obeys.
-# Moved by hand on 2026-11-30, before Dependabot opened it, for Trivy's code
-# scanning alerts of 2026-11-23 against the image the last release published:
-# the index read from Docker Hub that day, created 2026-11-24. On linux/amd64
-# and linux/arm64 it carries the glibc and zlib1g those alerts name as fixed,
-# which the base before it did not. The krb5 libraries and libnghttp2-14 are
-# not in the base: they come with `git`, below, and the same step run on this
-# base installed the versions the alerts name as fixed. The versions read are
-# in the pull request that moved it.
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+# Moved by hand on 2026-12-28, to the index `3.12-slim` resolved to on Docker
+# Hub that day, created 2026-12-19. Read from its package lists on linux/amd64
+# and linux/arm64, it carries by itself the eight Debian packages this file
+# updated on top of the base before it, at the same versions, and no other
+# package of the base differs.
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 # The versions are written here and nowhere else. `tests/test_docker.py` holds
 # them to the versions this workspace declares, and the publishing workflow
@@ -59,36 +56,17 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 # commit", and the run loses the field with nothing said. The scope of the
 # blanket is one container that already has the whole tree mounted into it.
 #
-# **The second command updates packages of the base that the digest above
-# carries older.** Moving the digest is the way to update them, and it is not
-# always there to take: `python:3.12-slim` is rebuilt after Debian 13's security
-# repository serves a version, and that repository is in the base's sources.
-#
-# Each package is asked for by a minimum, never by an exact version. `apt-get
-# satisfy` fails the build where the repository cannot give at least that
-# version, takes a newer one where the repository has moved on, and does
-# nothing on a base that already carries it. An exact version breaks the build
-# in the last two cases, for a reason that is not the change being built. All
-# of them are in one command, so there is one list to read and to drop.
-#
-# **When the list can go.** A minimum never says it has become useless, where
-# an exact version said it by failing. `.github/workflows/dependency-audit.yml`
-# says it instead: every Monday it asks `python:3.12-slim`, as Docker Hub
-# serves it that day, whether it meets this list by itself on both platforms.
-# When it does, the issue that audit keeps says so, and what is owed is to move
-# the digest to that base and drop the command. It reads the list and the tag
-# out of this file, so they are written nowhere else.
+# **Where a package of the base is older than its fix.** Moving the digest above
+# is the way to update it. Where `python:3.12-slim` has not been rebuilt yet,
+# this step can ask Debian 13's security repository, which is in the base's
+# sources, for the package by a minimum: one `apt-get satisfy --yes
+# --no-install-recommends` command, with one list of `package (>= version)`.
+# Never an exact version, which breaks the build when the repository or the base
+# moves past it. No list is here now. When one is,
+# `.github/workflows/dependency-audit.yml` reads it out of this file and says, in
+# the issue it keeps, when the base meets it by itself and it can go.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends git \
- && apt-get satisfy --yes --no-install-recommends \
-      "libc6 (>= 2.41-12+deb13u6), \
-       libc-bin (>= 2.41-12+deb13u6), \
-       libssl3t64 (>= 3.5.10-1~deb13u1), \
-       openssl (>= 3.5.10-1~deb13u1), \
-       openssl-provider-legacy (>= 3.5.10-1~deb13u1), \
-       libzstd1 (>= 1.5.7+dfsg-1+deb13u1), \
-       login.defs (>= 1:4.17.5-0+deb13u1), \
-       passwd (>= 1:4.17.5-0+deb13u1)" \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory '*'
 

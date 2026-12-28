@@ -665,19 +665,21 @@ def test_a_local_build_reports_nothing_as_well_as_waiting_for_nothing() -> None:
     )
 
 
-def test_the_base_packages_are_asked_for_by_a_minimum_in_one_command() -> None:
-    """No exact version of a Debian package: it breaks the build when the
-    repository or the base moves past it. `dependency-audit.yml` reads this one
-    list and asks the base whether it still needs it."""
+def test_no_debian_package_is_asked_for_by_an_exact_version() -> None:
+    """An exact version breaks the build when the repository or the base moves
+    past it. Where the base is behind, a package is asked for by a minimum, in
+    one `apt-get satisfy`: `dependency-audit.yml` reads that one list and asks
+    the base whether it still needs it. The Dockerfile may hold no list, and
+    holds none since 2026-12-28."""
     code = "\n".join(
         line for line in dockerfile().splitlines() if not line.startswith("#")
     )
-    assert code.count("apt-get satisfy") == 1
+    assert code.count("apt-get satisfy") <= 1
     [install] = re.findall(r"apt-get install[^&]*", code)
     assert install.split()[-1] in {"git", "\\"}
     assert "=" not in install
-    listed = minimums(dockerfile())
-    assert {"libc6", "openssl", "passwd"} <= {m.split()[0] for m in listed}
+    # Refuses an item that is not `package (>= version)`, and a second list.
+    minimums(dockerfile())
 
 
 def test_no_file_in_the_image_keeps_a_setuid_or_setgid_bit() -> None:
@@ -695,7 +697,8 @@ def test_no_file_in_the_image_keeps_a_setuid_or_setgid_bit() -> None:
     assert clear in text, "the Dockerfile does not clear setuid and setgid bits"
     at = text.index(clear)
     for install in ("apt-get install", "apt-get satisfy", "pip install", "useradd"):
-        assert text.rindex(install) < at, (
+        assert install in text or install == "apt-get satisfy", install
+        assert text.rfind(install) < at, (
             f"`{install}` comes after the bits are cleared, and may bring one back"
         )
     assert at < text.index("\nUSER digline"), (
