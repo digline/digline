@@ -24,7 +24,7 @@
 # not in the base: they come with `git`, below, and the same step run on this
 # base installed the versions the alerts name as fixed. The versions read are
 # in the pull request that moved it.
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 # The versions are written here and nowhere else. `tests/test_docker.py` holds
 # them to the versions this workspace declares, and the publishing workflow
