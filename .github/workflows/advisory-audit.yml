@@ -1,0 +1,141 @@
+name: advisory-audit
+
+# The advisories this repository has published, read against SECURITY.md every
+# week. SECURITY.md names them by hand, and an advisory is published on GitHub
+# after the release that carries its fix, so nothing in the tree can say one was
+# never written there. `.github/published_advisories.py` says what is compared.
+#
+# **Reconciliation, not notification**, as in `dependency-audit.yml`: one open
+# issue, labelled `advisory-audit`. A run that finds a difference rewrites it
+# while it is open and opens it when it is not; a run that finds none closes it
+# with a comment; a run that could not read the listing leaves it as it was. The
+# job is red as well, last.
+#
+# **Not a required check, and it cannot be one**: it reads the API, so it would
+# turn a pull request red for an advisory that pull request has nothing to do
+# with.
+#
+# The listing is the public one. It needs no permission beyond a token's own,
+# and an advisory still in draft is not in it.
+on:
+  schedule:
+    # Monday, 08:40 UTC: after `dependency-audit.yml` at 08:00 and
+    # `image-scan.yml` at 08:20.
+    - cron: "40 8 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: advisory-audit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Read the published advisories against SECURITY.md
+    runs-on: ubuntu-latest
+    permissions:
+      # Enumerated because a job-level block replaces the top-level one, and
+      # every entry here is spent by a named step below:
+      contents: read # checkout
+      issues: write # open, rewrite and close the one issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing below pushes, and `gh` authenticates through GH_TOKEN.
+          persist-credentials: false
+
+      # A listing that fails leaves a file the report cannot read, or an empty
+      # one, and either is *not judged*. One JSON object per line, so that a
+      # second page is more lines and not a second document.
+      - name: List what is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh api "repos/$GH_REPO/security-advisories?state=published&per_page=100" \
+            --paginate --jq '.[] | {ghsa_id, state, severity, summary, published_at} | tojson' \
+            > listed.jsonl; then
+            echo "::warning::the published advisories could not be listed"
+            : > listed.jsonl
+          fi
+
+      - name: What is published, against what SECURITY.md names
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          python3 .github/published_advisories.py report --listed listed.jsonl \
+            --commit "$COMMIT" --out report.json
+          python3 -c 'import json; print(json.load(open("report.json"))["body"])' \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      # As in `dependency-audit.yml`: a listing of the issues that fails is not
+      # an empty list, and before opening an issue the list is asked again,
+      # because an empty answer there opens a duplicate.
+      - name: The one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 -c 'import json; open("body.md","w").write(json.load(open("report.json"))["body"])'
+          title="$(python3 -c 'import json; print(json.load(open("report.json"))["title"])')"
+          gh label create advisory-audit --color B60205 \
+            --description "An advisory of ours that SECURITY.md does not name" \
+            --force
+          read_issues() {
+            gh issue list --label advisory-audit --state open --limit 50 \
+              --json number,title > open.json
+          }
+          if ! read_issues; then
+            echo "::error::the open advisory-audit issues could not be listed; nothing was opened, rewritten or closed"
+            exit 1
+          fi
+          action="$(python3 .github/published_advisories.py decide --issues open.json --report report.json)"
+          if [ "$action" = "create" ]; then
+            for try in 1 2 3; do
+              sleep 5
+              if ! read_issues; then
+                echo "::error::the open advisory-audit issues could not be listed a second time; no issue was opened"
+                exit 1
+              fi
+              action="$(python3 .github/published_advisories.py decide --issues open.json --report report.json)"
+              [ "$action" = "create" ] || break
+            done
+          fi
+          case "$action" in
+            leave)
+              echo "::warning::the published advisories could not be read; the issue is left as it was"
+              ;;
+            nothing)
+              echo "nothing open, nothing to close"
+              ;;
+            close\ *)
+              number="${action#close }"
+              gh issue comment "$number" --body-file body.md
+              gh issue close "$number" \
+                --comment "Nothing here is owed any more; closed by advisory-audit.yml."
+              echo "closed #$number"
+              ;;
+            edit\ *)
+              number="${action#edit }"
+              gh issue edit "$number" --title "$title" --body-file body.md
+              echo "rewrote #$number"
+              ;;
+            create)
+              gh issue create --label advisory-audit --title "$title" --body-file body.md
+              echo "opened an issue, after four listings showed none"
+              ;;
+            *)
+              echo "::error::published_advisories.py decided '$action', which this step does not know"
+              exit 1
+              ;;
+          esac
+
+      - name: Fail if they differ, or could not be read
+        run: |
+          ok="$(python3 -c 'import json; print(json.load(open("report.json"))["ok"])')"
+          if [ "$ok" != "True" ]; then
+            echo "::error::$(python3 -c 'import json; print(json.load(open("report.json"))["title"])') — see the issue labelled advisory-audit"
+            exit 1
+          fi

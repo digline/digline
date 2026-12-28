@@ -1353,6 +1353,14 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "0.21.0": (
+            "'the delta-pass over 0.21.0' — the release whose pass found the "
+            "launch key left usable in the browser's history: history"
+        ),
+        "0.21.1": (
+            "'fixed in 0.21.1' — the release that spent the launch key on its "
+            "first hand-over: history"
+        ),
         "1.1.0": (
             "'some of them present since 1.1.0' — the release from which the "
             "writes the delta-pass over 1.11.0 found had followed a link: a "
@@ -1594,12 +1602,6 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_docker.py and kept by image-scan.yml, not a digline version",
         "1.7.0": "the release whose published image the setuid and setgid "
         "programs were read in, on 2026-12-11: history",
-        "3.5.10": "the Debian openssl the image asks for at least, "
-        "3.5.10-1~deb13u1, not a digline version",
-        "1.5.7": "the Debian libzstd1, 1.5.7+dfsg-1 in the base and "
-        "1.5.7+dfsg-1+deb13u1 asked for at least, not a digline version",
-        "4.17.5": "the Debian login.defs and passwd the image asks for at least, "
-        "1:4.17.5-0+deb13u1, not a digline version",
     },
     "src/digline/store/migrate.py": {
         "0.5.0": "'digline-anthropic 0.5.0 or earlier' — the plugin releases "
