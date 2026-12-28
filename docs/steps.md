@@ -408,6 +408,10 @@ state is a regression on that line, and `compare` exits 1. Change one thing
 only between the two: where two things differ, a judge can tell the cases apart
 by the wrong one.
 
+Where the answers are already recorded, a pair of reviewed answers asks the
+same of a judge without calling it from the target, and a labelled pair asks it
+of a check on the steps: [`calibration.md`](calibration.md#does-the-judge-read-the-state-one-answer-two-states).
+
 ## What they do not do
 
 - **They do not simulate a tool.** digline never answers a call on the agent's
