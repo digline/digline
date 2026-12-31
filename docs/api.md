@@ -2895,6 +2895,10 @@ read it into the case.
 
 **What no refusal sees**, declared and not closed:
 
+- an **attribute beside the contents**: one set on a dataclass that is not one of
+  its fields, or on an instance of your own subclass of `list`, `dict` or another
+  container. Only the fields and the contents are compared. Where a check reads
+  such an attribute, make it a field;
 - a **check's own number** below the sixth decimal. `identity` and `config_hash`
   round, so `limit=0.4999999` and `limit=0.5000001` are one check. A threshold
   is compared at the same six decimals, so there the two give one verdict;
@@ -2967,8 +2971,14 @@ execute(
 `JudgedUnder` holds what a resume compares, under the same names: `tenant`,
 `environment`, `suite`, `config_hash`, `cases_digest`, `artifacts`, `pinned`,
 `target_config`, `judge_config`, `record_responses`, `git_commit` and
-`digline_version`. It is the same value for every case of a run, it holds nothing
-of a case, and `dataclasses.asdict` gives what JSON can write.
+`digline_version`. It is the same value for every case of a run, and
+`dataclasses.asdict` gives what JSON can write.
+
+**Keep it only where the cases may be.** It holds no case's text, but
+`cases_digest` is computed from the cases, and whoever has it can check a guess:
+where a case is short, the right guess is confirmed. It is not a secret, and it is
+not a value to publish either: leave it out of a log, a metric or a message that
+goes where the cases may not.
 
 Before the first call, `execute()` raises a `ValueError` when `done` is not empty
 and `judged_under` is missing, or differs from what this run is. The sentence
@@ -3213,7 +3223,9 @@ from digline.store import FileResultStore, migrate_suite
 
 store = FileResultStore(Path("."))
 planned = migrate_suite(store, "acme", "support", dry_run=True)
-if planned.ok:
+if planned.absent:
+    print("nothing is stored under those two names")
+elif planned.ok:
     migrate_suite(store, "acme", "support")
 ```
 
@@ -3232,13 +3244,19 @@ It returns a **`MigrationReport`**:
 - `already_current`: how many needed nothing.
 - `refused`: for each document that could not be moved, its path and the reason.
   It is left as it was, and the others are moved anyway.
-- `ok`: true when `refused` is empty.
+- `absent`: true when no document is stored for this tenant and this suite.
+- `ok`: true when `refused` is empty and `absent` is false.
 
 With `dry_run=True` the report is the same and nothing is written.
 
-**A name nothing is stored under returns an empty report, with `ok` true.** A
-mistyped name gets the same answer, so read the counts and not `ok` alone. A name
-that is not one safe path segment, and a link that leads out of the store, raise
+**A name nothing is stored under is not a migration that went well.** `absent`
+is true and `ok` is false, for a mistyped name as for a suite never run in this
+store. Where every document was already current, `ok` is true and
+`already_current` counts them. `digline migrate` prints *no document is stored for
+suite 'support' in tenant 'acme': nothing was migrated* and exits `0`, because a
+suite never run has nothing to bring up to date.
+
+A name that is not one safe path segment, and a link that leads out of the store, raise
 `PathRefusedError`, which is in `REFUSALS`, before any document is read. A file
 the system does not let digline read or write raises the `OSError`: what was moved
 before it stays moved, and calling again carries on from there.

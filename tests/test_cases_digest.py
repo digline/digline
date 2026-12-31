@@ -275,6 +275,33 @@ def test_the_order_of_a_set_and_of_a_mapping_is_not_part_of_it() -> None:
     assert of({"a": 1, "b": 2}) == of({"b": 2, "a": 1})
 
 
+def test_what_sits_beside_the_contents_is_not_in_it_declared_and_not_closed() -> None:
+    """An attribute that is no field, and one on a list of the suite's own. A
+    refusal would take the first class below with it, which computes its pattern
+    from its field and resumes well. (ADR 0017 §6.1)"""
+
+    @dataclass
+    class Compiled:
+        pattern: str
+
+        def __post_init__(self) -> None:
+            self.compiled = re.compile(self.pattern)
+
+    class Items(list[int]):
+        unit = "g"
+
+    grams, pounds = Items([1, 2]), Items([1, 2])
+    pounds.unit = "lb"
+    assert of(grams) == of(pounds)
+    moved = Compiled("a+")
+    moved.compiled = re.compile("b+")
+    assert of(Compiled("a+")) == of(moved)
+    for value in (grams, moved):
+        assert untellable([Case(id="c", vars={"v": value})]) is None
+    # The way out the page names: a field is compared.
+    assert of(Compiled("a+")) != of(Compiled("b+"))
+
+
 def test_where_a_value_sits_is_part_of_it() -> None:
     """JSON says the same of both, `null` where the value is not text."""
     one, none = Decimal("1"), None
