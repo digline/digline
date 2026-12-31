@@ -16,8 +16,8 @@ Built on a JDK 21 against **Spring Boot 4.2** and **Quarkus 4.0.x**.
 `check_quarkus.py`: with a fake key, against a fake Chat Completions server on
 127.0.0.1, it asks `/evaluate` one question and checks the answer's `data`,
 `usage` and `config`, and which OpenAI API the extension calls. `app-spring`
-has no such check: its boot-and-answer half was verified by hand, on Spring
-Boot 4.1.x. To run the Quarkus check yourself:
+has no such check: its boot-and-answer half was verified by hand on 2026-12-31,
+on Spring Boot 4.2, with a fake key and a fake OpenAI on 127.0.0.1. To run the Quarkus check yourself:
 
 ```sh
 mvn -B -f app-quarkus/pom.xml package -DskipTests
