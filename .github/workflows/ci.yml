@@ -372,7 +372,7 @@ jobs:
           tests/test_docs_pages.py::test_every_docs_page_is_in_the_site_nav
           tests/test_adr.py::test_every_adr_has_a_page_in_the_site_nav
           tests/test_examples.py::test_every_example_has_a_page_in_the_site_nav
-          tests/test_site_docs.py::test_the_paths_are_the_ones_sync_docs_copies
+          tests/test_site_docs.py::test_the_paths_are_the_ones_the_site_reads
 
       # The negative half, on this build rather than in a selftest. A gate that
       # cannot fail has verified nothing, and this one's entire value is that it

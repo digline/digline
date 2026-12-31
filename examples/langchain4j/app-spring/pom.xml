@@ -20,24 +20,13 @@
   <properties>
     <java.version>21</java.version>
     <langchain4j.version>1.25.0</langchain4j.version>
-    <!-- Ahead of what this Spring Boot manages. Three advisories against
-         Tomcat 11.0.24 are fixed in 11.0.25, and a demo that ships known-
-         vulnerable transitives is a demo teaching the wrong thing. Dependabot
-         watches this property like any other; it goes away when Spring Boot's
-         own managed version passes it. -->
-    <tomcat.version>11.0.25</tomcat.version>
-    <!-- The same, for both jackson-databind lines this Spring Boot pulls in.
-         Three advisories published 2026-09-28 (GHSA-q4xh-88c3-wmh7,
-         GHSA-wjgm-6hv5-3cvf, GHSA-gx83-3vf8-gh7j) are fixed in 2.21.6 and
-         3.1.6; Spring Boot 4.1.1 manages 2.21.5 and 3.1.5. GitHub's dependency
-         graph reads only this pom's direct dependencies, so it never saw
-         them: they reached this repository through Scorecard alone.
-         Raised again for two more, published 2026-09-30 (GHSA-cxp5-3px4-pw24,
-         GHSA-wv8q-qhhj-9h54) and fixed in 2.21.7 and 3.1.7. The same route:
-         Scorecard listed them within the hour, and Dependabot raised nothing,
-         because the graph still holds no jackson-databind for this pom. -->
-    <jackson-2-bom.version>2.21.7</jackson-2-bom.version>
-    <jackson-bom.version>3.1.7</jackson-bom.version>
+    <!-- No version of Tomcat or of jackson-databind here: this Spring Boot
+         manages releases past the ones that fix every advisory these
+         properties were raised for, and a property left behind holds the
+         managed version back. One comes back, with the advisory that asks for
+         it, when a fix is out before a Spring Boot that manages it. GitHub's
+         dependency graph reads only this pom's direct dependencies, so
+         Dependabot does not raise one of these. -->
   </properties>
 
   <dependencies>

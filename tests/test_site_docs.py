@@ -1,15 +1,16 @@
 """The dispatch that tells digline.dev digline's documentation moved. (#521)
 
 `.github/workflows/site-docs.yml` runs on a push to `main`, asks
-`.github/site_reads.py` whether the push touched anything the site copies out
+`.github/site_reads.py` whether the push touched anything the site reads out
 of this repository, and if it did posts a `digline-docs` dispatch to
 digline.dev, whose `docs.yml` builds from the tip of `main` and deploys.
 
 Pinned here:
-- **what the site reads**, held to `tools/sync-docs.sh` in the site's own
-  checkout where this machine has one, and skipped where it has none, like the
-  other tests of the site;
-- **what counts as touched**: each of the five paths, nothing else, and a push
+- **what the site reads**, held to `tools/sync-docs.sh`, which copies, and
+  `tools/check-advisories.py`, which reads, in the site's own checkout where
+  this machine has one, and skipped where it has none, like the other tests of
+  the site;
+- **what counts as touched**: each of the six paths, nothing else, and a push
   with no base to compare with counts as touched;
 - **the workflow's shape**: a push to `main` and nothing else, never a queue
   entry, a concurrency that does not cancel, the token read on the step, and a
@@ -60,17 +61,28 @@ def _copied_by_sync_docs(script: str) -> set[str]:
     }
 
 
-def test_the_paths_are_the_ones_sync_docs_copies() -> None:
-    """The list this repository dispatches on is the list the site copies.
-    A path the site reads and this list misses is a change that does not reach
-    the site, which is #521 again."""
-    config = require_site_config()
-    script = (config.parent / "tools" / "sync-docs.sh").read_text(encoding="utf-8")
-    copied = _copied_by_sync_docs(script)
+def _read_by_check_advisories(script: str) -> set[str]:
+    """The paths `check-advisories.py` opens in the digline checkout, its first
+    argument: `os.path.join(argv[0], "<path>")`."""
+    return set(re.findall(r'os\.path\.join\(argv\[0\], "([^"]+)"\)', script))
+
+
+def test_the_paths_are_the_ones_the_site_reads() -> None:
+    """The list this repository dispatches on is the list the site reads: what
+    `sync-docs.sh` copies and what `check-advisories.py` opens. A path the site
+    reads and this list misses is a change that does not reach the site, which
+    is #521 again."""
+    tools = require_site_config().parent / "tools"
+    copied = _copied_by_sync_docs((tools / "sync-docs.sh").read_text(encoding="utf-8"))
     assert copied, "nothing read out of sync-docs.sh: the reader is broken"
-    assert {p.rstrip("/") for p in SITE_READS} == copied, (
-        f"site_reads.py dispatches on {sorted(SITE_READS)} and the site's "
-        f"sync-docs.sh copies {sorted(copied)}"
+    opened = _read_by_check_advisories(
+        (tools / "check-advisories.py").read_text(encoding="utf-8")
+    )
+    assert opened, "nothing read out of check-advisories.py: the reader is broken"
+    assert {p.rstrip("/") for p in SITE_READS} == copied | opened, (
+        f"site_reads.py dispatches on {sorted(SITE_READS)}, and the site's "
+        f"sync-docs.sh copies {sorted(copied)} and check-advisories.py reads "
+        f"{sorted(opened)}"
     )
 
 
@@ -89,6 +101,14 @@ def test_the_reader_of_sync_docs_reads_each_form() -> None:
     }
 
 
+def test_the_reader_of_check_advisories_reads_the_checkout_and_not_the_page() -> None:
+    script = (
+        '    source = os.path.join(argv[0], "SECURITY.md")\n'
+        '    page = os.path.join(here, "pages", "product", "security.md")\n'
+    )
+    assert _read_by_check_advisories(script) == {"SECURITY.md"}
+
+
 # --- what counts as touched -----------------------------------------------
 
 
@@ -101,6 +121,7 @@ def test_the_reader_of_sync_docs_reads_each_form() -> None:
         "ROADMAP.md",
         "docker/README.md",
         "examples/operator/README.md",
+        "SECURITY.md",
     ],
 )
 def test_a_path_the_site_reads_is_touched(path: str) -> None:

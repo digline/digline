@@ -1,14 +1,15 @@
 """Whether a push touched anything digline.dev reads out of this repository.
 
 digline.dev builds its documentation from the tip of this repository's `main`,
-and `tools/sync-docs.sh` over there copies five things out of it. A change to
-any of them reaches the site only when the site rebuilds, and until #521
-nothing told it to: `.github/workflows/site-docs.yml` now does, after each
-push to `main` that touched one of them.
+and `tools/sync-docs.sh` over there copies five things out of it. A sixth is
+read and not copied: `tools/check-advisories.py` holds the site's security page
+to `SECURITY.md`. A change to any of them reaches the site only when the site
+rebuilds, and until #521 nothing told it to: `.github/workflows/site-docs.yml`
+now does, after each push to `main` that touched one of them.
 
 `SITE_READS` is that list, and `tests/test_site_docs.py` holds it equal to what
-`sync-docs.sh` copies, read from the site's own checkout where this machine
-has one. What the site reads at a release tag rather than at `main` — rule 1
+those two scripts read, from the site's own checkout where this machine has
+one. What the site reads at a release tag rather than at `main` — rule 1
 of `AGENTS.md`, the facts of `examples/operator/` — is not here: a push to
 `main` does not move it.
 
@@ -28,13 +29,16 @@ import sys
 from collections.abc import Iterable
 
 #: What `sync-docs.sh` copies, as it names each: a directory with a slash, a
-#: file by its path, and the examples' READMEs by their glob.
+#: file by its path, and the examples' READMEs by their glob. And `SECURITY.md`,
+#: which `check-advisories.py` reads: without it, an advisory named here is one
+#: the site's page misses until something else rebuilds it.
 SITE_READS = (
     "docs/",
     "CHANGELOG.md",
     "ROADMAP.md",
     "docker/README.md",
     "examples/*/README.md",
+    "SECURITY.md",
 )
 
 
