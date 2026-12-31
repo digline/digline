@@ -216,7 +216,11 @@ followed a link standing in place of a file, some of them present since 1.1.0,
 and five errors in how a journal and a proposal are read, all corrected in
 1.11.0. The writes that followed a link are
 [GHSA-x4wm-c7hq-9f42](https://github.com/digline/digline/security/advisories/GHSA-x4wm-c7hq-9f42)
-(low). A pass
+(low). It ran on 1.12.0 before its tag, over the surfaces added since 1.11.0, the
+evidence a program hands back with kept results and the function that migrates a
+suite first, and found nothing that crosses the perimeter, so no advisory. What it
+found was corrected before the tag: a document that nests its values too deep
+stopped a migration, and stopped a run with an internal error. A pass
 that found something is in the changelog, beside the fix it led to. One that
 found nothing often left no line there, and its report is kept in the
 maintainers' notes, which are not public. The pass
