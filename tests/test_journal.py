@@ -29,7 +29,7 @@ from digline.core import (
     Run,
 )
 from digline.core.run import SCHEMA_VERSION, run_to_dict
-from digline.host import measure, prepare
+from digline.host import measure, prepare, unfinished_runs
 from digline.host.measure import Prepared
 from digline.run import Case, Response, Suite, execute, planned_calls
 from digline.store import (
@@ -1303,3 +1303,51 @@ def test_metadata_that_is_not_an_object_refuses_the_leg(
     leg.write_text("\n".join([json.dumps(header), *rest]) + "\n", encoding="utf-8")
     (pending,) = FileResultStore(tmp_path).pending(TENANT, SUITE)
     assert "malformed at line 1" in pending.refusal
+
+
+# -- a journal of another format --------------------------------------------- #
+
+
+def _rewritten(root: Path, key: str, **header: object) -> Path:
+    (leg,) = legs(root, key)
+    first, *rest = leg.read_text(encoding="utf-8").splitlines()
+    held = {**json.loads(first), **header}
+    leg.write_text("\n".join([json.dumps(held), *rest]) + "\n", encoding="utf-8")
+    return leg
+
+
+@pytest.mark.parametrize("version", [4, JOURNAL_VERSION + 1])
+def test_a_journal_of_another_format_still_says_when_it_started(
+    tmp_path: Path, version: int
+) -> None:
+    key = killed(tmp_path, a_suite(), Counting(die_at=2))
+    _rewritten(tmp_path, key, journal_version=version, digline_version="1.10.0")
+    store = FileResultStore(tmp_path)
+    (row,) = unfinished_runs(store, TENANT, SUITE)
+    assert f"journal format {version}" in row.refusal
+    assert (row.key, row.created_at) == (key, CREATED)
+    # What such a journal does not say, it still does not.
+    assert row.series is None and row.usage is None
+    (pending,) = store.pending(TENANT, SUITE)
+    assert pending.header is None and pending.created_at == CREATED
+
+
+def test_a_start_that_is_not_a_time_is_not_said(tmp_path: Path) -> None:
+    key = killed(tmp_path, a_suite(), Counting(die_at=2))
+    _rewritten(tmp_path, key, journal_version=4, created_at="<b>yesterday</b>")
+    (row,) = unfinished_runs(FileResultStore(tmp_path), TENANT, SUITE)
+    assert row.refusal and row.created_at is None
+
+
+def test_a_journal_that_is_readable_says_the_first_leg_s_start(
+    tmp_path: Path,
+) -> None:
+    key = killed(tmp_path, a_suite(), Counting(die_at=2))
+    assert _leg(tmp_path, Counting(die_at=2), LATER, {}) is None
+    (row,) = unfinished_runs(FileResultStore(tmp_path), TENANT, SUITE)
+    assert (row.legs, row.created_at, row.refusal) == (2, CREATED, "")
+    # Damaged in its second leg, it is refused and the first one still said it.
+    second = legs(tmp_path, key)[1]
+    second.write_text("not a record\n{}\n", encoding="utf-8")
+    (row,) = unfinished_runs(FileResultStore(tmp_path), TENANT, SUITE)
+    assert row.refusal and row.created_at == CREATED

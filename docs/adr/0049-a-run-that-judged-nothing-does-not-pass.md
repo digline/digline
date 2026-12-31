@@ -329,6 +329,11 @@ judged nothing when none of the cases that count was judged*.
   case had a check. That is the direction of the definition above, corrected
   2026-12-07: such a case is judged, with an empty outcome, and is not one
   that could not be judged.
+  *Annotated 2026-12-31:* and once more, for a case whose every check did not
+  apply ([ADR 0092](0092-not-applicable-a-third-outcome.md) §1). It is judged
+  too, and the refusal named it *(could not be judged)*, with the remedy for
+  one. It now names it *(no check applied)*, and where that is every case that
+  counts, it says that no check applied.
 - **On the wire, a bump.** `nothing_judged` keeps its key and its type and
   changes what it means, so `OUTPUT_VERSION` moves to `7` by the rule beside
   `_BASE` in `src/digline/wire/contract.py`. ADR 0012 §3's amendment of the

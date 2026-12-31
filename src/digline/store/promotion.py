@@ -261,6 +261,7 @@ def refusals_for(
         states: list[str] = []
         unjudgeable = False
         asked_nothing = 0
+        inapplicable = 0
         for case_id in sorted(cases_that_count(run, declared)):
             case = carried.get(case_id)
             if case is None:
@@ -273,6 +274,11 @@ def refusals_for(
                 # (ADR 0049 §3, as amended and corrected 2026-12-07)
                 asked_nothing += 1
                 states.append(f"{case_id} (asked no check)")
+            elif case_judged(case):
+                # Judged too: every check read the answer and found nothing its
+                # rule is about. (ADR 0092 §1, §5)
+                inapplicable += 1
+                states.append(f"{case_id} (no check applied)")
             else:
                 unjudgeable = True
                 states.append(f"{case_id} (could not be judged)")
@@ -291,6 +297,14 @@ def refusals_for(
                 "key of `expect` is asked only of a case that declares the "
                 "key. Run the suite with at least one of its cases asked a "
                 "check"
+            )
+        elif states and inapplicable == len(states):
+            said = (
+                f"no check of run {key} applied to any of the {len(states)} "
+                f"case(s) its suite measures: {', '.join(states)}. Each check read "
+                "its answer and found nothing its rule is about, so there is no "
+                "pass and no fail to compare a later run with. Run the suite with "
+                "at least one case a check applies to"
             )
         else:
             said = (

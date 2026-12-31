@@ -717,9 +717,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     # stdout stays the key, which the action reads. `recorded` is said for
     # every run written and only then, so a refusal before the write says
     # neither line. `next` uses what this run produced, so a run that judged
-    # nothing has none. It names `compare` whenever a baseline file stands,
-    # without judging it: whether the file is a usable reference is
-    # `compare`'s to say. (B0)
+    # nothing has none. It names `compare` whenever a baseline file stands, one
+    # accepted at another schema included, which `compare` refuses. (B0)
     shown = _as_typed(store.run_path(measured.ref), args.root)
     say(f"digline: recorded {shown}", err=True)
     if not judged_nothing and measured.baseline_found is not None:
@@ -768,10 +767,10 @@ def _run_check(
     and stopped before the first call. (#1174)
 
     The two refusals `run` gives after this point and before its first call
-    are asked here of the functions `run` asks: a baseline at a schema this
-    digline cannot read, which `measure` refuses before it opens the journal,
-    and a ceiling nothing can stay under, which `execute` refuses. Each one
-    exits 64 with the sentence `run` gives, through `main`.
+    are asked here of the functions `run` asks: a baseline that cannot be read
+    or is at a schema this digline does not read, which `measure` refuses
+    before it opens the journal, and a ceiling nothing can stay under, which
+    `execute` refuses. Each one exits 64 with the sentence `run` gives, through `main`.
 
     **Not asked: the target's `preflight` and each judge's.** They are the
     plugin's code, and what they do is theirs: the HTTP target sends a request

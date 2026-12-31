@@ -36,9 +36,20 @@ notes under them are this file, verbatim.
   too. It is now refused as damaged, `DocumentRefusedError.declared_schema` is
   `None`, and a listing counts it as unreadable and no longer as skipped for its
   schema.
+- **`digline promote` said a case could not be judged where its checks did not
+  apply**, and told its reader to fix the case. It now says that no check applied.
+  What it refuses has not moved.
+- **`digline run` spent against a reference it could not read.** A reference that
+  is not JSON, declares no schema, or names another tenant or suite was found by
+  `compare`, after the calls were paid for. `run`, `run --check` and `rejudge` now
+  refuse before the first call, with exit `64`, name the file and say what to do.
 
 ### Added
 
+- **`RunKeys.advice()`** says what to do about the runs `run_keys` skipped for
+  their schema: migrate the store, or upgrade digline.
+- **`Unfinished.created_at`** is said for a journal of another format too, one
+  1.10 wrote among them. `Pending.created_at` carries it.
 - **`JudgedUnder`** in `digline.core`: what a run's results were judged under, the
   facts a resume compares. `on_case` receives it as `CaseProgress.judged_under`, and
   `execute()` takes it back as `judged_under`
@@ -46,6 +57,10 @@ notes under them are this file, verbatim.
 
 ### Upgrading from 1.11
 
+- **`digline run` and `digline rejudge` stop, with exit `64`, where the reference
+  is damaged or is another suite's.** They made the run before, and `compare`
+  refused it. Put the file back as your repository has it, or move it away to run
+  with no reference.
 - **A program that hands results back to `execute(done=...)` has to pass
   `judged_under` too.** Keep `CaseProgress.judged_under`, which `on_case`
   receives, beside each result, and pass it with `done`. `execute()` then keeps a

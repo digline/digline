@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 from time import perf_counter
-from typing import Literal, Protocol
+from typing import Literal, Protocol, cast
 
 from digline import __version__
 from digline.core import (
@@ -28,6 +28,7 @@ from digline.core import (
     SystemConfig,
 )
 from digline.core.ratio import ratio_as_written
+from digline.core.refused import Written
 from digline.core.run import (
     SCHEMA_VERSION,
     EarlierLegs,
@@ -329,23 +330,33 @@ def _seed(holder: object, observed: SystemConfig) -> None:
         holder.observed.resume(observed.values)
 
 
+def _not_to_compare(exc: Exception) -> object:
+    """What the read of a reference said, and what to do before a run is made
+    against it. A quoted message stays quoted. (ADR 0043 §2)"""
+    said = cast(object, exc.args[0]) if exc.args else ""
+    after = (
+        ". Nothing was called: a run now would be paid for and could not be "
+        "compared. Put the reference back as your repository has it, or move "
+        "that file away to run with no reference"
+    )
+    return said.around("", after) if isinstance(said, Written) else f"{said}{after}"
+
+
 def refuse_unreadable_baseline(
     store: ResultStore, suite: Suite, *, accepting_schema: int | None = None
 ) -> bool:
     """Refuse to spend where the comparison the spending is for cannot be read.
 
-    A baseline at a schema this digline does not read makes every `compare`
-    of this suite exit 64, so a run made now is paid for and cannot be
-    compared. `run` and `rejudge` call this before their first call to a
-    target or a judge, and `pytest-digline` before `--digline-run`. (#621)
+    A baseline `read_baseline` refuses makes every `compare` of this suite exit
+    64, so a run made now is paid for and cannot be compared. `run` and
+    `rejudge` call this before their first call to a target or a judge, `run
+    --check` where it would have, and `pytest-digline` before `--digline-run`.
+    (#621)
 
-    **Only the schema is read here, and that is a choice.** `read_baseline`
-    also refuses a file that is not JSON, a baseline of another tenant or suite
-    and a projection nobody promoted. Those stay with `compare`: anticipating
-    them would make spending depend on the whole shape of the baseline, which
-    is `compare`'s work. The schema refusal is told apart by
-    `DocumentRefusedError.declared_schema`, since a broken file raises the
-    same class.
+    **Whatever the read refuses is refused here**, with the type it raised: a
+    file that is not JSON or declares no schema, a baseline of another tenant or
+    suite, a projection nobody promoted. Until 1.12 only the schema was, and the
+    rest was found by `compare`, after the calls were paid for.
 
     **No baseline is no refusal.** A first run has nothing to be compared with.
 
@@ -357,22 +368,21 @@ def refuse_unreadable_baseline(
     baseline declares, as `--accepting-pin` accepts exactly the paths a
     promotion implicates. Naming another schema, or one where nothing is
     unreadable, is refused: an acceptance of nothing is a mistake, not a no-op.
+    It accepts a schema and nothing else: there is no way past a damaged file
+    but putting it right or taking it away.
 
     **It returns whether a baseline file stands for this suite**, the answer
-    the read above already holds: `False` for none, `True` for a file, whether
-    it was read, refused here and accepted, or left to `compare`. Whether that
-    file is a usable reference is `compare`'s to say, by the same choice as
-    above. A caller that only wants the refusal ignores it.
+    the read above already holds: `False` for none, `True` for one that was read
+    or accepted. A caller that only wants the refusal ignores it.
     """
     try:
         found = store.read_baseline(suite.tenant, suite.name) is not None
     except DocumentRefusedError as exc:
-        # `None` for a broken file, which is left to `compare`. See above.
+        if exc.declared_schema is None:
+            raise DocumentRefusedError(_not_to_compare(exc), role=exc.role) from exc
         declared, unreadable, found = exc.declared_schema, exc, True
-    except (TenantMismatchError, SuiteMismatchError, NotAReferenceError):
-        # `compare`'s, by the same choice: the read raises them after the
-        # schema has already been read and found readable.
-        declared, unreadable, found = None, None, True
+    except (TenantMismatchError, SuiteMismatchError, NotAReferenceError) as exc:
+        raise type(exc)(_not_to_compare(exc)) from exc
     else:
         declared, unreadable = None, None
 

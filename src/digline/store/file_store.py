@@ -1620,8 +1620,10 @@ class FileResultStore:
         observed_target = SystemConfig()
         observed_judge = SystemConfig()
 
+        started: str | None = None
+
         def refused(reason: str) -> Pending:
-            return Pending(key=key, refusal=reason, legs=len(legs))
+            return Pending(key=key, created_at=started, refusal=reason, legs=len(legs))
 
         for leg, path in legs:
             try:
@@ -1665,6 +1667,10 @@ class FileResultStore:
                 try:
                     if kind == "header":
                         parsed = _header_from_dict(raw)
+                        # Before the format is asked about: every format has
+                        # recorded it, under this name and in this form.
+                        if started is None:
+                            started = parsed.created_at
                         if parsed.journal_version != JOURNAL_VERSION:
                             # In the direction the format differs: a newer
                             # digline cannot finish an older journal, so
@@ -1769,6 +1775,7 @@ class FileResultStore:
         return Pending(
             key=key,
             header=header,
+            created_at=started,
             legs=len(legs),
             spent=spent,
             done=done,

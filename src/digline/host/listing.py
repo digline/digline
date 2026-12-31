@@ -488,6 +488,13 @@ class RunKeys:
     unreadable_count: int
     misfiled: int
 
+    def advice(self) -> tuple[str, ...]:
+        """What to do about the runs `skipped` counts, in the direction the
+        versions say, as `SuiteRuns.advice` says it: `digline migrate` for one
+        below the schema this digline reads, a newer digline for one above.
+        Empty where nothing was skipped."""
+        return Listing(runs=(), skipped=self.skipped).advice()
+
 
 def run_keys(store: ResultStore, tenant: str, suite: str) -> RunKeys:
     """Every stored run of `suite` in `tenant` by key, without building one.

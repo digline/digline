@@ -178,6 +178,27 @@ def test_the_scan_s_exclusions_are_suite_runs_and_a_refused_read_is_not(
     assert next(k for k in keyed.keys if k.key == refused_key).day == "2026-01-02"
 
 
+def test_the_advice_is_the_lists_in_each_direction(runs: Path) -> None:
+    directory = runs / ".digline" / "acme" / "runs" / "listed"
+    first, second, _ = sorted(directory.glob("*.json"))
+    store = FileResultStore(runs)
+    assert run_keys(store, "acme", "listed").advice() == ()
+
+    def declare(path: Path, schema: int) -> tuple[str, ...]:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["schema_version"] = schema
+        path.write_text(json.dumps(document), encoding="utf-8")
+        found = run_keys(store, "acme", "listed").advice()
+        assert found == suite_runs(store, "acme", "listed", mint=None).advice()
+        return found
+
+    (older,) = declare(first, SCHEMA_VERSION - 1)
+    assert "digline migrate" in older
+    (newer,) = declare(first, SCHEMA_VERSION + 1)
+    assert "upgrade digline" in newer and "migrate" not in newer
+    assert declare(second, SCHEMA_VERSION - 1) == (older, newer)
+
+
 # -- record_status ------------------------------------------------------------ #
 
 

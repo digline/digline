@@ -73,7 +73,10 @@ def verdict(
     threshold: float = 1.0,
 ) -> Verdict:
     return Verdict(
-        score=Score(name=name, score=score if status != "error" else None),
+        score=Score(
+            name=name,
+            score=None if status in ("error", "not_applicable") else score,
+        ),
         threshold=threshold,
         tolerance=0.0,
         status=status,  # type: ignore[arg-type]
@@ -392,6 +395,40 @@ def test_a_case_asked_no_check_beside_an_errored_one_keeps_both_states() -> None
     assert "s1 (asked no check)" in text
     assert "s2 (could not be judged)" in text
     assert "no case had a check" not in text
+
+
+def test_a_run_no_check_applied_to_is_refused_for_that() -> None:
+    """Each check read its answer and found nothing its rule is about, so no
+    case could not be judged and there is none to fix. (ADR 0092 §1, §5)"""
+    declared = Declared(subject=frozenset({"s1", "s2"}), watching=frozenset())
+    document = run(subject("s1", "not_applicable"), subject("s2", "not_applicable"))
+    first, *_ = refusals_for(document, CFG, declared=declared)
+    assert isinstance(first, NothingJudgedError)
+    text = str(first)
+    assert "s1 (no check applied)" in text and "s2 (no check applied)" in text
+    assert text.startswith("no check of run ")
+    assert "at least one case a check applies to" in text
+    assert "could not be judged" not in text and "judged none" not in text
+    assert "fix the case" not in text
+
+
+def test_a_case_no_check_applied_to_keeps_its_words_beside_another() -> None:
+    declared = Declared(subject=frozenset({"s1", "s2", "s3"}), watching=frozenset())
+    document = run(
+        subject("s1", "not_applicable"), subject("s2", "error"), CaseResult("s3", ())
+    )
+    first, *_ = refusals_for(document, CFG, declared=declared)
+    text = str(first)
+    assert "s1 (no check applied)" in text
+    assert "s2 (could not be judged)" in text
+    assert "s3 (asked no check)" in text
+    assert "judged none of the 3" in text
+    # A check that applied to nothing beside one that erred: the case erred.
+    mixed = CaseResult("s1", (verdict("not_applicable"), verdict("error")))
+    first, *_ = refusals_for(
+        run(mixed), CFG, declared=Declared(frozenset({"s1"}), frozenset())
+    )
+    assert "s1 (could not be judged)" in str(first)
 
 
 def test_a_run_with_one_judged_subject_case_is_not_refused() -> None:

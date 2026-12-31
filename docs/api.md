@@ -3011,18 +3011,21 @@ carries is in [`digline record`](record.md#steps-live).
 
 `measure()` also takes `accepting_baseline_schema`, and it is `None` by
 default, which is the case the example shows. With the default, before anything
-is called, a run is refused when the suite's baseline is at a schema this
-digline cannot read: a run made against it would be paid for and could not be
-compared. The refusal is `DocumentRefusedError`, which `REFUSALS` catches; its
+is called, a run is refused when the suite's baseline cannot be read: a run made
+against it would be paid for and could not be compared. **At a schema this
+digline does not read**, it can be accepted. The refusal is `DocumentRefusedError`, which `REFUSALS` catches; its
 `declared_schema` is the schema the baseline declares, and its sentence names
 it, with `digline migrate` for an older baseline and a newer digline for a
-newer one. A baseline that is not JSON, or that belongs to another tenant or
-suite, is left to `compare`, and no baseline is no refusal. To run anyway, pass
-that schema in `accepting_baseline_schema`, exactly; on the command line that is
-`--accepting-baseline-schema N`, on `run` and on `rejudge`.
+newer one. To run anyway, pass that schema in `accepting_baseline_schema`,
+exactly; on the command line that is `--accepting-baseline-schema N`, on `run`
+and on `rejudge`. **A damaged file, or another suite's**, is refused and nothing
+accepts it: one that is not JSON, one that declares no schema, one that names
+another tenant or suite. The sentence names the file and says to put it back as
+the repository has it, or to move it away to run with no reference. `digline run
+--check` says the same, and no baseline is no refusal.
 `refuse_unreadable_baseline(store, suite, accepting_schema=None)` is the same
 check on its own, for a script that writes runs without `measure()` (#621).
-It returns whether a baseline file stands for the suite, readable or not, and
+It returns whether a baseline file stands for the suite, and
 `measure()` keeps that answer in `Measured.baseline_found`.
 
 The reasoning in full is
@@ -4047,9 +4050,10 @@ for row in unfinished_runs(FileResultStore(project_root), "acme", "support"):
 - **`usage`** is what the cases journalled cost, a `RunUsage`: the target's
   calls and the judges'. A case that was interrupted is on no record, so it is
   at least what the run spent.
-- **`refusal`** is set for a journal this digline cannot read. Its
-  `created_at` is then `None`, and it is still named, because it holds paid
-  work.
+- **`refusal`** is set for a journal this digline cannot read, and the run is
+  still named, because it holds paid work. `created_at` is said there too where
+  the first leg's header could be read, as in a journal 1.10 wrote, and is `None`
+  where it could not. `series` and `usage` are then `None`.
 
 **What `process` means.** One of four words, and only the first two are an
 answer:
@@ -4121,17 +4125,9 @@ for listed in run_keys(FileResultStore(project_root), "acme", "support").keys:
 **What to do about `skipped`** depends on the direction: a version below the one
 this digline writes is a store to
 [migrate](#bringing-a-store-to-the-current-schema-from-a-program-that-imports-no-suite),
-and one above it asks for a newer digline. The store says which, in the sentences
-`digline runs` prints:
-
-```python
-from digline.store import Listing
-
-for sentence in Listing(runs=(), skipped=found.skipped).advice():
-    print(sentence)
-```
-
-Here `found` is what `run_keys` returned.
+and one above it asks for a newer digline. **`RunKeys.advice()`** says which, in
+the sentences `digline list` prints, and is empty where nothing was skipped. It is
+what `SuiteRuns.advice()` says of the same counts.
 
 It costs the store's scan: each file is opened for its schema, its
 `created_at` and its `config_hash`, and no `Run` is built.

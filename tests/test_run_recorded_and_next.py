@@ -407,14 +407,17 @@ def test_a_suite_path_with_a_space_is_quoted_so_it_pastes(tmp_path: Path) -> Non
 
 
 def test_a_reference_compare_would_refuse_still_names_compare(tmp_path: Path) -> None:
-    """A file there is enough: whether it is a usable reference is `compare`'s
-    to say, and `run` judges nothing about it."""
+    """A file there is enough, where the run was made against it: one at another
+    schema, accepted by its number."""
     root = repo(tmp_path)
     assert cli(root, "run", "--suite", "suite.py").returncode == EXIT_OK
     promote(root)
     (baseline,) = (root / ".digline").glob("*/baselines/hello.json")
-    baseline.write_text("not json", encoding="utf-8")
-    ran = cli(root, "run", "--suite", "suite.py")
+    document = json.loads(baseline.read_text(encoding="utf-8"))
+    document["schema_version"] = SCHEMA_VERSION + 1
+    baseline.write_text(json.dumps(document), encoding="utf-8")
+    accepted = ("--accepting-baseline-schema", str(SCHEMA_VERSION + 1))
+    ran = cli(root, "run", "--suite", "suite.py", *accepted)
     assert ran.returncode == EXIT_OK, ran.stderr
     assert steps(ran.stderr) == [
         f"digline: next: digline compare --suite suite.py --run latest{COMPARE_SAYS}"
