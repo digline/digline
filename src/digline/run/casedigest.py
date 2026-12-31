@@ -19,15 +19,57 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, is_dataclass
-from datetime import date, datetime, time, timezone, tzinfo
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal
+from enum import Enum
+from fractions import Fraction
+from ipaddress import (
+    IPv4Address,
+    IPv4Interface,
+    IPv4Network,
+    IPv6Address,
+    IPv6Interface,
+    IPv6Network,
+)
+from pathlib import (
+    PosixPath,
+    PurePath,
+    PurePosixPath,
+    PureWindowsPath,
+    WindowsPath,
+)
 from typing import Protocol, cast
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from digline.core.types import declared_fields
+
+#: The types whose text is their exact value, the same in every process. The
+#: type itself and never a subclass, which may hold more than its base writes.
+#: A path is its text: what the file holds is not in it.
+_ITS_TEXT: frozenset[type] = frozenset(
+    {
+        Decimal,
+        Fraction,
+        complex,
+        UUID,
+        PurePath,
+        PurePosixPath,
+        PureWindowsPath,
+        PosixPath,
+        WindowsPath,
+        IPv4Address,
+        IPv4Interface,
+        IPv4Network,
+        IPv6Address,
+        IPv6Interface,
+        IPv6Network,
+    }
+)
 
 
 class _Identified(Protocol):
@@ -54,8 +96,8 @@ class Untellable:
             f"case {self.case_id!r} holds a value of type {self.type_name} at "
             f"{self.at}, and nothing written about it tells it from another "
             f"{self.type_name}, so whether the case is still the one that was "
-            "judged cannot be known. Text, numbers, dates and Decimals can be told "
-            "apart"
+            "judged cannot be known. Put in its place what the checks read of it: "
+            "text, a number, a date, a path, or a dataclass of those"
         )
 
 
@@ -111,6 +153,12 @@ class _Writer:
     lost: tuple[str, str] | None = None
 
     def write(self, value: object, at: str) -> object:
+        # Before text and numbers, which a `StrEnum` and an `IntEnum` also are:
+        # a member is its class, its name and what it stands for.
+        if isinstance(value, Enum):
+            kind = type(value).__qualname__
+            stands_for = self._nested(cast(object, value.value), f"{at}.value")
+            return self._beside(at, "enum", [kind, value.name, stands_for])
         if value is None or isinstance(value, bool | int | str):
             return value
         if isinstance(value, float):
@@ -142,8 +190,16 @@ class _Writer:
                 name: self.write(held, f"{at}.{name}" if at else name)
                 for name, held in declared_fields(value).items()
             }
+        if type(value) is re.Pattern:
+            pattern = cast(re.Pattern[str] | re.Pattern[bytes], value)
+            said = self._nested(pattern.pattern, at)
+            return self._beside(at, "Pattern", [said, pattern.flags])
         exact = _exact(value)
         name = type(value).__name__
+        if exact is None and type(value) in (datetime, time):
+            # The moment can be written, and its zone is what cannot.
+            at = f"{at}, its time zone,"
+            name = type(cast(datetime | time, value).tzinfo).__name__
         if exact is None:
             if self.lost is None:
                 self.lost = (at, name)
@@ -187,10 +243,14 @@ def _exact(value: object) -> object | None:
     The type itself and never a subclass, which may hold more than its base
     writes: a timestamp with nanoseconds is a `datetime` too.
     """
-    if type(value) is Decimal:
+    if type(value) in _ITS_TEXT:
         return str(value)
     if type(value) is date:
         return value.isoformat()
+    if type(value) is timedelta:
+        return [value.days, value.seconds, value.microseconds]
+    if isinstance(value, tzinfo):
+        return _zone(value)
     if type(value) is datetime or type(value) is time:
         zone = _zone(value.tzinfo)
         return None if zone is None else [value.isoformat(), value.fold, zone]

@@ -2867,11 +2867,24 @@ first call of the new leg, when any of these has moved since the run started —
 
 Half a run under one prompt and half under another is not a run.
 
-**A resume is refused as well where a case holds a value nothing can write
-down**: a `Path`, a `UUID`, a `timedelta`, an object that is not a dataclass. Two
-of one type look the same, so whether the case changed cannot be known. Text,
-numbers, `date`, `datetime`, `time`, `Decimal`, bytes, sets, and dataclasses and
-collections of these are told apart.
+**A resume is refused as well where a case holds an object nothing can write
+down**: a function, a class, an instance of a class of your own that is not a
+dataclass. Two of one type look the same, so whether the case changed cannot be
+known. The refusal names the case, the field and the type, and the way out is to
+put there what the checks read of it. These are told apart, each by its type and
+its exact value:
+
+- text, numbers, `None`, `Decimal`, `Fraction`, `complex`, bytes;
+- `date`, `datetime`, `time`, `timedelta`, and a time zone that has a name;
+- a path, a `UUID`, an address, a network or an interface of `ipaddress`, a
+  compiled regular expression;
+- a member of an `Enum`, by its class, its name and what it stands for;
+- a dataclass, and a mapping, a set, a list or a tuple of any of these.
+
+**A path is its text.** What the file holds is not read: a question kept in a
+file and named by a path can change unseen. Declare the file in
+[`Suite.artifacts`](#suiteartifacts-the-files-that-are-the-thing-under-test), or
+read it into the case.
 
 **What no refusal sees**, declared and not closed:
 
@@ -2944,28 +2957,40 @@ execute(
 )
 ```
 
-`JudgedUnder` is four short texts: `config_hash`, `cases_digest`,
-`target_config` and `judge_config`. It is the same value for every case of a run,
-it holds nothing of a case, and `dataclasses.asdict` writes it.
+`JudgedUnder` holds what a resume compares, under the same names: `tenant`,
+`environment`, `suite`, `config_hash`, `cases_digest`, `artifacts`, `pinned`,
+`target_config`, `judge_config`, `record_responses`, `git_commit` and
+`digline_version`. It is the same value for every case of a run, it holds nothing
+of a case, and `dataclasses.asdict` gives what JSON can write.
 
 Before the first call, `execute()` raises a `ValueError` when `done` is not empty
-and `judged_under` is missing, or differs from this suite, this target and these
-judges. The sentence names the fields that moved and says to judge the cases
-again. It is asked for every result, an error included: a result is paired with
-a case by its id and with a check by its `identity`, and neither moves with a
-case's data, a threshold, `samples`, `min_agreement` or a model.
+and `judged_under` is missing, or differs from what this run is. The sentence
+names the fields that moved and says to judge the cases again. It is asked for
+every result, an error included: a result is paired with a case by its id and
+with a check by its `identity`, and neither moves with a case's data, a
+threshold, `samples`, `min_agreement`, a prompt or a model.
 
 **Take it from the run the results come from, never from the suite as it is
 now.** A value computed today matches today's suite whatever has changed, and
 keeps a verdict nobody measured. digline cannot tell the two apart. Results kept
-by a digline that handed out no evidence have none: judge them again.
+by a digline that handed out no evidence have none, and results judged by another
+version of digline are refused, as `--resume` refuses them: judge them again.
 
-**`execute()` compares less than `--resume` does.** It does not know the
-artifacts, the commit or the version of digline the results came from, nor
-whether they recorded their responses. **A prompt file edited between the two
-calls is not refused here**, and a resume refuses it: keep those facts beside the
-evidence, or use `prepare()` and `measure()`, which do. What no refusal sees is
-the same list as [above](#the-run-that-was-killed).
+**Two facts are yours to hand over, in both runs**, because `execute()` opens no
+file and reads no repository:
+
+- **the files under test.** Pass `artifacts=read_artifacts(...)`, and `pinned=`
+  where the suite pins one. Where the suite or its target declares files and
+  `artifacts` is not passed, a `done` that is not empty is refused;
+- **the commit.** Pass `git_commit=`. **Nothing tells you when it is missing**:
+  without it a change of the code around the suite, a check's own code included,
+  keeps the old result. If you cannot name a commit, drop the results you kept
+  whenever that code changes.
+
+A commit that ends in `-dirty` is one text however much the tree changed, here
+and in a resume. What no refusal sees is otherwise the same list as
+[above](#the-run-that-was-killed). `prepare()` and `measure()` do all of this for
+a program that keeps a journal, and take the same `artifacts` and `pinned`.
 ([ADR 0017](adr/0017-the-journal-and-the-resumed-run.md) §4.1)
 
 `measure()` also passes `around_target`, entered around each call of the

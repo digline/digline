@@ -29,28 +29,36 @@ notes under them are this file, verbatim.
 
 ### Added
 
-- **`JudgedUnder`** in `digline.core`: what a run's results were judged under, in
-  four short texts. `on_case` receives it as `CaseProgress.judged_under`, and
+- **`JudgedUnder`** in `digline.core`: what a run's results were judged under, the
+  facts a resume compares. `on_case` receives it as `CaseProgress.judged_under`, and
   `execute()` takes it back as `judged_under`
   ([ADR 0017](docs/adr/0017-the-journal-and-the-resumed-run.md) §4.1).
 
 ### Upgrading from 1.11
 
-- **`execute(done=...)` needs `judged_under`.** A program that hands results back
-  to `execute()` keeps `CaseProgress.judged_under`, which `on_case` receives, and
-  passes it beside `done`. Without it, or after a change to the cases, the
-  checks, or what the target or a judge declares, `execute()` raises a
-  `ValueError` before the first call. Results kept by an older digline carry no
-  evidence: judge them again. Take the value from the original run: one computed
-  from the suite as it is now always matches. What `execute()` does not compare,
-  a prompt file among it, is in [`docs/api.md`](docs/api.md), *Results kept by a
-  program*. `digline run --resume`, `prepare()` and `measure()` need nothing.
-- **`digline run --resume` refuses a suite whose cases hold a value it cannot
-  write down**: a `Path`, a `UUID`, a `timedelta`, an object of your own that is
-  not a dataclass. Two of one type cannot be told apart, so whether the case is
-  still the one that was judged cannot be known. The refusal names the case,
-  the place and the type. A run that is not resumed is unchanged. Give the case
-  text, numbers, dates or `Decimal`s and it resumes.
+- **A program that hands results back to `execute(done=...)` has to pass
+  `judged_under` too.** Keep `CaseProgress.judged_under`, which `on_case`
+  receives, beside each result, and pass it with `done`. `execute()` then keeps a
+  result only where `digline run --resume` would, and otherwise raises a
+  `ValueError` before the first call. That means the same tenant, environment and
+  suite, the same cases and checks, the same prompt and pinned files, the same
+  target and judges, the same commit, the same `record_responses` and the same
+  version of digline.
+  - Pass `artifacts=` and `git_commit=` in both runs. Missing files are refused
+    where the suite or its target declares some. A missing commit is not noticed.
+  - Take the value from the original run. One computed from the suite as it is
+    now always matches, and keeps a result nobody measured.
+  - Results kept by an older digline have no evidence: judge them again, once.
+- **A resume is refused where a case holds an object digline cannot write
+  down**, such as a function or an instance of a class of your own that is not a
+  dataclass. digline cannot tell whether such a case changed. The sentence names
+  the case, the field and the type: put there what the checks read of it, as text,
+  a number, a date, a path or a dataclass. A `UUID`, an `Enum`, bytes and the other
+  types listed in [`docs/api.md`](docs/api.md), *The run that was killed*, need
+  nothing. A run that is not resumed is unchanged.
+- **`measure()` finishes a run only with the `artifacts` and `pinned` that
+  `prepare()` was given.** Passed to one and not to the other, the run it wrote
+  did not name the files it was judged on. A new run is unchanged.
 
 ## 1.11.0 — 2026-12-21
 
