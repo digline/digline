@@ -31,6 +31,7 @@ from digline.store import (
     FileResultStore,
     RunRef,
     TenantMismatchError,
+    migrate_paths,
 )
 
 CREATED = "2026-01-01T12:30:45+00:00"
@@ -538,3 +539,49 @@ def test_a_broken_baseline_stays_apart_from_a_newer_one_and_from_a_run(
     assert refused.value.role == "baseline"
     assert refused.value.declared_schema is None
     assert f"the baseline at {baseline}" in str(refused.value)
+
+
+@pytest.mark.parametrize("whole", [False, True], ids=["empty", "all but the version"])
+def test_a_document_that_declares_no_schema_is_damaged_and_not_old(
+    tmp_path: Path, whole: bool
+) -> None:
+    """`{}` said `declared_schema` 0 and *run digline migrate*, which refuses
+    it: no step of the migration starts from a document with no version."""
+    store, run, baseline = _promoted(tmp_path)
+    document: dict[str, object] = {}
+    if whole:
+        document = json.loads(baseline.read_text(encoding="utf-8"))
+        del document["schema_version"]
+    baseline.write_text(json.dumps(document), encoding="utf-8")
+    run.write_text(json.dumps(document), encoding="utf-8")
+    ref = RunRef("acme", "test-suite", run.stem)
+    for read in (
+        lambda: store.read_baseline("acme", "test-suite"),
+        lambda: store.read_run(ref),
+    ):
+        with pytest.raises(DocumentRefusedError) as refused:
+            read()
+        assert refused.value.declared_schema is None
+        assert "declares no schema_version" in str(refused.value)
+        assert "digline migrate" not in str(refused.value)
+    # The listing counts it with the files nothing can place, and gives no
+    # advice that cannot be followed.
+    listing = store.scan_runs("acme", "test-suite")
+    assert listing.skipped == {} and listing.unreadable == (run.name,)
+    assert listing.advice() == ()
+    # And `migrate`, asked anyway, says the same thing of it.
+    report = migrate_paths((baseline,))
+    assert (
+        "'schema_version' itself, which this document does not"
+        in (report.refused[0][1])
+    )
+
+
+def test_a_document_that_declares_schema_zero_is_still_a_schema(
+    tmp_path: Path,
+) -> None:
+    store, _run, baseline = _promoted(tmp_path)
+    _restamp(baseline, 0)
+    with pytest.raises(DocumentRefusedError) as refused:
+        store.read_baseline("acme", "test-suite")
+    assert refused.value.declared_schema == 0

@@ -551,11 +551,18 @@ def measure(
     )
     if prepared.resume is not None:
         seed_observed(suite, target, prepared.resume)
+        # What the run was launched with stays the run's, and a value named
+        # again is the one named last.
+        run_metadata = {**prepared.resume.metadata, **(run_metadata or {})}
     # The journal names the series from the metadata the document will carry, so
     # what an unfinished run spent is in its series' sum whichever front end
     # launched it. (ADR 0085 §3, #1208)
     journal = store.open_journal(
-        replace(prepared.header, series=series_named(run_metadata or {}))
+        replace(
+            prepared.header,
+            series=series_named(run_metadata or {}),
+            metadata=dict(run_metadata or {}),
+        )
     )
     # What the results being reused were judged under: leg 1's header, which
     # `prepare()` compared with this suite's. Read there and not off the suite,

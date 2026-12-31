@@ -1232,3 +1232,71 @@ def test_the_command_refuses_it_as_it_refuses_every_journal_and_raises_nothing(
     assert f"is malformed at {where}" in refused.stderr, refused.stderr
     assert "Traceback" not in refused.stderr, refused.stderr
     assert journal.read_bytes() == kept
+
+
+# -- what the run was launched with ------------------------------------------ #
+
+
+def _leg(root: Path, target: Counting, now: str, meta: dict[str, object]) -> Any:
+    """One leg of a run launched with `meta`: the run, or `None` if killed."""
+    store = FileResultStore(root)
+    found = store.pending(TENANT, SUITE)
+    prepared = prepare(
+        a_suite(),
+        target,
+        now=now,
+        git_commit="deadbeef",
+        artifacts={},
+        resume=found[0] if found else None,
+    )
+    try:
+        return measure(
+            a_suite(),
+            target,
+            store=store,
+            prepared=prepared,
+            run_metadata=meta,
+            marker_root=None,
+        ).run
+    except SystemExit:
+        return None
+
+
+def test_a_resumed_run_keeps_what_it_was_launched_with(tmp_path: Path) -> None:
+    """A resume that names nothing kept the series and dropped the rest, so the
+    document no longer said which prompt version it measured."""
+    given: dict[str, object] = {"prompt": "v7", "series": "s1", "note": "a", "n": 0.5}
+    assert _leg(tmp_path, Counting(die_at=2), CREATED, given) is None
+    # Two resumes: what the third leg reads is the second leg's journal.
+    assert _leg(tmp_path, Counting(die_at=2), LATER, {"note": "b"}) is None
+    run = _leg(tmp_path, Counting(), LATER, {"reviewer": "c"})
+    assert run is not None
+    assert run.metadata == {**given, "note": "b", "reviewer": "c"}
+    # And what is stored is what a run never killed would have stored.
+    whole = _leg(tmp_path / "whole", Counting(), CREATED, dict(run.metadata))
+    store = FileResultStore(tmp_path)
+    (ref,) = store.scan_runs(TENANT, SUITE).runs
+    assert store.read_run(ref).metadata == whole.metadata
+
+
+def test_a_journal_that_records_no_metadata_is_still_finished(tmp_path: Path) -> None:
+    assert _leg(tmp_path, Counting(die_at=2), CREATED, {"prompt": "v7"}) is None
+    (pending,) = FileResultStore(tmp_path).pending(TENANT, SUITE)
+    (leg,) = legs(tmp_path, pending.key)
+    first, *rest = leg.read_text(encoding="utf-8").splitlines()
+    header = json.loads(first)
+    assert header.pop("metadata") == {"prompt": "v7"}
+    leg.write_text("\n".join([json.dumps(header), *rest]) + "\n", encoding="utf-8")
+    run = _leg(tmp_path, Counting(), LATER, {})
+    assert run is not None and run.metadata == {}
+
+
+def test_metadata_that_is_not_an_object_refuses_the_leg(tmp_path: Path) -> None:
+    assert _leg(tmp_path, Counting(die_at=2), CREATED, {"prompt": "v7"}) is None
+    (pending,) = FileResultStore(tmp_path).pending(TENANT, SUITE)
+    (leg,) = legs(tmp_path, pending.key)
+    first, *rest = leg.read_text(encoding="utf-8").splitlines()
+    header = {**json.loads(first), "metadata": ["prompt"]}
+    leg.write_text("\n".join([json.dumps(header), *rest]) + "\n", encoding="utf-8")
+    (pending,) = FileResultStore(tmp_path).pending(TENANT, SUITE)
+    assert "malformed at line 1" in pending.refusal
