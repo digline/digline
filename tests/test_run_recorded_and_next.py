@@ -406,19 +406,20 @@ def test_a_suite_path_with_a_space_is_quoted_so_it_pastes(tmp_path: Path) -> Non
         pasted(root, line)
 
 
-def test_a_reference_compare_would_refuse_still_names_compare(tmp_path: Path) -> None:
-    """A file there is enough: whether it is a usable reference is `compare`'s
-    to say, and `run` judges nothing about it."""
+def test_a_reference_that_cannot_be_read_leaves_no_run_and_no_next(
+    tmp_path: Path,
+) -> None:
+    """`run` refuses it before the first call, so there is no run to name a
+    next command for. It ran until 1.12, and named `compare`, which refused."""
     root = repo(tmp_path)
     assert cli(root, "run", "--suite", "suite.py").returncode == EXIT_OK
     promote(root)
     (baseline,) = (root / ".digline").glob("*/baselines/hello.json")
     baseline.write_text("not json", encoding="utf-8")
     ran = cli(root, "run", "--suite", "suite.py")
-    assert ran.returncode == EXIT_OK, ran.stderr
-    assert steps(ran.stderr) == [
-        f"digline: next: digline compare --suite suite.py --run latest{COMPARE_SAYS}"
-    ]
+    assert ran.returncode == EXIT_USAGE, ran.stderr
+    assert steps(ran.stderr) == []
+    assert "digline: recorded" not in ran.stderr
 
 
 # --------------------------------------------------------------------------- #

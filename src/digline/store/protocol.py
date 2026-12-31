@@ -1141,6 +1141,10 @@ class Pending:
 
     key: str
     header: JournalHeader | None = None
+    #: When the run started, as leg 1's header says it: set beside `refusal`
+    #: too, wherever that header could be read. A journal of another format is
+    #: refused and still says it.
+    created_at: str | None = None
     #: Why it cannot be resumed, or empty. Set for an unreadable journal, a
     #: corrupt one, and one written by a digline that knows a format this one
     #: does not.

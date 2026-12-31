@@ -36,8 +36,10 @@ class Unfinished:
     one that was killed. `process` is what this process can tell of it, read
     when the row is built, by the function the note of `digline run` reads.
 
-    `refusal` is set, and `created_at` is `None`, for a journal this digline
-    cannot read: it is named, never dropped, because it holds paid work.
+    `refusal` is set for a journal this digline cannot read: it is named, never
+    dropped, because it holds paid work. Its `created_at` is still said where
+    the first leg's header could be read, as in a journal of another format, and
+    is `None` where it could not.
     """
 
     key: str
@@ -63,7 +65,7 @@ def unfinished_of(item: Pending) -> Unfinished:
     read the same answer."""
     return Unfinished(
         key=item.key,
-        created_at=None if item.header is None else item.header.created_at,
+        created_at=item.created_at,
         cases_journalled=len(item.done),
         legs=item.legs,
         pid=item.pid,

@@ -10,12 +10,10 @@ call, and every refusal here asserts that no line was written. A test that read
 only the exit code would be green with the refusal raised after the spending,
 which is exactly the repair that does not repair this.
 
-**Only a schema refusal is anticipated, and that is a choice held here.** A
-baseline whose JSON is broken, or that declares another tenant, raises from the
-same read, and both are left to `compare`: anticipating them would make `run`
-depend on the whole shape of the baseline, which is `compare`'s work. The
-schema is told apart by the attribute `DocumentRefusedError` carries, not by
-its type, which a broken file shares.
+**Whatever the read of a baseline refuses is refused here.** Until 1.12 only a
+schema was: a file that was not JSON, or that declared another tenant, was left
+to `compare`, which found it after the calls were paid for. A schema can be
+accepted by number; the rest can only be put right.
 
 **Both directions, after ADR 0014 §5: the refusal is symmetric, the advice is
 not.** A newer baseline asks for a newer digline and must not say `migrate`,
@@ -33,6 +31,8 @@ from _helpers import cli
 from digline.cli import EXIT_OK, EXIT_USAGE
 from digline.core import DocumentRefusedError, run_from_json
 from digline.core.run import SCHEMA_VERSION
+from digline.host import load_suite, refuse_unreadable_baseline
+from digline.store import FileResultStore
 
 SUITE = """
 from pathlib import Path
@@ -199,31 +199,89 @@ def test_naming_a_schema_where_the_baseline_is_readable_is_refused(store: Path) 
     assert "there is nothing to accept" in err
 
 
-def test_a_broken_baseline_is_left_to_compare(store: Path) -> None:
-    """The hard case: the same exception type, and not anticipated, because its
-    `declared_schema` is empty. `run` spends, and the refusal comes at
-    `compare`."""
-    _baseline(store).write_text("{ this is not json", encoding="utf-8")
-    before = _calls(store, "target.log")
-    code, _, err = _run(store)
-    assert code == EXIT_OK, err
-    assert _calls(store, "target.log") == before + 2
-    done = cli(store, "compare", "--suite", "suite.py", "--run", "latest")
-    assert done.returncode == EXIT_USAGE
-    assert "DocumentRefusedError" in done.stderr
+def _damaged(document: dict[str, object], how: str) -> str:
+    if how == "not json":
+        return "{ this is not json"
+    if how == "empty":
+        return "{}"
+    if how == "a list":
+        return "[]"
+    if how == "too deep":
+        return "[" * 200_000
+    if how == "no schema":
+        del document["schema_version"]
+    elif how == "no results":
+        document["results"] = 3
+    else:
+        document[how] = "someone-else"
+    return json.dumps(document)
 
 
-def test_a_baseline_of_another_tenant_is_left_to_compare(store: Path) -> None:
-    """A choice, held: `run` does not take on the rest of the baseline's
-    shape. The tenant refusal still comes, at `compare`."""
+@pytest.mark.parametrize(
+    ("how", "refusal"),
+    [
+        ("not json", "DocumentRefusedError"),
+        ("empty", "DocumentRefusedError"),
+        ("a list", "DocumentRefusedError"),
+        ("too deep", "DocumentRefusedError"),
+        ("no schema", "DocumentRefusedError"),
+        ("no results", "DocumentRefusedError"),
+        ("tenant", "TenantMismatchError"),
+        ("suite", "SuiteMismatchError"),
+    ],
+)
+def test_a_baseline_that_cannot_be_read_is_refused_before_any_call(
+    store: Path, how: str, refusal: str
+) -> None:
+    """By `run`, by `run --check` in the same words, and by `rejudge`; and what
+    `compare` said of it, it still says."""
+    (source,) = (store / ".digline").glob("*/runs/*/*.json")
     path = _baseline(store)
-    document = json.loads(path.read_text(encoding="utf-8"))
-    document["tenant"] = "someone-else"
-    path.write_text(json.dumps(document), encoding="utf-8")
+    good = path.read_text(encoding="utf-8")
+    path.write_text(_damaged(json.loads(good), how), encoding="utf-8")
+    before = (_calls(store, "target.log"), _calls(store, "judge.log"), _runs(store))
+    said: list[str] = []
+    for command in (("run",), ("run", "--check"), ("rejudge", "--run", source.stem)):
+        verb, *rest = command
+        done = cli(store, verb, "--suite", "suite.py", *rest)
+        assert done.returncode == EXIT_USAGE, (command, done.stderr)
+        assert refusal in done.stderr
+        assert str(path) in done.stderr
+        assert "Nothing was called" in done.stderr
+        assert "Put the reference back" in done.stderr
+        assert "digline migrate" not in done.stderr
+        said.append(done.stderr.strip().splitlines()[-1])
+    assert said[0] == said[1]
+    # Nothing was called, and no journal was left to resume.
+    assert (
+        _calls(store, "target.log"),
+        _calls(store, "judge.log"),
+        _runs(store),
+    ) == before
+    assert not list((store / ".digline").rglob("*.jsonl"))
+    compared = cli(store, "compare", "--suite", "suite.py", "--run", "latest")
+    assert compared.returncode == EXIT_USAGE and refusal in compared.stderr
+    # What the sentence says to do, done: put back, or moved away.
+    path.write_text(good, encoding="utf-8")
+    assert _run(store)[0] == EXIT_OK
+    path.unlink()
+    assert _run(store)[0] == EXIT_OK
+
+
+def test_the_refusal_still_says_which_document_it_is_about(store: Path) -> None:
+    """`role` and `declared_schema`, which a program reads instead of the
+    sentence, as `read_baseline` gives them."""
+    _baseline(store).write_text("{}", encoding="utf-8")
+    suite, _ = load_suite(str(store / "suite.py"), root=store)
+    with pytest.raises(DocumentRefusedError) as refused:
+        refuse_unreadable_baseline(FileResultStore(store), suite)
+    assert (refused.value.role, refused.value.declared_schema) == ("baseline", None)
+
+
+def test_the_flag_accepts_a_schema_and_never_a_damaged_file(store: Path) -> None:
+    _baseline(store).write_text("{}", encoding="utf-8")
     before = _calls(store, "target.log")
-    code, _, err = _run(store)
-    assert code == EXIT_OK, err
-    assert _calls(store, "target.log") == before + 2
-    done = cli(store, "compare", "--suite", "suite.py", "--run", "latest")
-    assert done.returncode == EXIT_USAGE
-    assert "TenantMismatchError" in done.stderr
+    for schema in ("0", str(SCHEMA_VERSION)):
+        code, _, err = _run(store, FLAG, schema)
+        assert code == EXIT_USAGE and "declares no schema_version" in err
+    assert _calls(store, "target.log") == before
