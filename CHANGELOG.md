@@ -6,7 +6,15 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## digline — unreleased
+## 1.12.0 — unreleased
+
+digline **1.12.0**. **A minor, because calls that worked are refused**: a result
+handed back through `done` with nothing that says what it was judged under, a
+resume over cases digline cannot tell apart, and a run against a reference it
+cannot read. No public name is removed or renamed. **`SCHEMA_VERSION` stays 27,
+the journal's format 5 and `OUTPUT_VERSION` 9**, so there is nothing to migrate
+and nothing changes for a program that reads `--json`. This tag publishes digline
+alone, and the image. Every plugin's cap, `<2`, admits it.
 
 ### Fixed
 
@@ -68,6 +76,14 @@ notes under them are this file, verbatim.
 - **`MigrationReport.absent`** says that no document is stored for the tenant and
   the suite asked for, and `ok` is then false. `digline migrate` says it in a
   sentence, and still exits `0`.
+
+### The image
+
+- **The base moves to the `python:3.12-slim` of 2026-12-19**, and the image no
+  longer updates packages on top of it. The eight Debian packages the 1.11.0
+  image asked Debian's security repository for, `libc6`, `libc-bin`,
+  `libssl3t64`, `openssl`, `openssl-provider-legacy`, `libzstd1`, `login.defs`
+  and `passwd`, now come with the base, at the versions 1.11.0 asked for at least.
 
 ### Upgrading from 1.11
 

@@ -550,6 +550,11 @@ RECORDED: dict[str, dict[str, str]] = {
         "2.4.0": "the anthropic SDK the story was run with, not a digline one",
     },
     "RELEASING.md": {
+        "1.11.0": (
+            "the release before 1.12.0, told as history: its paragraph in the "
+            "Status block, the delta-pass step's quotation, and the step on a "
+            "proposal's numbers in the `--allow-run` walkthrough"
+        ),
         "1.10.1": (
             "the release before 1.11.0, told as history: its paragraph in the "
             "Status block and the delta-pass step's quotation"
@@ -673,11 +678,6 @@ RECORDED: dict[str, dict[str, str]] = {
             "the release before 1.3.0, told as history: its paragraph in the "
             "Status block, with the tags, the index, the image, the examples "
             "and the action it moved, and the named tags after it"
-        ),
-        "1.12.0": (
-            "not a digline version: digline-action's tag v1.12.0, the one v1 "
-            "moved to for digline 1.2.0, in v1.2.0's paragraph of the Status "
-            "block: history"
         ),
         "1.13.0": (
             "not a digline version: digline-action's tag v1.13.0, the one v1 "
@@ -1313,6 +1313,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "hand-computed median meets the same denominator",
     },
     "docs/api.md": {
+        "1.11.0": "'From 1.11.0' twice — the release `not_applicable` arrived "
+        "in, and the one from which a comparison holds what stopped applying, "
+        "told as history",
         "1.7.0": "'From 1.7.0' three times and 'Noted 2026-12-09, from 1.7.0' "
         "twice — a partial measurement, two deltas compared on the cases both "
         "runs judged, and the notes saying what 1.7.0 built: the release each "
@@ -1353,6 +1356,11 @@ RECORDED: dict[str, dict[str, str]] = {
         ),
     },
     "SECURITY.md": {
+        "1.11.0": (
+            "'It ran on 1.11.0 before its tag' and 'over 1.11.0, fixed in "
+            "1.11.0' — the release whose delta-pass found the writes that "
+            "followed a link, and that corrected them: history"
+        ),
         "0.21.0": (
             "'the delta-pass over 0.21.0' — the release whose pass found the "
             "launch key left usable in the browser's history: history"
@@ -1572,6 +1580,9 @@ RECORDED: dict[str, dict[str, str]] = {
         "tests/test_examples.py, which is where a third-party version belongs",
     },
     "examples/langchain4j/README.md": {
+        "1.11.0": "'under a `digline>=1.11.0,<2` pin' — the example's floor, the "
+        "oldest digline that reads the baseline beside it: schema 27's first. It "
+        "moves with the baseline's schema and not with a release",
         "0.21.0": "the release `expect_config` arrived in, named where the "
         "README says the line is now owed. A fact about one release",
         "0.3.0": "'Needs digline 0.3.0 (config_path on HttpTarget)' — the same "
