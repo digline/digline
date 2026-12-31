@@ -14,7 +14,12 @@ from tests._helpers import cli
 from digline.cli import EXIT_OK, EXIT_USAGE
 from digline.core.run import SCHEMA_VERSION
 from digline.host import REFUSALS
-from digline.store import FileResultStore, PathRefusedError, migrate_suite
+from digline.store import (
+    FileResultStore,
+    MigrationReport,
+    PathRefusedError,
+    migrate_suite,
+)
 
 SUITE = """
 from digline.core import Contains
@@ -116,14 +121,36 @@ def test_only_the_suite_named_moves(root: Path) -> None:
     assert other.read_bytes() == before
 
 
-def test_a_name_nothing_is_stored_under_is_an_empty_report(root: Path) -> None:
+def test_a_name_nothing_is_stored_under_is_not_a_success(root: Path) -> None:
     before = everything(root)
     for tenant, suite in (("acme", "suport"), ("globex", "support")):
-        report = migrate_suite(FileResultStore(root), tenant, suite)
-        assert (report.migrated, report.already_current, report.refused) == ((), 0, ())
+        for dry_run in (True, False):
+            report = migrate_suite(
+                FileResultStore(root), tenant, suite, dry_run=dry_run
+            )
+            assert report == MigrationReport(absent=True)
+            assert not report.ok
     # And no directory is made for it.
     assert everything(root) == before
     assert not (root / ".digline" / "globex").exists()
+
+
+def test_nothing_to_move_is_a_success_and_not_an_absence(root: Path) -> None:
+    store = FileResultStore(root)
+    migrate_suite(store, "acme", "support")
+    before = everything(root)
+    assert migrate_suite(store, "acme", "support") == MigrationReport(already_current=3)
+    assert migrate_suite(store, "acme", "support").ok
+    assert everything(root) == before
+
+
+def test_a_store_of_refused_documents_alone_is_not_an_absence(root: Path) -> None:
+    first, second, reference = documents(root)
+    second.unlink()
+    reference.unlink()
+    first.write_text("{", encoding="utf-8")
+    report = migrate_suite(FileResultStore(root), "acme", "support")
+    assert not report.absent and not report.ok
 
 
 @pytest.mark.parametrize(
@@ -187,11 +214,17 @@ def test_the_command_prints_what_the_function_reports(root: Path) -> None:
     done = cli(root, "migrate", "--suite", "suite.py")
     assert done.returncode == EXIT_OK, done.stderr
     assert done.stdout.splitlines()[-1] == "2 migrated, 0 already current, 0 refused"
+    current = cli(root, "migrate", "--suite", "suite.py")
+    assert current.returncode == EXIT_OK
+    assert current.stdout == "0 migrated, 2 already current, 0 refused\n"
     second.unlink()
     reference.unlink()
     nothing = cli(root, "migrate", "--suite", "suite.py")
     assert nothing.returncode == EXIT_OK
-    assert nothing.stdout == "nothing stored for suite 'support' in tenant 'acme'\n"
+    assert nothing.stdout == (
+        "no document is stored for suite 'support' in tenant 'acme': "
+        "nothing was migrated\n"
+    )
 
 
 def test_the_command_does_not_call_a_refused_document_nothing(root: Path) -> None:

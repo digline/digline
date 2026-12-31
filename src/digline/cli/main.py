@@ -60,6 +60,7 @@ from digline.core import (
 )
 from digline.core.declared import not_passing
 from digline.core.refused import RefusedError
+from digline.core.run import SCHEMA_VERSION
 from digline.host import (
     LATEST,
     NO_BASELINE,
@@ -844,7 +845,10 @@ def _next_commands(
     A run let through with `--accepting-baseline-schema` is followed by
     `migrate`, not `compare`. That is not `run` judging the reference: the
     person declared its schema with the flag, and `compare` refuses a reference
-    at an older schema until it is migrated.
+    at an older schema until it is migrated. **Where the schema named is newer
+    than this digline's, neither works**: `migrate` moves no document backwards,
+    and what reads that reference is a newer digline. `explain` and `report` read
+    the reference too, and refuse it, so the line names `list`. (ADR 0014 §5)
 
     **With no reference, `promote` is named only where it will take the run**
     (`promotable`): a run with a case that could not be judged, or any other
@@ -886,7 +890,11 @@ def _next_commands(
             "same --case, --samples and --min-agreement",
             shown,
         ]
-    if baseline_found and args.accepting_baseline_schema is not None:
+    accepted: int | None = args.accepting_baseline_schema
+    if baseline_found and accepted is not None and accepted > SCHEMA_VERSION:
+        words = ["digline", "list", "--suite", args.suite]
+        does = "shows this run; upgrade digline to compare it with the reference"
+    elif baseline_found and accepted is not None:
         words = ["digline", "migrate", "--suite", args.suite]
         does = "brings the store to this digline's schema"
     elif baseline_found:
@@ -1917,8 +1925,13 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     suite, _loaded, store = _load(args)
 
     report = migrate_suite(store, suite.tenant, suite.name, dry_run=args.dry_run)
-    if not (report.migrated or report.already_current or report.refused):
-        say(f"nothing stored for suite {suite.name!r} in tenant {suite.tenant!r}")
+    if report.absent:
+        # Said, and exit 0, as `delete` and `list` answer an absence: a suite
+        # never run here has nothing to bring up to date. (ADR 0044 §2)
+        say(
+            f"no document is stored for suite {suite.name!r} in tenant "
+            f"{suite.tenant!r}: nothing was migrated"
+        )
         return EXIT_OK
 
     verb = "would migrate" if args.dry_run else "migrated"

@@ -806,10 +806,15 @@ class MigrationReport:
     already_current: int = 0
     #: path -> why it was refused. Never a silent skip.
     refused: tuple[tuple[str, str], ...] = ()
+    #: No document is stored under the tenant and the suite asked for, so there
+    #: was nothing to look at: a mistyped name, or a suite never run here. Not
+    #: the same as a store already current, where `already_current` counts them.
+    absent: bool = False
 
     @property
     def ok(self) -> bool:
-        return not self.refused
+        """Every document found was moved or needed nothing, and one was found."""
+        return not self.refused and not self.absent
 
 
 def migrate_paths(paths: tuple[Path, ...], *, dry_run: bool = False) -> MigrationReport:
@@ -854,6 +859,10 @@ def migrate_suite(
     is written. A name that is not one safe path segment, and a link that leads
     out of the store, are `PathRefusedError` before any document is read. A
     document that cannot be moved is in `refused`, left as it was, and the others
-    are moved. A name nothing is stored under returns an empty report.
+    are moved. Where no document is stored for this tenant and this suite,
+    `absent` is true and `ok` is not.
     """
-    return migrate_paths(store.stored_paths(tenant, suite), dry_run=dry_run)
+    paths = store.stored_paths(tenant, suite)
+    if not paths:
+        return MigrationReport(absent=True)
+    return migrate_paths(paths, dry_run=dry_run)

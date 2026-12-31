@@ -46,6 +46,10 @@ notes under them are this file, verbatim.
   is not JSON, declares no schema, or names another tenant or suite was found by
   `compare`, after the calls were paid for. `run`, `run --check` and `rejudge` now
   refuse before the first call, with exit `64`, name the file and say what to do.
+- **`digline run --accepting-baseline-schema` named `digline migrate` as the next
+  command for a reference newer than the digline that ran**, and `migrate` moves
+  no document backwards. It now names `digline list`, which shows the run, and
+  says that comparing it with that reference needs a newer digline.
 
 ### Added
 
@@ -60,7 +64,10 @@ notes under them are this file, verbatim.
 - **`migrate_suite()`** in `digline.store` brings a suite's runs and reference to
   the current schema from its tenant and its name, with `dry_run`. It imports no
   suite, so a program that hosts digline no longer starts `digline migrate` as a
-  child process. The command calls it, and prints what it printed.
+  child process. The command calls it.
+- **`MigrationReport.absent`** says that no document is stored for the tenant and
+  the suite asked for, and `ok` is then false. `digline migrate` says it in a
+  sentence, and still exits `0`.
 
 ### Upgrading from 1.11
 

@@ -661,6 +661,18 @@ can be graded differently two digests.
   that suite is unchanged.
 - **Written alike, as they were**: a list and a tuple, and a subclass of text or
   of a whole number that is not an `Enum` and its value. JSON has one word for each pair.
+- **Written without what sits beside it.** *Declared 2026-12-31 (P-2005), and not
+  closed.* An attribute of a dataclass that is not one of its fields, and an
+  attribute set on an instance of a subclass of a list, a mapping or another
+  container, are not in the digest, so two cases that differ there alone are
+  resumed as one. Refusing them was measured and is worse. Such an attribute is
+  usually computed from the fields: a pattern compiled in `__post_init__`, a
+  total a list keeps of its own items. Those suites resume well today and would
+  be refused. A `cached_property` would be refused only after something had read
+  it, so the same suite would be resumed or not by the order of its reads. The
+  attributes a class computes and the ones a person sets look the same. None of
+  the 13 suites under `examples/` holds either. The way out is to make a field
+  of what a check reads.
 
 **Only here.** `canonical()` does not move. What passes through it keeps its
 bytes: a check's identity and `config_hash`, which are in every run and every

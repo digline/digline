@@ -2393,7 +2393,11 @@ class JudgedUnder:
     **The facts a resume compares, under the names the journal gives them**, so
     `execute()` and `--resume` keep a result by one rule. Text, a flag and a
     commit that may be absent: whoever writes results to disk writes them too.
-    None holds anything of a case.
+    None holds a case's text.
+
+    **Keep it only where the cases may be.** `cases_digest` is a digest of the
+    cases: it says none of them, and whoever holds it and can guess a short case
+    can confirm the guess. Not a secret, and not a value to publish.
     """
 
     #: Whose results these are: the perimeter, where in it the run happened, and

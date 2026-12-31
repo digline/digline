@@ -21,6 +21,7 @@ Seven states, and a fixed count of each line in each:
 | 1b. no reference, a run `promote` would refuse  | 1        | explain |
 | 2. a reference present                          | 1        | compare |
 | 3. a reference accepted on its schema, by flag  | 1        | migrate |
+| 3b. the same, at a schema newer than ours       | 1        | list    |
 | 4. written, nothing judged                      | 1        | none    |
 | 5. refused on the reference's schema            | 0        | none    |
 | 6. failed before writing                        | 0        | none    |
@@ -37,7 +38,8 @@ Seven states, and a fixed count of each line in each:
   enough to name `compare`, and `compare` judges it. State 3 is not a
   judgement either: it is what the person declared with
   `--accepting-baseline-schema`, that the reference is at an older schema, and
-  `compare` refuses such a reference until it is migrated.
+  `compare` refuses such a reference until it is migrated. In 3b nothing here
+  moves the reference, and what reads it is a newer digline.
 """
 
 from __future__ import annotations
@@ -179,6 +181,30 @@ def test_a_reference_accepted_on_its_schema_says_next_migrate(tmp_path: Path) ->
     pasted(root, steps(ran.stderr)[0])
     compared = cli(root, "compare", "--suite", "suite.py", "--run", "latest")
     assert compared.returncode == EXIT_OK, compared.stderr
+
+
+def test_a_newer_reference_accepted_does_not_say_migrate(tmp_path: Path) -> None:
+    """`migrate` moves no document backwards. What the line names is pasted and
+    runs, on a run whose reference this digline cannot read."""
+    root = repo(tmp_path)
+    assert cli(root, "run", "--suite", "suite.py").returncode == EXIT_OK
+    promote(root)
+    (baseline,) = (root / ".digline").glob("*/baselines/hello.json")
+    document = json.loads(baseline.read_text(encoding="utf-8"))
+    newer = SCHEMA_VERSION + 1
+    baseline.write_text(
+        json.dumps({**document, "schema_version": newer}), encoding="utf-8"
+    )
+    ran = cli(
+        root, "run", "--suite", "suite.py", "--accepting-baseline-schema", str(newer)
+    )
+    assert ran.returncode == EXIT_OK, ran.stderr
+    assert "digline migrate" not in ran.stderr
+    assert steps(ran.stderr) == [
+        "digline: next: digline list --suite suite.py"
+        "  # shows this run; upgrade digline to compare it with the reference"
+    ]
+    assert ran.stdout.strip() in pasted(root, steps(ran.stderr)[0]).stdout
 
 
 def test_the_migrate_line_repeats_the_options_that_move_where_it_looks(
