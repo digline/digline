@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 from time import perf_counter
-from typing import Literal, Protocol, cast
+from typing import Literal, Protocol
 
 from digline import __version__
 from digline.core import (
@@ -330,10 +330,11 @@ def _seed(holder: object, observed: SystemConfig) -> None:
         holder.observed.resume(observed.values)
 
 
-def _not_to_compare(exc: Exception) -> object:
+def _not_to_compare(args: tuple[object, ...]) -> object:
     """What the read of a reference said, and what to do before a run is made
-    against it. A quoted message stays quoted. (ADR 0043 §2)"""
-    said = cast(object, exc.args[0]) if exc.args else ""
+    against it, from the refusal's `args`. A quoted message stays quoted.
+    (ADR 0043 §2)"""
+    said = args[0] if args else ""
     after = (
         ". Nothing was called: a run now would be paid for and could not be "
         "compared. Put the reference back as your repository has it. Running "
@@ -379,10 +380,12 @@ def refuse_unreadable_baseline(
         found = store.read_baseline(suite.tenant, suite.name) is not None
     except DocumentRefusedError as exc:
         if exc.declared_schema is None:
-            raise DocumentRefusedError(_not_to_compare(exc), role=exc.role) from exc
+            raise DocumentRefusedError(
+                _not_to_compare(exc.args), role=exc.role
+            ) from exc
         declared, unreadable, found = exc.declared_schema, exc, True
     except (TenantMismatchError, SuiteMismatchError, NotAReferenceError) as exc:
-        raise type(exc)(_not_to_compare(exc)) from exc
+        raise type(exc)(_not_to_compare(exc.args)) from exc
     else:
         declared, unreadable = None, None
 
