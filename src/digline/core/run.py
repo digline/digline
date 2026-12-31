@@ -5660,9 +5660,9 @@ def declared_version(raw: Mapping[str, Any]) -> int:
     """The schema a document declares: `0` when it declares none, and refused
     by `declared_integer`'s rule when what it declares is not an integer.
 
-    An absent version stays `0` on purpose: that is what a document from
-    before `schema_version` existed looks like, and `migrate` names what it
-    lacks. Not in `__all__`, like `declared_integer`.
+    An absent version stays `0` for `migrate`, which names what such a document
+    lacks. A reader asks for the key first: a document without it is damaged,
+    not at an older schema. Not in `__all__`, like `declared_integer`.
     """
     if "schema_version" not in raw:
         return 0
@@ -5688,6 +5688,13 @@ def _json_type(value: object) -> str:
 
 
 def _run_from_mapping(raw: Mapping[str, Any]) -> Run:
+    if "schema_version" not in raw:
+        # Broken, not old: no step of `digline migrate` starts here, so naming
+        # a schema would send the reader to a command that refuses it too.
+        raise DocumentRefusedError(
+            "it declares no schema_version, which every run digline writes does: "
+            "the file is damaged, or is not a run"
+        )
     version = declared_version(raw)
     if version != SCHEMA_VERSION:
         # Typed here rather than converted by `run_from_dict`, so that the

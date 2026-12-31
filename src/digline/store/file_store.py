@@ -98,7 +98,7 @@ from digline.core.run import (
     without_responses,
 )
 from digline.core.stability import reviewed_stability
-from digline.core.types import Cause
+from digline.core.types import Cause, canonical
 from digline.store.atomic import write_whole
 from digline.store.deletion import refusal_for_a_promoted_run
 from digline.store.promotion import (
@@ -756,6 +756,11 @@ class FileResultStore:
             key = _declared_key(document)
             if key is not None and key != path.stem:
                 named_otherwise.append((path.stem, key))
+                continue
+            if "schema_version" not in document:
+                # Damaged, not old: under `skipped` it would be advised to
+                # `migrate`, which has no step for it.
+                unreadable.append(path.name)
                 continue
             try:
                 version = declared_version(document)
@@ -1776,6 +1781,7 @@ class FileResultStore:
             ),
             resumed_at=tuple(resumed_at),
             series=newest.series if newest is not None else None,
+            metadata=newest.metadata if newest is not None else {},
             errored=errored,
             causes={
                 case_id: cast(Cause, causes.get(case_id, "")) for case_id in errored
@@ -2182,6 +2188,9 @@ def _header_to_dict(header: JournalHeader) -> dict[str, object]:
         # Absent for a run in no series, which at format 5 is a fact and no
         # longer *not recorded*. (ADR 0085 §3)
         **({} if header.series is None else {"series": header.series}),
+        # Written as the run document writes it, so a resumed run carries what
+        # the run would have carried.
+        **({} if not header.metadata else {"metadata": canonical(header.metadata)}),
     }
 
 
@@ -2273,7 +2282,15 @@ def _header_from_dict(raw: Mapping[str, object]) -> JournalHeader:
         ),
         partial_min_agreement=_journalled_agreement(raw.get("partial")),
         series=_journalled_series(raw),
+        metadata=_journalled_metadata(raw),
     )
+
+
+def _journalled_metadata(raw: Mapping[str, object]) -> dict[str, object]:
+    found = raw.get("metadata", {})
+    if not isinstance(found, dict):
+        raise ValueError("journal header: 'metadata' is not an object")
+    return dict(cast("Mapping[str, object]", found))
 
 
 def _journalled_series(raw: Mapping[str, object]) -> str | None:

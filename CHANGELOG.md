@@ -26,6 +26,16 @@ notes under them are this file, verbatim.
   and neither moves with a case's data, a threshold, `min_agreement` or a model.
   It now asks for the evidence of the run the results come from, below. Since
   0.11.0.
+- **A resumed run lost what `--meta` had given it**, except the series. A run
+  launched with `--meta prompt=v7`, killed, and finished by `--resume` was
+  written without `prompt`. The journal now keeps the run's metadata and the
+  resume writes it; a value named again on the resume is the one kept. A program
+  that calls `measure()` has the same. Since 0.11.0.
+- **A document that declares no `schema_version`, `{}` among them, was read as one
+  at schema 0**, and the refusal said to run `digline migrate`, which refuses it
+  too. It is now refused as damaged, `DocumentRefusedError.declared_schema` is
+  `None`, and a listing counts it as unreadable and no longer as skipped for its
+  schema.
 
 ### Added
 
