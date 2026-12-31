@@ -1710,22 +1710,40 @@ def _outcomes(
 
 def evidence(
     *,
+    tenant: str,
+    environment: str,
+    suite: str,
     config_hash: str,
     cases_digest: str,
+    artifacts: Mapping[str, str],
+    pinned: Sequence[str],
     target: SystemConfig,
     judge: SystemConfig,
+    record_responses: bool,
+    git_commit: str | None,
+    digline_version: str,
 ) -> JudgedUnder:
-    """The value `execute()` hands out and asks back, from the four facts.
+    """The value `execute()` hands out and asks back, from the facts it holds.
+
+    `artifacts` is each path with its digest, as a journal's header keeps them.
 
     One function for its two callers, `execute()`, which reads them off the
     suite and the target, and `digline.host.measure`, which reads them off the
     header of the leg the results come from. (ADR 0017 §4.1)
     """
     return JudgedUnder(
+        tenant=tenant,
+        environment=environment,
+        suite=suite,
         config_hash=config_hash,
         cases_digest=cases_digest,
+        artifacts=exact_digest(dict(artifacts)),
+        pinned=exact_digest(list(pinned)),
         target_config=_declared_digest(target),
         judge_config=_declared_digest(judge),
+        record_responses=record_responses,
+        git_commit=git_commit,
+        digline_version=digline_version,
     )
 
 
@@ -1744,6 +1762,29 @@ def _declared_digest(config: SystemConfig) -> str:
         if not learned and key not in OBSERVED_FIELDS
     }
     return exact_digest([config.reported, declared, config.identities])
+
+
+def _refuse_unread_files(
+    suite: Suite, target: object, held: int, artifacts: Mapping[str, Artifact] | None
+) -> None:
+    """Refuse results kept beside files this launch was not handed.
+
+    The suite, or its target, says a prompt is under test, and nothing here says
+    what it holds now: with none handed in the original run either, the evidence
+    of the two would agree and prove nothing. The rule `pinned` has for every
+    run, asked here of a reuse alone. (ADR 0017 §4.1)
+    """
+    if artifacts:
+        return
+    whose = "the suite" if suite.artifacts else "the target"
+    if suite.artifacts or (isinstance(target, HasArtifacts) and target.artifacts()):
+        raise ValueError(
+            f"done names {held} case(s) already run, {whose} declares files under "
+            "test, and this launch passed no `artifacts`: whether one of them "
+            "changed since cannot be known. Read them with "
+            "`digline.host.read_artifacts` and pass `artifacts=`, in the run that "
+            "is kept and in this one"
+        )
 
 
 def _refuse_without_evidence(
@@ -1767,7 +1808,7 @@ def _refuse_without_evidence(
     moved = given.differences(now)
     if moved:
         raise ValueError(
-            f"done names {held} case(s) judged under another suite: "
+            f"done names {held} case(s) judged under other conditions: "
             f"{', '.join(moved)} changed since then. Judge them again, or put "
             "back what moved"
         )
@@ -1934,9 +1975,11 @@ def execute(
     and the check's identity, and neither moves with a case's `vars`, a
     threshold or a model. **It comes from the original run**, on every
     `CaseProgress` handed to `on_case`; one built from the suite as it is now
-    always matches, and proves nothing. What it does not compare is the
-    caller's to know: the artifacts, the commit and digline's version, which a
-    journal compares. (ADR 0017 §4.1)
+    always matches, and proves nothing. It compares what a journal compares.
+    Two of those facts are the caller's to hand over, in both runs: `artifacts`,
+    asked for wherever the suite or the target declares files, and
+    `git_commit`, which nothing here can miss: with none handed over, a change
+    of the code around the suite is not seen. (ADR 0017 §4.1)
 
     `on_case` is called once per finished case, before the next one starts. It
     is deliberately **not** wrapped: everything else here is contained — a
@@ -2090,14 +2133,23 @@ def execute(
     # Taken once, before the first case, so every case carries what this run is
     # judged under. The price as the run will state it. (ADR 0017 §4.1)
     under = evidence(
+        tenant=suite.tenant,
+        environment=suite.environment,
+        suite=suite.name,
         config_hash=suite.config_hash(
             pricing=price_digest_of(target) if pricing is None else pricing
         ),
         cases_digest=suite.cases_digest(),
+        artifacts={path: item.sha for path, item in (artifacts or {}).items()},
+        pinned=tuple(pinned or ()),
         target=target_config(target),
         judge=judge_config(suite),
+        record_responses=suite.record_responses,
+        git_commit=git_commit,
+        digline_version=__version__,
     )
     if reuse:
+        _refuse_unread_files(suite, target, len(reuse), artifacts)
         _refuse_without_evidence(suite, len(reuse), judged_under, under)
     # `spent` with an empty `done` is **not** refused: a resume where every
     # journalled case is being retried reuses nothing and still owes the earlier

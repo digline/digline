@@ -14,13 +14,18 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from pathlib import Path
+from enum import Enum, Flag, IntEnum, StrEnum
+from fractions import Fraction
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Interface
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -75,6 +80,28 @@ class Gloves:
     size: float
 
 
+class Colour(Enum):
+    RED = 1
+    GREEN = 2
+
+
+class Shade(Enum):
+    RED = 1
+
+
+class Tone(StrEnum):
+    LOW = "low"
+
+
+class Level(IntEnum):
+    ONE = 1
+
+
+class Rights(Flag):
+    READ = 1
+    WRITE = 2
+
+
 ROME, OSLO = ZoneInfo("Europe/Rome"), ZoneInfo("Europe/Oslo")
 NOON = datetime(2026, 1, 1, 12)
 
@@ -105,6 +132,33 @@ APART: list[tuple[object, object]] = [
     ([{"deep": Decimal("1")}], [{"deep": Decimal("2")}]),
     (Boots(0.5000001), Boots(0.4999999)),
     (Boots(1.0), Gloves(1.0)),
+    # A type whose text, or whose parts, are its exact value in every process.
+    (Path("a"), Path("b")),
+    (Path("a"), "a"),
+    (PurePosixPath("a"), PureWindowsPath("a")),
+    (UUID(int=1), UUID(int=2)),
+    (UUID(int=1), str(UUID(int=1))),
+    (timedelta(1), timedelta(1, microseconds=1)),
+    (Fraction(1, 3), Fraction(33333333, 100000000)),
+    (complex(1, 0.5000001), complex(1, 0.4999999)),
+    (IPv4Address("10.0.0.1"), IPv4Address("10.0.0.2")),
+    (IPv4Address("0.0.0.1"), IPv6Address("::1")),
+    (IPv6Interface("::1/64"), IPv6Interface("::1/65")),
+    (IPv4Network("10.0.0.0/8"), IPv4Network("10.0.0.0/9")),
+    (re.compile("a"), re.compile("b")),
+    (re.compile("a"), re.compile("a", re.IGNORECASE)),
+    (re.compile("a"), re.compile(b"a")),
+    (UTC, timezone(timedelta(hours=1))),
+    (ROME, OSLO),
+    # A member of an enum: its class, its name, and what it stands for. The last
+    # two are text and a number to JSON.
+    (Colour.RED, Colour.GREEN),
+    (Colour.RED, Shade.RED),
+    (Colour.RED, 1),
+    (Tone.LOW, "low"),
+    (Level.ONE, 1),
+    (Rights.READ, Rights.READ | Rights.WRITE),
+    ({Colour.RED: "a"}, {Colour.GREEN: "a"}),
     # These were told apart already.
     (0.5, 0.500001),
     (1, 1.0),
@@ -176,6 +230,40 @@ def test_a_value_cannot_be_written_as_text_that_reads_as_another() -> None:
     forged = Case(id="c", vars={"v": None, "w": '["vars[\\"v\\"]","Decimal","1"]'})
     assert digest(tagged) != digest(Case(id="c", vars={"v": None}))
     assert digest(tagged) != digest(forged)
+
+
+def test_what_a_member_of_an_enum_stands_for_is_part_of_it() -> None:
+    """The name kept and its value edited is another case."""
+
+    def declared(value: object) -> object:
+        return Enum("Kind", {"ONE": value}, qualname="Kind")["ONE"]  # pyright: ignore
+
+    assert of(declared(0.5)) == of(declared(0.5))
+    assert of(declared(0.5000001)) != of(declared(0.4999999))
+    renamed = Enum("Kind", {"UNO": 0.5}, qualname="Kind")["UNO"]  # pyright: ignore
+    assert of(renamed) != of(declared(0.5))
+    lost = untellable([Case(id="c", vars={"v": declared(Handle())})])
+    assert lost is not None
+    assert (lost.at, lost.type_name) == ('vars["v"].value', "Handle")
+
+
+def test_a_subclass_of_a_path_is_not_written_as_its_base() -> None:
+    """It may hold more than its text says."""
+
+    class Tagged(PurePosixPath):
+        pass
+
+    lost = untellable([Case(id="c", vars={"v": Tagged("a")})])
+    assert lost is not None and lost.type_name == "Tagged"
+
+
+def test_a_path_is_its_text_and_not_what_the_file_holds(tmp_path: Path) -> None:
+    """`docs/api.md` says it: a file a case names by a path is not read here."""
+    held = tmp_path / "question.txt"
+    held.write_text("one", encoding="utf-8")
+    first = of(held)
+    held.write_text("two", encoding="utf-8")
+    assert of(held) == first
 
 
 def test_the_order_of_a_set_and_of_a_mapping_is_not_part_of_it() -> None:
@@ -280,11 +368,7 @@ NAMELESS = timezone(timedelta(hours=1), "x")
     ("case", "at", "type_name"),
     [
         (Case(id="c", vars={"v": Handle()}), 'vars["v"]', "Handle"),
-        (
-            Case(id="c", vars={"v": [1, Path("a")]}),
-            'vars["v"][1]',
-            type(Path()).__name__,
-        ),
+        (Case(id="c", vars={"v": [1, Handle()]}), 'vars["v"][1]', "Handle"),
         (Case(id="c", metadata={"m": {"k": Handle()}}), 'metadata["m"]["k"]', "Handle"),
         (
             Case(id="c", vars={"v": {Handle()}}),
@@ -292,7 +376,9 @@ NAMELESS = timezone(timedelta(hours=1), "x")
             "Handle",
         ),
         (Case(id="c", vars={"v": {1: Handle()}}), 'vars["v"][1]', "Handle"),
-        (Case(id="c", vars={"v": timedelta(1)}), 'vars["v"]', "timedelta"),
+        (Case(id="c", vars={"v": len}), 'vars["v"]', "builtin_function_or_method"),
+        (Case(id="c", vars={"v": Handle}), 'vars["v"]', "type"),
+        (Case(id="c", expected={"v": Handle()}), 'expected["v"]', "Handle"),
     ],
 )
 def test_a_value_nothing_can_tell_apart_is_named(
@@ -301,7 +387,9 @@ def test_a_value_nothing_can_tell_apart_is_named(
     found = untellable([Case(id="before"), case])
     assert found is not None
     assert (found.case_id, found.at, found.type_name) == ("c", at, type_name)
-    assert type_name in found.sentence() and at in found.sentence()
+    said = found.sentence()
+    assert "case 'c'" in said and type_name in said and at in said
+    assert "Put in its place what the checks read of it: text, a number" in said
 
 
 def test_a_subclass_of_a_known_type_and_a_nameless_zone_are_not_guessed_at() -> None:
@@ -313,7 +401,9 @@ def test_a_subclass_of_a_known_type_and_a_nameless_zone_are_not_guessed_at() -> 
 
     assert untellable([Case(id="c", vars={"v": Nanoseconds(2026, 1, 1)})]) is not None
     zoned = datetime(2026, 1, 1, tzinfo=Zone.no_cache("Europe/Rome"))
-    assert untellable([Case(id="c", vars={"v": zoned})]) is not None
+    lost = untellable([Case(id="c", vars={"v": zoned})])
+    assert lost is not None
+    assert (lost.at, lost.type_name) == ('vars["v"], its time zone,', "Zone")
     # The control: a fixed offset has a name of its own.
     named = datetime(2026, 1, 1, tzinfo=NAMELESS)
     assert untellable([Case(id="c", vars={"v": named})]) is None
@@ -329,10 +419,10 @@ def test_a_suite_that_holds_one_runs_and_its_resume_is_refused(tmp_path: Path) -
             cases=[Case(id="c1", vars={"v": limit}), Case(id="c2"), Case(id="c3")],
         )
 
-    key = killed(tmp_path, suite(Path("a")), Counting(die_at=2))
+    key = killed(tmp_path, suite(Handle()), Counting(die_at=2))
     target = Counting()
     with pytest.raises(JournalRefusedError) as caught:
-        launch(tmp_path, suite(Path("a")), target, resume_key=key)
+        launch(tmp_path, suite(Handle()), target, resume_key=key)
     said = str(caught.value)
     assert "case 'c1' holds a value of type" in said and 'vars["v"]' in said
     assert "Start a new run" in said
@@ -340,8 +430,8 @@ def test_a_suite_that_holds_one_runs_and_its_resume_is_refused(tmp_path: Path) -
     # The control: with a value it can write down, the same steps resume.
     other = tmp_path / "other"
     other.mkdir()
-    key = killed(other, suite("a"), Counting(die_at=2))
-    _, prepared = launch(other, suite("a"), Counting(), resume_key=key)
+    key = killed(other, suite(Path("a")), Counting(die_at=2))
+    _, prepared = launch(other, suite(Path("a")), Counting(), resume_key=key)
     assert set(prepared.done) == {"c1"}
 
 

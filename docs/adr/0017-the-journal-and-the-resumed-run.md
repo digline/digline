@@ -261,6 +261,8 @@ kept as written.*
 2. One digest covers all the cases, not one each.
 3. What the target and the judges declare, their models included, is part of
    the evidence, compared without what is learned by answering.
+   *Widened the same day, by Alessandro Prandini's ruling (P-2002):* one rule for
+   a result that is kept, so the evidence holds every fact the journal compares.
 4. Two gaps are declared and not closed: `judged` on an adapter used alone, and
    a scorer that is not a dataclass.
 5. The rounding is corrected here, in the cases digest and nowhere else (§6.1).
@@ -292,10 +294,18 @@ calls the target, so a rule for fixed answers alone would leave it open.
 
     @dataclass(frozen=True, slots=True)
     class JudgedUnder:            # digline.core
+        tenant: str               # whose results these are
+        environment: str
+        suite: str
         config_hash: str          # the original run's, price included
         cases_digest: str         # Suite.cases_digest(), taken in that run
+        artifacts: str            # digest of the files handed to execute()
+        pinned: str               # digest of which of them are pinned
         target_config: str        # digest of what the target declared
         judge_config: str         # digest of what the judges declared
+        record_responses: bool
+        git_commit: str | None    # as handed to execute()
+        digline_version: str
 
     class CaseProgress:           # one field more
         judged_under: JudgedUnder | None = None
@@ -310,8 +320,24 @@ computed from the cases as they are now always matches, and the stale pass is
 back. The name says which run it speaks of, and the documentation says this in
 these words. digline cannot tell a value it handed out from one a caller built,
 because `Suite.cases_digest()` and `config_hash()` are public, and says so.
-Each field is a short text, so a caller that writes its results to disk writes
-the four beside them.
+Each field is a short text or a flag, so a caller that writes its results to disk
+writes them beside.
+
+**Where each fact comes from.** As first accepted this evidence held four facts,
+and `execute()` kept a result across a changed prompt file that `--resume`
+refused. The question put to each of the others was whether `execute()` can know
+it, from itself, from the suite or from what it is handed:
+
+| Fact | How `execute()` knows it |
+|---|---|
+| `artifacts`, `pinned` | handed over as arguments. A suite, or a target, that declares files says so: a `done` that is not empty and no `artifacts` is refused, because the evidence of two runs told nothing would agree. `pinned` has that rule for every run (ADR 0029 §4) |
+| `record_responses` | the suite's own |
+| `digline_version` | itself. A result judged by another version is not kept, for the journal's reason: the engine that judged is not the one that signs the run |
+| `tenant`, `environment`, `suite` | the suite's own. `config_hash` says nothing of whose results they are, so one client's were kept in another's run |
+| `git_commit` | handed over, and only by a caller that has it. Handed over in one run and not the other is a difference. **Handed over in neither, it is not noticed**: `execute()` reads no repository, and a rule that asked for one would refuse a program that has none |
+
+The last row is the one limit left, and `docs/api.md` says what the caller has to
+do about it.
 
 `measure()` hands down the values of leg 1's header, which `prepare()` has
 already compared. It does not take them from the suite.
@@ -342,10 +368,15 @@ that `done` already has. No command of digline's reaches either.
   and a result kept across a change of either is a verdict nobody measured. Pass
   the `judged_under` that digline handed to `on_case` in the run they come from,
   or leave `done` out and judge them again"*
-- With evidence that does not match: *"done names 3 case(s) judged under another
-  suite: cases_digest changed since then. Judge them again, or put back what
+- With evidence that does not match: *"done names 3 case(s) judged under other
+  conditions: cases_digest changed since then. Judge them again, or put back what
   moved"*. It names each field that differs, and prints no digest and nothing of
   a case.
+- With files declared and none handed over: *"done names 3 case(s) already run,
+  the suite declares files under test, and this launch passed no `artifacts`:
+  whether one of them changed since cannot be known. Read them with
+  `digline.host.read_artifacts` and pass `artifacts=`, in the run that is kept and
+  in this one"*
 
 An empty `done` asks for nothing, as it does of `spent`.
 
@@ -383,14 +414,12 @@ and baselines with them. The journal has the same gaps.
   this kind: a check's unset tolerance and a declared `0` have one `config_hash`
   (ADR 0080 §2). The refusal agreed there for a wrapper that may forward its
   child's tolerance belongs to #1123's declarations, and is not built here.
-- *The journal and `execute(done=...)` answer the same way.* They do on the four
-  facts, which are the same ones, and on a value no digest can tell apart
-  (§6.1). **`execute()` is wider on the rest of §6's table**: the artifacts and
-  the pins, `git_commit`, the digline version and `record_responses` are
-  compared by the journal and not by `execute()`. So a prompt file that changed
-  is refused by `--resume` and not here, unless the target declares something
-  that moves with it. A program that keeps results across such a change has to
-  drop them itself, and `docs/api.md` says so.
+- *The journal and `execute(done=...)` answer the same way.* They do, on the same
+  facts and on a value no digest can tell apart (§6.1). One is weaker here by
+  where `execute()` stands: the commit, above. `partial` is compared by the
+  journal alone and needs no field: the cases and the samples it chose are in
+  `cases_digest` and `config_hash`, which are taken from the suite cut down to
+  them.
 - *An error kept from before the judging is reused only if the evidence allows
   it.* **The rule here is stricter**: it was asked only where the saved record
   was ambiguous, and it is now asked of every result, an error or not. With
@@ -417,7 +446,7 @@ and baselines with them. The journal has the same gaps.
 a key of the schema, and §6 says it is never written to one: a digest of the
 cases lets whoever holds a candidate text confirm it is a case, and a run
 travels. `config_hash` is in the `Run`, but a run that was killed left none, and
-that is the first use `done` has. So all four facts come from the same place,
+that is the first use `done` has. So all the facts come from the same place,
 at the same time. A caller that kept only the `Run` cannot reuse its results, and is told
 to judge again.
 
@@ -432,9 +461,6 @@ can join `JudgedUnder` then without a signature changing.
 
 **What does not enter:**
 
-- the prompt's digest, `git_commit`, the digline version, `record_responses`.
-  The journal compares them. `execute()` is handed the first two by its caller,
-  which may leave them out, and reads no repository;
 - a change to `CaseResult` or to the run document. No schema moves;
 - judging a kept answer again under a new rule. That is `rejudge`, and the run
   it returns says so.
@@ -449,11 +475,10 @@ Under *Upgrading*:
 
 > **`execute(done=...)` needs `judged_under`.** A program that hands results back
 > to `execute()` keeps `CaseProgress.judged_under`, which `on_case` receives, and
-> passes it beside `done`. Without it, or after a change to the cases, the
-> checks, or what the target or a judge declares, `execute()` refuses. Results
-> kept by an older digline carry no evidence: judge them again. `digline run
-> --resume` needs nothing, and refuses a suite whose cases hold a value it
-> cannot tell from another of its type.
+> passes it beside `done`, with the same `artifacts` and `git_commit` in both runs.
+> `execute()` then keeps a result only where `digline run --resume` would. Results
+> kept by an older digline carry no evidence: judge them again. A resume is
+> refused where a case holds an object digline cannot write down.
 
 **Tests it owes**, each on the refusal and on no call having been made:
 
@@ -623,12 +648,19 @@ can be graded differently two digests.
 - **What JSON has no word for is written with its type and its exact value**: a
   `date`, a `time`, a `datetime`, a `Decimal`, bytes, a set, a key that is not
   text, `nan` and the infinities, and a dataclass of the suite's own, with its
-  fields.
+  fields. *Widened the same day (P-2002)* to every type whose exact value is the
+  same text in every process: a path, a `UUID`, a `timedelta`, a `Fraction`, a
+  `complex`, the types of `ipaddress`, a compiled regular expression, a time zone
+  with a name, and a member of an `Enum`, by its class, its name and its value. A
+  path is its text, and what the file holds is not read.
 - **Any other type cannot be told apart**, so a case that holds one is not
-  reused: `--resume` and `done` refuse, naming where the value is and its type.
-  An ordinary run of that suite is unchanged.
+  reused: `--resume` and `done` refuse, naming the case, where the value is and
+  its type, and saying what to put there. What is left is a function, a class, an
+  object that is not a dataclass, a time zone with no name of its own, and a
+  subclass of one of the types above that is not a dataclass. An ordinary run of
+  that suite is unchanged.
 - **Written alike, as they were**: a list and a tuple, and a subclass of text or
-  of a whole number and its value. JSON has one word for each pair.
+  of a whole number that is not an `Enum` and its value. JSON has one word for each pair.
 
 **Only here.** `canonical()` does not move. What passes through it keeps its
 bytes: a check's identity and `config_hash`, which are in every run and every

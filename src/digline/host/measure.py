@@ -482,6 +482,26 @@ def _leg_timed(journal: object, started: float) -> Generator[None]:
         raise
 
 
+def _refuse_other_files(
+    prepared: Prepared, artifacts: Mapping[str, Artifact] | None, pinned: Sequence[str]
+) -> None:
+    """Refuse to finish a run with files `prepare()` was not shown.
+
+    `prepare()` compared the ones it was handed with the journal's, and the ones
+    the document will hold are these. Asked before the journal is opened, so a
+    refused resume leaves no leg behind; `execute()` would refuse it too, after.
+    (ADR 0017 §4.1)
+    """
+    handed = {path: item.sha for path, item in (artifacts or {}).items()}
+    same = handed == dict(prepared.header.artifacts)
+    if not same or tuple(pinned) != prepared.header.pinned:
+        raise JournalRefusedError(
+            "the run cannot be resumed: `measure()` was handed other `artifacts` or "
+            "`pinned` than `prepare()` was, so the files the document would name are "
+            "not the ones compared with the journal's. Pass both functions the same"
+        )
+
+
 def _marker_root(
     given: Path | None | Literal[_Derived.FROM_STORE], store: JournallingStore
 ) -> Path | None:
@@ -550,6 +570,7 @@ def measure(
         store, suite, accepting_schema=accepting_baseline_schema
     )
     if prepared.resume is not None:
+        _refuse_other_files(prepared, artifacts, pinned)
         seed_observed(suite, target, prepared.resume)
     # The journal names the series from the metadata the document will carry, so
     # what an unfinished run spent is in its series' sum whichever front end
@@ -565,10 +586,18 @@ def measure(
         None
         if first is None
         else evidence(
+            tenant=first.tenant,
+            environment=first.environment,
+            suite=first.suite,
             config_hash=first.config_hash,
             cases_digest=first.cases_digest,
+            artifacts=first.artifacts,
+            pinned=first.pinned,
             target=first.target_config,
             judge=first.judge_config,
+            record_responses=first.record_responses,
+            git_commit=first.git_commit,
+            digline_version=first.digline_version,
         )
     )
     unpriced: list[str] = []

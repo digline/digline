@@ -2390,19 +2390,39 @@ class JudgedUnder:
     matches, and a pass nobody measured is kept. digline cannot tell the two
     apart, because the functions that compute it are public.
 
-    Four short texts, so whoever writes results to disk writes them too. Each is
-    a digest, and none holds anything of a case.
+    **The facts a resume compares, under the names the journal gives them**, so
+    `execute()` and `--resume` keep a result by one rule. Text, a flag and a
+    commit that may be absent: whoever writes results to disk writes them too.
+    None holds anything of a case.
     """
 
+    #: Whose results these are: the perimeter, where in it the run happened, and
+    #: the suite.
+    tenant: str
+    environment: str
+    suite: str
     #: The original run's `config_hash`, the declared price included.
     config_hash: str
     #: `Suite.cases_digest()`, taken in that run.
     cases_digest: str
+    #: A digest of the files under test, each path with its SHA-256, as
+    #: `artifacts` handed them to `execute()`.
+    artifacts: str
+    #: A digest of which of them must not drift, as `pinned` handed them.
+    pinned: str
     #: A digest of what the target declared before it answered, its model
     #: included. What is learned by answering is left out.
     target_config: str
     #: The same, of what the judges declared.
     judge_config: str
+    #: Whether the run recorded its answers: a document holds them for every
+    #: case or for none.
+    record_responses: bool
+    #: The commit handed to `execute()`, or `None` where none was. digline reads
+    #: no repository here, so a caller that hands none is not told of a change.
+    git_commit: str | None
+    #: The digline that judged.
+    digline_version: str
 
     def differences(self, other: JudgedUnder) -> tuple[str, ...]:
         """The fields that differ, by name, in the order declared."""

@@ -13,16 +13,21 @@ open.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
+import inspect
+import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
-from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
-from tests.test_journal import Counting, a_suite, killed, launch
+from tests.test_journal import SUITE, TENANT, Counting, a_suite, killed, launch
 
 from digline.core import (
+    Artifact,
     Assertion,
     AssertionBase,
     CallTotals,
@@ -39,7 +44,7 @@ from digline.core import (
     Run,
     Verdict,
 )
-from digline.host import measure
+from digline.host import Prepared, measure, prepare
 from digline.run import (
     Calibration,
     Case,
@@ -49,6 +54,7 @@ from digline.run import (
     Target,
     execute,
 )
+from digline.store import FileResultStore, JournalHeader, JournalRefusedError, Pending
 from digline.targets import Completion, ObservedIdentity, Usage
 
 AT = "2026-01-01T00:00:00+00:00"
@@ -202,9 +208,24 @@ class Kept:
     judged_under: JudgedUnder
 
 
-def keep(declared: Suite, target: Target) -> Kept:
+def keep(
+    declared: Suite,
+    target: Target,
+    *,
+    artifacts: Mapping[str, Artifact] | None = None,
+    pinned: Sequence[str] | None = None,
+    git_commit: str | None = None,
+) -> Kept:
     seen: list[CaseProgress] = []
-    run = execute(declared, target, created_at=AT, on_case=seen.append)
+    run = execute(
+        declared,
+        target,
+        created_at=AT,
+        on_case=seen.append,
+        artifacts=artifacts,
+        pinned=pinned,
+        git_commit=git_commit,
+    )
     assert run.usage is not None
     found = {progress.judged_under for progress in seen}
     assert len(found) == 1, "one value for every case of a run"
@@ -217,11 +238,22 @@ def keep(declared: Suite, target: Target) -> Kept:
     )
 
 
-def reuse(kept: Kept, declared: Suite, target: Target) -> Run:
+def reuse(
+    kept: Kept,
+    declared: Suite,
+    target: Target,
+    *,
+    artifacts: Mapping[str, Artifact] | None = None,
+    pinned: Sequence[str] | None = None,
+    git_commit: str | None = None,
+) -> Run:
     return execute(
         declared,
         target,
         created_at=AT,
+        artifacts=artifacts,
+        pinned=pinned,
+        git_commit=git_commit,
         done=kept.done,
         spent=kept.spent,
         judged_under=kept.judged_under,
@@ -340,13 +372,20 @@ def test_one_thing_that_moved_refuses_the_reuse_and_calls_nothing(
     with pytest.raises(ValueError) as caught:
         reuse(kept, declared, target)
     said = str(caught.value)
-    assert f"judged under another suite: {refusing} changed since then" in said
+    assert f"judged under other conditions: {refusing} changed since then" in said
     assert "Judge them again, or put back what moved" in said
     assert target.called == [] and JUDGE.asked == []
     # No digest and nothing of the case.
-    assert not any(
-        getattr(kept.judged_under, f.name) in said for f in fields(kept.judged_under)
-    )
+    under = kept.judged_under
+    for digest in (
+        under.config_hash,
+        under.cases_digest,
+        under.artifacts,
+        under.pinned,
+        under.target_config,
+        under.judge_config,
+    ):
+        assert digest and digest not in said
     assert "ANSWER" not in said
 
 
@@ -382,17 +421,11 @@ def test_evidence_that_matches_keeps_the_pass_and_calls_nothing(case: Case) -> N
 
 
 def test_the_evidence_goes_to_disk_and_back() -> None:
-    """Four short texts: a program that writes its results writes them too."""
+    """Text, a flag and a commit: a program that writes its results writes them
+    too, and JSON is enough."""
     declared = suite(rubric(Judge()), case=asks())
     kept = keep(declared, Echo())
-    written = asdict(kept.judged_under)
-    assert all(isinstance(value, str) for value in written.values())
-    assert set(written) == {
-        "config_hash",
-        "cases_digest",
-        "target_config",
-        "judge_config",
-    }
+    written = json.loads(json.dumps(asdict(kept.judged_under)))
     back = replace(kept, judged_under=JudgedUnder(**written))
     assert statuses(reuse(back, declared, Echo())) == ["pass"]
 
@@ -426,7 +459,7 @@ def test_a_declared_price_is_part_of_it() -> None:
         pricing="0123456789abcdef"
     )
     assert statuses(reuse(kept, declared, Priced())) == ["pass"]
-    with pytest.raises(ValueError, match="another suite: config_hash changed"):
+    with pytest.raises(ValueError, match="other conditions: config_hash changed"):
         reuse(kept, declared, Echo())
 
 
@@ -452,7 +485,7 @@ def test_one_of_two_judges_that_changes_its_model_is_refused() -> None:
 
     kept = keep(declared("judge-2"), Echo())
     assert statuses(reuse(kept, declared("judge-2"), Echo())) == ["pass", "pass"]
-    with pytest.raises(ValueError, match="another suite: judge_config changed"):
+    with pytest.raises(ValueError, match="other conditions: judge_config changed"):
         reuse(kept, declared("judge-3"), Echo())
 
 
@@ -478,6 +511,183 @@ def test_an_error_kept_from_before_the_judging_needs_the_evidence_too() -> None:
     assert statuses(reuse(kept, declared("1/2"), never)) == ["error"]
     with pytest.raises(ValueError, match="config_hash changed"):
         reuse(kept, declared("2/2"), never)
+
+
+# --- the rest of what a resume compares ------------------------------------------
+
+
+def files(text: str) -> dict[str, Artifact]:
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    return {"prompt.txt": Artifact(sha=sha, text=text)}
+
+
+def _refused(field_name: str, kept: Kept, declared: Suite, **handed: Any) -> None:
+    target = Echo()
+    JUDGE.asked.clear()
+    with pytest.raises(ValueError, match=f"conditions: {field_name} changed"):
+        reuse(kept, declared, target, **handed)
+    assert target.called == [] and JUDGE.asked == []
+
+
+def test_a_prompt_file_that_changed_refuses_the_reuse() -> None:
+    declared = replace(suite(rubric(JUDGE), case=asks()), artifacts=("prompt.txt",))
+    kept = keep(declared, Echo(), artifacts=files("one"))
+    assert statuses(reuse(kept, declared, Echo(), artifacts=files("one"))) == ["pass"]
+    _refused("artifacts", kept, declared, artifacts=files("two"))
+    renamed = {"other.txt": files("one")["prompt.txt"]}
+    _refused("artifacts", kept, declared, artifacts=renamed)
+
+
+def test_a_file_that_was_pinned_since_refuses_the_reuse() -> None:
+    declared = replace(suite(rubric(JUDGE), case=asks()), artifacts=("prompt.txt",))
+    kept = keep(declared, Echo(), artifacts=files("one"))
+    pinned = replace(declared, pinned=("prompt.txt",))
+    handed = {"artifacts": files("one"), "pinned": ["prompt.txt"]}
+    _refused("pinned", kept, pinned, **handed)
+    kept = keep(pinned, Echo(), **handed)  # pyright: ignore[reportArgumentType]
+    assert statuses(reuse(kept, pinned, Echo(), **handed)) == ["pass"]  # pyright: ignore[reportArgumentType]
+
+
+def test_another_commit_refuses_the_reuse() -> None:
+    declared = suite(rubric(JUDGE), case=asks())
+    kept = keep(declared, Echo(), git_commit="a" * 40)
+    assert statuses(reuse(kept, declared, Echo(), git_commit="a" * 40)) == ["pass"]
+    _refused("git_commit", kept, declared, git_commit="b" * 40)
+    # Handed over once and not the second time is a difference, not an absence.
+    _refused("git_commit", kept, declared)
+
+
+def test_another_digline_refuses_the_reuse(monkeypatch: pytest.MonkeyPatch) -> None:
+    declared = suite(rubric(JUDGE), case=asks())
+    kept = keep(declared, Echo())
+    monkeypatch.setattr("digline.run.driver.__version__", "0.0.1")
+    _refused("digline_version", kept, declared)
+
+
+def test_answers_recorded_for_half_the_cases_are_refused() -> None:
+    declared = suite(rubric(JUDGE), case=asks())
+    kept = keep(declared, Echo())
+    _refused("record_responses", kept, replace(declared, record_responses=True))
+
+
+@pytest.mark.parametrize(
+    ("name", "moved"),
+    [
+        ("tenant", {"tenant": "u"}),
+        ("environment", {"environment": "prod"}),
+        ("suite", {"name": "z"}),
+    ],
+)
+def test_another_perimeter_or_another_suite_refuses_the_reuse(
+    name: str, moved: dict[str, str]
+) -> None:
+    """The same checks and cases under another client's name are another
+    client's results. `config_hash` says nothing of whose they are."""
+    declared = suite(rubric(JUDGE), case=asks())
+    other = replace(declared, **moved)  # pyright: ignore[reportArgumentType]
+    assert other.config_hash() == declared.config_hash()
+    _refused(name, keep(declared, Echo()), other)
+
+
+def test_files_declared_and_not_handed_over_refuse_the_reuse() -> None:
+    """Neither run was told what the prompt held, so the evidence agrees and
+    proves nothing."""
+
+    class Prompted(Echo):
+        def artifacts(self) -> Sequence[Path]:
+            return [Path("/prompt.txt")]
+
+    plain = suite(rubric(JUDGE), case=asks())
+    declared = replace(plain, artifacts=("prompt.txt",))
+    for one, target, whose in (
+        (declared, Echo(), "the suite declares files"),
+        (plain, Prompted(), "the target declares files"),
+    ):
+        kept = keep(one, target)
+        target.called.clear()
+        with pytest.raises(ValueError, match=whose) as caught:
+            reuse(kept, one, target)
+        assert "digline.host.read_artifacts" in str(caught.value)
+        assert target.called == []
+
+
+def test_gap_a_commit_nobody_hands_over() -> None:
+    """Held as it is: `execute()` reads no repository, and `docs/api.md` says
+    what the caller has to do."""
+    declared = suite(rubric(JUDGE), case=asks())
+    kept = keep(declared, Echo())
+    assert kept.judged_under.git_commit is None
+    assert statuses(reuse(kept, declared, Echo())) == ["pass"]
+
+
+def test_the_evidence_and_the_journal_compare_the_same_facts() -> None:
+    """One rule for both: a field the journal's header gains and compares is a
+    field here, or is named below with its reason."""
+    source = inspect.getsource(JournalHeader.differences)
+    compared = set(re.findall(r'^ +"(\w+)",$', source, re.M))
+    assert {"config_hash", "git_commit", "partial"} <= compared
+    apart = {
+        # The format of a file `execute()` does not read.
+        "journal_version",
+        # The cases and the samples it chose are in `cases_digest` and
+        # `config_hash`, which are taken from the suite cut down to them.
+        "partial",
+        "partial_min_agreement",
+    }
+    assert {f.name for f in fields(JudgedUnder)} == compared - apart
+
+
+def test_measure_finishes_with_the_files_prepare_was_shown(tmp_path: Path) -> None:
+    held = files("one")
+
+    def ready(target: Counting, resume: Pending | None) -> Prepared:
+        return prepare(
+            a_suite(),
+            target,
+            now=AT,
+            git_commit=None,
+            artifacts=held,
+            resume=resume,
+        )
+
+    store = FileResultStore(tmp_path)
+    dying = Counting(die_at=2)
+    with pytest.raises(SystemExit):
+        measure(
+            a_suite(),
+            dying,
+            store=store,
+            prepared=ready(dying, None),
+            artifacts=held,
+            marker_root=None,
+        )
+    (pending,) = store.pending(TENANT, SUITE)
+    target = Counting()
+    prepared = ready(target, pending)
+    before = sorted(p.name for p in tmp_path.rglob("*.jsonl"))
+    with pytest.raises(JournalRefusedError, match="other `artifacts` or `pinned`"):
+        measure(a_suite(), target, store=store, prepared=prepared, marker_root=None)
+    with pytest.raises(JournalRefusedError, match="other `artifacts` or `pinned`"):
+        measure(
+            a_suite(),
+            target,
+            store=store,
+            prepared=prepared,
+            artifacts=held,
+            pinned=["prompt.txt"],
+            marker_root=None,
+        )
+    assert target.calls == []
+    assert sorted(p.name for p in tmp_path.rglob("*.jsonl")) == before
+    done = measure(
+        a_suite(),
+        target,
+        store=store,
+        prepared=prepared,
+        artifacts=held,
+        marker_root=None,
+    )
+    assert done.run.artifacts == held
 
 
 # --- what a target and a judge learn by answering ------------------------------
@@ -549,7 +759,7 @@ def test_a_configuration_the_application_reports_is_not_a_change() -> None:
     def silent(case: Case) -> Response:
         return Response(output="ANSWER-yes", input="q")
 
-    with pytest.raises(ValueError, match="another suite: target_config changed"):
+    with pytest.raises(ValueError, match="other conditions: target_config changed"):
         reuse(kept, declared, silent)
 
 
@@ -572,11 +782,19 @@ def test_the_run_hands_out_what_the_journal_s_header_records(tmp_path: Path) -> 
         root.mkdir()
         _, prepared = launch(root, declared, target)
         header = prepared.header
-        assert keep(declared, target).judged_under == evidence(
+        assert keep(declared, target, git_commit="deadbeef").judged_under == evidence(
+            tenant=header.tenant,
+            environment=header.environment,
+            suite=header.suite,
             config_hash=header.config_hash,
             cases_digest=header.cases_digest,
+            artifacts=header.artifacts,
+            pinned=header.pinned,
             target=header.target_config,
             judge=header.judge_config,
+            record_responses=header.record_responses,
+            git_commit=header.git_commit,
+            digline_version=header.digline_version,
         )
 
 
@@ -632,14 +850,14 @@ def test_a_case_that_holds_an_opaque_value_is_not_reused() -> None:
         case = Case(id="c", vars={"a": "ANSWER-yes", "b": value})
         return suite(rubric(JUDGE), case=case)
 
-    held = declared(Path("a"))
+    held = declared(object())
     kept = keep(held, Echo())
     target = Echo()
     with pytest.raises(ValueError, match="case 'c' holds a value of type") as caught:
         reuse(kept, held, target)
     assert 'vars["b"]' in str(caught.value)
     assert target.called == []
-    known = declared(Decimal("1"))
+    known = declared(Path("a"))
     assert statuses(reuse(keep(known, Echo()), known, Echo())) == ["pass"]
 
 
