@@ -760,7 +760,14 @@ def migrate_file(path: Path, *, dry_run: bool = False) -> int | None:
     the upgraded document does not parse — which is the check that makes
     rewriting safe.
     """
-    loaded: object = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        loaded: object = json.loads(path.read_text(encoding="utf-8"))
+    except RecursionError:
+        # Named and left as it was, like any other: one such file must not stop
+        # the documents after it.
+        raise DocumentRefusedError(
+            "the document nests its values too deep to be read"
+        ) from None
     # The reader's rule, one step earlier: a malformed document is refused by
     # name and joins `migrate_paths`' list, rather than crashing the whole
     # migration with a traceback before `run_from_dict` is ever reached.

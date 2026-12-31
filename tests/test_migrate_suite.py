@@ -94,14 +94,17 @@ def test_a_dry_run_says_the_same_and_writes_nothing(root: Path) -> None:
     assert everything(root) != before
 
 
-def test_one_that_cannot_move_is_named_and_the_others_move(root: Path) -> None:
+@pytest.mark.parametrize("text", ["{", "[]", "[" * 200_000, '{"schema_version": 1}'])
+def test_one_that_cannot_move_is_named_and_the_others_move(
+    root: Path, text: str
+) -> None:
     first, second, reference = documents(root)
-    first.write_text("{", encoding="utf-8")
+    first.write_text(text, encoding="utf-8")
     report = migrate_suite(FileResultStore(root), "acme", "support")
     assert [path for path, _ in report.refused] == [str(first)]
     assert not report.ok
     assert [path for path, _ in report.migrated] == [str(second), str(reference)]
-    assert first.read_text(encoding="utf-8") == "{"
+    assert first.read_text(encoding="utf-8") == text
 
 
 def test_only_the_suite_named_moves(root: Path) -> None:
