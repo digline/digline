@@ -1086,6 +1086,12 @@ class JournalHeader:
     #: `differences`: the document says it in its metadata, the last leg's.
     #: (ADR 0085 §3, #1208)
     series: str | None = None
+    #: What this leg was launched with as the run's metadata, `--meta` on the
+    #: command line: what lets a resume write the document the killed run would
+    #: have written. Not read by `differences`: a resume may name another value,
+    #: and the last leg's is the document's. Empty where nothing was given, and
+    #: in a journal an older digline wrote, which is still read.
+    metadata: Mapping[str, object] = field(default_factory=dict[str, object])
 
     def differences(self, other: JournalHeader) -> tuple[str, ...]:
         """Which asserted facts differ from `other`'s, in the order read.
@@ -1182,6 +1188,9 @@ class Pending:
     resumed_at: tuple[str, ...] = ()
     #: The series the newest leg was launched under, `None` for none.
     series: str | None = None
+    #: The metadata the newest leg was launched with, which holds the earlier
+    #: legs': `measure()` hands each leg's to the next.
+    metadata: Mapping[str, object] = field(default_factory=dict[str, object])
     #: The run file already exists: the process was killed after `write_run` and
     #: before the delete. Not resumable and not evidence of anything.
     finished: bool = False

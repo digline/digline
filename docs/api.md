@@ -27,6 +27,7 @@ motion.
 | `project` `project_served` `Minter` `TokenKind` `is_token` `ProjectionRefusedError` — [the projection](#the-projection) | |
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
+| `DocumentRefusedError` — [a document this version cannot read](#the-committed-file-run_to_json-and-run_from_json) | |
 | `Partial` `ProposalMeasured` — what [a partial measurement](#a-partial-measurement-run-case-and-samples) chose | |
 | `Declared` `project_declared` `CaseKinds` — [the declaration](#the-declaration-declared-and-project_declared) | |
 | `contradicted` `Contradiction` — [where the judge contradicted a person](#where-the-judge-contradicted-a-person-contradicted) | |
@@ -1351,7 +1352,9 @@ not, and returns a
 `digline.wire.series.Series`: `name`, `runs`, how many finished, `usd`, the
 bills' two lines added up, and `every_cost_known` as above. **A run of the
 series that did not finish is in `usd`**, on the cases its journal holds:
-`unfinished_counted` is how many. Resumed and written, it is counted once, as a
+`unfinished_counted` is how many. It counts a run stopped before its first case
+ended too, which adds nothing to `usd`: `Unfinished.cases_journalled` is `0`
+there. Resumed and written, it is counted once, as a
 run. `unfinished` is how many runs of the suite, of any series or of none, were
 started and never written, which
 [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs) lists, and
@@ -2847,6 +2850,10 @@ note is there so you do not resume a run another process is still paying for
 A program reads the same rows, with the same answer about the process,
 through [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs).
 
+What the run was launched with, `--meta` and `--series`, is not asked for again:
+the journal keeps it and the resume writes it. A value named again beside
+`--resume` is the one the document carries.
+
 **A resumed run says that it was resumed, and differs in nothing else.** Its
 `resumed_at` holds when each leg after the first began, and its
 [times](#how-long-a-run-took-duration-and-judge_time) are its own. Every other
@@ -3260,7 +3267,9 @@ A `RemovedRun` carries:
 1. `PathRefusedError` for a tenant, suite or key that is not one safe segment.
 2. The baseline: the error reading it raised, when it cannot be read, and
    **`PromotedRunError`** when its key is `ref.key`, whether or not the run is
-   still there. Promote another run first.
+   still there. Promote another run first. This holds for a run that is only a
+   journal, one that an older digline left unfinished among them: after an
+   upgrade, migrate the reference, then delete.
 3. The document under the key: `TenantMismatchError` and `SuiteMismatchError`
    as `read_run` raises them, `DocumentRefusedError` for one that is not a JSON
    object, **`KeylessRunError`** for one without `created_at` or `config_hash`,
@@ -4108,6 +4117,21 @@ for listed in run_keys(FileResultStore(project_root), "acme", "support").keys:
   exclusions, the same three counts `SuiteRuns` carries: files at another
   schema by version, files this version cannot place, and files whose name is
   not their run's key. Counts, never names.
+
+**What to do about `skipped`** depends on the direction: a version below the one
+this digline writes is a store to
+[migrate](#bringing-a-store-to-the-current-schema-from-a-program-that-imports-no-suite),
+and one above it asks for a newer digline. The store says which, in the sentences
+`digline runs` prints:
+
+```python
+from digline.store import Listing
+
+for sentence in Listing(runs=(), skipped=found.skipped).advice():
+    print(sentence)
+```
+
+Here `found` is what `run_keys` returned.
 
 It costs the store's scan: each file is opened for its schema, its
 `created_at` and its `config_hash`, and no `Run` is built.
@@ -5330,6 +5354,10 @@ one writes a projection to that file, the other reads the file back (#322).
 - **A document this version cannot read is refused** as
   `DocumentRefusedError`, in `REFUSALS`. That covers text that is not JSON, a
   `schema_version` other than this release's, and a document that is not a run.
+  Its `declared_schema` is the schema the document declares, where that is why:
+  lower than this release's asks for a migration, higher for a newer digline. It
+  is `None` for every other reason, a document that declares no schema among
+  them: the file is damaged, and nothing migrates it.
 
 Parsing the file with code of your own skips those checks, which is why these
 two functions are on this page. They are the same functions the store reads

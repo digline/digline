@@ -698,6 +698,8 @@ _DECLARED_VIOLATIONS: Mapping[int, str] = {
 #: What each non-additive bump introduced, for the refusal message. Kept beside
 #: the steps so the two are read together and neither is updated alone.
 _NON_ADDITIVE: Mapping[int, str] = {
+    0: "'schema_version' itself, which this document does not declare — it is "
+    "damaged, or it is not a run",
     1: "'assertion_id' on every verdict, which pairs a verdict with its "
     "counterpart — deriving it would pair verdicts that were never the same "
     "check",
