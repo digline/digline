@@ -192,3 +192,15 @@ def test_the_command_prints_what_the_function_reports(root: Path) -> None:
     nothing = cli(root, "migrate", "--suite", "suite.py")
     assert nothing.returncode == EXIT_OK
     assert nothing.stdout == "nothing stored for suite 'support' in tenant 'acme'\n"
+
+
+def test_the_command_does_not_call_a_refused_document_nothing(root: Path) -> None:
+    (root / "suite.py").write_text(SUITE, encoding="utf-8")
+    first, second, reference = documents(root)
+    second.unlink()
+    reference.unlink()
+    first.write_text("{", encoding="utf-8")
+    done = cli(root, "migrate", "--suite", "suite.py")
+    assert done.returncode == EXIT_USAGE
+    assert done.stdout == "0 migrated, 0 already current, 1 refused\n"
+    assert f"refused {first.name}: " in done.stderr
