@@ -31,6 +31,8 @@ from _helpers import cli
 from digline.cli import EXIT_OK, EXIT_USAGE
 from digline.core import DocumentRefusedError, run_from_json
 from digline.core.run import SCHEMA_VERSION
+from digline.host import load_suite, refuse_unreadable_baseline
+from digline.store import FileResultStore
 
 SUITE = """
 from pathlib import Path
@@ -204,6 +206,8 @@ def _damaged(document: dict[str, object], how: str) -> str:
         return "{}"
     if how == "a list":
         return "[]"
+    if how == "too deep":
+        return "[" * 200_000
     if how == "no schema":
         del document["schema_version"]
     elif how == "no results":
@@ -219,6 +223,7 @@ def _damaged(document: dict[str, object], how: str) -> str:
         ("not json", "DocumentRefusedError"),
         ("empty", "DocumentRefusedError"),
         ("a list", "DocumentRefusedError"),
+        ("too deep", "DocumentRefusedError"),
         ("no schema", "DocumentRefusedError"),
         ("no results", "DocumentRefusedError"),
         ("tenant", "TenantMismatchError"),
@@ -261,6 +266,16 @@ def test_a_baseline_that_cannot_be_read_is_refused_before_any_call(
     assert _run(store)[0] == EXIT_OK
     path.unlink()
     assert _run(store)[0] == EXIT_OK
+
+
+def test_the_refusal_still_says_which_document_it_is_about(store: Path) -> None:
+    """`role` and `declared_schema`, which a program reads instead of the
+    sentence, as `read_baseline` gives them."""
+    _baseline(store).write_text("{}", encoding="utf-8")
+    suite, _ = load_suite("suite.py", root=store)
+    with pytest.raises(DocumentRefusedError) as refused:
+        refuse_unreadable_baseline(FileResultStore(store), suite)
+    assert (refused.value.role, refused.value.declared_schema) == ("baseline", None)
 
 
 def test_the_flag_accepts_a_schema_and_never_a_damaged_file(store: Path) -> None:

@@ -370,7 +370,12 @@ def _read_as(role: str, path: Path) -> Run:
     `refuse_unreadable_baseline` give it (ADR 0014 §5).
     """
     try:
-        return run_from_json(_document_text(path))
+        try:
+            return run_from_json(_document_text(path))
+        except RecursionError:
+            raise DocumentRefusedError(
+                "the document nests its values too deep to be read"
+            ) from None
     except DocumentRefusedError as exc:
         declared = exc.declared_schema
         before = f"the {role} at {path} could not be read: "
