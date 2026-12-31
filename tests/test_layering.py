@@ -179,7 +179,13 @@ def test_the_wire_is_pure() -> None:
     # types: `CallPlan` is arithmetic over a declared suite and `RunRef` is an
     # address. What is forbidden is the verb — a renderer that could run a suite
     # would be a renderer with a reason to have side effects.
-    verbs = {"execute", "write_run", "promote_baseline", "migrate_paths"}
+    verbs = {
+        "execute",
+        "write_run",
+        "promote_baseline",
+        "migrate_paths",
+        "migrate_suite",
+    }
     for source in sorted(wire.glob("*.py")):
         tree = ast.parse(source.read_text(encoding="utf-8"))
         modules = imported_modules(source)
