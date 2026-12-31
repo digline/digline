@@ -210,7 +210,7 @@ from digline.store import (
     RunNotFoundError,
     RunRef,
     SupportsJournal,
-    migrate_paths,
+    migrate_suite,
     refusals_for,
 )
 from digline.wire import (
@@ -1916,13 +1916,11 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     """
     suite, _loaded, store = _load(args)
 
-    paths = store.stored_paths(suite.tenant, suite.name)
-
-    if not paths:
+    report = migrate_suite(store, suite.tenant, suite.name, dry_run=args.dry_run)
+    if not (report.migrated or report.already_current or report.refused):
         say(f"nothing stored for suite {suite.name!r} in tenant {suite.tenant!r}")
         return EXIT_OK
 
-    report = migrate_paths(paths, dry_run=args.dry_run)
     verb = "would migrate" if args.dry_run else "migrated"
     for path, came_from in report.migrated:
         say(f"{verb} {Path(path).name} from schema {came_from}")

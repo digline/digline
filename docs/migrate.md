@@ -89,6 +89,10 @@ migrated 2026-08-26T15-44-09-282929-00-00-e7421ec503ccefe8.json from schema 5
 1 migrated, 2 already current, 0 refused
 ```
 
+A program that hosts digline calls
+[`migrate_suite()`](api.md#bringing-a-store-to-the-current-schema-from-a-program-that-imports-no-suite)
+instead, with the tenant and the suite's name, and imports no suite.
+
 Each file is rewritten in place **only after** it has been re-read with the new
 schema: a document that does not parse back is not a document that was migrated.
 The write goes through a temporary file and `os.replace`, so an interruption

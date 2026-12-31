@@ -21,6 +21,9 @@ notes under them are this file, verbatim.
   identity or `config_hash` moves
   ([ADR 0017](docs/adr/0017-the-journal-and-the-resumed-run.md) §6.1). Since
   0.11.0.
+- **`digline migrate` stopped at a document that nests its values too deep**, and
+  left the ones after it where they were. It is now named among the refused, and
+  the others move.
 - **`execute(done=...)` could keep a pass a new run does not give** (#1281). It
   paired a kept result with a case by its id and with a check by its identity,
   and neither moves with a case's data, a threshold, `min_agreement` or a model.
@@ -54,6 +57,10 @@ notes under them are this file, verbatim.
   facts a resume compares. `on_case` receives it as `CaseProgress.judged_under`, and
   `execute()` takes it back as `judged_under`
   ([ADR 0017](docs/adr/0017-the-journal-and-the-resumed-run.md) §4.1).
+- **`migrate_suite()`** in `digline.store` brings a suite's runs and reference to
+  the current schema from its tenant and its name, with `dry_run`. It imports no
+  suite, so a program that hosts digline no longer starts `digline migrate` as a
+  child process. The command calls it, and prints what it printed.
 
 ### Upgrading from 1.11
 

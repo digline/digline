@@ -15,6 +15,7 @@ from digline.store.migrate import (
     NonAdditiveError,
     migrate_file,
     migrate_paths,
+    migrate_suite,
     upgrade_document,
 )
 from digline.store.promotion import (
@@ -129,5 +130,6 @@ __all__ = [
     "refusals_for",
     "migrate_file",
     "migrate_paths",
+    "migrate_suite",
     "upgrade_document",
 ]
