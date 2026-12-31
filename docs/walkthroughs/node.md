@@ -13,10 +13,10 @@ Anthropic model. Here it is a support desk of one file, `app.mjs`, on
 for a tool, Anthropic streams a summary, Bedrock streams an apology with
 `converseStream`, and OpenAI writes a subject line.
 
-Everything on this page was run, on 2026-12-21, with digline installed from
-this repository at `a97225fc`. It ran on Node 22.24.0, with openai 7.77.0,
-@anthropic-ai/sdk 1.22.0 and @aws-sdk/client-bedrock-runtime 3.1193.0. **No
-call reached a provider or a
+Everything on this page was run, on 2026-12-31, with digline installed from
+this repository at `a98786bb29220ac4643326d872cecfccbcc25f3b`. It ran on Node
+22.24.0, with openai 7.82.1, @anthropic-ai/sdk 1.25.0 and
+@aws-sdk/client-bedrock-runtime 3.1197.0. **No call reached a provider or a
 model.** A stand-in on 127.0.0.1,
 `recorders/node/test/stand-in.mjs` in digline's repository, answered the
 application and the judge, and every answer, score and token count below is
@@ -184,7 +184,7 @@ tenant 'acme' · recording on
   switch:     …/desk/.digline/acme/recorder.toml
   values:     on true, sample 1.0 (default), redact none (default), ceiling 104857600 bytes (default), interval 5.0 s (default)
   writes to:  …/desk/.digline/acme/recordings
-  size:       13193 bytes of recordings (as written; disk use is higher), ceiling 104857600
+  size:       13195 bytes of recordings (as written; disk use is higher), ceiling 104857600
   suite _unassigned: 1 call, 0 orphans; since the last import: not read (pass --suite)
   suite apologies: 1 call, 0 orphans; since the last import: not read (pass --suite)
   suite summaries: 1 call, 0 orphans; since the last import: not read (pass --suite)
@@ -310,11 +310,11 @@ digline: no cost estimate: this suite has no stored run to read one from, and no
 digline: is_json, json_schema, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 36 calls · counts: 756 in / 216 out · cost: 0.000243 USD
 digline: This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.
-digline: recorded .digline/acme/runs/triage/2026-12-21T13-58-36-471724-00-00-1e95069890cca3f4.json
+digline: recorded .digline/acme/runs/triage/2026-12-31T11-25-20-579942-00-00-1e95069890cca3f4.json
 digline: next: digline report --suite eval/suite.toml --run latest --locale en --out report.html  # read it before you promote
 digline: next: digline promote --suite eval/suite.toml --run latest --replacing none  # keeps this run as the reference
 digline: next: digline view --suite eval/suite.toml  # shows the runs, the comparison and each case on a page
-2026-12-21T13-58-36-471724-00-00-1e95069890cca3f4
+2026-12-31T11-25-20-579942-00-00-1e95069890cca3f4
 ```
 
 The counts are the stand-in's, and the cost is digline's, from
@@ -323,7 +323,7 @@ reference:
 
 ```console
 $ digline promote --suite eval/suite.toml --run latest --replacing none
-tenant 'acme' · triage baseline set to 2026-12-21T13-58-36-471724-00-00-1e95069890cca3f4
+tenant 'acme' · triage baseline set to 2026-12-31T11-25-20-579942-00-00-1e95069890cca3f4
 compared: the run's checks and judge with the suite's in force, by their configuration hash, and they match; the target's configuration is the one the run recorded, not read again
 ```
 
@@ -347,23 +347,23 @@ tenant 'acme' · suite triage · writes to eval/captured.json · repository priv
 ```console
 $ OPENAI_BASE_URL=http://127.0.0.1:18960/v1 OPENAI_API_KEY=fake digline run --suite eval/suite.toml
 digline: tenant 'acme' · 0 cases × 3 samples = 0 calls to the target; 5 reviewed answers judged 45 times, with no call to the target; each answer is judged 3 times by llm_rubric, 9 judgements a case
-digline: estimated from run 2026-12-21T13-58-36-471724-00-00-1e95069890cca3f4, configuration 1e95069890cca3f4: 0.0003 USD, its 0.0002 USD over 4 cases scaled to 5; an estimate, not a ceiling; that run's bill does not say how many samples a case asked for, so the figure is not scaled to this run's 3
+digline: estimated from run 2026-12-31T11-25-20-579942-00-00-1e95069890cca3f4, configuration 1e95069890cca3f4: 0.0003 USD, its 0.0002 USD over 4 cases scaled to 5; an estimate, not a ceiling; that run's bill does not say how many samples a case asked for, so the figure is not scaled to this run's 3
 digline: is_json, json_schema, latency_budget judge no case: every case is suspended, or is a calibration case or a reviewed answer for another check, so they measure nothing in this suite; give them a case, or remove them
 digline: judge: 45 calls · counts: 945 in / 270 out · cost: 0.000304 USD
 digline: checks on the steps contradicted a person on 1 reviewed answer: never, on case cap-baa842f3dfae2b30-763e65be; max_steps, on case cap-baa842f3dfae2b30-763e65be.
 digline: This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.
-digline: recorded .digline/acme/runs/triage/2026-12-21T13-58-44-378793-00-00-1e95069890cca3f4.json
+digline: recorded .digline/acme/runs/triage/2026-12-31T11-25-30-637084-00-00-1e95069890cca3f4.json
 digline: next: digline compare --suite eval/suite.toml --run latest  # says whether anything got worse
 digline: next: digline view --suite eval/suite.toml  # shows the runs, the comparison and each case on a page
-2026-12-21T13-58-44-378793-00-00-1e95069890cca3f4
+2026-12-31T11-25-30-637084-00-00-1e95069890cca3f4
 ```
 
 ```console
 $ digline compare --suite eval/suite.toml --run latest
 Checks on the steps contradicted a person on 1 reviewed answer: never, on case cap-baa842f3dfae2b30-763e65be; max_steps, on case cap-baa842f3dfae2b30-763e65be, and the case fails: cap-baa842f3dfae2b30-763e65be for never, failed where the person said yes; cap-baa842f3dfae2b30-763e65be for max_steps, failed where the person said yes. Nothing got worse compared with the reference. Every case could be judged. No case is suspended. The suite's checks are unchanged from the reference. The cases changed since the reference: 1 added (cap-baa842f3dfae2b30-763e65be). The cases both hold are compared as before. This run asked the system nothing: every answer it judged was given before the run. It measures the checks and the judge, not the system.
-tenant 'acme', against baseline 2026-12-21T13-58-36-471724-00-00-1e95069890cca3f4
-judges: the median case 0.7 ms → 0.6 ms, worst call 724.8 → 661.6 ms (calls: 36 and 45)
-the run took: 760.8 ms → 698.1 ms
+tenant 'acme', against baseline 2026-12-31T11-25-20-579942-00-00-1e95069890cca3f4
+judges: the median case 2.2 ms → 2.2 ms, worst call 1430.3 → 1463.6 ms (calls: 36 and 45)
+the run took: 1533.7 ms → 1600.1 ms
 ```
 
 `compare` exited `1`, which is what a gate in CI reads. A yes on a turn is a
@@ -382,7 +382,7 @@ tenant 'acme' · suite triage · read from _unassigned · writes to eval/capture
 
 group 1 · a single call, text · 1 answer from 1 recording
   setup in force for single calls: 4ae6bb98
-  cap-2d6997740b38c1e7-7f364bfe · 2026-12-21T13:58:24.443135+00:00 · setup 4ae6bb98
+  cap-2d6997740b38c1e7-7f364bfe · 2026-12-31T11:25:06.694420+00:00 · setup 4ae6bb98
     made at: app.mjs:subject
     input:  {"messages": [{"content": "My parcel is late.", "role": "user"}]}
     answer: Re: My parcel is late.
