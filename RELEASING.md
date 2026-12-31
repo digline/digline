@@ -660,6 +660,7 @@ after the tag, on the site, and its *Then* says so.
 |---|---|---|---|
 | `digline` | *Added 2026-11-09.* On digline.dev, the translated homes, `docs/{de,es,it}/index.md` with their catalog keys, and the Handbook's translated pages go through the translation flow at the cut (`.github/workflows/translate.yml`; the site's `RUNBOOK.md`, *Translations*). Measured at digline.dev `a71a5b04`: `tools/translate.py --plan` names `index` and five catalog keys in each of the three languages, and `--summary` names six Handbook pages behind the English in each, eighteen in all: `index`, `00-before-the-prompt`, `01-what-you-are-shipping`, `03-ground-truth`, `04-checks` and `05-the-judge`. *Changed 2026-12-04 (P-1778), by Alessandro's ruling:* the *Then* said *"a session, at the cut, runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row"*. The Handbook is six pages per language, which are not done at a cut. | 1.1.1 | by hand, no release attached: a session runs the flow for the homes and, by hand, for the Handbook, one pull request per language, each read by a person before it merges; the pull request here that names the site's merge commits deletes this row |
 | `digline` | *Added 2026-12-21.* `digline promote` refuses a run in which no check applied, which is right, and says it the wrong way: each case is marked *(could not be judged)* and the refusal adds the remedy for one, *fix the case or remove it from the suite*, where the case was judged and its checks said they did not apply. The branch is condition 10 in `src/digline/store/promotion.py`, which marks every case that is neither absent, suspended nor asked no check as one that could not be judged; a case whose every verdict is `not_applicable` is judged ([ADR 0092](docs/adr/0092-not-applicable-a-third-outcome.md) §1, §5). Measured on 1.11.0 with a suite of one case and one check that never applies: `NothingJudgedError`, exit 64, *judged none of the 1 case(s) its suite measures: where-is-my-order (could not be judged). … For a case that could not be judged, fix the case or remove it from the suite.* | the next minor: a refusal's sentence a person reads changes, and nothing it refuses | a session, in the next minor's work |
+| `digline` | *Added 2026-12-28.* The image's base moves to the `python:3.12-slim` of 2026-12-19, and the `apt-get satisfy` list is gone (#1273). No Dockerfile change reaches the published image before the next `v*` tag. | Nothing by itself: a patch is enough. The changelog says it under *The image*: the eight Debian packages now come with the base, at the versions the 1.11.0 `Dockerfile` asked for at least | the release: whoever cuts it writes the paragraph and deletes this row |
 
 Empty is the normal state here too. A row left after its package's release is a
 row nobody finished.
@@ -1651,7 +1652,7 @@ regeneration after the tag will move it (*After the tag*, step 3, *Dependabot
 moves only what a manifest declares*).
 An entry with `fixed: none` stays open with its reason written on it.
 
-Two scheduled workflows feed these lists, every Monday. `image-scan.yml` scans
+Three scheduled workflows feed these lists, every Monday. `image-scan.yml` scans
 the published image's `latest` with trivy and uploads what it finds to Code
 scanning, so its alerts are in the first list under the tool `Trivy`, each
 naming the digest it was found in. `dependency-audit.yml` reads every lock with
@@ -1662,6 +1663,15 @@ An open one is judged here, like an alert:
 
 ```sh
 gh issue list -R digline/digline --label dependency-audit --state open
+```
+
+The third is about our own advisories. `advisory-audit.yml` compares the ones
+this repository has published with the ones `SECURITY.md` names, and keeps one
+issue open, labelled `advisory-audit`, while they differ. An advisory published
+after a release and never written there is what it finds:
+
+```sh
+gh issue list -R digline/digline --label advisory-audit --state open
 ```
 
 ## Before the tag: the site

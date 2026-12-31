@@ -43,6 +43,8 @@ it is drawn in one place:
   can read it at build time; the source is this repository's own advisories,
   which `gh api repos/digline/digline/security-advisories` returns and the
   Security tab shows — ask that, not this paragraph, for how many there are.
+  `.github/workflows/advisory-audit.yml` compares the two every Monday, and
+  keeps an issue open while this file names one advisory fewer, or one more.
 
   **The CVE has no exception, and severity is not one.** It is what puts the
   advisory in front of somebody who depends on the package and never reads
@@ -83,8 +85,11 @@ it is drawn in one place:
   (low, a credential in a target URL reaching stderr and a CI log); and the
   delta-pass over 0.12.0, fixed in 0.12.1,
   [GHSA-g25g-q7j3-jcgp](https://github.com/digline/digline/security/advisories/GHSA-g25g-q7j3-jcgp)
-  (low, perimeter fields in comparison deltas); and the delta-pass over
-  digline-bedrock 0.6.0, fixed in 0.6.1,
+  (low, perimeter fields in comparison deltas); and the delta-pass over 0.21.0,
+  fixed in 0.21.1,
+  [GHSA-cf5q-xj23-cr2q](https://github.com/digline/digline/security/advisories/GHSA-cf5q-xj23-cr2q)
+  (medium, the launch key of `digline view --allow-promote` staying usable in
+  the browser's history); and the delta-pass over digline-bedrock 0.6.0, fixed in 0.6.1,
   [GHSA-j589-v38m-4pwh](https://github.com/digline/digline/security/advisories/GHSA-j589-v38m-4pwh)
   (low, an AWS account in verdict reasons, run files and reports); and the
   delta-pass over 1.1.1, fixed in 1.2.0 and digline-anthropic 0.9.1,
@@ -278,9 +283,10 @@ count can move with no commit here, the day an advisory is published. The scan
 says which advisories are open today; this section says which of them we
 declared, and why. Each one declared here is a row of
 `.github/accepted_advisories.toml`, which the weekly dependency audit subtracts
-from what osv-scanner finds in the locks, and
-`tests/test_accepted_advisories.py` fails when either names an advisory the
-other does not.
+from what osv-scanner finds in the locks, unless its entry says the locks moved
+out of the advisory's range, and then it has no row.
+`tests/test_accepted_advisories.py` holds the two to each other, and every lock
+to the version an entry says it moved to.
 
 - **nltk, [GHSA-8mgp-746c-j5xp](https://osv.dev/GHSA-8mgp-746c-j5xp): moved
   out of the advisory's range in both locks, and never shipped.** nltk arrives
@@ -294,8 +300,9 @@ other does not.
   cites are in nltk's `v3.10.4` and not in `v3.10.3`, read from GitHub's
   compare API; **the code of the fix was not read**, so that 3.10.4 removes the
   problem is the advisory's range and nltk's history, not something measured
-  here. The two rows of `.github/accepted_advisories.toml` stay until the
-  weekly audit lists them as no longer found, which is how a row goes.
+  here. The weekly audit of 2026-12-21 listed the two rows of
+  `.github/accepted_advisories.toml` as no longer found, and they went on
+  2026-12-28: if a lock comes back into the range, the audit says so.
 - **PyJWT, ten advisories published on 2026-09-29: fixed in the lock, and not
   reached by anything digline runs.** PyJWT arrives through `digline-mcp` →
   `mcp` → `pyjwt[crypto]`, and the root lock now holds a fixed release. The
