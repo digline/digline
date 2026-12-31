@@ -6,7 +6,7 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
-## 1.12.0 — unreleased
+## 1.12.0 — 2026-12-31
 
 digline **1.12.0**. **A minor, because calls that worked are refused**: a result
 handed back through `done` with nothing that says what it was judged under, a
@@ -87,33 +87,42 @@ alone, and the image. Every plugin's cap, `<2`, admits it.
 
 ### Upgrading from 1.11
 
-- **`digline run` and `digline rejudge` stop, with exit `64`, where the reference
-  is damaged or is another suite's.** They made the run before, and `compare`
-  refused it. Put the file back as your repository has it. To start again with no
-  reference, the person who promotes takes the file away.
-- **A program that hands results back to `execute(done=...)` has to pass
-  `judged_under` too.** Keep `CaseProgress.judged_under`, which `on_case`
-  receives, beside each result, and pass it with `done`. `execute()` then keeps a
-  result only where `digline run --resume` would, and otherwise raises a
-  `ValueError` before the first call. That means the same tenant, environment and
-  suite, the same cases and checks, the same prompt and pinned files, the same
-  target and judges, the same commit, the same `record_responses` and the same
-  version of digline.
-  - Pass `artifacts=` and `git_commit=` in both runs. Missing files are refused
-    where the suite or its target declares some. A missing commit is not noticed.
-  - Take the value from the original run. One computed from the suite as it is
-    now always matches, and keeps a result nobody measured.
-  - Results kept by an older digline have no evidence: judge them again, once.
-- **A resume is refused where a case holds an object digline cannot write
-  down**, such as a function or an instance of a class of your own that is not a
-  dataclass. digline cannot tell whether such a case changed. The sentence names
-  the case, the field and the type: put there what the checks read of it, as text,
-  a number, a date, a path or a dataclass. A `UUID`, an `Enum`, bytes and the other
-  types listed in [`docs/api.md`](docs/api.md), *The run that was killed*, need
-  nothing. A run that is not resumed is unchanged.
-- **`measure()` finishes a run only with the `artifacts` and `pinned` that
-  `prepare()` was given.** Passed to one and not to the other, the run it wrote
-  did not name the files it was judged on. A new run is unchanged.
+- **Nothing to migrate.** Stored runs and references stay as they are.
+- **A run interrupted under 1.11 is finished with 1.11**, or started again.
+- **`digline run` and `digline rejudge` stop before the first call if the
+  reference is damaged or belongs to another suite.** The exit code is `64`. Put
+  the file back as your repository has it. Only the person who promotes should
+  decide to start without one.
+- **If your program passes `done` to `execute()`, it must pass `judged_under`
+  too.** digline gives you that value in `on_case`: save it next to each result
+  and hand it back. Pass `artifacts` and `git_commit` in both runs. Results saved
+  with an older digline must be judged again, once. Keep the value only where the
+  cases may be kept: one part of it is computed from them.
+- **A run cannot be resumed if a case holds an object digline cannot write
+  down**, such as a function. The message names the case and the field. Put text,
+  a number, a date or a dataclass there instead. If a check reads an attribute
+  that is not a field of your dataclass, make it a field: a change there is not
+  noticed.
+- **Give `measure()` the same `artifacts` and `pinned` you gave `prepare()`**
+  when you resume a run.
+- **A document with no `schema_version` is now counted as unreadable**, and no
+  longer as one to migrate.
+- **`digline migrate` says *no document is stored for suite …* where it said
+  *nothing stored for suite …*.** It still exits `0`.
+
+### Seen working in a browser — not owed
+
+- **None of the three walkthroughs was owed for 1.12.0, and none ran.** Since
+  1.11.0 no file of `digline view` moved: not `cli/view.py`, not
+  `cli/recorder_pages.py`, not one file of `report/`, and not `host/launch.py`.
+  So nothing changed in the launch key, the hand-over or the promote form of
+  `--allow-promote`, in the key, the forms, the lines under the buttons or the
+  script that keeps them equal to the form of `--allow-record`, or in the launch
+  form, the count, the ceiling, the state page at `/run` or the proposal's page
+  of `--allow-run`. What a person can meet moved in what a refusal says:
+  `promote`'s sentence for a run in which no check applied, and a launch from the
+  page against a reference digline cannot read, which is refused before it calls
+  anything.
 
 ## 1.11.0 — 2026-12-21
 
