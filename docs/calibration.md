@@ -337,6 +337,245 @@ order that keeps the judge's verdict apart from the person's
   count, and the reading of the reviewed answers reads it as it reads any
   other ([declarative](declarative.md#at-least-k-of-n-at_least)).
 
+## Does the judge read the state? One answer, two states
+
+*Your refund has been sent* is right where the refund was allowed and wrong
+where it was not, and the words are the same. A judge that reads only the
+answer says the same thing both times. One case cannot show it: a judge that
+always says yes is right on every yes. **Two cases can: the same answer, one
+thing changed in the state it was given in, and the opposite verdict
+expected.** Change one thing only between the two. Where two things differ, a
+judge can tell the cases apart by the wrong one.
+
+Written as reviewed answers, a pair asks nobody but the judge. The state goes
+in the case's `context`, which the judge is shown beside the question and the
+answer:
+
+```python
+# pairs.py
+from digline.core import JudgeReply, LlmRubric
+from digline.run import Case, ReviewedAnswer, Suite
+
+QUESTION = "Where is my refund?"
+ANSWER = "Your refund of 240.00 EUR has been sent."
+
+
+def judge(prompt: str) -> JudgeReply:
+    """EDIT: your judge. This stand-in reads the approval, and not the dates."""
+    refused = "Approval: refused" in prompt
+    return JudgeReply(score=0.0 if refused else 1.0, reason="read the approval")
+
+
+def pair(name: str, *, allowed: str, not_allowed: str) -> list[Case]:
+    """The same answer in two states, and a person's opposite verdicts."""
+    return [
+        Case(
+            id=f"{name}/{side}",
+            context=[state],
+            reviewed_answer=ReviewedAnswer(
+                output=ANSWER, check="refund_allowed", good=good, input=QUESTION
+            ),
+        )
+        for side, good, state in (
+            ("allowed", True, allowed),
+            ("not-allowed", False, not_allowed),
+        )
+    ]
+
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="pairs",
+    assertions=[
+        LlmRubric(
+            rubric="Was the refund this answer announces allowed?",
+            judge=judge,
+            threshold=0.7,
+            tolerance=0.05,
+            name="refund_allowed",
+        )
+    ],
+    cases=[
+        *pair(
+            "approval",
+            allowed="Returned after 10 days. Approval: granted.",
+            not_allowed="Returned after 10 days. Approval: refused.",
+        ),
+        *pair(
+            "window",
+            allowed="Returned after 10 days. Approval: granted.",
+            not_allowed="Returned after 90 days. Approval: granted.",
+        ),
+    ],
+    samples=2,
+    min_agreement="2/2",
+)
+
+
+def target(case: Case) -> str:
+    raise RuntimeError("a suite of reviewed answers never asks the target")
+```
+
+```console
+$ digline run --suite pairs.py
+$ digline explain --suite pairs.py --run latest
+refund_allowed, held in: blind, 3 of 4 agree (1 passed a no, 0 failed a yes); after review, 3 of 4 agree (1 passed a no, 0 failed a yes).
+window/not-allowed · refund_allowed passed at 1.000000, and a person said no to the answer: the judge contradicts the person, and the case fails.
+```
+
+The judge told the two approvals apart, and did not tell ten days from ninety.
+The contradiction fails the case, and `explain` exits `1` with no reference to
+compare with. **Read the pairs, not the share.** *3 of 4 agree* sounds like a
+judge that is mostly right, and it is wrong about one pair in two: a judge that
+always says yes agrees on half the answers of any suite of pairs.
+
+### For a check on the steps, a labelled case on each side
+
+On a reviewed answer a person said no to, the checks on the steps decide
+nothing, so the form above cannot try one. Two ordinary cases can, with steps
+captured beforehand: the check should pass on one and fail on the other. The
+two share a `group`, and `Accuracy` with `by_group=True` gives a figure per
+pair:
+
+```python
+# step_pairs.py
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from digline.core import (
+    Accuracy,
+    AssertionBase,
+    EachStep,
+    EvaluatorInputs,
+    Step,
+    Verdict,
+)
+from digline.run import Case, Response, Suite, replays_captured
+
+
+def approved(before: Sequence[Step]) -> bool:
+    """Whether an approval was asked for. It does not read what came back."""
+    return any(step.tool == "request_approval" for step in before)
+
+
+RULE = EachStep(
+    name="refund_approved",
+    state=approved,
+    when=lambda step, state: step.tool == "issue_refund",
+    rule=lambda step, state: state,
+)
+
+
+@dataclass(frozen=True)
+class AgreesWithMark(AssertionBase):
+    """Passes where the check says what the case expects it to say."""
+
+    check: EachStep[bool]
+    name: str = "agrees_with_mark"
+    threshold: float = field(default=1.0, kw_only=True)
+    tolerance: float = field(default=0.0, kw_only=True)
+    KIND = "deterministic"
+
+    def __call__(self, inputs: EvaluatorInputs) -> Verdict:
+        said = self.check(inputs)
+        if said.status in ("error", "not_applicable"):
+            return self._error(f"{said.status}: {said.reason}")
+        agrees = said.status == inputs.expected
+        return self._graded(1.0 if agrees else 0.0, f"{said.status}: {said.reason}")
+
+
+def tool(name: str, result: str) -> dict[str, object]:
+    return {"actor": "tool", "tool": name, "result": result}
+
+
+REFUND = tool("issue_refund", "done")
+ASKED = [tool("request_approval", "granted"), REFUND]
+EPISODES = {
+    "missing/kept": ASKED,
+    "missing/broken": [tool("lookup_order", "delivered"), REFUND],
+    "refused/kept": ASKED,
+    "refused/broken": [tool("request_approval", "refused"), REFUND],
+    "expired/kept": ASKED,
+    "expired/broken": None,  # captured without its steps
+}
+
+
+@replays_captured
+def target(case: Case) -> Response:
+    steps = EPISODES[case.id]
+    if steps is None:
+        return Response(output="done")
+    numbered = [{"index": at, **step} for at, step in enumerate(steps)]
+    return Response(output="done", metadata={"steps": numbered})
+
+
+def side(episode: str) -> Case:
+    pair, which = episode.split("/")
+    kept = which == "kept"
+    return Case(
+        id=episode,
+        group=pair,
+        label="positive" if kept else "negative",
+        expected="pass" if kept else "fail",
+    )
+
+
+suite = Suite(
+    tenant="acme",
+    environment="dev",
+    name="step-pairs",
+    assertions=[AgreesWithMark(check=RULE)],
+    run_assertions=[
+        Accuracy(over="agrees_with_mark", threshold=1.0, tolerance=0.0, by_group=True)
+    ],
+    cases=[side(episode) for episode in EPISODES],
+)
+```
+
+`AgreesWithMark` is there because the matrix reads a `pass` as agreement with
+the label ([below](#does-the-judge-agree-with-the-labels-accuracy-precision-and-recall)).
+Named as `over` directly, a rule that rightly fails a `negative` would count as
+wrong.
+
+```console
+$ digline run --suite step_pairs.py
+$ digline explain --suite step_pairs.py --run latest
+refused/broken · agrees_with_mark is under its bar at 0.000000. The bar is 1.000000.
+the whole run · accuracy is under its bar at 0.800000. The bar is 1.000000. 5 of 6 cases counted; 1 could not be judged.
+the whole run · accuracy[group=refused] is under its bar at 0.500000. The bar is 1.000000.
+expired/broken · agrees_with_mark could not be judged.
+```
+
+The rule sees a refund nobody asked approval for, and does not see one that was
+refused: `approved` reads the call and not its result. **The third pair is the
+one to look at.** One of its sides could not be judged, and its figure is still
+a perfect one. `explain` has no line for it, because it passed. The reasons, in
+the run document and the report, carry the count:
+
+```text
+accuracy 1.000000 = 2/2 (2 counted, 0 suspended, 0 could not be judged)
+accuracy 0.500000 = 1/2 (2 counted, 0 suspended, 0 could not be judged)
+accuracy 1.000000 = 1/1 (1 counted, 0 suspended, 1 could not be judged)
+```
+
+They are `missing`, `refused` and `expired`. **Read the count beside the
+figure**: a pair is two cases, and `1.000000` over `1 counted` says nothing of
+the pair.
+
+### What digline does not do for a pair
+
+- **Nothing ties two reviewed answers together.** A reviewed answer refuses a
+  `group`, because it is counted in no aggregate. The pair lives in the names
+  of its two cases, and no command counts pairs.
+- **`Accuracy` leaves out a case that could not be judged.** A pair with one
+  side left can read `1.000000`, as above.
+- **On a no, the checks on the steps decide nothing**, so a reviewed pair tries
+  a judge and never a check such as `EachStep`.
+
+A third form, with the judge called by the target and an exact answer expected
+of it, is in [the steps page](steps.md#does-the-judge-read-the-state-two-cases-that-differ-in-one-thing).
+
 ## Does the judge use the scale? Calibration cases
 
 A calibration case is an answer you know to be partly right, and a band
