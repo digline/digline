@@ -25,6 +25,7 @@ from digline.core import (
     MAX_RECORDED_CHARS,
     NAMED_CONFIG_KEYS,
     NO_CALLS,
+    OBSERVED_FIELDS,
     Artifact,
     Assertion,
     AssertionShapeError,
@@ -37,6 +38,7 @@ from digline.core import (
     ConfigValue,
     EvaluatorInputs,
     HasConfig,
+    JudgedUnder,
     Label,
     LearnsConfig,
     Output,
@@ -84,6 +86,7 @@ from digline.core.run import (
     summarise_timings,
 )
 from digline.core.sampling import counted, declared_at_least
+from digline.run.casedigest import exact_digest, untellable
 from digline.run.suite import (
     Calibration,
     Case,
@@ -1705,6 +1708,78 @@ def _outcomes(
     )
 
 
+def evidence(
+    *,
+    config_hash: str,
+    cases_digest: str,
+    target: SystemConfig,
+    judge: SystemConfig,
+) -> JudgedUnder:
+    """The value `execute()` hands out and asks back, from the four facts.
+
+    One function for its two callers, `execute()`, which reads them off the
+    suite and the target, and `digline.host.measure`, which reads them off the
+    header of the leg the results come from. (ADR 0017 §4.1)
+    """
+    return JudgedUnder(
+        config_hash=config_hash,
+        cases_digest=cases_digest,
+        target_config=_declared_digest(target),
+        judge_config=_declared_digest(judge),
+    )
+
+
+def _declared_digest(config: SystemConfig) -> str:
+    """What was declared, without what was learned by answering.
+
+    A target and a judge say more after a run than before it, and nothing
+    moved: `OBSERVED_FIELDS` are the provider's words, and a configuration
+    `reported` by the answer is the application's. Compared whole, one object
+    used twice would refuse its own results.
+    """
+    learned = config.reported == "answer"
+    declared = {
+        key: value
+        for key, value in config.values.items()
+        if not learned and key not in OBSERVED_FIELDS
+    }
+    return exact_digest([config.reported, declared, config.identities])
+
+
+def _refuse_without_evidence(
+    suite: Suite, held: int, given: JudgedUnder | None, now: JudgedUnder
+) -> None:
+    """Refuse results nothing says were judged under this suite.
+
+    For every case, not only for one whose answer is fixed: a result is paired
+    by the case's id and the check's identity, and neither moves with a case's
+    `vars`, a threshold or a model. (ADR 0017 §4.1, #1281)
+    """
+    if given is None:
+        raise ValueError(
+            f"done names {held} case(s) already run and no `judged_under` beside "
+            "them: nothing says which cases and which rules they were judged "
+            "under, and a result kept across a change of either is a verdict "
+            "nobody measured. Pass the `judged_under` that digline handed to "
+            "`on_case` in the run they come from, or leave `done` out and judge "
+            "them again"
+        )
+    moved = given.differences(now)
+    if moved:
+        raise ValueError(
+            f"done names {held} case(s) judged under another suite: "
+            f"{', '.join(moved)} changed since then. Judge them again, or put "
+            "back what moved"
+        )
+    lost = untellable(suite.cases)
+    if lost is not None:
+        # The digests agree and prove nothing. (ADR 0017 §6.1)
+        raise ValueError(
+            f"done names {held} case(s) already run, and {lost.sentence()}. Leave "
+            "`done` out and judge them again"
+        )
+
+
 def price_digest_of(target: object) -> str:
     """The declared-price digest a target contributes to `config_hash`, or `""`.
 
@@ -1819,6 +1894,7 @@ def execute(
     timed: Mapping[str, Sequence[Mapping[str, float]]] | None = None,
     earlier: EarlierLegs | None = None,
     on_undeclared_timing: Callable[[str], None] | None = None,
+    judged_under: JudgedUnder | None = None,
 ) -> Run:
     """Run `suite` against `target` and return the resulting `Run`.
 
@@ -1851,6 +1927,16 @@ def execute(
     does, so a resumed run's `results` are in the same order as an uninterrupted
     one's. The driver still knows nothing about the store: what it receives is a
     mapping of values.
+
+    `judged_under` is the evidence of the run those results were judged in, and
+    a non-empty `done` is refused without it, or where it does not match this
+    suite, this target and these judges: a result is paired by the case's id
+    and the check's identity, and neither moves with a case's `vars`, a
+    threshold or a model. **It comes from the original run**, on every
+    `CaseProgress` handed to `on_case`; one built from the suite as it is now
+    always matches, and proves nothing. What it does not compare is the
+    caller's to know: the artifacts, the commit and digline's version, which a
+    journal compares. (ADR 0017 §4.1)
 
     `on_case` is called once per finished case, before the next one starts. It
     is deliberately **not** wrapped: everything else here is contained — a
@@ -2001,6 +2087,18 @@ def execute(
             "would report a bill missing a whole leg. Pass the journal's "
             "`Pending.spent`, or `CallTotals(calls=…)` if you kept no figures"
         )
+    # Taken once, before the first case, so every case carries what this run is
+    # judged under. The price as the run will state it. (ADR 0017 §4.1)
+    under = evidence(
+        config_hash=suite.config_hash(
+            pricing=price_digest_of(target) if pricing is None else pricing
+        ),
+        cases_digest=suite.cases_digest(),
+        target=target_config(target),
+        judge=judge_config(suite),
+    )
+    if reuse:
+        _refuse_without_evidence(suite, len(reuse), judged_under, under)
     # `spent` with an empty `done` is **not** refused: a resume where every
     # journalled case is being retried reuses nothing and still owes the earlier
     # legs' money. What was already paid does not depend on what will be called.
@@ -2076,6 +2174,7 @@ def execute(
                     judge_usage=judging,
                     target_ms=target_ms[case.id],
                     judge_ms=judge_ms[case.id],
+                    judged_under=under,
                 )
             )
         if max_cost is not None:

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 import pytest
-from tests._helpers import as_written_before_26, stamp_journal_format
+from tests._helpers import as_written_before_26, judged_under, stamp_journal_format
 
 from digline.core import (
     NO_CALLS,
@@ -648,6 +648,7 @@ def test_a_resume_by_hand_must_say_what_it_spent() -> None:
         created_at=CREATED,
         done=done,
         spent=CallTotals(calls=1),
+        judged_under=judged_under(declared, Counting()),
     )
     assert run.usage is not None
     assert (run.usage.target.calls, run.usage.target.counted) == (3, 2)

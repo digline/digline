@@ -21,9 +21,30 @@ notes under them are this file, verbatim.
   identity or `config_hash` moves
   ([ADR 0017](docs/adr/0017-the-journal-and-the-resumed-run.md) §6.1). Since
   0.11.0.
+- **`execute(done=...)` could keep a pass a new run does not give** (#1281). It
+  paired a kept result with a case by its id and with a check by its identity,
+  and neither moves with a case's data, a threshold, `min_agreement` or a model.
+  It now asks for the evidence of the run the results come from, below. Since
+  0.11.0.
+
+### Added
+
+- **`JudgedUnder`** in `digline.core`: what a run's results were judged under, in
+  four short texts. `on_case` receives it as `CaseProgress.judged_under`, and
+  `execute()` takes it back as `judged_under`
+  ([ADR 0017](docs/adr/0017-the-journal-and-the-resumed-run.md) §4.1).
 
 ### Upgrading from 1.11
 
+- **`execute(done=...)` needs `judged_under`.** A program that hands results back
+  to `execute()` keeps `CaseProgress.judged_under`, which `on_case` receives, and
+  passes it beside `done`. Without it, or after a change to the cases, the
+  checks, or what the target or a judge declares, `execute()` raises a
+  `ValueError` before the first call. Results kept by an older digline carry no
+  evidence: judge them again. Take the value from the original run: one computed
+  from the suite as it is now always matches. What `execute()` does not compare,
+  a prompt file among it, is in [`docs/api.md`](docs/api.md), *Results kept by a
+  program*. `digline run --resume`, `prepare()` and `measure()` need nothing.
 - **`digline run --resume` refuses a suite whose cases hold a value it cannot
   write down**: a `Path`, a `UUID`, a `timedelta`, an object of your own that is
   not a dataclass. Two of one type cannot be told apart, so whether the case is

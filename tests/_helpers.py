@@ -22,11 +22,19 @@ from pathlib import Path
 from typing import Any, cast
 
 from digline.cli import EXIT_OK
-from digline.core import NO_BASELINE, Run, key_of, project
+from digline.core import (
+    NO_BASELINE,
+    CaseProgress,
+    JudgedUnder,
+    Run,
+    key_of,
+    project,
+)
 from digline.core.declared import Declared
 from digline.core.run import run_from_json, run_to_json
 from digline.host import promotion_refusal
 from digline.report import runs_page
+from digline.run import Suite, Target, execute
 from digline.store import FileResultStore
 
 __all__ = [
@@ -36,6 +44,7 @@ __all__ = [
     "copy_tracked",
     "git",
     "hand_over",
+    "judged_under",
     "as_written_before_26",
     "migrated_to_twenty_six",
     "printing_repo",
@@ -449,3 +458,13 @@ def migrated_to_twenty_six(document: Mapping[str, object]) -> dict[str, object]:
             if verdict.get("tolerance") == 0:  # type: ignore[union-attr]
                 del verdict["tolerance"]  # type: ignore[index]
     return result
+
+
+def judged_under(suite: Suite, target: Target) -> JudgedUnder:
+    """The evidence of a run of `suite`, taken as a program takes it: from
+    `on_case`, while that run goes. (ADR 0017 §4.1)"""
+    seen: list[CaseProgress] = []
+    execute(suite, target, created_at="2026-01-01T00:00:00+00:00", on_case=seen.append)
+    found = seen[0].judged_under
+    assert found is not None
+    return found

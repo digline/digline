@@ -32,7 +32,8 @@
   [#1281](https://github.com/digline/digline/issues/1281), in §4 and §6, with
   Alessandro Prandini's six decisions of that day (§4.1, §6.1). A result handed
   back through `done` needs evidence of the run it was judged in, and
-  `cases_digest` stops rounding. The code comes after this text
+  `cases_digest` stops rounding. The code came after this text, for
+  the minor that follows 1.11.0
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) (the
   perimeter is a directory, and the payload stays where it is born);
   [ADR 0003](0003-artifacts-travel-only-when-the-suite-says-so.md) §3
@@ -251,7 +252,7 @@ written stops the run at the case it failed on, with every earlier case on disk.
 
 *Amendment, 2026-12-31, from
 [#1281](https://github.com/digline/digline/issues/1281). **Status: accepted**
-that day by Alessandro Prandini; its code comes after. The text of §4 above is
+that day by Alessandro Prandini; its code came after. The text of §4 above is
 kept as written.*
 
 **The six decisions:**

@@ -53,7 +53,7 @@ from digline.run import (
     target_config,
 )
 from digline.run.casedigest import untellable
-from digline.run.driver import partial_mark
+from digline.run.driver import evidence, partial_mark
 from digline.store import (
     JournalHeader,
     JournalRefusedError,
@@ -557,6 +557,20 @@ def measure(
     journal = store.open_journal(
         replace(prepared.header, series=series_named(run_metadata or {}))
     )
+    # What the results being reused were judged under: leg 1's header, which
+    # `prepare()` compared with this suite's. Read there and not off the suite,
+    # which would match whatever had changed. (ADR 0017 §4.1)
+    first = None if prepared.resume is None else prepared.resume.header
+    judged_under = (
+        None
+        if first is None
+        else evidence(
+            config_hash=first.config_hash,
+            cases_digest=first.cases_digest,
+            target=first.target_config,
+            judge=first.judge_config,
+        )
+    )
     unpriced: list[str] = []
     undeclared: list[str] = []
     # Inside `running()`: the recorder, on or off, writes nothing of a run's
@@ -593,6 +607,7 @@ def measure(
                 modules_unchecked=modules_unchecked,
                 done=prepared.done,
                 spent=prepared.spent,
+                judged_under=judged_under,
                 on_case=journal.append,
                 on_unpriced=unpriced.append,
                 around_target=around_target(target),

@@ -15,7 +15,7 @@ from time import sleep
 from typing import Any
 
 import pytest
-from tests._helpers import cli
+from tests._helpers import cli, judged_under
 from tests.test_journal import CREATED, LATER, launch, legs
 from tests.test_projection import Table
 
@@ -442,7 +442,12 @@ def test_a_run_resumed_without_its_earlier_times_records_no_duration() -> None:
     done = {case.case_id: case for case in first.results[:2]}
     assert first.usage is not None
     run = execute(
-        suite, Target(), created_at=CREATED, done=done, spent=first.usage.target
+        suite,
+        Target(),
+        created_at=CREATED,
+        done=done,
+        spent=first.usage.target,
+        judged_under=judged_under(suite, Target()),
     )
     assert run.duration is None
     assert duration_lines(run, locale="en") == (
