@@ -272,7 +272,7 @@ def test_the_refusal_still_says_which_document_it_is_about(store: Path) -> None:
     """`role` and `declared_schema`, which a program reads instead of the
     sentence, as `read_baseline` gives them."""
     _baseline(store).write_text("{}", encoding="utf-8")
-    suite, _ = load_suite("suite.py", root=store)
+    suite, _ = load_suite(str(store / "suite.py"), root=store)
     with pytest.raises(DocumentRefusedError) as refused:
         refuse_unreadable_baseline(FileResultStore(store), suite)
     assert (refused.value.role, refused.value.declared_schema) == ("baseline", None)
