@@ -240,9 +240,21 @@ def test_what_a_member_of_an_enum_stands_for_is_part_of_it() -> None:
 
     assert of(declared(0.5)) == of(declared(0.5))
     assert of(declared(0.5000001)) != of(declared(0.4999999))
+    renamed = Enum("Kind", {"UNO": 0.5}, qualname="Kind")["UNO"]  # pyright: ignore
+    assert of(renamed) != of(declared(0.5))
     lost = untellable([Case(id="c", vars={"v": declared(Handle())})])
     assert lost is not None
     assert (lost.at, lost.type_name) == ('vars["v"].value', "Handle")
+
+
+def test_a_subclass_of_a_path_is_not_written_as_its_base() -> None:
+    """It may hold more than its text says."""
+
+    class Tagged(PurePosixPath):
+        pass
+
+    lost = untellable([Case(id="c", vars={"v": Tagged("a")})])
+    assert lost is not None and lost.type_name == "Tagged"
 
 
 def test_a_path_is_its_text_and_not_what_the_file_holds(tmp_path: Path) -> None:

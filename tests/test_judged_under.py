@@ -667,6 +667,16 @@ def test_measure_finishes_with_the_files_prepare_was_shown(tmp_path: Path) -> No
     before = sorted(p.name for p in tmp_path.rglob("*.jsonl"))
     with pytest.raises(JournalRefusedError, match="other `artifacts` or `pinned`"):
         measure(a_suite(), target, store=store, prepared=prepared, marker_root=None)
+    with pytest.raises(JournalRefusedError, match="other `artifacts` or `pinned`"):
+        measure(
+            a_suite(),
+            target,
+            store=store,
+            prepared=prepared,
+            artifacts=held,
+            pinned=["prompt.txt"],
+            marker_root=None,
+        )
     assert target.calls == []
     assert sorted(p.name for p in tmp_path.rglob("*.jsonl")) == before
     done = measure(
