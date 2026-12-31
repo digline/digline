@@ -1291,12 +1291,15 @@ def test_a_journal_that_records_no_metadata_is_still_finished(tmp_path: Path) ->
     assert run is not None and run.metadata == {}
 
 
-def test_metadata_that_is_not_an_object_refuses_the_leg(tmp_path: Path) -> None:
+@pytest.mark.parametrize("held", [[], ["prompt"], "prompt", None])
+def test_metadata_that_is_not_an_object_refuses_the_leg(
+    tmp_path: Path, held: object
+) -> None:
     assert _leg(tmp_path, Counting(die_at=2), CREATED, {"prompt": "v7"}) is None
     (pending,) = FileResultStore(tmp_path).pending(TENANT, SUITE)
     (leg,) = legs(tmp_path, pending.key)
     first, *rest = leg.read_text(encoding="utf-8").splitlines()
-    header = {**json.loads(first), "metadata": ["prompt"]}
+    header = {**json.loads(first), "metadata": held}
     leg.write_text("\n".join([json.dumps(header), *rest]) + "\n", encoding="utf-8")
     (pending,) = FileResultStore(tmp_path).pending(TENANT, SUITE)
     assert "malformed at line 1" in pending.refusal
