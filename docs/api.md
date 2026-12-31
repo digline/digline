@@ -2850,6 +2850,10 @@ note is there so you do not resume a run another process is still paying for
 A program reads the same rows, with the same answer about the process,
 through [`unfinished_runs`](#runs-started-and-never-written-unfinished_runs).
 
+What the run was launched with, `--meta` and `--series`, is not asked for again:
+the journal keeps it and the resume writes it. A value named again beside
+`--resume` is the one the document carries.
+
 **A resumed run says that it was resumed, and differs in nothing else.** Its
 `resumed_at` holds when each leg after the first began, and its
 [times](#how-long-a-run-took-duration-and-judge_time) are its own. Every other
@@ -2869,10 +2873,6 @@ first call of the new leg, when any of these has moved since the run started —
 | `git_commit`, the digline version | the code around the suite, and the engine |
 
 Half a run under one prompt and half under another is not a run.
-
-What the run was launched with, `--meta` and `--series`, is not asked for again:
-the journal keeps it and the resume writes it. A value named again beside
-`--resume` is the one the document carries.
 
 **A resume is refused as well where a case holds a value nothing can write
 down**: a `Path`, a `UUID`, a `timedelta`, an object that is not a dataclass. Two
