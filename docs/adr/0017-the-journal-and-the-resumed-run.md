@@ -28,9 +28,11 @@
   is byte for byte the uninterrupted one less three named time keys,
   `duration` and `resumed_at` on the run and `judge_time` on each case. Not
   built yet: the keys ride schema train 27
-- Amendment **proposed** 2026-12-31, from #1281, in §4 and §6, and not in
-  force: a result handed back through `done` needs evidence of the run it was
-  judged in, and `cases_digest` stops rounding. Nothing of it is built
+- Amended: 2026-12-31, from
+  [#1281](https://github.com/digline/digline/issues/1281), in §4 and §6, with
+  Alessandro Prandini's six decisions of that day (§4.1, §6.1). A result handed
+  back through `done` needs evidence of the run it was judged in, and
+  `cases_digest` stops rounding. The code comes after this text
 - Assumes: [ADR 0002](0002-three-worlds-and-where-the-data-lives.md) (the
   perimeter is a directory, and the payload stays where it is born);
   [ADR 0003](0003-artifacts-travel-only-when-the-suite-says-so.md) §3
@@ -247,9 +249,22 @@ written stops the run at the case it failed on, with every earlier case on disk.
 
 #### 4.1 No evidence, no reuse
 
-*Amendment, 2026-12-31, from #1281. **Status: proposed**; it is in force when
-the maintainer accepts it, and its code comes after. The text of §4 above is
+*Amendment, 2026-12-31, from
+[#1281](https://github.com/digline/digline/issues/1281). **Status: accepted**
+that day by Alessandro Prandini; its code comes after. The text of §4 above is
 kept as written.*
+
+**The six decisions:**
+
+1. Evidence is asked for every case, not for fixed answers alone.
+2. One digest covers all the cases, not one each.
+3. What the target and the judges declare, their models included, is part of
+   the evidence, compared without what is learned by answering.
+4. Two gaps are declared and not closed: `judged` on an adapter used alone, and
+   a scorer that is not a dataclass.
+5. The rounding is corrected here, in the cases digest and nowhere else (§6.1).
+   A check's own number keeps its rounding, and has no record of its own now.
+6. It ships in a minor.
 
 **What is wrong with §4.** It says `done` *"maps `case_id` to a result already
 judged"*, and the driver pairs the two by that id and the check's identity.
@@ -262,10 +277,12 @@ judge:
 | nothing but `vars`, or `expected`, of a case that calls the target | fail | pass |
 | nothing but the fixed answer of a reviewed or calibration case | fail | pass |
 | nothing but a threshold, 0.7 to 0.9 | fail | pass, under the new `config_hash` |
+| nothing but the judge's model | fail | pass, in a run that names the new model |
+| nothing but the target's model | fail | pass, in a run that names the new model |
 | nothing but `judged` on an adapter inside `Repeated` | pass | error: the check's identity moved |
 
-`--resume` was never exposed to these four, because §6 compares the header
-first. `execute()` compares nothing, and it was `done`'s caller who had to know.
+`--resume` was never exposed to these, because §6 compares the header first.
+`execute()` compares nothing, and it was `done`'s caller who had to know.
 
 **The rule.** `execute()` refuses a non-empty `done` that comes without evidence
 of the run its results were judged in, and refuses one whose evidence does not
@@ -276,6 +293,8 @@ calls the target, so a rule for fixed answers alone would leave it open.
     class JudgedUnder:            # digline.core
         config_hash: str          # the original run's, price included
         cases_digest: str         # Suite.cases_digest(), taken in that run
+        target_config: str        # digest of what the target declared
+        judge_config: str         # digest of what the judges declared
 
     class CaseProgress:           # one field more
         judged_under: JudgedUnder | None = None
@@ -290,12 +309,29 @@ computed from the cases as they are now always matches, and the stale pass is
 back. The name says which run it speaks of, and the documentation says this in
 these words. digline cannot tell a value it handed out from one a caller built,
 because `Suite.cases_digest()` and `config_hash()` are public, and says so.
+Each field is a short text, so a caller that writes its results to disk writes
+the four beside them.
 
-`measure()` hands down the two values in leg 1's header, which `prepare()` has
-already compared. It recomputes nothing.
+`measure()` hands down the values of leg 1's header, which `prepare()` has
+already compared. It does not take them from the suite.
 
-**One value and not two arguments**, so that a caller cannot pass one half and
-leave the other out, or swap two strings of the same length.
+**One value, and it replaces a keyword that was agreed and never shipped.** In
+the discussion of [#1123](https://github.com/digline/digline/pull/1123) an
+optional keyword for the original run's `config_hash` was approved on
+2026-12-10, and built there as `original_config_hash`. It never reached `main`.
+`judged_under` takes its place, and there is no second keyword. The hash alone
+does not see a case that changed, nor a model, and a separate argument for each
+fact lets a caller pass one and leave another out, or swap two texts of the same
+length. A result was judged under all of them at once, so they are one value,
+and a fact added later is a field of it and not a new argument.
+
+**What the two configurations hold.** What each declares, digested. Left out is
+what is learned by answering, because the same object says more after a run than
+before it, and nothing moved: `resolved_model` and `fingerprint`, which the
+provider reports, and the whole configuration of a target that reads it from
+the application's answers (`LearnsConfig`), where `expect_config` is what holds
+it. A model changed behind an alias, or inside such an application, is
+therefore not seen before the first call, here or in the journal.
 
 **The refusals.** Both before the first call, both `ValueError`, as the two
 that `done` already has. No command of digline's reaches either.
@@ -307,8 +343,8 @@ that `done` already has. No command of digline's reaches either.
   or leave `done` out and judge them again"*
 - With evidence that does not match: *"done names 3 case(s) judged under another
   suite: cases_digest changed since then. Judge them again, or put back what
-  moved"*. It names `config_hash`, `cases_digest` or both, and prints no digest
-  and nothing of a case.
+  moved"*. It names each field that differs, and prints no digest and nothing of
+  a case.
 
 An empty `done` asks for nothing, as it does of `spent`.
 
@@ -319,23 +355,69 @@ declared parameter of a check, a `judged` inside `Repeated` included.
 **What it does not cover, declared here and not closed:**
 
 - **`judged` on an adapter used alone.** ADR 0024 §6.4 keeps it out of the
-  identity on purpose, so that declaring it unpairs no baseline. It says who
-  judged and changes no score.
+  identity on purpose, so that declaring it unpairs no baseline. On an ordinary
+  case it changes no score. On a reviewed answer that names no check it chooses
+  which check is asked, and so the verdict: that is
+  [#1190](https://github.com/digline/digline/issues/1190).
 - **An attribute of a scorer that is not a dataclass.** `canonical` reduces such
   an object to its type's name, for the reason ADR 0001 gives for a judge: its
   `repr` holds a memory address. No digest can see inside it. A scorer written as
   a frozen dataclass is seen.
-- **A check's number moved by less than six decimals.** §6's note below.
+- **A check's number moved by less than six decimals.** §6.1 below.
+- **How each of several judges was set up.** Where judges disagree on a setting,
+  or are different models, a run records which graded and not how
+  (`judge_config`), so a setting changed in one of them is not seen. A model
+  that changed is.
 
 Closing the first two would move the identities of checks that did not change,
-and baselines with them. The journal has the same two gaps.
+and baselines with them. The journal has the same gaps.
+
+**Beside the rules already given.** Three were stated in the discussion of
+#1123, on 2026-12-09 and 2026-12-10, and this text is held to them:
+
+- *A resume never gives what a new run would not, and where that cannot be
+  guaranteed it refuses before any call.* **Wider than the rule, in the gaps
+  above**: the evidence is equal, a new run could differ, and nothing refuses.
+  They are declared in `docs/api.md` where scorers are described. One more is of
+  this kind: a check's unset tolerance and a declared `0` have one `config_hash`
+  (ADR 0080 §2). The refusal agreed there for a wrapper that may forward its
+  child's tolerance belongs to #1123's declarations, and is not built here.
+- *The journal and `execute(done=...)` answer the same way.* They do on the four
+  facts, which are the same ones, and on a value no digest can tell apart
+  (§6.1). **`execute()` is wider on the rest of §6's table**: the artifacts and
+  the pins, `git_commit`, the digline version and `record_responses` are
+  compared by the journal and not by `execute()`. So a prompt file that changed
+  is refused by `--resume` and not here, unless the target declares something
+  that moves with it. A program that keeps results across such a change has to
+  drop them itself, and `docs/api.md` says so.
+- *An error kept from before the judging is reused only if the evidence allows
+  it.* **The rule here is stricter**: it was asked only where the saved record
+  was ambiguous, and it is now asked of every result, an error or not. With
+  matching evidence the error is kept, as `--resume` keeps it when told to; the
+  caller that wants it tried again leaves it out of `done`.
+
+**What it settles elsewhere, and what it leaves:**
+
+- **`done` over sampled cases.** A result judged under `min_agreement` 1/2 and
+  kept under 2/2 gave a verdict a new run does not. It was put off on
+  2026-12-10 to an issue for a later release, and no issue was opened. This
+  amendment answers it: `min_agreement` and the number of samples are in
+  `config_hash`, and a difference is refused.
+- **[#1190](https://github.com/digline/digline/issues/1190)** stays as it is.
+  Two bare adapters that swap `judged` keep one `config_hash`, so the evidence
+  matches and the result is reused. What it asks is about promotion, and about
+  the hash.
+- **[#1105](https://github.com/digline/digline/issues/1105)** stays as it is.
+  `judged` inside a `Repeated` moves `config_hash` today, and a reuse across it
+  is refused here. When that declaration leaves the identity, this refusal goes
+  with it, and what the reuse may then keep is for #1105 to say.
 
 **Why the evidence is not in the `Run`.** `cases_digest` in the document would be
 a key of the schema, and §6 says it is never written to one: a digest of the
 cases lets whoever holds a candidate text confirm it is a case, and a run
 travels. `config_hash` is in the `Run`, but a run that was killed left none, and
-that is the first use `done` has. So both come from the same place, at the same
-time. A caller that kept only the `Run` cannot reuse its results, and is told
+that is the first use `done` has. So all four facts come from the same place,
+at the same time. A caller that kept only the `Run` cannot reuse its results, and is told
 to judge again.
 
 **One digest for all the cases, not one per case.** What is lost: adding a case,
@@ -349,49 +431,41 @@ can join `JudgedUnder` then without a signature changing.
 
 **What does not enter:**
 
-- the model of the target or of the judge, and any other declared configuration.
-  *See the open question below;*
 - the prompt's digest, `git_commit`, the digline version, `record_responses`.
-  The journal compares them. `execute()` is handed the first two by its caller
-  and reads no repository;
+  The journal compares them. `execute()` is handed the first two by its caller,
+  which may leave them out, and reads no repository;
 - a change to `CaseResult` or to the run document. No schema moves;
 - judging a kept answer again under a new rule. That is `rejudge`, and the run
   it returns says so.
 
-**Open, for the maintainer's decision: the two configurations.** Measured on the
-same commit: with only the judge's `model` changed, or only the target's, a new
-run fails and the reused result passes, in a run that names the new model. The
-journal refuses this through `target_config` and `judge_config`. The two could
-be fields of `JudgedUnder`. The difficulty is that a target and a judge learn
-what answered by being used: the same object, after one run, declares more than
-it did before it, and a plain comparison would refuse a reuse in which nothing
-moved. It would have to leave out what was observed. Recommended: put them in,
-compared that way, because it is the same stale pass.
-
 **For who calls `execute(done=...)` today.** A call that worked is refused until
 it passes the evidence, and results kept before the version that ships this have
 none: they are judged again once. No name, parameter or default of the signature
-is removed or changed, and no plugin passes `done`, so it is a **minor** by `RELEASING.md`, *Choosing the version*. 1.11.0 is the precedent:
+is removed or changed, and no plugin passes `done`, so it is a **minor**
+(`RELEASING.md`, *Choosing the version*). 1.11.0 is the precedent:
 `rejudge` began to refuse a run of another suite unless `from_suite` says so.
 Under *Upgrading*:
 
 > **`execute(done=...)` needs `judged_under`.** A program that hands results back
 > to `execute()` keeps `CaseProgress.judged_under`, which `on_case` receives, and
-> passes it beside `done`. Without it, or after a change to the cases or the
-> configuration, `execute()` refuses. Results kept by an older digline carry no
-> evidence: judge them again. `digline run --resume` needs nothing, and refuses
-> a suite whose cases hold a value it cannot tell from another of its type.
+> passes it beside `done`. Without it, or after a change to the cases, the
+> checks, or what the target or a judge declares, `execute()` refuses. Results
+> kept by an older digline carry no evidence: judge them again. `digline run
+> --resume` needs nothing, and refuses a suite whose cases hold a value it
+> cannot tell from another of its type.
 
 **Tests it owes**, each on the refusal and on no call having been made:
 
-- one for each row of the table above, the fourth refused by `config_hash`;
+- one for each row of the table above, the last refused by `config_hash`;
 - `done` without evidence, for a case that calls the target, a reviewed answer
   and a calibration case;
 - evidence that matches keeps the pass and calls nothing, on a suite declared
   again and not only on the same object;
 - two cases whose numbers differ past the sixth decimal are refused, through
   `done` and through `--resume`;
-- `on_case` hands out the value `prepare()` writes in the header, for a suite
+- evidence taken before a target and a judge answered matches the evidence of
+  the same two after they did;
+- `on_case` hands out the values `prepare()` writes in the header, for a suite
   with a declared price and for one without;
 - a resumed run is accepted, and the values passed are the header's.
 
@@ -520,8 +594,10 @@ then compared against that suite. `--case` or `--samples` given beside
 
 #### 6.1 `cases_digest` tells two cases apart
 
-*Amendment, 2026-12-31, from #1281. **Status: proposed**, with §4.1. The table
-and the text of §6 above are kept as written.*
+*Amendment, 2026-12-31, from
+[#1281](https://github.com/digline/digline/issues/1281). **Status: accepted**,
+with §4.1, whose fifth decision it is. The table and the text of §6 above are
+kept as written.*
 
 **What is wrong.** `cases_digest` is taken over `canonical()`, which was written
 to store a document and to name a check, and reduces what it is given: a float
@@ -545,10 +621,13 @@ can be graded differently two digests.
 - **A number is written as it is**, at every digit it has.
 - **What JSON has no word for is written with its type and its exact value**: a
   `date`, a `time`, a `datetime`, a `Decimal`, bytes, a set, a key that is not
-  text, `nan` and the infinities.
+  text, `nan` and the infinities, and a dataclass of the suite's own, with its
+  fields.
 - **Any other type cannot be told apart**, so a case that holds one is not
   reused: `--resume` and `done` refuse, naming where the value is and its type.
   An ordinary run of that suite is unchanged.
+- **Written alike, as they were**: a list and a tuple, and a subclass of text or
+  of a whole number and its value. JSON has one word for each pair.
 
 **Only here.** `canonical()` does not move. What passes through it keeps its
 bytes: a check's identity and `config_hash`, which are in every run and every
@@ -571,8 +650,8 @@ check that asks for more than `0.4999999` and one that asks for more than
 threshold or a tolerance is not affected, because digline compares at six
 decimals. Writing these exactly would give a new identity to every check with a
 parameter such as 2/3, and its baseline would have to be promoted again. That is
-a decision about ADR 0001's identity, and it has a record of its own if it is
-taken.
+a decision about ADR 0001's identity. It is not taken here and has no record: a
+line in `RELEASING.md` keeps it.
 
 **Alternatives refused.**
 
