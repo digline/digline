@@ -430,6 +430,32 @@ def test_a_declared_price_is_part_of_it() -> None:
         reuse(kept, declared, Echo())
 
 
+def test_a_price_handed_to_execute_is_the_one_it_carries() -> None:
+    declared = suite(rubric(Judge()), case=asks())
+    seen: list[CaseProgress] = []
+    run = execute(
+        declared, Echo(), created_at=AT, pricing="feedfacefeedface", on_case=seen.append
+    )
+    assert seen[0].judged_under is not None
+    assert seen[0].judged_under.config_hash == run.config_hash
+    assert run.config_hash == declared.config_hash(pricing="feedfacefeedface")
+    assert run.config_hash != declared.config_hash()
+
+
+def test_one_of_two_judges_that_changes_its_model_is_refused() -> None:
+    """Two judges with two models leave `model` with no value, before and after:
+    what says it moved is the list of who they are."""
+
+    def declared(second: str) -> Suite:
+        one, two = rubric(Judge("judge-1")), rubric(Judge(second))
+        return suite(one, replace(two, name="k"), case=asks())
+
+    kept = keep(declared("judge-2"), Echo())
+    assert statuses(reuse(kept, declared("judge-2"), Echo())) == ["pass", "pass"]
+    with pytest.raises(ValueError, match="another suite: judge_config changed"):
+        reuse(kept, declared("judge-3"), Echo())
+
+
 def test_an_error_kept_from_before_the_judging_needs_the_evidence_too() -> None:
     """The timeout of #1123's discussion, 2026-12-10: the record is the same
     under both floors, so only the evidence can say."""
@@ -519,6 +545,13 @@ def test_a_configuration_the_application_reports_is_not_a_change() -> None:
     assert target.config
     assert statuses(reuse(kept, declared, target)) == ["pass"]
 
+    # Beside a target that declares nothing at all, it is still another target.
+    def silent(case: Case) -> Response:
+        return Response(output="ANSWER-yes", input="q")
+
+    with pytest.raises(ValueError, match="another suite: target_config changed"):
+        reuse(kept, declared, silent)
+
 
 # --- the journal's side ---------------------------------------------------------
 
@@ -562,6 +595,9 @@ def test_a_resume_passes_the_header_s_evidence_and_not_the_suite_s(
     # A suite that is not the one `prepare` compared: were the evidence read off
     # it, this would match, and the run would be written.
     other = a_suite(samples=3, min_agreement="2/3")
+    # Nor is it this launch's own header, which describes what is about to run.
+    mine = replace(prepared.header, config_hash=other.config_hash())
+    prepared = replace(prepared, header=mine)
     target = Counting()
     with pytest.raises(ValueError, match="config_hash changed"):
         measure(other, target, store=store, prepared=prepared, marker_root=None)
