@@ -717,8 +717,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     # stdout stays the key, which the action reads. `recorded` is said for
     # every run written and only then, so a refusal before the write says
     # neither line. `next` uses what this run produced, so a run that judged
-    # nothing has none. It names `compare` whenever a baseline file stands, one
-    # accepted at another schema included, which `compare` refuses. (B0)
+    # nothing has none. It names `compare` where a baseline was read, and
+    # `migrate` where one was accepted at another schema. (B0)
     shown = _as_typed(store.run_path(measured.ref), args.root)
     say(f"digline: recorded {shown}", err=True)
     if not judged_nothing and measured.baseline_found is not None:
