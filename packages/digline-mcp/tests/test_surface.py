@@ -95,6 +95,7 @@ def test_the_absence_holds_at_the_import_graph_too() -> None:
     forbidden = {
         "promote_baseline",
         "migrate_paths",
+        "migrate_suite",
         "serve",
         "render_html",
         # The writes of the first verbs: a yes or a no, and the switch.

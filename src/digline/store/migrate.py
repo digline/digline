@@ -35,7 +35,7 @@ from digline.core.run import (
     run_from_dict,
     run_to_json,
 )
-from digline.store.file_store import write_atomic
+from digline.store.file_store import FileResultStore, write_atomic
 
 __all__ = [
     "Adds",
@@ -49,6 +49,8 @@ __all__ = [
     "WritesNothing",
     "document_version",
     "migrate_file",
+    "migrate_paths",
+    "migrate_suite",
     "upgrade_document",
 ]
 
@@ -828,3 +830,23 @@ def migrate_paths(paths: tuple[Path, ...], *, dry_run: bool = False) -> Migratio
         already_current=current,
         refused=tuple(refused),
     )
+
+
+def migrate_suite(
+    store: FileResultStore, tenant: str, suite: str, *, dry_run: bool = False
+) -> MigrationReport:
+    """Bring what `store` holds for `suite` of `tenant` to the schema this
+    digline reads: its runs, then its reference. What `digline migrate` calls.
+
+    **No suite is loaded.** The two names are what the store files a suite
+    under, so a program that never imports one passes them, and the command
+    reads them from the file it was given. The reference moves with the runs: one
+    left behind would be refused by every command that compares.
+
+    With `dry_run` the report is the one the migration would return, and nothing
+    is written. A name that is not one safe path segment, and a link that leads
+    out of the store, are `PathRefusedError` before any document is read. A
+    document that cannot be moved is in `refused`, left as it was, and the others
+    are moved. A name nothing is stored under returns an empty report.
+    """
+    return migrate_paths(store.stored_paths(tenant, suite), dry_run=dry_run)

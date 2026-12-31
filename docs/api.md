@@ -3198,21 +3198,46 @@ A digline reads the schema it writes and refuses an older one with
 the newer one. So every reader of a store moves at once, CI included: 1.11
 refuses a document of schema 26, and 1.10 one of schema 27.
 
-**There is no migration of a store without its suite.** `digline migrate`
-requires `--suite`, loads it as every command does to learn its tenant and
-name, and rewrites the runs and the reference of that suite alone. No command
-and no documented function moves a whole store, or a suite named only by its
-tenant and name. A program that hosts digline and never imports a suite runs
-the command as a child process, once for each suite file whose store moves:
+**`migrate_suite(store, tenant, suite, *, dry_run=False)`** moves what the store
+holds for one suite, its runs and its reference. It is what `digline migrate`
+calls.
 
-```sh
-digline migrate --suite <suite file> --root <project root> --dry-run
-digline migrate --suite <suite file> --root <project root>
+```python
+from pathlib import Path
+
+from digline.store import FileResultStore, migrate_suite
+
+store = FileResultStore(Path("."))
+planned = migrate_suite(store, "acme", "support", dry_run=True)
+if planned.ok:
+    migrate_suite(store, "acme", "support")
 ```
 
-It prints one line per document it moved, with the schema it came from, then
-the counts, and exits `0`. A document it cannot move is named on standard
-error with the reason, the others are moved anyway, and it exits `64`.
+**It does not import the suite's file, and does not need one.** `digline migrate`
+loads the file it is given only to read the two names from it. A program that
+hosts digline and never imports a suite needs three things: the root that holds
+`.digline/`, the tenant, and the name the suite is stored under. The names are on
+disk: `.digline/<tenant>/runs/<suite>/` and
+`.digline/<tenant>/baselines/<suite>.json`. A fresh clone holds the second alone,
+because the runs are not in git. There is one call for each suite: nothing moves a
+whole store.
+
+It returns a **`MigrationReport`**:
+
+- `migrated`: for each document moved, its path and the schema it came from.
+- `already_current`: how many needed nothing.
+- `refused`: for each document that could not be moved, its path and the reason.
+  It is left as it was, and the others are moved anyway.
+- `ok`: true when `refused` is empty.
+
+With `dry_run=True` the report is the same and nothing is written.
+
+**A name nothing is stored under returns an empty report, with `ok` true.** A
+mistyped name gets the same answer, so read the counts and not `ok` alone. A name
+that is not one safe path segment, and a link that leads out of the store, raise
+`PathRefusedError`, which is in `REFUSALS`, before any document is read. A file
+the system does not let digline read or write raises the `OSError`: what was moved
+before it stays moved, and calling again carries on from there.
 
 **Then commit the references.** The reference, `.digline/<tenant>/baselines/`,
 is versioned and has moved, so the migration is a change to commit. The runs
