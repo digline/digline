@@ -52,6 +52,7 @@ from digline.run import (
     price_digest_of,
     target_config,
 )
+from digline.run.casedigest import untellable
 from digline.run.driver import partial_mark
 from digline.store import (
     JournalHeader,
@@ -225,6 +226,14 @@ def prepare(
             "those is a fact the run document states, and half a run under one "
             f"of them and half under another is not a run. Start a new run, or "
             "put back what moved"
+        )
+    lost = untellable(suite.cases)
+    if lost is not None:
+        # The digests agree and prove nothing: one value in the cases is written
+        # as its type's name, so a case edited there would read as the same.
+        # (ADR 0017 §6.1)
+        raise JournalRefusedError(
+            f"run {resume.key} cannot be resumed: {lost.sentence()}. Start a new run"
         )
 
     ghosts = sorted(set(resume.done) - {case.id for case in suite.cases})

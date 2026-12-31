@@ -6,6 +6,31 @@ upgrading, and what deliberately did not move. The reasoning lives in
 read the [release titles](https://github.com/digline/digline/releases) — the
 notes under them are this file, verbatim.
 
+## digline — unreleased
+
+### Fixed
+
+- **`digline run --resume` could keep a pass a new run does not give** (#1281).
+  The digest that says the cases are the same ones rounded numbers to six
+  decimals and wrote a `date` or a `Decimal` as the name of its type. So a run
+  killed after a case, that case's number moved from `0.5000001` to
+  `0.4999999`, or its `Decimal` to any other, was resumed, and the verdict of
+  the old case went into the run. Outside git, and in a tree that already had a
+  change, nothing refused it; in a clean repository the commit did. The digest
+  is now exact. It lives in the journal alone: no stored document, check
+  identity or `config_hash` moves
+  ([ADR 0017](docs/adr/0017-the-journal-and-the-resumed-run.md) §6.1). Since
+  0.11.0.
+
+### Upgrading from 1.11
+
+- **`digline run --resume` refuses a suite whose cases hold a value it cannot
+  write down**: a `Path`, a `UUID`, a `timedelta`, an object of your own that is
+  not a dataclass. Two of one type cannot be told apart, so whether the case is
+  still the one that was judged cannot be known. The refusal names the case,
+  the place and the type. A run that is not resumed is unchanged. Give the case
+  text, numbers, dates or `Decimal`s and it resumes.
+
 ## 1.11.0 — 2026-12-21
 
 digline **1.11.0**. **`SCHEMA_VERSION` moves from 26 to 27 and the journal's

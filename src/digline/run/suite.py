@@ -7,8 +7,6 @@ produce them, which is the `Target`'s business.
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
@@ -38,7 +36,6 @@ from digline.core import (
     Subsequence,
     ToolCalledWith,
     ToolsCalled,
-    canonical,
     config_hash,
     expand_by_group,
     judged,
@@ -59,6 +56,7 @@ from digline.core.run import ProposalMeasured, RecordedStep
 from digline.core.sampling import declared_at_least, judgements_per_answer
 from digline.core.tokens import TokenKind
 from digline.core.types import OMITTED_WHILE_NONE, ExpectValue, floor_width_refusal
+from digline.run.casedigest import cases_digest
 
 __all__ = [
     "BlindTolerance",
@@ -1924,15 +1922,13 @@ class Suite:
         about one set of questions and half about another. Order is part of it,
         because the order of the cases is the order of the results.
 
-        `canonical` rather than `repr`: the default `repr` of a plain object
-        embeds a memory address, so a digest built on it would differ between
-        two processes that declared the same suite — which is precisely the
-        comparison this exists for.
+        **Exact, which `canonical` is not** (ADR 0017 §6.1, #1281): a number is
+        written at every digit it has, and a `date` or a `Decimal` with its
+        value, so two cases a check can grade differently have two digests. A
+        value of a type nobody can write down is the one thing it cannot tell
+        apart, and a resume refuses a case that holds one.
         """
-        payload = json.dumps(
-            canonical(list(self.cases)), sort_keys=True, separators=(",", ":")
-        )
-        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+        return cases_digest(self.cases)
 
 
 def _unwrapped(assertion: Assertion) -> Assertion:
