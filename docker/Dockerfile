@@ -28,7 +28,7 @@ FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf6
 # reads the tags back out of this file rather than repeating them — so an image
 # that lags a release fails in the repository, before anything reaches a
 # registry.
-ARG DIGLINE_VERSION=1.11.0
+ARG DIGLINE_VERSION=1.12.0
 ARG DIGLINE_ANTHROPIC_VERSION=0.11.1
 ARG DIGLINE_OPENAI_VERSION=0.9.0
 ARG DIGLINE_BEDROCK_VERSION=0.12.0
