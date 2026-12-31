@@ -459,18 +459,18 @@ RECORDED: dict[str, dict[str, str]] = {
         "the lesson; moving the number would claim a later pass audited it",
     },
     "docs/record-node.md": {
-        "7.77.0": (
-            "'measured with openai 7.77.0': the version of Node's openai SDK the "
+        "7.82.1": (
+            "'measured with openai 7.82.1': the version of Node's openai SDK the "
             "CI job through-the-proxy runs, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_record_node_page.py"
         ),
-        "1.22.0": (
-            "'@anthropic-ai/sdk 1.22.0': the version of Node's Anthropic SDK the "
+        "1.25.0": (
+            "'@anthropic-ai/sdk 1.25.0': the version of Node's Anthropic SDK the "
             "CI job through-the-proxy runs, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_record_node_page.py"
         ),
-        "3.1193.0": (
-            "'@aws-sdk/client-bedrock-runtime 3.1193.0': the version of Node's "
+        "3.1197.0": (
+            "'@aws-sdk/client-bedrock-runtime 3.1197.0': the version of Node's "
             "Bedrock client the CI job recorder-node runs, not a digline version, "
             "held equal to recorders/node/package.json by "
             "tests/test_record_node_page.py"
@@ -520,18 +520,18 @@ RECORDED: dict[str, dict[str, str]] = {
             "'Node 22.24.0': the Node the story was run on, on 2026-12-21, not a "
             "digline version"
         ),
-        "7.77.0": (
-            "'openai 7.77.0': the version of Node's openai SDK the story was run "
+        "7.82.1": (
+            "'openai 7.82.1': the version of Node's openai SDK the story was run "
             "with, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_story_node.py"
         ),
-        "1.22.0": (
-            "'@anthropic-ai/sdk 1.22.0': the version of Node's Anthropic SDK the "
+        "1.25.0": (
+            "'@anthropic-ai/sdk 1.25.0': the version of Node's Anthropic SDK the "
             "story was run with, not a digline version, held equal to "
             "recorders/node/package.json by tests/test_story_node.py"
         ),
-        "3.1193.0": (
-            "'@aws-sdk/client-bedrock-runtime 3.1193.0': the version of Node's "
+        "3.1197.0": (
+            "'@aws-sdk/client-bedrock-runtime 3.1197.0': the version of Node's "
             "Bedrock client the story was run with, not a digline version, held "
             "equal to recorders/node/package.json by tests/test_story_node.py"
         ),

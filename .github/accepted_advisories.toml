@@ -15,6 +15,15 @@
 # locks moved out of the advisory's range: `tests/test_accepted_advisories.py`
 # fails on either half. A row nothing matches any more is listed in the audit's
 # issue as one that can go.
-#
-# No row today. The last two, nltk's GHSA-8mgp-746c-j5xp in `uv.lock` and in
-# `examples/llamaindex/uv.lock`, went on 2026-12-28.
+
+[[advisory]]
+ghsa = "GHSA-rr9w-vmjp-9cg9"
+manifest = "uv.lock"
+date = 2026-12-31
+reason = "No release fixes it, and pillow comes through llama-index-core, which the root lock holds for the dev group alone: no published package depends on it and the image does not contain it."
+
+[[advisory]]
+ghsa = "GHSA-rr9w-vmjp-9cg9"
+manifest = "examples/llamaindex/uv.lock"
+date = 2026-12-31
+reason = "No release fixes it, and pillow comes through llama-index-core, which this example holds for its own run: no published package depends on it, and nothing the example runs opens an image."

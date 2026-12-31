@@ -303,6 +303,17 @@ to the version an entry says it moved to.
   here. The weekly audit of 2026-12-21 listed the two rows of
   `.github/accepted_advisories.toml` as no longer found, and they went on
   2026-12-28: if a lock comes back into the range, the audit says so.
+- **pillow, [GHSA-rr9w-vmjp-9cg9](https://osv.dev/GHSA-rr9w-vmjp-9cg9)
+  (CVE-2026-137940): accepted in both locks, because no release fixes it, and
+  never shipped.** The advisory's range takes in every release up to the latest,
+  read on 2026-12-31. pillow arrives through `llama-index-core`, which the root lock
+  holds for the `dev` group only and `examples/llamaindex` holds for its own
+  run. No published package depends on it — not `digline`, not a plugin, not
+  `pytest-digline`, not `digline-mcp` — and the Docker image does not contain
+  it. It has a row for each lock, dated 2026-12-31. **Both rows go when a pillow
+  outside the range is out and the two locks have moved to it**, or when
+  `llama-index-core` no longer brings it. They lapse, and the question is open
+  again, if a published package or the image ever takes pillow in.
 - **PyJWT, ten advisories published on 2026-09-29: fixed in the lock, and not
   reached by anything digline runs.** PyJWT arrives through `digline-mcp` →
   `mcp` → `pyjwt[crypto]`, and the root lock now holds a fixed release. The
