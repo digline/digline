@@ -180,8 +180,22 @@ def test_a_value_cannot_be_written_as_text_that_reads_as_another() -> None:
 
 def test_the_order_of_a_set_and_of_a_mapping_is_not_part_of_it() -> None:
     assert of({"a", "b", "c"}) == of({"c", "b", "a"})
+    # 0 and 8 fall in one slot, so the two sets iterate in two orders.
+    one, other = set([0, 8]), set([8, 0])  # noqa: C405
+    assert list(one) != list(other) and of(one) == of(other)
     assert of({1: "a", 2: "b"}) == of({2: "b", 1: "a"})
     assert of({"a": 1, "b": 2}) == of({"b": 2, "a": 1})
+
+
+def test_where_a_value_sits_is_part_of_it() -> None:
+    """JSON says the same of both, `null` where the value is not text."""
+    one, none = Decimal("1"), None
+    assert of({"a": one, "b": none}) != of({"a": none, "b": one})
+
+    def two(first: object, second: object) -> str:
+        return digest(Case(id="a", vars={"v": first}), Case(id="b", vars={"v": second}))
+
+    assert two(one, none) != two(none, one)
 
 
 # --- what kept its bytes ------------------------------------------------------
