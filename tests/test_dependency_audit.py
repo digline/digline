@@ -520,12 +520,29 @@ def _with_base(tmp_path: Path, base: Base | None, *packages: Any) -> Any:
     )
 
 
-def test_the_dockerfile_is_read_for_its_tag_and_its_minimums() -> None:
+#: The list as `docker/Dockerfile` last wrote one, until 2026-12-28.
+LISTED = """RUN apt-get update \\
+ && apt-get install --yes --no-install-recommends git \\
+ && apt-get satisfy --yes --no-install-recommends \\
+      "libc6 (>= 2.41-12+deb13u6), \\
+       passwd (>= 1:4.17.5-0+deb13u1)" \\
+ && rm -rf /var/lib/apt/lists/*
+"""
+
+
+def test_a_dockerfile_is_read_for_its_tag_and_its_minimums() -> None:
+    assert base_tag(AT + LISTED) == "python:3.12-slim"
+    assert minimums(AT + LISTED) == (
+        "libc6 (>= 2.41-12+deb13u6)",
+        "passwd (>= 1:4.17.5-0+deb13u1)",
+    )
+
+
+def test_this_repositorys_dockerfile_can_be_read() -> None:
+    """Whether it lists minimums or, as today, none: a list this could not read
+    is refused here before the weekly run meets it."""
     assert base_tag(DOCKERFILE) == "python:3.12-slim"
-    listed = minimums(DOCKERFILE)
-    assert "libc6 (>= 2.41-12+deb13u6)" in listed
-    assert "passwd (>= 1:4.17.5-0+deb13u1)" in listed
-    assert len(listed) == DOCKERFILE.count(" (>= ")
+    minimums(DOCKERFILE)
 
 
 def test_a_dockerfile_with_no_minimums_asks_nothing() -> None:
