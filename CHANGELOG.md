@@ -59,8 +59,8 @@ notes under them are this file, verbatim.
 
 - **`digline run` and `digline rejudge` stop, with exit `64`, where the reference
   is damaged or is another suite's.** They made the run before, and `compare`
-  refused it. Put the file back as your repository has it, or move it away to run
-  with no reference.
+  refused it. Put the file back as your repository has it. To start again with no
+  reference, the person who promotes takes the file away.
 - **A program that hands results back to `execute(done=...)` has to pass
   `judged_under` too.** Keep `CaseProgress.judged_under`, which `on_case`
   receives, beside each result, and pass it with `done`. `execute()` then keeps a

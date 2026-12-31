@@ -3021,8 +3021,9 @@ exactly; on the command line that is `--accepting-baseline-schema N`, on `run`
 and on `rejudge`. **A damaged file, or another suite's**, is refused and nothing
 accepts it: one that is not JSON, one that declares no schema, one that names
 another tenant or suite. The sentence names the file and says to put it back as
-the repository has it, or to move it away to run with no reference. `digline run
---check` says the same, and no baseline is no refusal.
+the repository has it. Taking it away and running with none is a decision, and
+belongs to the person who promotes. `digline run --check` says the same, and no
+baseline is no refusal.
 `refuse_unreadable_baseline(store, suite, accepting_schema=None)` is the same
 check on its own, for a script that writes runs without `measure()` (#621).
 It returns whether a baseline file stands for the suite, and

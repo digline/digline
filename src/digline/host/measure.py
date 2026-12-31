@@ -336,8 +336,8 @@ def _not_to_compare(exc: Exception) -> object:
     said = cast(object, exc.args[0]) if exc.args else ""
     after = (
         ". Nothing was called: a run now would be paid for and could not be "
-        "compared. Put the reference back as your repository has it, or move "
-        "that file away to run with no reference"
+        "compared. Put the reference back as your repository has it. Running "
+        "with none instead is for the person who promotes to decide"
     )
     return said.around("", after) if isinstance(said, Written) else f"{said}{after}"
 
