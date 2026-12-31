@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from tests._helpers import cli
+from tests._helpers import cli, judged_under
 
 from digline.core import (
     Artifact,
@@ -482,6 +482,7 @@ def test_a_finished_journal_is_not_resumable(tmp_path: Path) -> None:
         created_at=CREATED,
         done=prepared.done,
         spent=prepared.spent,
+        judged_under=judged_under(a_suite(), Counting()),
     )
     store.write_run(run)
     journal._handle.close()  # pyright: ignore[reportPrivateUsage]

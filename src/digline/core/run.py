@@ -12,7 +12,7 @@ import json
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Any, Literal, cast, get_args
 
 from digline.core.aggregate import Label, RunAssertion, split_grouped_name
@@ -87,6 +87,7 @@ __all__ = [
     "CaseProgress",
     "TimingSummary",
     "JudgeTime",
+    "JudgedUnder",
     "Duration",
     "EarlierLegs",
     "judge_time",
@@ -2379,6 +2380,40 @@ class RunUsage:
 
 
 @dataclass(frozen=True, slots=True)
+class JudgedUnder:
+    """What a run's results were judged under: the evidence `execute()` asks for
+    beside a non-empty `done`. (ADR 0017 §4.1)
+
+    **It comes from digline, during the run the results come from**, on
+    `CaseProgress.judged_under`. The caller keeps it beside the results and hands
+    it back. It is never built from the suite as it is now: that value always
+    matches, and a pass nobody measured is kept. digline cannot tell the two
+    apart, because the functions that compute it are public.
+
+    Four short texts, so whoever writes results to disk writes them too. Each is
+    a digest, and none holds anything of a case.
+    """
+
+    #: The original run's `config_hash`, the declared price included.
+    config_hash: str
+    #: `Suite.cases_digest()`, taken in that run.
+    cases_digest: str
+    #: A digest of what the target declared before it answered, its model
+    #: included. What is learned by answering is left out.
+    target_config: str
+    #: The same, of what the judges declared.
+    judge_config: str
+
+    def differences(self, other: JudgedUnder) -> tuple[str, ...]:
+        """The fields that differ, by name, in the order declared."""
+        return tuple(
+            f.name
+            for f in fields(self)
+            if getattr(self, f.name) != getattr(other, f.name)
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class CaseProgress:
     """One case as the driver finished it, for whoever is recording as it goes.
 
@@ -2429,6 +2464,11 @@ class CaseProgress:
     #: a whole where a judge kept no time. (ADR 0088 §2)
     target_ms: tuple[float | None, ...] = ()
     judge_ms: tuple[float | None, ...] | None = None
+    #: What this run's results are judged under, the same value for every case:
+    #: whoever keeps `result` to hand it back through `done` keeps this beside
+    #: it, and passes it as `judged_under`. `None` only on a value built by
+    #: hand. (ADR 0017 §4.1)
+    judged_under: JudgedUnder | None = None
 
 
 @dataclass(frozen=True, slots=True)

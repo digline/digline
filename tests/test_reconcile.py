@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from tests._helpers import judged_under
 
 from digline.core import (
     UNRECONCILED,
@@ -166,6 +167,7 @@ def lost_one() -> tuple[Suite, Run]:
         created_at=CREATED,
         done={"c2": CaseResult("c2")},
         spent=CallTotals(),
+        judged_under=judged_under(suite, answering),
     )
     return suite, run
 
@@ -253,6 +255,7 @@ def test_an_answer_nobody_asked_for_is_not_kept() -> None:
         created_at=CREATED,
         done={"c1": CaseResult("c1", (asked, asked))},
         spent=CallTotals(),
+        judged_under=judged_under(suite, answering),
     )
     (row,) = [c for c in run.results if c.case_id == "c1"]
     assert [v.status for v in row.verdicts] == ["pass", "error"]

@@ -70,6 +70,14 @@ def cases_digest(cases: Sequence[_Identified]) -> str:
     return hashlib.sha256(_text(plain, aside).encode("utf-8")).hexdigest()[:16]
 
 
+def exact_digest(value: object) -> str:
+    """Sixteen hex characters over one value, by the rule the cases go by."""
+    writer = _Writer()
+    return hashlib.sha256(
+        _text(writer.write(value, ""), writer.aside).encode("utf-8")
+    ).hexdigest()[:16]
+
+
 def untellable(cases: Iterable[_Identified]) -> Untellable | None:
     """The first value `cases_digest` cannot tell apart, or `None`."""
     for case in cases:

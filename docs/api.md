@@ -23,6 +23,7 @@ motion.
 | `Run` `CaseResult` `compare` `redact` `config_hash` | |
 | `case_latency` `TimingSummary` — [each case's time](#each-cases-time-case_latency) | |
 | `Duration` `JudgeTime` — [how long a run took](#how-long-a-run-took-duration-and-judge_time) | |
+| `JudgedUnder` `CaseProgress` — [what a kept result was judged under](#results-kept-by-a-program-done-and-judged_under) | |
 | `project` `project_served` `Minter` `TokenKind` `is_token` `ProjectionRefusedError` — [the projection](#the-projection) | |
 | `resolve_tokens` `Lookup` `NameRow` and its refusals — [the resolver](#the-resolver) | |
 | `run_to_json` `run_from_json` — [the committed file](#the-committed-file-run_to_json-and-run_from_json) | |
@@ -1276,7 +1277,8 @@ The totals cross a boundary; the per-call counts on a recorded response do not
   **A resumed run's judges' line holds every leg's calls** (#1208): the journal
   carries each case's judges' bill beside its target's. A program that calls
   `execute()` itself with `done` and `spent` passes the third, `earlier`, from
-  `Pending.earlier`. Without it the line is the last leg's, `every_call_seen`
+  `Pending.earlier`, beside the evidence
+  [`done` needs](#results-kept-by-a-program-done-and-judged_under). Without it the line is the last leg's, `every_call_seen`
   is `False` or `None`, and the run records no `duration`. A run resumed by
   1.10 or before keeps the line it was written with.
 - **`every_cost_known` is `False`** where a call is on the line and its cost is
@@ -2051,6 +2053,33 @@ reason**, never `pass`. A skip turning green would be a vacuously green
 assertion dressed up as interoperability. A legitimate skip — "this assertion
 does not apply to this case" — stays a decision of the driver, which simply does
 not invoke it.
+
+**Two things digline cannot see about an adapter.** Both let a result be kept
+that a new run would not give, by `digline run --resume` and by
+[`execute(done=...)`](#results-kept-by-a-program-done-and-judged_under), and
+both leave a baseline promotable. They are declared, not closed.
+
+- **A scorer that is not a dataclass is its type's name and nothing more.**
+  autoevals' own scorers are ordinary classes, so changing the model, the
+  prompt or any setting of one moves no digest. **Declare the scorer as a frozen
+  dataclass** whose fields are what decides its score, and every field is read:
+
+  ```python
+  @dataclass(frozen=True)
+  class Factual:
+      model: str = "gpt-5"
+
+      def __call__(self, output, expected=None, **kwargs):
+          return Factuality(model=self.model)(output, expected, **kwargs)
+  ```
+
+- **`judged` on an adapter used alone is in no digest.** It says whether the
+  scorer asks a model, and changing it moves neither the check's `identity` nor
+  `config_hash`. It changes a verdict in one place: a reviewed answer that names
+  no check asks the judged ones, so moving `judged` from one adapter to another
+  of the same name changes which of them the person's answer is held against
+  (#1190). **Name the check** in `ReviewedAnswer(check=...)`. Inside a
+  `Repeated` the field is read, and a change is refused.
 
 ### Negations live in the assertion, not in the threshold
 
@@ -2830,13 +2859,30 @@ first call of the new leg, when any of these has moved since the run started —
 | | |
 |---|---|
 | `config_hash` | thresholds, tolerances, `samples`, `min_agreement`, the aggregates |
-| the cases | their ids, data, labels, groups and order |
+| the cases | their ids, data, labels, groups and order, every number to its last digit |
 | the artifacts | the files under test, a prompt or an agent's tool definitions, each digested |
 | `target_config`, `judge_config` | a different model, temperature or endpoint answered |
 | `record_responses` | the document would carry answers for half its cases |
 | `git_commit`, the digline version | the code around the suite, and the engine |
 
 Half a run under one prompt and half under another is not a run.
+
+**A resume is refused as well where a case holds a value nothing can write
+down**: a `Path`, a `UUID`, a `timedelta`, an object that is not a dataclass. Two
+of one type look the same, so whether the case changed cannot be known. Text,
+numbers, `date`, `datetime`, `time`, `Decimal`, bytes, sets, and dataclasses and
+collections of these are told apart.
+
+**What no refusal sees**, declared and not closed:
+
+- a **check's own number** below the sixth decimal. `identity` and `config_hash`
+  round, so `limit=0.4999999` and `limit=0.5000001` are one check. A threshold
+  is compared at the same six decimals, so there the two give one verdict;
+- a [`FromAutoevals`](#fromautoevals-autoevals-scorers-as-assertions) scorer that
+  is not a dataclass, and `judged` on an adapter used alone;
+- the settings of **several judges that differ among themselves**: `judge_config`
+  records that they differ and the value of none, so moving one of them again is
+  not seen. Each check's model is.
 
 **An alias that rolled between the halves errors, it is not averaged.** What the
 provider said answered is journalled as it is learnt and given back to the target
@@ -2872,6 +2918,55 @@ print(measured.ref.key)
 one; `measure()` opens the journal, runs, writes and deletes it. Underneath,
 `execute()` gained `done=` — results it must not call for — and `on_case=`, a
 callback per finished case. The driver still knows nothing about the store.
+
+### Results kept by a program: `done` and `judged_under`
+
+A program that keeps results somewhere of its own hands them back to `execute()`
+through `done`, and the cases in it are not called again. **It has to say what
+they were judged under**, with the value digline gave it while that run was
+going:
+
+```python
+def keep(progress: CaseProgress) -> None:
+    rows.write(progress.result, progress.judged_under)  # beside each other
+
+
+execute(suite, target, created_at=now, on_case=keep)
+
+# later, perhaps in another process
+execute(
+    suite,
+    target,
+    created_at=now,
+    done=rows.results(),
+    spent=rows.spent(),
+    judged_under=rows.judged_under(),
+)
+```
+
+`JudgedUnder` is four short texts: `config_hash`, `cases_digest`,
+`target_config` and `judge_config`. It is the same value for every case of a run,
+it holds nothing of a case, and `dataclasses.asdict` writes it.
+
+Before the first call, `execute()` raises a `ValueError` when `done` is not empty
+and `judged_under` is missing, or differs from this suite, this target and these
+judges. The sentence names the fields that moved and says to judge the cases
+again. It is asked for every result, an error included: a result is paired with
+a case by its id and with a check by its `identity`, and neither moves with a
+case's data, a threshold, `samples`, `min_agreement` or a model.
+
+**Take it from the run the results come from, never from the suite as it is
+now.** A value computed today matches today's suite whatever has changed, and
+keeps a verdict nobody measured. digline cannot tell the two apart. Results kept
+by a digline that handed out no evidence have none: judge them again.
+
+**`execute()` compares less than `--resume` does.** It does not know the
+artifacts, the commit or the version of digline the results came from, nor
+whether they recorded their responses. **A prompt file edited between the two
+calls is not refused here**, and a resume refuses it: keep those facts beside the
+evidence, or use `prepare()` and `measure()`, which do. What no refusal sees is
+the same list as [above](#the-run-that-was-killed).
+([ADR 0017](adr/0017-the-journal-and-the-resumed-run.md) §4.1)
 
 `measure()` also passes `around_target`, entered around each call of the
 target and left before the assertions run: the collection of the calls the
